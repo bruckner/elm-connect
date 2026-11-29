@@ -9,6 +9,8 @@ import Bytes
 import Bytes.Encode
 import Dict
 import Expect
+import Fuzz exposing (Fuzzer)
+import Fuzzers
 import Generated.Deep.Cycles.V1 as Deep
 import Json.Decode
 import Json.Encode
@@ -16,7 +18,7 @@ import Proto.Binary
 import Proto.Error
 import Proto.Json.Decode
 import Proto.Value exposing (Value(..))
-import Test exposing (Test, describe, test)
+import Test exposing (Test, describe, fuzz, test)
 
 
 suite : Test
@@ -133,7 +135,7 @@ roundTrips =
                         case fromText text of
                             Ok value ->
                                 Expect.all
-                                    [ \_ -> Json.Decode.decodeValue Proto.Json.Decode.value (Proto.Value.toJson value) |> Expect.equal (Ok value)
+                                    [ \_ -> Proto.Value.toJson value |> Maybe.map (Json.Decode.decodeValue Proto.Json.Decode.value) |> Expect.equal (Just (Ok value))
                                     , \_ -> Proto.Binary.decode (Proto.Binary.messageDecoder Proto.Binary.value) (Proto.Binary.encode (Proto.Binary.messageEncoder Proto.Binary.value) value) |> Expect.equal (Ok value)
                                     ]
                                     ()
@@ -151,22 +153,36 @@ conversions =
         [ test "fromJson reads what toJson writes" <|
             \_ ->
                 List.filterMap (fromText >> Result.toMaybe) samples
-                    |> List.map (\value -> Proto.Value.fromJson (Proto.Value.toJson value) == Just value)
+                    |> List.map (\value -> Maybe.andThen Proto.Value.fromJson (Proto.Value.toJson value) == Just value)
                     |> Expect.equal (List.map (\_ -> True) samples)
         , test "an object comes out in key order and keeps a __proto__ key" <|
             \_ ->
                 Proto.Value.toJson (struct [ ( "z", ValueNull ), ( "__proto__", ValueBool True ), ( "a", ValueList [] ) ])
-                    |> Json.Encode.encode 0
-                    |> Expect.equal """{"__proto__":true,"a":[],"z":null}"""
-        , test "a number that is not finite writes JSON null and binary keeps it" <|
+                    |> Maybe.map (Json.Encode.encode 0)
+                    |> Expect.equal (Just """{"__proto__":true,"a":[],"z":null}""")
+        , test "a number that is not finite, at any depth, has no JSON, and binary keeps it" <|
             \_ ->
                 Expect.all
-                    [ \_ -> Proto.Value.toJson (ValueNumber (1 / 0)) |> Json.Encode.encode 0 |> Expect.equal "null"
+                    [ \_ -> Proto.Value.toJson (ValueNumber (1 / 0)) |> Expect.equal Nothing
+                    , \_ -> Proto.Value.toJson (ValueNumber (0 / 0)) |> Expect.equal Nothing
+                    , \_ -> Proto.Value.toJson (ValueList [ ValueNull, struct [ ( "a", ValueList [ ValueNumber (-1 / 0) ] ) ] ]) |> Expect.equal Nothing
+                    , \_ -> Proto.Value.isValid (struct [ ( "a", ValueNumber (0 / 0) ) ]) |> Expect.equal False
                     , \_ ->
                         Proto.Binary.decode (Proto.Binary.messageDecoder Proto.Binary.value) (Proto.Binary.encode (Proto.Binary.messageEncoder Proto.Binary.value) (ValueNumber (-1 / 0)))
                             |> Expect.equal (Ok (ValueNumber (-1 / 0)))
                     ]
                     ()
+        , fuzz (values 3) "isValid holds exactly when toJson gives JSON" <|
+            \value ->
+                Proto.Value.isValid value |> Expect.equal (Proto.Value.toJson value /= Nothing)
+        , fuzz (values 3) "fromJson reads back what toJson writes" <|
+            \value ->
+                case Proto.Value.toJson value of
+                    Just json ->
+                        Proto.Value.fromJson json |> Expect.equal (Just value)
+
+                    Nothing ->
+                        Expect.pass
         , test "fromJson reads 100 nested arrays or objects and refuses 101" <|
             \_ ->
                 let
@@ -185,3 +201,29 @@ conversions =
                 ( ( lists 100, lists 101 ), ( objects 100, objects 101 ) )
                     |> Expect.equal ( ( Just (), Nothing ), ( Just (), Nothing ) )
         ]
+
+
+{-| Any value nested up to `depth` levels, now and then holding one proto3
+JSON has no form for: a number that is NaN or infinite.
+-}
+values : Int -> Fuzzer Value
+values depth =
+    let
+        leaves =
+            [ ( 1, Fuzz.constant ValueNull )
+            , ( 1, Fuzz.map ValueBool Fuzz.bool )
+            , ( 2, Fuzz.map ValueNumber Fuzz.niceFloat )
+            , ( 1, Fuzz.map ValueString Fuzzers.awkwardString )
+            , ( 0.2, Fuzz.oneOfValues [ ValueNumber (0 / 0), ValueNumber (1 / 0), ValueNumber (-1 / 0) ] )
+            ]
+    in
+    if depth <= 0 then
+        Fuzz.frequency leaves
+
+    else
+        Fuzz.frequency
+            (leaves
+                ++ [ ( 1, Fuzz.map ValueList (Fuzz.listOfLengthBetween 0 3 (values (depth - 1))) )
+                   , ( 1, Fuzz.map (ValueStruct << Dict.fromList) (Fuzz.listOfLengthBetween 0 3 (Fuzz.pair Fuzzers.awkwardString (values (depth - 1)))) )
+                   ]
+            )

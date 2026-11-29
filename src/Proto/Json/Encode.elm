@@ -650,54 +650,37 @@ fieldMask paths =
             refuse "google.protobuf.FieldMask" (InternalFieldMask.whyInvalid paths)
 
 
-{-| A `google.protobuf.Struct`, refused when it holds a number that is NaN or
-infinite.
+{-| A `google.protobuf.Struct`, refused when it is not valid
+([`Proto.Value.isValid`](Proto-Value#isValid)): when it holds a number that is
+NaN or infinite.
 -}
 struct : Dict.Dict String Proto.Value.Value -> Encoder Error
 struct members =
-    checkedValue "google.protobuf.Struct" (Proto.Value.ValueStruct members) (\() -> encodeStruct members)
+    checkedValue "google.protobuf.Struct" (Proto.Value.ValueStruct members)
 
 
 {-| A `google.protobuf.ListValue`, refused as [`struct`](#struct) is.
 -}
 listValue : List Proto.Value.Value -> Encoder Error
 listValue items =
-    checkedValue "google.protobuf.ListValue" (Proto.Value.ValueList items) (\() -> encodeListValue items)
+    checkedValue "google.protobuf.ListValue" (Proto.Value.ValueList items)
 
 
 {-| A `google.protobuf.Value`, refused as [`struct`](#struct) is.
 -}
 value : Proto.Value.Value -> Encoder Error
 value held =
-    checkedValue "google.protobuf.Value" held (\() -> encodeValue held)
+    checkedValue "google.protobuf.Value" held
 
 
-checkedValue : String -> Proto.Value.Value -> (() -> Json.Encode.Value) -> Encoder Error
-checkedValue typeName held write =
-    if finite held then
-        succeed (write ())
+checkedValue : String -> Proto.Value.Value -> Encoder Error
+checkedValue typeName held =
+    case Proto.Value.toJson held of
+        Just json ->
+            succeed json
 
-    else
-        refuse typeName "a number is NaN or infinite"
-
-
-{-| Whether every number the value holds is finite. It walks the whole value,
-however deeply it nests.
--}
-finite : Proto.Value.Value -> Bool
-finite held =
-    case held of
-        Proto.Value.ValueNumber number ->
-            not (isNaN number || isInfinite number)
-
-        Proto.Value.ValueStruct structMembers ->
-            Dict.foldl (\_ item ok -> ok && finite item) True structMembers
-
-        Proto.Value.ValueList items ->
-            List.all finite items
-
-        _ ->
-            True
+        Nothing ->
+            refuse typeName "a number is NaN or infinite"
 
 
 {-| A `google.protobuf.Any` held by a message: the message's own JSON object
@@ -995,27 +978,6 @@ empty () =
 nullValue : () -> Json.Encode.Value
 nullValue () =
     Json.Encode.null
-
-
-{-| Encode a `google.protobuf.Struct` from its members, as a JSON object.
--}
-encodeStruct : Dict.Dict String Proto.Value.Value -> Json.Encode.Value
-encodeStruct members =
-    Proto.Value.toJson (Proto.Value.ValueStruct members)
-
-
-{-| Encode a `google.protobuf.ListValue` from its elements, as a JSON array.
--}
-encodeListValue : List Proto.Value.Value -> Json.Encode.Value
-encodeListValue =
-    Json.Encode.list Proto.Value.toJson
-
-
-{-| Encode a `google.protobuf.Value` as its JSON.
--}
-encodeValue : Proto.Value.Value -> Json.Encode.Value
-encodeValue =
-    Proto.Value.toJson
 
 
 {-| An `Any`'s proto3 JSON: the message's own JSON object with `"@type"`
