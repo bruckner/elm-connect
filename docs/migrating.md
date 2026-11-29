@@ -684,6 +684,20 @@ valid (`Proto.Timestamp.isValid`); a proto3 JSON write refuses one that
 is not valid, with `Proto.Error.BadValue`, and `normalize` gives its
 normal form.
 
+## Field masks
+
+A `google.protobuf.FieldMask` is still its paths, a `List String` of
+proto field names (`"author.email_address"`). proto3 JSON's text of
+one, each name in lowerCamelCase and the paths joined by commas, is
+checked as protobuf's JSON writers check it. A proto3 JSON write
+refuses, with `Proto.Error.BadValue`, a mask with a path that is not
+field names joined by dots (`""`, `"a,b"`), which 0.1 wrote as text
+that reads back as other paths, or whose lowerCamelCase form reads back
+as another path (`"address_line_1"`, or a camelCase path such as
+`"createTime"`, which 0.1 wrote as it was): name the field by its proto
+name. The new `Proto.FieldMask.toString` gives the text, `Nothing` for
+such a mask, and `fromString` reads it.
+
 ## The JSON codecs
 
 `Proto.Json` is gone: its encoders are in `Proto.Json.Encode` and its
@@ -924,8 +938,9 @@ that changed again before the release:
   `Rpc.Error.Error` and reads its code itself.
 - Decoding is stricter where proto3 JSON says so: an out-of-range
   `double` or `float`, a lowercase `t` or `z` in a timestamp, an `Any`
-  without a type URL, a field mask path with `_` and a string holding
-  a lone surrogate now fail to decode.
+  without a type URL, a field mask path with `_`, an empty path or a
+  name that is not a letter followed by letters and digits, and a string
+  holding a lone surrogate now fail to decode.
 - `Proto.Binary.decode` gives `Result Proto.Error.Binary a`: the
   message, the reason, the fields and the byte offset of a failure. A
   build of `main` before 0.2 gave `Maybe a`; `Result.toMaybe` keeps code

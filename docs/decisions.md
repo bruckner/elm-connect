@@ -792,6 +792,55 @@ JSON, now with nine fractional digits where it wrote three, was within
 2 % in node and 2 to 3 % slower in Chromium. Where: design §3.5, §4,
 §5.5.
 
+### A field mask stays its paths
+
+*2026-11-29.*
+
+A `google.protobuf.FieldMask` stays a plain `List String` of proto
+field names, with no opaque type, validity test or checked builder.
+`Proto.FieldMask` holds its two conversions, `toString : List String ->
+Maybe String` and `fromString : String -> Maybe (List String)`, and the
+proto3 JSON write and read go through them. The rule is protojson's: a
+path written must be field names joined by dots (each an ASCII letter
+or `_` followed by ASCII letters, digits or `_`) whose lowerCamelCase
+form reads back as the path; a path read must hold no `_` and be field
+names once turned back to snake_case. Before, the write checked only
+the round trip and the read only the `_`, so `[ "a,b" ]` was written as
+text that read back as two paths, `[ "" ]` as the empty mask, and
+`"a,,b"` read as three paths. Considered: an opaque `FieldMask` like
+`Duration` and `Timestamp`. It was not taken:
+
+- **Two kinds of unwritable mask, one of them a real value.** A path
+  that is not field names joined by dots (`""`, `"a,b"`) names no field
+  anywhere. A path such as `address_line_1` names a real field, which
+  APIs have, and protobuf binary carries it; only proto3 JSON cannot,
+  since `addressLine1` reads back as `address_line1`. A `Timestamp`
+  outside years 1 to 9999 is invalid on every wire, so a type can hold
+  that property; whether a mask can be written depends on the value and
+  the encoding together, which a type of the value alone cannot say.
+- **No total builder.** `Duration` and `Timestamp` have builders that
+  clamp to the nearest valid value. A string has no nearest valid path,
+  so a checked constructor would give a `Maybe` at every literal path
+  an application writes.
+- **A type could not promise it anyway.** A mask read from protobuf
+  binary is held as read, as every binary read holds its value, so a
+  `FieldMask` type would hold masks with no JSON form all the same.
+- **So `toString` answers the one question.** What an application
+  needs to know is whether a mask can go out as JSON, and `toString`
+  says so: `Just` the text, or `Nothing`. The JSON write is a `case` on
+  it and refuses with a reason that tells the two kinds apart (`a path
+  is not field names joined by dots`, `a path's JSON form does not read
+  back as the same path`); a generated route prints a mask with it, as
+  it prints a `Timestamp` or a `Duration`, and `Proto.Route.fieldMaskText`
+  is gone.
+
+What a program pays (`elm make --optimize`, terser, `gzip -9 -n`): one
+that uses no `FieldMask` (a JSON-only client, the Eliza example) is the
+same size, byte for byte, with the same definitions; the notes example,
+which writes a mask in a query, grows by 365 bytes minified and 108
+gzipped, the field-name check and the reason that tells the two kinds
+apart. Where: design §3.5, §4.
+
 ### Decoder steps
 
 *2026-10-10.*

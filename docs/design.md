@@ -1208,7 +1208,7 @@ The runtime provides the Elm types.
 |---|---|---|
 | `google.protobuf.Timestamp` | `Proto.Timestamp.Timestamp` (opaque: seconds and nanoseconds) | `Time.Posix` holds milliseconds; RFC 3339 on the wire, parsed and printed in the runtime, with no third-party date package |
 | `google.protobuf.Duration` | `Proto.Duration.Duration` (opaque: seconds and nanoseconds) | Elm has no duration type; `"1.5s"` on the wire |
-| `google.protobuf.FieldMask` | `List String` | comma-separated on the wire |
+| `google.protobuf.FieldMask` | `List String`, the paths | comma-separated lowerCamelCase on the wire; `Proto.FieldMask` converts |
 | `google.protobuf.Empty` | `()`, without presence | see below |
 | `google.protobuf.Struct` | `Dict String Proto.Value.Value` | a JSON object; see below |
 | `google.protobuf.ListValue` | `List Proto.Value.Value` | a JSON array; see below |
@@ -1461,8 +1461,20 @@ In detail:
 - `FieldMask`: the Elm list holds paths with proto field names
   (`"author.email_address"`); the wire form joins them with commas and
   writes each field name in lowerCamelCase, as proto3 JSON requires.
-  A mask whose wire form holds an `_` fails to decode: lowerCamelCase
-  has none, and protobuf's parsers refuse it.
+  `Proto.FieldMask.toString` and `fromString` are the conversions, by
+  protojson's rule. A path written must be field names joined by dots,
+  each an ASCII letter or `_` followed by ASCII letters, digits or `_`,
+  and its lowerCamelCase form must read back as the path: `toString` is
+  `Nothing` otherwise, and the JSON write refuses the mask, saying
+  whether a path is not field names joined by dots (`""`, `"a,b"`) or
+  has no JSON form (`"address_line_1"`). A path read must hold no `_`,
+  and its snake_case form must be field names by the same rule; the
+  empty string is the empty mask. So a mask `toString` writes reads back
+  as the same paths, and a text `fromString` reads is written back as
+  the same text. Protobuf binary holds and writes any paths, those with
+  no JSON form too. The list stays a plain `List String`, with no
+  opaque type or checked builder (decisions, "A field mask stays its
+  paths").
 - `Any` is in the runtime as `Proto.Any`: an opaque `Any` holding a
   type URL and the packed message's protobuf binary, as in Go, Java and
   protobuf-es, whatever codec the calls use. One type, no codec
@@ -2649,9 +2661,10 @@ binding whose rule names a `response_body`:
   `checkSegments`; a value's text is its proto3 JSON text (a string as
   it is, `String.fromInt`, `Proto.Route.boolText`, an enum or float by
   its encoder through `Proto.Route.viaJson`, a timestamp by
-  `Proto.Timestamp.toString` and a duration by
-  `Proto.Duration.toString`, which have no text for one that is not
-  valid: the route then has what it has for an unset one (an empty path
+  `Proto.Timestamp.toString`, a duration by `Proto.Duration.toString`
+  and a field mask by `Proto.FieldMask.toString`, which have no text for
+  one that is not valid, or a mask with no JSON form: the route then has
+  what it has for an unset one (an empty path
   value, no query parameter; a repeated query parameter leaves that
   element out, by `List.filterMap`; the `routes_well_known_path` case
   pins both), and a request over JSON holding one is refused before its
@@ -2699,9 +2712,10 @@ binding whose rule names a `response_body`:
   `Any` it cannot write or a value it refuses (`unencodable`, §5.1). Every
   binding of such a method takes the JSON; a `Value` body field counts
   as one a write can refuse. A path or query prints its values from the
-  typed request, unchecked (a mask with `Proto.Route.fieldMaskText`):
-  the send's check of the whole request's JSON, made on every call over
-  JSON, has refused a value with no JSON form before the route is built.
+  typed request, by each type's own printer (a mask with
+  `Proto.FieldMask.toString`): the send's check of the whole request's
+  JSON, made on every call over JSON, has refused a value with no JSON
+  form before the route is built.
   A binding the
   resolver accepts that the emitter cannot type is a bug, reported as
   `internal::untyped_route`. A method written by hand gives route
@@ -3209,7 +3223,7 @@ before a request is sent, the read limits a successful answer is checked
 against before it is decoded). The data modules, which generated code
 calls whatever the protocol, are the codecs (`Proto.Json.Encode`,
 `Proto.Json.Decode`, `Proto.Binary` (§5.5), `Proto.Timestamp`, `Proto.Duration`, `Proto.Value`,
-`Proto.Int64`, `Proto.Bytes`), the typed values
+`Proto.FieldMask`, `Proto.Int64`, `Proto.Bytes`), the typed values
 and descriptor trees (`Proto.Message`, `Proto.Enum`, `Proto.Method`, and
 `Proto.Field` and `Proto.EnumValue` for the descriptors' parts), the
 HTTP bindings as data (`Proto.Http`), the route record and helpers

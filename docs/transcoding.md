@@ -38,7 +38,7 @@ a `BadCall` whose message names the field and the template, and
 Before any of that, the request is written as proto3 JSON, as a call
 over Connect writes it, and a request with no JSON is not sent: one
 holding a value proto3 JSON has no form for (a `Timestamp` outside years
-1 to 9999, a `FieldMask` path with no lowerCamelCase form, a number in a
+1 to 9999, a `FieldMask` path with no proto3 JSON form, a number in a
 `Value` that is not finite) fails with `Rpc.Error.badValue`, and one
 holding an `Any` the client's registry cannot write with
 `Rpc.Error.badAny` ([calling.md](calling.md#writing-json-yourself)). A
@@ -67,8 +67,10 @@ says: `ListNotes` with `{ pageSize = 10, pageToken = "abc" }` sends
 `?page_size=10&page_token=abc`, and a field `filter.visibility` sends
 `filter.visibility=…`. A `google.protobuf.FieldMask` is a value like
 any other, so it goes out in its proto3 JSON form, the paths in
-lowerCamelCase joined by commas: `readMask = Just [ "create_time" ]`
-sends `read_mask=createTime`. The parameter's name and its value are
+lowerCamelCase joined by commas (`Proto.FieldMask.toString`):
+`readMask = Just [ "create_time" ]` sends `read_mask=createTime`. A
+mask with no such form (a path `"address_line_1"`) is refused before
+the call is sent, as any value proto3 JSON has no form for is. The parameter's name and its value are
 then spelled differently: `UpdateNote` with
 `updateMask = Just [ "title", "create_time" ]` sends
 `?update_mask=title%2CcreateTime`, the name by proto name and the value
