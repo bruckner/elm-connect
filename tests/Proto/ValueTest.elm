@@ -167,14 +167,21 @@ conversions =
                             |> Expect.equal (Ok (ValueNumber (-1 / 0)))
                     ]
                     ()
-        , test "fromJson reads 100 nested arrays and refuses 101" <|
+        , test "fromJson reads 100 nested arrays or objects and refuses 101" <|
             \_ ->
                 let
-                    lists depth =
-                        Json.Decode.decodeString Json.Decode.value (String.repeat depth "[" ++ String.repeat depth "]")
+                    read text =
+                        Json.Decode.decodeString Json.Decode.value text
                             |> Result.toMaybe
                             |> Maybe.andThen Proto.Value.fromJson
                             |> Maybe.map (\_ -> ())
+
+                    lists depth =
+                        read (String.repeat depth "[" ++ String.repeat depth "]")
+
+                    objects depth =
+                        read (String.repeat (depth - 1) "{\"a\":" ++ "{}" ++ String.repeat (depth - 1) "}")
                 in
-                ( lists 100, lists 101 ) |> Expect.equal ( Just (), Nothing )
+                ( ( lists 100, lists 101 ), ( objects 100, objects 101 ) )
+                    |> Expect.equal ( ( Just (), Nothing ), ( Just (), Nothing ) )
         ]

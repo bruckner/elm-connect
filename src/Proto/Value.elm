@@ -1,6 +1,6 @@
 module Proto.Value exposing
     ( Value(..)
-    , toJson, fromJson, decoder
+    , toJson, fromJson
     )
 
 {-| `google.protobuf.Value`, `Struct` and `ListValue` as Elm data. A
@@ -21,16 +21,14 @@ matters, `1` and `1.0` are equal, and so are `-0` and `0`.
 
 # JSON
 
-@docs toJson, fromJson, decoder
+@docs toJson, fromJson
 
 -}
 
-import Array exposing (Array)
 import Dict exposing (Dict)
-import Json.Decode exposing (Decoder)
+import Json.Decode
 import Json.Encode
 import Proto.Internal.Depth as Depth
-import Proto.Internal.ValueJson as ValueJson
 
 
 {-| One JSON value: JSON's six kinds. A number is a `Float`, as protobuf
@@ -100,49 +98,88 @@ something that is not JSON (a function, `undefined`) and for arrays and
 objects nested more than 100 deep, which is as deeply as protobuf's readers
 nest. A number that is not finite is kept, as `toJson` documents.
 
-For the reason a read failed, decode with [`decoder`](#decoder).
+For the reason a read failed, decode with
+[`Proto.Json.Decode.value`](Proto-Json-Decode#value).
 
 -}
 fromJson : Json.Decode.Value -> Maybe Value
-fromJson json =
-    Json.Decode.decodeValue decoder json |> Result.toMaybe
+fromJson =
+    fromJsonAt 0
 
 
-{-| Decode any JSON, its arrays and objects nested at most 100 deep. Deeper
-JSON fails with "Expecting messages nested at most 100 deep", the failure of
-messages nested too deeply, since the levels of both count against one limit.
-It is the only failure, as any JSON is a `Value`, and it does not say where
-inside the value the limit was passed.
-
-    Json.Decode.decodeString decoder """{"a":[1,"x",null]}"""
-    -- Ok (ValueStruct (Dict.fromList [ ( "a", ValueList [ ValueNumber 1, ValueString "x", ValueNull ] ) ]))
-
+{-| The value at `depth`, 0 outside any array or object. Each call takes one
+node apart and recurses into its members one level down, so the recursion is
+as deep as the JSON, at most the limit, however wide it is.
 -}
-decoder : Decoder Value
-decoder =
-    ValueJson.read (nodeDecoder 0) Depth.tooDeep
+fromJsonAt : Int -> Json.Decode.Value -> Maybe Value
+fromJsonAt depth json =
+    case Json.Decode.decodeValue scalar json of
+        Ok value ->
+            Just value
+
+        Err _ ->
+            if depth < Depth.limit then
+                case Json.Decode.decodeValue elementsOf json of
+                    Ok elements ->
+                        readItems (depth + 1) elements []
+
+                    Err _ ->
+                        case Json.Decode.decodeValue pairsOf json of
+                            Ok pairs ->
+                                readMembers (depth + 1) pairs Dict.empty
+
+                            Err _ ->
+                                Nothing
+
+            else
+                Nothing
 
 
-nodeDecoder : Int -> Decoder Value
-nodeDecoder depth =
-    Array.get depth decoders |> Maybe.withDefault Depth.tooDeep
+readItems : Int -> List Json.Decode.Value -> List Value -> Maybe Value
+readItems depth items done =
+    case items of
+        [] ->
+            Just (ValueList (List.reverse done))
+
+        item :: rest ->
+            case fromJsonAt depth item of
+                Just value ->
+                    readItems depth rest (value :: done)
+
+                Nothing ->
+                    Nothing
 
 
-{-| The decoders by depth, from 0 to the limit, built once: an array's or
-object's members are read with the next depth's, so a read never goes deeper
-than the table and fails past the limit instead of overflowing the stack.
--}
-decoders : Array (Decoder Value)
-decoders =
-    Array.initialize (Depth.limit + 1) (ValueJson.level kinds nodeDecoder)
+readMembers : Int -> List ( String, Json.Decode.Value ) -> Dict String Value -> Maybe Value
+readMembers depth members done =
+    case members of
+        [] ->
+            Just (ValueStruct done)
+
+        ( key, member ) :: rest ->
+            case fromJsonAt depth member of
+                Just value ->
+                    readMembers depth rest (Dict.insert key value done)
+
+                Nothing ->
+                    Nothing
 
 
-kinds : ValueJson.Kinds Value
-kinds =
-    { null = ValueNull
-    , bool = ValueBool
-    , number = ValueNumber
-    , string = ValueString
-    , list = ValueList
-    , object = ValueStruct
-    }
+scalar : Json.Decode.Decoder Value
+scalar =
+    Json.Decode.oneOf
+        [ Json.Decode.map ValueNumber Json.Decode.float
+        , Json.Decode.map ValueString Json.Decode.string
+        , Json.Decode.map ValueBool Json.Decode.bool
+        , Json.Decode.null ValueNull
+        ]
+
+
+elementsOf : Json.Decode.Decoder (List Json.Decode.Value)
+elementsOf =
+    Json.Decode.list Json.Decode.value
+
+
+pairsOf : Json.Decode.Decoder (List ( String, Json.Decode.Value ))
+pairsOf =
+    Json.Decode.keyValuePairs Json.Decode.value

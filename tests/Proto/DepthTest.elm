@@ -31,7 +31,6 @@ import Proto.Json.Encode
 import Proto.Message
 import Proto.Method
 import Proto.Registry
-import Proto.Value
 import Proto.WellKnown
 import Rpc
 import Rpc.Client
@@ -1684,9 +1683,9 @@ valueRefusals =
                 \_ ->
                     Expect.all
                         [ \_ -> readsAt Proto.Json.Decode.value (nestedArrays 100)
-                        , \_ -> readsAt Proto.Value.decoder (nestedArrays 100)
+                        , \_ -> readsAt Proto.Json.Decode.value (nestedObjects 100)
                         , \_ -> Json.Decode.decodeString Proto.Json.Decode.value (nestedArrays 101) |> refusedAt [] tooDeepText
-                        , \_ -> Json.Decode.decodeString Proto.Value.decoder (nestedObjects 101) |> refusedAt [] tooDeepText
+                        , \_ -> Json.Decode.decodeString Proto.Json.Decode.value (nestedObjects 101) |> refusedAt [] tooDeepText
                         ]
                         ()
             , test "a Struct, read alone" <|
