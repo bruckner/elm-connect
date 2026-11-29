@@ -507,7 +507,8 @@ JSON.
 ## Value, Struct and ListValue
 
 A `google.protobuf.Value` is a `Proto.Value.Value`, a union of JSON's six
-kinds, where 0.1 held elm/json's `Json.Encode.Value`. A `Struct` field is
+kinds and `ValueKindNotSet`, a `Value` with no kind set that only protobuf
+binary carries, where 0.1 held elm/json's `Json.Encode.Value`. A `Struct` field is
 `Maybe (Dict String Proto.Value.Value)` and a `ListValue` field `Maybe
 (List Proto.Value.Value)`. elm/json's `==` walked only the left value's
 keys, so `{"a":1}` was equal to `{"a":1,"b":2}`, and so was any message
@@ -537,7 +538,10 @@ extraJson note =
 matches on the kinds and builds them with the constructors, and goes
 through `Proto.Value.toJson` (and `fromJson`, the other way) to hand one
 to a port or to its own decoders, or reads one in its own decoders with
-`Proto.Value.decoder`:
+`Proto.Json.Decode.value`. `toJson` gives `Nothing` for a value JSON has
+no form for, a number that is NaN or infinite or a `ValueKindNotSet`,
+which only a value read from protobuf binary or built by the application
+can hold:
 
 ```elm examples/notes/elm/src/Snippets/Migrating.elm#extra
 color : Notes.V1.Note -> Maybe String
@@ -835,7 +839,7 @@ Every name `Proto.Json` has had, in 0.1.0 or on `main` before 0.2
 | `encodeTimestamp` | `Proto.Json.Encode.timestamp`, which can refuse; run it with `Proto.Json.Encode.encode` |
 | `encodeDuration` | `Proto.Json.Encode.duration`, as for `encodeTimestamp` |
 | `encodeFieldMask` | `Proto.Json.Encode.fieldMask`, as for `encodeTimestamp` |
-| `encodeStruct` | `Proto.Json.Encode.struct`, as for `encodeTimestamp`; `Proto.Value.toJson` unchecked |
+| `encodeStruct` | `Proto.Json.Encode.struct`, as for `encodeTimestamp`; `Proto.Value.toJson`, which gives a `Maybe` |
 | `encodeListValue` | `Proto.Json.Encode.listValue`, as for `encodeTimestamp` |
 | `any` | `Proto.Json.Decode.any registry`; `Proto.Any.fromJson registry` outside a decoder |
 | `encodeAny` | `Proto.Json.Encode.any`, run with `Proto.Json.Encode.encodeWith registry` |
@@ -928,12 +932,15 @@ that changed again before the release:
 | `encodeNoteWith registry note` (a generated encoder taking the registry, giving a `Result`) | `Proto.Json.Encode.encodeWith registry (encodeNote note)` |
 | `encodeNote note : Json.Encode.Value` | `Proto.Json.Encode.encodeTotal (encodeNote note)`, or `Proto.Json.Encode.encode (encodeNote note)` when `encodeNote` can refuse |
 | `Proto.Json.encodeAnyWith registry any` | `Proto.Json.Encode.encodeWith registry (Proto.Json.Encode.any any)`, or `Proto.Any.toJson registry any` |
-| `Proto.Json.encodeTimestamp`, `encodeDuration`, `encodeFieldMask`, `encodeStruct`, `encodeValue`, `encodeListValue` | `Proto.Json.Encode.encode (Proto.Json.Encode.timestamp t)` and the other checked value encoders; `Proto.Value.toJson` writes a `Value` unchecked |
+| `Proto.Json.encodeTimestamp`, `encodeDuration`, `encodeFieldMask`, `encodeStruct`, `encodeValue`, `encodeListValue` | `Proto.Json.Encode.encode (Proto.Json.Encode.timestamp t)` and the other checked value encoders; `Proto.Value.toJson`, which gives `Nothing` for a `Value` with no JSON |
 | `Proto.Json.encodeNestedAnyWith`, `registryDeeper`, `tryObjectOfFields` and the other `try` helpers | generated code's `Proto.Json.Encode.any`, `deeper`, `checkedObject` and the checked field encoders |
 | `Proto.Duration.fromParts s n` (clamped past the range) | `Proto.Duration.fromSecondsAndNanos s n : Maybe Duration`, `Nothing` past the range |
 | `Proto.Duration.toParts` | `Proto.Duration.toSecondsAndNanos`, the fields as held |
 | `Proto.Duration.fromMilliseconds`, `toMilliseconds`, `toString d : String` | `fromMillis`, `toMillis`, `toString d : Maybe String` ([Durations](#durations)) |
 | `Time.Posix` for a `Timestamp`, `Proto.Timestamp.toString t : String` | `Proto.Timestamp.Timestamp`, `toString t : Maybe String` ([Timestamps](#timestamps)) |
+| `Proto.Value.toJson v : Json.Encode.Value`, a number that is not finite written `null` | `toJson v : Maybe Json.Encode.Value`, `Nothing` when `Proto.Value.isValid v` is `False` ([Value, Struct and ListValue](#value-struct-and-listvalue)) |
+| `Proto.Value.decoder` | `Proto.Json.Decode.value` |
+| a `case` on `Proto.Value.Value` with six branches | a seventh, `ValueKindNotSet`: a `Value` with no kind set, which binary read as `ValueNull` |
 | `Proto.Message.init name f …`, `Proto.Method.initJson s m (\_ -> Ok << f) …` with `f : a -> Json.Encode.Value` | `Proto.Message.init name (Proto.Json.Encode.succeed << f) …`, `Proto.Method.initJson s m (Proto.Json.Encode.succeed << f) …`, or the generated `encodeNote` |
 | `Rpc.request client call : Rpc.Request` | `Rpc.request client call : Result Rpc.Error Rpc.Request` |
 | a request value with no JSON form, written wrongly and sent | refused before sending: `Rpc.Error.badValue { typeName, path, message }` (`InvalidArgument`) |
