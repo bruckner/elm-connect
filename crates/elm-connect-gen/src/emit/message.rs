@@ -4,7 +4,7 @@
 use super::Deep;
 use super::recursion::DEPTH;
 use super::{
-    Emitter, FAILS, JSON_DECODE, JSON_ENCODE, MessageShape, PROTO_JSON_DECODE, PROTO_JSON_ENCODE,
+    Emitter, FAILS, JSON_DECODE, MessageShape, PROTO_JSON_DECODE, PROTO_JSON_ENCODE,
     PROTO_REGISTRY, PROTO_UNKNOWN, RecordField, call, docs,
 };
 use crate::elm::ast::{BinOp, Decl, Expr, Pattern, Type};
@@ -102,7 +102,7 @@ impl Emitter {
 
     /// A message's JSON encoder, `encodeFoo : Foo -> Proto.Json.Encode.Encoder x`
     /// for a message whose write nothing it holds can refuse:
-    /// `Proto.Json.Encode.succeed` of `Proto.Json.Encode.object` of every field
+    /// `Proto.Json.Encode.object` of every field
     /// under its JSON name, each as a `Maybe Json.Encode.Value` that is
     /// `Nothing` when the field is left out
     /// ([`encode_field`](Self::encode_field)), followed by the members
@@ -151,14 +151,8 @@ impl Emitter {
             .rev()
             .reduce(|right, left| binop(BinOp::Append, left, right))
             .expect("at least the fields' list");
-        // `Json.Encode.object []` when there is nothing to leave out.
-        let object = if nothing {
-            self.reference((JSON_ENCODE, "object"))
-        } else {
-            self.reference((PROTO_JSON_ENCODE, "object"))
-        };
+        let object = self.reference((PROTO_JSON_ENCODE, "object"));
         let encoder_type = self.json_encoder_type(false);
-        let succeed = self.reference((PROTO_JSON_ENCODE, "succeed"));
         vec![Decl::Value {
             doc: Some(format!(
                 "Encodes {} as proto3 JSON.",
@@ -170,7 +164,7 @@ impl Emitter {
                 Box::new(encoder_type),
             ),
             params: vec![param],
-            body: apply(succeed, [apply(object, [members])]),
+            body: apply(object, [members]),
         }]
     }
 

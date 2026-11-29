@@ -205,8 +205,8 @@ valueFieldTests =
         , test "Nothing leaves the field out, Just null writes null" <|
             \_ ->
                 Expect.all
-                    [ \_ -> encodesTo (Proto.Json.Encode.object [ ( "value", Nothing ) ]) "{}"
-                    , \_ -> encodesTo (Proto.Json.Encode.object [ ( "value", Just Json.Encode.null ) ]) """{"value":null}"""
+                    [ \_ -> encodesTo (Proto.Json.Encode.encodeTotal (Proto.Json.Encode.object [ ( "value", Nothing ) ])) "{}"
+                    , \_ -> encodesTo (Proto.Json.Encode.encodeTotal (Proto.Json.Encode.object [ ( "value", Just Json.Encode.null ) ])) """{"value":null}"""
                     ]
                     ()
         ]
@@ -439,17 +439,19 @@ encodingTests : Test
 encodingTests =
     let
         object fields =
-            Proto.Json.Encode.object [ ( "f", fields ) ]
+            Proto.Json.Encode.encodeTotal (Proto.Json.Encode.object [ ( "f", fields ) ])
     in
     describe "encoding fields"
         [ test "object leaves out the fields given Nothing, in order otherwise" <|
             \_ ->
                 encodesTo
-                    (Proto.Json.Encode.object
-                        [ ( "a", Just (Json.Encode.int 1) )
-                        , ( "b", Nothing )
-                        , ( "c", Just Json.Encode.null )
-                        ]
+                    (Proto.Json.Encode.encodeTotal
+                        (Proto.Json.Encode.object
+                            [ ( "a", Just (Json.Encode.int 1) )
+                            , ( "b", Nothing )
+                            , ( "c", Just Json.Encode.null )
+                            ]
+                        )
                     )
                     """{"a":1,"c":null}"""
         , test "implicit leaves out the default" <|
@@ -1676,6 +1678,7 @@ protoKeyTests =
         , test "is written by object" <|
             \_ ->
                 Proto.Json.Encode.object [ ( "__proto__", Just (Json.Encode.string "x") ), ( "a", Nothing ) ]
+                    |> Proto.Json.Encode.encodeTotal
                     |> Json.Encode.encode 0
                     |> Expect.equal "{\"__proto__\":\"x\"}"
         , test "round-trips through dict" <|

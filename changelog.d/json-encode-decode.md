@@ -16,7 +16,10 @@
   `implicitBytesField` `implicitBytes`, and the value encoders `encodeInt64`,
   `encodeInt64AsInt`, `encodeFloat`, `encodeBytes`,
   `encodeBytesAsBytes` and `encodeEmpty` are `int64`, `int64AsInt`,
-  `double`, `bytes`, `bytesAsBytes` and `empty`. docs/migrating.md,
+  `double`, `bytes`, `bytesAsBytes` and `empty`. `object` gives an
+  `Encoder x`, as a message's encoder does, where `objectOfFields` gave
+  a `Json.Encode.Value`: `Proto.Json.Encode.encodeTotal` of it gives the
+  value. docs/migrating.md,
   "The JSON codecs", has every old name beside its new one.
 - Breaking: `Proto.Json.Decode.field` and `fieldEither` have the names
   and types of 0.1's `Proto.Json.field` and `fieldEither`, but leave

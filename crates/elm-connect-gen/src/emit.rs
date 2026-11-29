@@ -1155,8 +1155,10 @@ mod tests {
             .collect();
         assert_eq!(imports, ["Proto.Field", "Proto.Message", "Proto.Version"]);
 
-        // An empty message's decoder is `Proto.Json.Decode.emptyMessage`; it has
-        // no fields to describe, so no `Proto.Field`.
+        // An empty message's decoder is `Proto.Json.Decode.emptyMessage` and
+        // its encoder `Proto.Json.Encode.object []`; it has no fields to
+        // describe, so no `Proto.Field`, and writes no elm/json value, so no
+        // `Json.Encode`.
         let empty = package(vec![message("E", Vec::new())]);
         let module = emit(&empty, &Options::default()).expect("emits");
         let imports: Vec<&str> = module.imports.iter().map(|i| i.module.as_str()).collect();
@@ -1165,7 +1167,6 @@ mod tests {
             [
                 "Bytes.Encode",
                 "Json.Decode",
-                "Json.Encode",
                 "Proto.Binary",
                 "Proto.Descriptors",
                 "Proto.Json.Decode",

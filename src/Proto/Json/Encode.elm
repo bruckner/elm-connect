@@ -47,33 +47,33 @@ field without presence at its zero value, a field with presence (`Maybe`)
 when `Nothing`, a repeated or map field when empty. A parser reads a missing
 field as its default, so nothing is lost.
 
-An encoder's name says whether it can refuse:
+An encoder works at one of three levels:
 
-  - The bare name cannot refuse and gives plain JSON: a
-    `Json.Encode.Value`, or for a field a `Maybe Json.Encode.Value`,
-    `Nothing` to leave the field out (`object`, `repeated`, `implicit`).
-  - Where a name exists in both forms, the one that can refuse, taking or
-    giving an `Encoder x` or a [`Field x`](#Field), is prefixed `checked`
-    (`checkedObject`, `checkedRepeated`).
-  - A name that exists only in the checked form has no prefix
-    (`optional`, `member`, and the well-known types' `timestamp`, `any` and
-    the rest, each an `Encoder Proto.Error.Error`).
-  - A `total` encoder gives plain JSON from a message encoder that cannot
-    refuse, an `Encoder Never` (`totalOptional`).
+  - A **value** encoder gives a `Json.Encode.Value`, or an
+    `Encoder Proto.Error.Error` when it can refuse (`int64`, `timestamp`).
+  - A **field** encoder gives a `Maybe Json.Encode.Value`, `Nothing` to
+    leave the field out, or a [`Field x`](#Field) when it can refuse
+    (`repeated`, `checkedRepeated`).
+  - A **message** encoder always gives an `Encoder x`: every generated
+    `encodeNote`, [`object`](#object) and [`checkedObject`](#checkedObject).
+
+Where a name exists in both forms, the one that accepts or gives something
+that can refuse is prefixed `checked` (`checkedObject`, `checkedRepeated`,
+`checkedFields`). A name that exists in one form alone has no prefix
+(`optional`, `member`, `timestamp`, `any`). A `total` field encoder unwraps a
+message encoder that cannot refuse, an `Encoder Never` (`totalOptional`).
 
 A message whose fields cannot refuse is written with
 [`object`](#object):
 
     encodeNote : Note -> Proto.Json.Encode.Encoder x
     encodeNote value =
-        Proto.Json.Encode.succeed
-            (Proto.Json.Encode.object
-                [ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
-                , ( "score", Proto.Json.Encode.implicitDouble value.score )
-                , ( "author", Proto.Json.Encode.totalOptional encodeAuthor value.author )
-                , ( "tags", Proto.Json.Encode.repeated Json.Encode.string value.tags )
-                ]
-            )
+        Proto.Json.Encode.object
+            [ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
+            , ( "score", Proto.Json.Encode.implicitDouble value.score )
+            , ( "author", Proto.Json.Encode.totalOptional encodeAuthor value.author )
+            , ( "tags", Proto.Json.Encode.repeated Json.Encode.string value.tags )
+            ]
 
 A message holding a value a write can refuse (an `Any`, a `Timestamp`,
 `Duration`, `FieldMask`, `Struct`, `ListValue` or `Value`, or a message that
@@ -721,20 +721,24 @@ any ((InternalAny.Any url _) as held) =
         deferred (\registry -> anyJson registry held)
 
 
-{-| A message's JSON object: each field that has a value, under its JSON name.
-A field given `Nothing` is left out. A message holding a field that can be
-refused is written with [`checkedObject`](#checkedObject).
+{-| The encoder of a message whose fields cannot be refused: its JSON object,
+each field that has a value under its JSON name. A field given `Nothing` is
+left out. It works for any `x`, so [`encodeTotal`](#encodeTotal) writes it
+with no `Result`. A message holding a field that can be refused is written
+with [`checkedObject`](#checkedObject).
 
-    object
-        [ ( "title", Just (Json.Encode.string "Hi") )
-        , ( "author", Nothing )
-        ]
+    encodeTotal
+        (object
+            [ ( "title", Just (Json.Encode.string "Hi") )
+            , ( "author", Nothing )
+            ]
+        )
     -- {"title":"Hi"}
 
 -}
-object : List ( String, Maybe Json.Encode.Value ) -> Json.Encode.Value
+object : List ( String, Maybe Json.Encode.Value ) -> Encoder x
 object pairs =
-    presentPairs pairs [] False
+    Ready (presentPairs pairs [] False)
 
 
 {-| The pairs of the fields that have a value, gathered in reverse in one

@@ -437,13 +437,11 @@ defaultLocalizedMessage =
 
 encodeErrorInfo : ErrorInfo -> Proto.Json.Encode.Encoder x
 encodeErrorInfo value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "reason", Proto.Json.Encode.implicit "" Json.Encode.string value.reason )
-            , ( "domain", Proto.Json.Encode.implicit "" Json.Encode.string value.domain )
-            , ( "metadata", Proto.Json.Encode.dict identity Json.Encode.string value.metadata )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "reason", Proto.Json.Encode.implicit "" Json.Encode.string value.reason )
+        , ( "domain", Proto.Json.Encode.implicit "" Json.Encode.string value.domain )
+        , ( "metadata", Proto.Json.Encode.dict identity Json.Encode.string value.metadata )
+        ]
 
 
 encodeRetryInfo : RetryInfo -> Proto.Json.Encode.Encoder Proto.Error.Error
@@ -457,129 +455,105 @@ encodeRetryInfo value =
 
 encodeDebugInfo : DebugInfo -> Proto.Json.Encode.Encoder x
 encodeDebugInfo value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "stackEntries", Proto.Json.Encode.repeated Json.Encode.string value.stackEntries )
-            , ( "detail", Proto.Json.Encode.implicit "" Json.Encode.string value.detail )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "stackEntries", Proto.Json.Encode.repeated Json.Encode.string value.stackEntries )
+        , ( "detail", Proto.Json.Encode.implicit "" Json.Encode.string value.detail )
+        ]
 
 
 encodeQuotaFailure : QuotaFailure -> Proto.Json.Encode.Encoder x
 encodeQuotaFailure value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "violations", Proto.Json.Encode.totalRepeated encodeQuotaFailureViolation value.violations )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "violations", Proto.Json.Encode.totalRepeated encodeQuotaFailureViolation value.violations )
+        ]
 
 
 encodeQuotaFailureViolation : QuotaFailureViolation -> Proto.Json.Encode.Encoder x
 encodeQuotaFailureViolation value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "subject", Proto.Json.Encode.implicit "" Json.Encode.string value.subject )
-            , ( "description", Proto.Json.Encode.implicit "" Json.Encode.string value.description )
-            , ( "apiService", Proto.Json.Encode.implicit "" Json.Encode.string value.apiService )
-            , ( "quotaMetric", Proto.Json.Encode.implicit "" Json.Encode.string value.quotaMetric )
-            , ( "quotaId", Proto.Json.Encode.implicit "" Json.Encode.string value.quotaId )
-            , ( "quotaDimensions", Proto.Json.Encode.dict identity Json.Encode.string value.quotaDimensions )
-            , ( "quotaValue", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.quotaValue )
-            , ( "futureQuotaValue", Maybe.map Proto.Json.Encode.int64 value.futureQuotaValue )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "subject", Proto.Json.Encode.implicit "" Json.Encode.string value.subject )
+        , ( "description", Proto.Json.Encode.implicit "" Json.Encode.string value.description )
+        , ( "apiService", Proto.Json.Encode.implicit "" Json.Encode.string value.apiService )
+        , ( "quotaMetric", Proto.Json.Encode.implicit "" Json.Encode.string value.quotaMetric )
+        , ( "quotaId", Proto.Json.Encode.implicit "" Json.Encode.string value.quotaId )
+        , ( "quotaDimensions", Proto.Json.Encode.dict identity Json.Encode.string value.quotaDimensions )
+        , ( "quotaValue", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.quotaValue )
+        , ( "futureQuotaValue", Maybe.map Proto.Json.Encode.int64 value.futureQuotaValue )
+        ]
 
 
 encodePreconditionFailure : PreconditionFailure -> Proto.Json.Encode.Encoder x
 encodePreconditionFailure value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "violations", Proto.Json.Encode.totalRepeated encodePreconditionFailureViolation value.violations )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "violations", Proto.Json.Encode.totalRepeated encodePreconditionFailureViolation value.violations )
+        ]
 
 
 encodePreconditionFailureViolation : PreconditionFailureViolation -> Proto.Json.Encode.Encoder x
 encodePreconditionFailureViolation value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "type", Proto.Json.Encode.implicit "" Json.Encode.string value.type_ )
-            , ( "subject", Proto.Json.Encode.implicit "" Json.Encode.string value.subject )
-            , ( "description", Proto.Json.Encode.implicit "" Json.Encode.string value.description )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "type", Proto.Json.Encode.implicit "" Json.Encode.string value.type_ )
+        , ( "subject", Proto.Json.Encode.implicit "" Json.Encode.string value.subject )
+        , ( "description", Proto.Json.Encode.implicit "" Json.Encode.string value.description )
+        ]
 
 
 encodeBadRequest : BadRequest -> Proto.Json.Encode.Encoder x
 encodeBadRequest value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "fieldViolations", Proto.Json.Encode.totalRepeated encodeBadRequestFieldViolation value.fieldViolations )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "fieldViolations", Proto.Json.Encode.totalRepeated encodeBadRequestFieldViolation value.fieldViolations )
+        ]
 
 
 encodeBadRequestFieldViolation : BadRequestFieldViolation -> Proto.Json.Encode.Encoder x
 encodeBadRequestFieldViolation value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "field", Proto.Json.Encode.implicit "" Json.Encode.string value.field )
-            , ( "description", Proto.Json.Encode.implicit "" Json.Encode.string value.description )
-            , ( "reason", Proto.Json.Encode.implicit "" Json.Encode.string value.reason )
-            , ( "localizedMessage", Proto.Json.Encode.totalOptional encodeLocalizedMessage value.localizedMessage )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "field", Proto.Json.Encode.implicit "" Json.Encode.string value.field )
+        , ( "description", Proto.Json.Encode.implicit "" Json.Encode.string value.description )
+        , ( "reason", Proto.Json.Encode.implicit "" Json.Encode.string value.reason )
+        , ( "localizedMessage", Proto.Json.Encode.totalOptional encodeLocalizedMessage value.localizedMessage )
+        ]
 
 
 encodeRequestInfo : RequestInfo -> Proto.Json.Encode.Encoder x
 encodeRequestInfo value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "requestId", Proto.Json.Encode.implicit "" Json.Encode.string value.requestId )
-            , ( "servingData", Proto.Json.Encode.implicit "" Json.Encode.string value.servingData )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "requestId", Proto.Json.Encode.implicit "" Json.Encode.string value.requestId )
+        , ( "servingData", Proto.Json.Encode.implicit "" Json.Encode.string value.servingData )
+        ]
 
 
 encodeResourceInfo : ResourceInfo -> Proto.Json.Encode.Encoder x
 encodeResourceInfo value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "resourceType", Proto.Json.Encode.implicit "" Json.Encode.string value.resourceType )
-            , ( "resourceName", Proto.Json.Encode.implicit "" Json.Encode.string value.resourceName )
-            , ( "owner", Proto.Json.Encode.implicit "" Json.Encode.string value.owner )
-            , ( "description", Proto.Json.Encode.implicit "" Json.Encode.string value.description )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "resourceType", Proto.Json.Encode.implicit "" Json.Encode.string value.resourceType )
+        , ( "resourceName", Proto.Json.Encode.implicit "" Json.Encode.string value.resourceName )
+        , ( "owner", Proto.Json.Encode.implicit "" Json.Encode.string value.owner )
+        , ( "description", Proto.Json.Encode.implicit "" Json.Encode.string value.description )
+        ]
 
 
 encodeHelp : Help -> Proto.Json.Encode.Encoder x
 encodeHelp value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "links", Proto.Json.Encode.totalRepeated encodeHelpLink value.links )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "links", Proto.Json.Encode.totalRepeated encodeHelpLink value.links )
+        ]
 
 
 encodeHelpLink : HelpLink -> Proto.Json.Encode.Encoder x
 encodeHelpLink value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "description", Proto.Json.Encode.implicit "" Json.Encode.string value.description )
-            , ( "url", Proto.Json.Encode.implicit "" Json.Encode.string value.url )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "description", Proto.Json.Encode.implicit "" Json.Encode.string value.description )
+        , ( "url", Proto.Json.Encode.implicit "" Json.Encode.string value.url )
+        ]
 
 
 encodeLocalizedMessage : LocalizedMessage -> Proto.Json.Encode.Encoder x
 encodeLocalizedMessage value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "locale", Proto.Json.Encode.implicit "" Json.Encode.string value.locale )
-            , ( "message", Proto.Json.Encode.implicit "" Json.Encode.string value.message )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "locale", Proto.Json.Encode.implicit "" Json.Encode.string value.locale )
+        , ( "message", Proto.Json.Encode.implicit "" Json.Encode.string value.message )
+        ]
 
 
 decodeErrorInfo : Json.Decode.Decoder ErrorInfo

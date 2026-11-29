@@ -693,15 +693,18 @@ change only in what they call themselves: running a generated encoder
 match elm/json's (`Proto.Json.Encode.object`, `Proto.Json.Decode.float`),
 and every reference is written qualified.
 
-An encoder's name says whether it can refuse. The bare name cannot,
-and gives plain JSON (`object`, `repeated`, `implicit`): 0.1's
-`objectOfFields`, `repeatedField`, `dictField` and `boolMapField` are
-`object`, `repeated`, `dict` and `boolMap`. Where a name exists in both
-forms, the one that can refuse is prefixed `checked`
-(`checkedObject`); a name that exists only in that form has no prefix
-(`optional`, `timestamp`); one that unwraps a message encoder that
-cannot refuse begins with `total`; a value encoder is named after the
-decoder it mirrors (`int64`, `bytes`). The decoder of a `double` field is
+An encoder's name says whether it can refuse. Where a name exists in
+both forms, the one that accepts or gives something that can refuse is
+prefixed `checked` (`checkedObject`); the bare name is the other
+(`object`, `repeated`, `implicit`), and a name in one form alone has no
+prefix (`optional`, `timestamp`). 0.1's `objectOfFields`,
+`repeatedField`, `dictField` and `boolMapField` are `object`,
+`repeated`, `dict` and `boolMap`; `object` gives an `Encoder x`, as a
+message's encoder does, so a value is
+`Proto.Json.Encode.encodeTotal (Proto.Json.Encode.object pairs)`. One
+that unwraps a message encoder that cannot refuse begins with `total`;
+a value encoder is named after the decoder it mirrors (`int64`,
+`bytes`). The decoder of a `double` field is
 `Proto.Json.Decode.double`, and of a `float` field `Proto.Json.Decode.float`,
 as `Proto.Binary` names them: 0.1's `Proto.Json.float`, which read a
 `double`, is `Proto.Json.Decode.double`, not `Proto.Json.Decode.float`. Likewise 0.1's
@@ -738,7 +741,7 @@ Every name `Proto.Json` has had, in 0.1.0 or on `main` before 0.2
 | `writeListValue` ¹ | `Proto.Json.Encode.listValue` |
 | `writeValue` ¹ | `Proto.Json.Encode.value` |
 | `writeAny` ¹ | `Proto.Json.Encode.any` |
-| `objectOfFields` | `Proto.Json.Encode.object` |
+| `objectOfFields` | `Proto.Json.Encode.object`, giving an `Encoder x`: `encodeTotal` of it is the `Json.Encode.Value` |
 | `implicitField` | `Proto.Json.Encode.implicit` |
 | `implicitFloatField` | `Proto.Json.Encode.implicitDouble` |
 | `implicitBytesField` | `Proto.Json.Encode.implicitBytes` |

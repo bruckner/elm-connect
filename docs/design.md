@@ -394,16 +394,19 @@ rpc shared call =
   encoder share a noun, named for what they read and write (`int64`,
   `timestamp`, `boolMap`, `double`, `any`); a decoder taking a
   registry takes it as its first argument (`Proto.Json.Decode.any
-  registry`). An encoder that cannot refuse and gives plain JSON
-  (`Json.Encode.Value`, or a field's `Maybe Json.Encode.Value`,
-  `Nothing` to leave it out) has the bare name (`object`, `repeated`,
-  `dict`, `implicit`); where a name exists in both forms, the one that
-  can refuse, taking or giving an `Encoder x` or a `Field x`, is
+  registry`). An encoder works at one of three levels: a value encoder
+  gives a `Json.Encode.Value`, or an `Encoder Proto.Error.Error` when
+  it can refuse (`int64`, `timestamp`); a field encoder gives a
+  `Maybe Json.Encode.Value`, `Nothing` to leave the field out, or a
+  `Field x` when it can refuse (`repeated`, `checkedRepeated`); a
+  message encoder always gives an `Encoder x` (every generated
+  `encodeNote`, `object`, `checkedObject`). Where a name exists in both
+  forms, the one that accepts or gives something that can refuse is
   prefixed `checked` (`checkedObject`, `checkedRepeated`,
-  `checkedFields`); a name that exists only in the checked form has no
-  prefix (`optional`, `timestamp`, `any`); and one that unwraps a
-  message encoder that cannot refuse begins with `total`
-  (`totalOptional`) (§3.4). Names may match elm/json's
+  `checkedFields`); a name in one form alone has no prefix (`optional`,
+  `timestamp`, `any`); and a field encoder that unwraps a message
+  encoder that cannot refuse begins with `total` (`totalOptional`)
+  (§3.4). Names may match elm/json's
   (`Proto.Json.Encode.object`, `Proto.Json.Decode.float`), since every
   reference, in generated code and in the runtime, is qualified. Every
   well-known type's codecs are there, `Any`'s included. (7) The imports point one way: no `Proto`
@@ -946,7 +949,7 @@ refuse on a JSON write"):
 
 - A message that holds nothing a write can refuse, at any depth
   (`AnyReach::refusable`), is written by plain code wrapped once:
-  `encodeNote : Note -> Proto.Json.Encode.Encoder x`, `Proto.Json.Encode.succeed` of
+  `encodeNote : Note -> Proto.Json.Encode.Encoder x`,
   `Proto.Json.Encode.object` over `( jsonName, Maybe Json.Encode.Value
   )` pairs, one per field, `Nothing` leaving the field out. It works for
   any `x`, so `Proto.Json.Encode.encodeTotal` writes it with no `Result`, and a
