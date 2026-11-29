@@ -12,6 +12,7 @@ import Expect
 import Json.Decode
 import Proto.Bytes
 import Proto.Duration
+import Proto.FieldMask
 import Proto.Int64
 import Proto.Json.Decode
 import Proto.Timestamp
@@ -52,9 +53,19 @@ suite =
                 [ "1.\u{DC00}s", "1\u{DC00}2s", "\u{DC00}s" ]
                     |> List.map (Proto.Duration.fromString >> Maybe.map (\_ -> ()))
                     |> Expect.equal [ Nothing, Nothing, Nothing ]
-        , test "is not a field name of a field mask" <|
+        , test "is not a field name of a field mask read from JSON" <|
             \_ ->
-                Json.Decode.decodeString Proto.Json.Decode.fieldMask "\"\\udc00Ab,a.b\\udc00C\""
-                    |> Result.toMaybe
-                    |> Expect.equal Nothing
+                [ "\"\\udc00Ab\"", "\"a.b\\udc00C\"", "\"a\\udc00\"", "\"ab\\udc00\"", "\"ok,a\\udc00\"" ]
+                    |> List.map (Json.Decode.decodeString Proto.Json.Decode.fieldMask >> Result.toMaybe)
+                    |> Expect.equal [ Nothing, Nothing, Nothing, Nothing, Nothing ]
+        , test "is not a field name of a field mask's paths" <|
+            \_ ->
+                [ [ "\u{DC00}ab" ], [ "a\u{DC00}" ], [ "ab\u{DC00}" ], [ "a.b\u{DC00}_c" ], [ "ok", "a\u{DC00}" ] ]
+                    |> List.map Proto.FieldMask.toString
+                    |> Expect.equal [ Nothing, Nothing, Nothing, Nothing, Nothing ]
+        , test "is not a field name of a field mask's text" <|
+            \_ ->
+                [ "\u{DC00}ab", "a\u{DC00}", "ab\u{DC00}", "a.b\u{DC00}C", "ok,a\u{DC00}" ]
+                    |> List.map Proto.FieldMask.fromString
+                    |> Expect.equal [ Nothing, Nothing, Nothing, Nothing, Nothing ]
         ]

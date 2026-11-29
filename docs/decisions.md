@@ -837,7 +837,7 @@ text that read back as two paths, `[ "" ]` as the empty mask, and
 What a program pays (`elm make --optimize`, terser, `gzip -9 -n`): one
 that uses no `FieldMask` (a JSON-only client, the Eliza example) is the
 same size, byte for byte, with the same definitions; the notes example,
-which writes a mask in a query, grows by 365 bytes minified and 108
+which writes a mask in a query, grows by 355 bytes minified and 109
 gzipped, the field-name check and the reason that tells the two kinds
 apart. Where: design §3.5, §4.
 

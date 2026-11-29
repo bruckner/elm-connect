@@ -64,14 +64,20 @@ isFieldPath path =
     List.all isName (String.split "." path)
 
 
+{-| Whether `name` is a field name. Read from the start, as `snakeCase` is:
+`String.all` reads from the end, takes a low surrogate without its high half
+together with the character before it, and on one that follows the first
+letter never returns.
+-}
 isName : String -> Bool
 isName name =
-    case String.uncons name of
-        Just ( first, rest ) ->
-            isStart first && String.all (\char -> isStart char || Char.isDigit char) rest
-
-        Nothing ->
-            False
+    String.foldl
+        (\char ( isFirst, isGood ) ->
+            ( False, isGood && (isStart char || (not isFirst && Char.isDigit char)) )
+        )
+        ( True, True )
+        name
+        == ( False, True )
 
 
 isStart : Char -> Bool
