@@ -1972,14 +1972,20 @@ valueContainer depth json =
 
 
 {-| An array at `depth`, its elements a level down: `Nothing` for JSON that is
-not an array, at the limit, or holding a member that does not read.
+not an array, at the limit, or holding a member that does not read. A member
+below depth 0 never reads, as `valueAt` says; only an entry can ask for one,
+so that is checked here rather than per member.
 -}
 valueList : Int -> Json.Decode.Value -> Maybe (List Proto.Value.Value)
 valueList depth json =
     if depth < Depth.limit then
         case Json.Decode.decodeValue valueElements json of
             Ok elements ->
-                valueItems (depth + 1) elements []
+                if depth < -1 && not (List.isEmpty elements) then
+                    Nothing
+
+                else
+                    valueItems (depth + 1) elements []
 
             Err _ ->
                 Nothing
@@ -1995,7 +2001,11 @@ valueObject depth json =
     if depth < Depth.limit then
         case Json.Decode.decodeValue valuePairs json of
             Ok pairs ->
-                valueMembers (depth + 1) pairs Dict.empty
+                if depth < -1 && not (List.isEmpty pairs) then
+                    Nothing
+
+                else
+                    valueMembers (depth + 1) pairs Dict.empty
 
             Err _ ->
                 Nothing
