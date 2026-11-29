@@ -28,7 +28,7 @@ matters, `1` and `1.0` are equal, and so are `-0` and `0`.
 import Dict exposing (Dict)
 import Json.Decode
 import Json.Encode
-import Proto.Internal.ValueJson as ValueJson
+import Proto.Internal.Depth as Depth
 
 
 {-| One JSON value: JSON's six kinds. A number is a `Float`, as protobuf
@@ -104,16 +104,82 @@ For the reason a read failed, decode with
 -}
 fromJson : Json.Decode.Value -> Maybe Value
 fromJson =
-    ValueJson.value reader 0
+    fromJsonAt 0
 
 
-reader : ValueJson.Reader Value
-reader =
-    ValueJson.reader
-        { null = ValueNull
-        , bool = ValueBool
-        , number = ValueNumber
-        , string = ValueString
-        , list = ValueList
-        , object = ValueStruct
-        }
+{-| The value at `depth`, 0 outside any array or object. Each call takes one
+node apart and recurses into its members one level down, so the recursion is
+as deep as the JSON, at most the limit, however wide it is.
+-}
+fromJsonAt : Int -> Json.Decode.Value -> Maybe Value
+fromJsonAt depth json =
+    case Json.Decode.decodeValue scalar json of
+        Ok value ->
+            Just value
+
+        Err _ ->
+            if depth < Depth.limit then
+                case Json.Decode.decodeValue elementsOf json of
+                    Ok elements ->
+                        readItems (depth + 1) elements []
+
+                    Err _ ->
+                        case Json.Decode.decodeValue pairsOf json of
+                            Ok pairs ->
+                                readMembers (depth + 1) pairs Dict.empty
+
+                            Err _ ->
+                                Nothing
+
+            else
+                Nothing
+
+
+readItems : Int -> List Json.Decode.Value -> List Value -> Maybe Value
+readItems depth items done =
+    case items of
+        [] ->
+            Just (ValueList (List.reverse done))
+
+        item :: rest ->
+            case fromJsonAt depth item of
+                Just value ->
+                    readItems depth rest (value :: done)
+
+                Nothing ->
+                    Nothing
+
+
+readMembers : Int -> List ( String, Json.Decode.Value ) -> Dict String Value -> Maybe Value
+readMembers depth members done =
+    case members of
+        [] ->
+            Just (ValueStruct done)
+
+        ( key, member ) :: rest ->
+            case fromJsonAt depth member of
+                Just value ->
+                    readMembers depth rest (Dict.insert key value done)
+
+                Nothing ->
+                    Nothing
+
+
+scalar : Json.Decode.Decoder Value
+scalar =
+    Json.Decode.oneOf
+        [ Json.Decode.map ValueNumber Json.Decode.float
+        , Json.Decode.map ValueString Json.Decode.string
+        , Json.Decode.map ValueBool Json.Decode.bool
+        , Json.Decode.null ValueNull
+        ]
+
+
+elementsOf : Json.Decode.Decoder (List Json.Decode.Value)
+elementsOf =
+    Json.Decode.list Json.Decode.value
+
+
+pairsOf : Json.Decode.Decoder (List ( String, Json.Decode.Value ))
+pairsOf =
+    Json.Decode.keyValuePairs Json.Decode.value
