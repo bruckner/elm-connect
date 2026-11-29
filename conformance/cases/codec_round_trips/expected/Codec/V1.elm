@@ -964,91 +964,83 @@ encodeOuterMode value =
 -}
 encodeScalars : Scalars -> Proto.Json.Encode.Encoder x
 encodeScalars value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "double", Proto.Json.Encode.implicitDouble value.double )
-            , ( "float", Proto.Json.Encode.implicitDouble value.float )
-            , ( "int32", Proto.Json.Encode.implicit 0 Json.Encode.int value.int32 )
-            , ( "int64", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.int64 )
-            , ( "uint32", Proto.Json.Encode.implicit 0 Json.Encode.int value.uint32 )
-            , ( "uint64", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.uint64 )
-            , ( "sint32", Proto.Json.Encode.implicit 0 Json.Encode.int value.sint32 )
-            , ( "sint64", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.sint64 )
-            , ( "fixed32", Proto.Json.Encode.implicit 0 Json.Encode.int value.fixed32 )
-            , ( "fixed64", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.fixed64 )
-            , ( "sfixed32", Proto.Json.Encode.implicit 0 Json.Encode.int value.sfixed32 )
-            , ( "sfixed64", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.sfixed64 )
-            , ( "bool", Proto.Json.Encode.implicit False Json.Encode.bool value.bool )
-            , ( "string", Proto.Json.Encode.implicit "" Json.Encode.string value.string )
-            , ( "bytes", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.bytes )
-            , ( "kind", Proto.Json.Encode.implicit KindUnspecified encodeKind value.kind )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "double", Proto.Json.Encode.implicitDouble value.double )
+        , ( "float", Proto.Json.Encode.implicitDouble value.float )
+        , ( "int32", Proto.Json.Encode.implicit 0 Json.Encode.int value.int32 )
+        , ( "int64", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.int64 )
+        , ( "uint32", Proto.Json.Encode.implicit 0 Json.Encode.int value.uint32 )
+        , ( "uint64", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.uint64 )
+        , ( "sint32", Proto.Json.Encode.implicit 0 Json.Encode.int value.sint32 )
+        , ( "sint64", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.sint64 )
+        , ( "fixed32", Proto.Json.Encode.implicit 0 Json.Encode.int value.fixed32 )
+        , ( "fixed64", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.fixed64 )
+        , ( "sfixed32", Proto.Json.Encode.implicit 0 Json.Encode.int value.sfixed32 )
+        , ( "sfixed64", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.sfixed64 )
+        , ( "bool", Proto.Json.Encode.implicit False Json.Encode.bool value.bool )
+        , ( "string", Proto.Json.Encode.implicit "" Json.Encode.string value.string )
+        , ( "bytes", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.bytes )
+        , ( "kind", Proto.Json.Encode.implicit KindUnspecified encodeKind value.kind )
+        ]
 
 
 {-| Encodes an [`Optionals`](#Optionals) as proto3 JSON.
 -}
 encodeOptionals : Optionals -> Proto.Json.Encode.Encoder x
 encodeOptionals value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "double", Maybe.map Proto.Json.Encode.double value.double )
-            , ( "float", Maybe.map Proto.Json.Encode.double value.float )
-            , ( "int32", Maybe.map Json.Encode.int value.int32 )
-            , ( "int64", Maybe.map Proto.Json.Encode.int64 value.int64 )
-            , ( "uint64", Maybe.map Proto.Json.Encode.int64 value.uint64 )
-            , ( "sint32", Maybe.map Json.Encode.int value.sint32 )
-            , ( "bool", Maybe.map Json.Encode.bool value.bool )
-            , ( "string", Maybe.map Json.Encode.string value.string )
-            , ( "bytes", Maybe.map Proto.Json.Encode.bytes value.bytes )
-            , ( "kind", Maybe.map encodeKind value.kind )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "double", Maybe.map Proto.Json.Encode.double value.double )
+        , ( "float", Maybe.map Proto.Json.Encode.double value.float )
+        , ( "int32", Maybe.map Json.Encode.int value.int32 )
+        , ( "int64", Maybe.map Proto.Json.Encode.int64 value.int64 )
+        , ( "uint64", Maybe.map Proto.Json.Encode.int64 value.uint64 )
+        , ( "sint32", Maybe.map Json.Encode.int value.sint32 )
+        , ( "bool", Maybe.map Json.Encode.bool value.bool )
+        , ( "string", Maybe.map Json.Encode.string value.string )
+        , ( "bytes", Maybe.map Proto.Json.Encode.bytes value.bytes )
+        , ( "kind", Maybe.map encodeKind value.kind )
+        ]
 
 
 {-| Encodes a [`Repeated`](#Repeated) as proto3 JSON.
 -}
 encodeRepeated : Repeated -> Proto.Json.Encode.Encoder x
 encodeRepeated value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "doubles", Proto.Json.Encode.repeated Proto.Json.Encode.double value.doubles )
-            , ( "floats", Proto.Json.Encode.repeated Proto.Json.Encode.double value.floats )
-            , ( "int32s", Proto.Json.Encode.repeated Json.Encode.int value.int32s )
-            , ( "int64s", Proto.Json.Encode.repeated Proto.Json.Encode.int64 value.int64s )
-            , ( "uint64s", Proto.Json.Encode.repeated Proto.Json.Encode.int64 value.uint64s )
-            , ( "fixed32s", Proto.Json.Encode.repeated Json.Encode.int value.fixed32s )
-            , ( "bools", Proto.Json.Encode.repeated Json.Encode.bool value.bools )
-            , ( "strings", Proto.Json.Encode.repeated Json.Encode.string value.strings )
-            , ( "bytes", Proto.Json.Encode.repeated Proto.Json.Encode.bytes value.bytes )
-            , ( "kinds", Proto.Json.Encode.repeated encodeKind value.kinds )
-            , ( "leaves", Proto.Json.Encode.totalRepeated encodeLeaf value.leaves )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "doubles", Proto.Json.Encode.repeated Proto.Json.Encode.double value.doubles )
+        , ( "floats", Proto.Json.Encode.repeated Proto.Json.Encode.double value.floats )
+        , ( "int32s", Proto.Json.Encode.repeated Json.Encode.int value.int32s )
+        , ( "int64s", Proto.Json.Encode.repeated Proto.Json.Encode.int64 value.int64s )
+        , ( "uint64s", Proto.Json.Encode.repeated Proto.Json.Encode.int64 value.uint64s )
+        , ( "fixed32s", Proto.Json.Encode.repeated Json.Encode.int value.fixed32s )
+        , ( "bools", Proto.Json.Encode.repeated Json.Encode.bool value.bools )
+        , ( "strings", Proto.Json.Encode.repeated Json.Encode.string value.strings )
+        , ( "bytes", Proto.Json.Encode.repeated Proto.Json.Encode.bytes value.bytes )
+        , ( "kinds", Proto.Json.Encode.repeated encodeKind value.kinds )
+        , ( "leaves", Proto.Json.Encode.totalRepeated encodeLeaf value.leaves )
+        ]
 
 
 {-| Encodes a [`Maps`](#Maps) as proto3 JSON.
 -}
 encodeMaps : Maps -> Proto.Json.Encode.Encoder x
 encodeMaps value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "stringString", Proto.Json.Encode.dict identity Json.Encode.string value.stringString )
-            , ( "int32Kind", Proto.Json.Encode.dict String.fromInt encodeKind value.int32Kind )
-            , ( "int64Double", Proto.Json.Encode.dict identity Proto.Json.Encode.double value.int64Double )
-            , ( "uint32Int64", Proto.Json.Encode.dict String.fromInt Proto.Json.Encode.int64 value.uint32Int64 )
-            , ( "uint64String", Proto.Json.Encode.dict identity Json.Encode.string value.uint64String )
-            , ( "sint32Bool", Proto.Json.Encode.dict String.fromInt Json.Encode.bool value.sint32Bool )
-            , ( "sint64Float", Proto.Json.Encode.dict identity Proto.Json.Encode.double value.sint64Float )
-            , ( "fixed32Uint64", Proto.Json.Encode.dict String.fromInt Proto.Json.Encode.int64 value.fixed32Uint64 )
-            , ( "fixed64Leaf", Proto.Json.Encode.dict identity (\entry -> Proto.Json.Encode.encodeTotal (encodeLeaf entry)) value.fixed64Leaf )
-            , ( "sfixed32Bytes", Proto.Json.Encode.dict String.fromInt Proto.Json.Encode.bytes value.sfixed32Bytes )
-            , ( "sfixed64Int32", Proto.Json.Encode.dict identity Json.Encode.int value.sfixed64Int32 )
-            , ( "boolString", Proto.Json.Encode.boolMap Json.Encode.string value.boolString )
-            , ( "boolLeaf", Proto.Json.Encode.boolMap (\entry -> Proto.Json.Encode.encodeTotal (encodeLeaf entry)) value.boolLeaf )
-            , ( "stringLeaf", Proto.Json.Encode.dict identity (\entry -> Proto.Json.Encode.encodeTotal (encodeLeaf entry)) value.stringLeaf )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "stringString", Proto.Json.Encode.dict identity Json.Encode.string value.stringString )
+        , ( "int32Kind", Proto.Json.Encode.dict String.fromInt encodeKind value.int32Kind )
+        , ( "int64Double", Proto.Json.Encode.dict identity Proto.Json.Encode.double value.int64Double )
+        , ( "uint32Int64", Proto.Json.Encode.dict String.fromInt Proto.Json.Encode.int64 value.uint32Int64 )
+        , ( "uint64String", Proto.Json.Encode.dict identity Json.Encode.string value.uint64String )
+        , ( "sint32Bool", Proto.Json.Encode.dict String.fromInt Json.Encode.bool value.sint32Bool )
+        , ( "sint64Float", Proto.Json.Encode.dict identity Proto.Json.Encode.double value.sint64Float )
+        , ( "fixed32Uint64", Proto.Json.Encode.dict String.fromInt Proto.Json.Encode.int64 value.fixed32Uint64 )
+        , ( "fixed64Leaf", Proto.Json.Encode.dict identity (\entry -> Proto.Json.Encode.encodeTotal (encodeLeaf entry)) value.fixed64Leaf )
+        , ( "sfixed32Bytes", Proto.Json.Encode.dict String.fromInt Proto.Json.Encode.bytes value.sfixed32Bytes )
+        , ( "sfixed64Int32", Proto.Json.Encode.dict identity Json.Encode.int value.sfixed64Int32 )
+        , ( "boolString", Proto.Json.Encode.boolMap Json.Encode.string value.boolString )
+        , ( "boolLeaf", Proto.Json.Encode.boolMap (\entry -> Proto.Json.Encode.encodeTotal (encodeLeaf entry)) value.boolLeaf )
+        , ( "stringLeaf", Proto.Json.Encode.dict identity (\entry -> Proto.Json.Encode.encodeTotal (encodeLeaf entry)) value.stringLeaf )
+        ]
 
 
 {-| Encodes a [`Choice`](#Choice) as proto3 JSON, or fails if the input contains a bad value.
@@ -1129,16 +1121,14 @@ encodeChoicePick value =
 -}
 encodeNames : Names -> Proto.Json.Encode.Encoder x
 encodeNames value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            ([ ( "plain", Proto.Json.Encode.implicit "" Json.Encode.string value.plain )
-             , ( "twoWords", Proto.Json.Encode.implicit "" Json.Encode.string value.twoWords )
-             , ( "overridden", Proto.Json.Encode.implicit "" Json.Encode.string value.withOverride )
-             , ( "Big_Value", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.bigOverride )
-             , ( "leafy", Proto.Json.Encode.totalOptional encodeLeaf value.leafOverride )
-             ]
-                ++ encodeNamesNamed value.named
-            )
+    Proto.Json.Encode.object
+        ([ ( "plain", Proto.Json.Encode.implicit "" Json.Encode.string value.plain )
+         , ( "twoWords", Proto.Json.Encode.implicit "" Json.Encode.string value.twoWords )
+         , ( "overridden", Proto.Json.Encode.implicit "" Json.Encode.string value.withOverride )
+         , ( "Big_Value", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.bigOverride )
+         , ( "leafy", Proto.Json.Encode.totalOptional encodeLeaf value.leafOverride )
+         ]
+            ++ encodeNamesNamed value.named
         )
 
 
@@ -1163,42 +1153,36 @@ encodeNamesNamed value =
 -}
 encodeOuter : Outer -> Proto.Json.Encode.Encoder x
 encodeOuter value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "mode", Proto.Json.Encode.implicit OuterModeUnspecified encodeOuterMode value.mode )
-            , ( "inner", Proto.Json.Encode.totalOptional encodeOuterInner value.inner )
-            , ( "inners", Proto.Json.Encode.totalRepeated encodeOuterInner value.inners )
-            , ( "modes", Proto.Json.Encode.repeated encodeOuterMode value.modes )
-            , ( "namedModes", Proto.Json.Encode.dict identity encodeOuterMode value.namedModes )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "mode", Proto.Json.Encode.implicit OuterModeUnspecified encodeOuterMode value.mode )
+        , ( "inner", Proto.Json.Encode.totalOptional encodeOuterInner value.inner )
+        , ( "inners", Proto.Json.Encode.totalRepeated encodeOuterInner value.inners )
+        , ( "modes", Proto.Json.Encode.repeated encodeOuterMode value.modes )
+        , ( "namedModes", Proto.Json.Encode.dict identity encodeOuterMode value.namedModes )
+        ]
 
 
 {-| Encodes an [`OuterInner`](#OuterInner) as proto3 JSON.
 -}
 encodeOuterInner : OuterInner -> Proto.Json.Encode.Encoder x
 encodeOuterInner value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "mode", Proto.Json.Encode.implicit OuterModeUnspecified encodeOuterMode value.mode )
-            , ( "note", Proto.Json.Encode.implicit "" Json.Encode.string value.note )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "mode", Proto.Json.Encode.implicit OuterModeUnspecified encodeOuterMode value.mode )
+        , ( "note", Proto.Json.Encode.implicit "" Json.Encode.string value.note )
+        ]
 
 
 {-| Encodes a [`Tree`](#Tree) as proto3 JSON.
 -}
 encodeTree : Tree -> Proto.Json.Encode.Encoder x
 encodeTree value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            ([ ( "label", Proto.Json.Encode.implicit "" Json.Encode.string value.label )
-             , ( "left", Proto.Json.Encode.totalOptional encodeTree_ value.left )
-             , ( "children", Proto.Json.Encode.totalRepeated encodeTree_ value.children )
-             , ( "named", Proto.Json.Encode.dict identity (\entry -> Proto.Json.Encode.encodeTotal (encodeTree_ entry)) value.named )
-             ]
-                ++ encodeTreeLink value.link
-            )
+    Proto.Json.Encode.object
+        ([ ( "label", Proto.Json.Encode.implicit "" Json.Encode.string value.label )
+         , ( "left", Proto.Json.Encode.totalOptional encodeTree_ value.left )
+         , ( "children", Proto.Json.Encode.totalRepeated encodeTree_ value.children )
+         , ( "named", Proto.Json.Encode.dict identity (\entry -> Proto.Json.Encode.encodeTotal (encodeTree_ entry)) value.named )
+         ]
+            ++ encodeTreeLink value.link
         )
 
 
@@ -1268,47 +1252,41 @@ encodeWellKnown value =
 -}
 encodeWrappers : Wrappers -> Proto.Json.Encode.Encoder x
 encodeWrappers value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "double", Maybe.map Proto.Json.Encode.double value.double )
-            , ( "float", Maybe.map Proto.Json.Encode.double value.float )
-            , ( "int64", Maybe.map Proto.Json.Encode.int64 value.int64 )
-            , ( "uint64", Maybe.map Proto.Json.Encode.int64 value.uint64 )
-            , ( "int32", Maybe.map Json.Encode.int value.int32 )
-            , ( "uint32", Maybe.map Json.Encode.int value.uint32 )
-            , ( "bool", Maybe.map Json.Encode.bool value.bool )
-            , ( "string", Maybe.map Json.Encode.string value.string )
-            , ( "bytes", Maybe.map Proto.Json.Encode.bytes value.bytes )
-            , ( "int64s", Proto.Json.Encode.repeated Proto.Json.Encode.int64 value.int64s )
-            , ( "bytesMap", Proto.Json.Encode.dict identity Proto.Json.Encode.bytes value.bytesMap )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "double", Maybe.map Proto.Json.Encode.double value.double )
+        , ( "float", Maybe.map Proto.Json.Encode.double value.float )
+        , ( "int64", Maybe.map Proto.Json.Encode.int64 value.int64 )
+        , ( "uint64", Maybe.map Proto.Json.Encode.int64 value.uint64 )
+        , ( "int32", Maybe.map Json.Encode.int value.int32 )
+        , ( "uint32", Maybe.map Json.Encode.int value.uint32 )
+        , ( "bool", Maybe.map Json.Encode.bool value.bool )
+        , ( "string", Maybe.map Json.Encode.string value.string )
+        , ( "bytes", Maybe.map Proto.Json.Encode.bytes value.bytes )
+        , ( "int64s", Proto.Json.Encode.repeated Proto.Json.Encode.int64 value.int64s )
+        , ( "bytesMap", Proto.Json.Encode.dict identity Proto.Json.Encode.bytes value.bytesMap )
+        ]
 
 
 {-| Encodes an [`Across`](#Across) as proto3 JSON.
 -}
 encodeAcross : Across -> Proto.Json.Encode.Encoder x
 encodeAcross value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "remote", Proto.Json.Encode.totalOptional Codec.Other.V1.encodeRemote value.remote )
-            , ( "shade", Proto.Json.Encode.implicit Codec.Other.V1.ShadeUnspecified Codec.Other.V1.encodeShade value.shade )
-            , ( "remotes", Proto.Json.Encode.totalRepeated Codec.Other.V1.encodeRemote value.remotes )
-            , ( "shades", Proto.Json.Encode.dict identity Codec.Other.V1.encodeShade value.shades )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "remote", Proto.Json.Encode.totalOptional Codec.Other.V1.encodeRemote value.remote )
+        , ( "shade", Proto.Json.Encode.implicit Codec.Other.V1.ShadeUnspecified Codec.Other.V1.encodeShade value.shade )
+        , ( "remotes", Proto.Json.Encode.totalRepeated Codec.Other.V1.encodeRemote value.remotes )
+        , ( "shades", Proto.Json.Encode.dict identity Codec.Other.V1.encodeShade value.shades )
+        ]
 
 
 {-| Encodes a [`Leaf`](#Leaf) as proto3 JSON.
 -}
 encodeLeaf : Leaf -> Proto.Json.Encode.Encoder x
 encodeLeaf value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
-            , ( "count", Proto.Json.Encode.implicit 0 Json.Encode.int value.count )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
+        , ( "count", Proto.Json.Encode.implicit 0 Json.Encode.int value.count )
+        ]
 
 
 {-| Encodes an [`Everything`](#Everything) as proto3 JSON, or fails if the input contains a bad value.

@@ -424,48 +424,40 @@ encodeOuterInnerKind value =
 -}
 encodeOuter : Outer -> Proto.Json.Encode.Encoder x
 encodeOuter value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "inner", Proto.Json.Encode.totalOptional encodeOuterInner value.inner )
-            , ( "kind", Proto.Json.Encode.implicit OuterInnerKindUnspecified encodeOuterInnerKind value.kind )
-            , ( "all", Proto.Json.Encode.totalRepeated encodeOuterInnerDeepest value.all )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "inner", Proto.Json.Encode.totalOptional encodeOuterInner value.inner )
+        , ( "kind", Proto.Json.Encode.implicit OuterInnerKindUnspecified encodeOuterInnerKind value.kind )
+        , ( "all", Proto.Json.Encode.totalRepeated encodeOuterInnerDeepest value.all )
+        ]
 
 
 {-| Encodes an [`OuterInner`](#OuterInner) as proto3 JSON.
 -}
 encodeOuterInner : OuterInner -> Proto.Json.Encode.Encoder x
 encodeOuterInner value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "deepest", Proto.Json.Encode.totalOptional encodeOuterInnerDeepest value.deepest )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "deepest", Proto.Json.Encode.totalOptional encodeOuterInnerDeepest value.deepest )
+        ]
 
 
 {-| Encodes an [`OuterInnerDeepest`](#OuterInnerDeepest) as proto3 JSON.
 -}
 encodeOuterInnerDeepest : OuterInnerDeepest -> Proto.Json.Encode.Encoder x
 encodeOuterInnerDeepest value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "kind", Proto.Json.Encode.implicit OuterInnerKindUnspecified encodeOuterInnerKind value.kind )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "kind", Proto.Json.Encode.implicit OuterInnerKindUnspecified encodeOuterInnerKind value.kind )
+        ]
 
 
 {-| Encodes a [`Node`](#Node) as proto3 JSON.
 -}
 encodeNode : Node -> Proto.Json.Encode.Encoder x
 encodeNode value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "label", Proto.Json.Encode.implicit "" Json.Encode.string value.label )
-            , ( "children", Proto.Json.Encode.totalRepeated encodeNode_ value.children )
-            , ( "byName", Proto.Json.Encode.dict identity (\entry -> Proto.Json.Encode.encodeTotal (encodeNode_ entry)) value.byName )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "label", Proto.Json.Encode.implicit "" Json.Encode.string value.label )
+        , ( "children", Proto.Json.Encode.totalRepeated encodeNode_ value.children )
+        , ( "byName", Proto.Json.Encode.dict identity (\entry -> Proto.Json.Encode.encodeTotal (encodeNode_ entry)) value.byName )
+        ]
 
 
 {-| Encodes a [`Node_`](#Node_) as proto3 JSON.
@@ -479,12 +471,10 @@ encodeNode_ (Node_ value) =
 -}
 encodePerson : Person -> Proto.Json.Encode.Encoder x
 encodePerson value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
-            , ( "employer", Proto.Json.Encode.totalOptional encodeCompany_ value.employer )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
+        , ( "employer", Proto.Json.Encode.totalOptional encodeCompany_ value.employer )
+        ]
 
 
 {-| Encodes a [`Person_`](#Person_) as proto3 JSON.
@@ -498,12 +488,10 @@ encodePerson_ (Person_ value) =
 -}
 encodeCompany : Company -> Proto.Json.Encode.Encoder x
 encodeCompany value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
-            , ( "staff", Proto.Json.Encode.totalRepeated encodePerson_ value.staff )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
+        , ( "staff", Proto.Json.Encode.totalRepeated encodePerson_ value.staff )
+        ]
 
 
 {-| Encodes a [`Company_`](#Company_) as proto3 JSON.
@@ -517,18 +505,16 @@ encodeCompany_ (Company_ value) =
 -}
 encodeForest : Forest -> Proto.Json.Encode.Encoder x
 encodeForest value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "trees", Proto.Json.Encode.totalRepeated encodeNode value.trees )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "trees", Proto.Json.Encode.totalRepeated encodeNode value.trees )
+        ]
 
 
 {-| Encodes an [`Expr`](#Expr) as proto3 JSON.
 -}
 encodeExpr : Expr -> Proto.Json.Encode.Encoder x
 encodeExpr value =
-    Proto.Json.Encode.succeed (Proto.Json.Encode.object (encodeExprValue value.value))
+    Proto.Json.Encode.object (encodeExprValue value.value)
 
 
 {-| Encodes an [`ExprValue`](#ExprValue) as the members of its message's JSON object.
@@ -552,11 +538,9 @@ encodeExprValue value =
 -}
 encodeSum : Sum -> Proto.Json.Encode.Encoder x
 encodeSum value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "terms", Proto.Json.Encode.totalRepeated encodeExpr value.terms )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "terms", Proto.Json.Encode.totalRepeated encodeExpr value.terms )
+        ]
 
 
 

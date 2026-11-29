@@ -195,14 +195,12 @@ encodePriority value =
 -}
 encodeTask : Task -> Proto.Json.Encode.Encoder x
 encodeTask value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "status", Proto.Json.Encode.implicit StatusUnspecified encodeStatus value.status )
-            , ( "priority", Maybe.map encodePriority value.priority )
-            , ( "history", Proto.Json.Encode.repeated encodeStatus value.history )
-            , ( "previousStatus", Proto.Json.Encode.implicit StatusUnspecified encodeStatus value.previousStatus )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "status", Proto.Json.Encode.implicit StatusUnspecified encodeStatus value.status )
+        , ( "priority", Maybe.map encodePriority value.priority )
+        , ( "history", Proto.Json.Encode.repeated encodeStatus value.history )
+        , ( "previousStatus", Proto.Json.Encode.implicit StatusUnspecified encodeStatus value.previousStatus )
+        ]
 
 
 

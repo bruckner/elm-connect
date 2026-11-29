@@ -11,7 +11,6 @@ the modules.
 
 import Bytes.Encode
 import Json.Decode
-import Json.Encode
 import Proto.Binary
 import Proto.Descriptors
 import Proto.Json.Decode
@@ -95,7 +94,7 @@ registry =
 -}
 encodeNote : Note -> Proto.Json.Encode.Encoder x
 encodeNote _ =
-    Proto.Json.Encode.succeed (Json.Encode.object [])
+    Proto.Json.Encode.object []
 
 
 

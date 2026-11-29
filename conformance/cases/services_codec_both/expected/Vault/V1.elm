@@ -256,22 +256,18 @@ encodeItem value =
 -}
 encodeGetItemRequest : GetItemRequest -> Proto.Json.Encode.Encoder x
 encodeGetItemRequest value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
+        ]
 
 
 {-| Encodes a [`ListItemsRequest`](#ListItemsRequest) as proto3 JSON.
 -}
 encodeListItemsRequest : ListItemsRequest -> Proto.Json.Encode.Encoder x
 encodeListItemsRequest value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "pageSize", Proto.Json.Encode.implicit 0 Json.Encode.int value.pageSize )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "pageSize", Proto.Json.Encode.implicit 0 Json.Encode.int value.pageSize )
+        ]
 
 
 {-| Encodes a [`ListItemsResponse`](#ListItemsResponse) as proto3 JSON, or fails if the input contains a bad value.

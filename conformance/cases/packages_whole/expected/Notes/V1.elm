@@ -133,23 +133,19 @@ registry =
 -}
 encodeNote : Note -> Proto.Json.Encode.Encoder x
 encodeNote value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
-            , ( "tags", Proto.Json.Encode.totalRepeated encodeTag value.tags )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
+        , ( "tags", Proto.Json.Encode.totalRepeated encodeTag value.tags )
+        ]
 
 
 {-| Encodes a [`Tag`](#Tag) as proto3 JSON.
 -}
 encodeTag : Tag -> Proto.Json.Encode.Encoder x
 encodeTag value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "label", Proto.Json.Encode.implicit "" Json.Encode.string value.label )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "label", Proto.Json.Encode.implicit "" Json.Encode.string value.label )
+        ]
 
 
 

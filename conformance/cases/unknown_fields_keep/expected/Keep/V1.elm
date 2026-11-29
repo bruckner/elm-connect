@@ -422,17 +422,15 @@ registry =
 -}
 encodeNote : Note -> Proto.Json.Encode.Encoder x
 encodeNote value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            ([ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
-             , ( "tags", Proto.Json.Encode.repeated Json.Encode.string value.tags )
-             , ( "counts", Proto.Json.Encode.dict identity Proto.Json.Encode.int64 value.counts )
-             , ( "detail", Proto.Json.Encode.totalOptional encodeDetail value.detail )
-             , ( "marks", Proto.Json.Encode.repeated Json.Encode.int value.marks )
-             , ( "weight", Proto.Json.Encode.implicitDouble value.weight )
-             ]
-                ++ encodeNoteOrigin value.origin
-            )
+    Proto.Json.Encode.object
+        ([ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
+         , ( "tags", Proto.Json.Encode.repeated Json.Encode.string value.tags )
+         , ( "counts", Proto.Json.Encode.dict identity Proto.Json.Encode.int64 value.counts )
+         , ( "detail", Proto.Json.Encode.totalOptional encodeDetail value.detail )
+         , ( "marks", Proto.Json.Encode.repeated Json.Encode.int value.marks )
+         , ( "weight", Proto.Json.Encode.implicitDouble value.weight )
+         ]
+            ++ encodeNoteOrigin value.origin
         )
 
 
@@ -457,93 +455,89 @@ encodeNoteOrigin value =
 -}
 encodeDetail : Detail -> Proto.Json.Encode.Encoder x
 encodeDetail value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "body", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.body )
-            , ( "crc", Proto.Json.Encode.implicit 0 Json.Encode.int value.crc )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "body", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.body )
+        , ( "crc", Proto.Json.Encode.implicit 0 Json.Encode.int value.crc )
+        ]
 
 
 {-| Encodes an [`Empty`](#Empty) as proto3 JSON.
 -}
 encodeEmpty : Empty -> Proto.Json.Encode.Encoder x
 encodeEmpty _ =
-    Proto.Json.Encode.succeed (Json.Encode.object [])
+    Proto.Json.Encode.object []
 
 
 {-| Encodes a [`Wide`](#Wide) as proto3 JSON.
 -}
 encodeWide : Wide -> Proto.Json.Encode.Encoder x
 encodeWide value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "f1", Proto.Json.Encode.implicit 0 Json.Encode.int value.f1 )
-            , ( "f2", Proto.Json.Encode.implicit 0 Json.Encode.int value.f2 )
-            , ( "f3", Proto.Json.Encode.implicit 0 Json.Encode.int value.f3 )
-            , ( "f4", Proto.Json.Encode.implicit 0 Json.Encode.int value.f4 )
-            , ( "f5", Proto.Json.Encode.implicit 0 Json.Encode.int value.f5 )
-            , ( "f6", Proto.Json.Encode.implicit 0 Json.Encode.int value.f6 )
-            , ( "f7", Proto.Json.Encode.implicit 0 Json.Encode.int value.f7 )
-            , ( "f8", Proto.Json.Encode.implicit 0 Json.Encode.int value.f8 )
-            , ( "f9", Proto.Json.Encode.implicit 0 Json.Encode.int value.f9 )
-            , ( "f10", Proto.Json.Encode.implicit 0 Json.Encode.int value.f10 )
-            , ( "f11", Proto.Json.Encode.implicit 0 Json.Encode.int value.f11 )
-            , ( "f12", Proto.Json.Encode.implicit 0 Json.Encode.int value.f12 )
-            , ( "f13", Proto.Json.Encode.implicit 0 Json.Encode.int value.f13 )
-            , ( "f14", Proto.Json.Encode.implicit 0 Json.Encode.int value.f14 )
-            , ( "f15", Proto.Json.Encode.implicit 0 Json.Encode.int value.f15 )
-            , ( "f16", Proto.Json.Encode.implicit 0 Json.Encode.int value.f16 )
-            , ( "f17", Proto.Json.Encode.implicit 0 Json.Encode.int value.f17 )
-            , ( "f18", Proto.Json.Encode.implicit 0 Json.Encode.int value.f18 )
-            , ( "f19", Proto.Json.Encode.implicit 0 Json.Encode.int value.f19 )
-            , ( "f20", Proto.Json.Encode.implicit 0 Json.Encode.int value.f20 )
-            , ( "f21", Proto.Json.Encode.implicit 0 Json.Encode.int value.f21 )
-            , ( "f22", Proto.Json.Encode.implicit 0 Json.Encode.int value.f22 )
-            , ( "f23", Proto.Json.Encode.implicit 0 Json.Encode.int value.f23 )
-            , ( "f24", Proto.Json.Encode.implicit 0 Json.Encode.int value.f24 )
-            , ( "f25", Proto.Json.Encode.implicit 0 Json.Encode.int value.f25 )
-            , ( "f26", Proto.Json.Encode.implicit 0 Json.Encode.int value.f26 )
-            , ( "f27", Proto.Json.Encode.implicit 0 Json.Encode.int value.f27 )
-            , ( "f28", Proto.Json.Encode.implicit 0 Json.Encode.int value.f28 )
-            , ( "f29", Proto.Json.Encode.implicit 0 Json.Encode.int value.f29 )
-            , ( "f30", Proto.Json.Encode.implicit 0 Json.Encode.int value.f30 )
-            , ( "f31", Proto.Json.Encode.implicit 0 Json.Encode.int value.f31 )
-            , ( "f32", Proto.Json.Encode.implicit 0 Json.Encode.int value.f32 )
-            , ( "f33", Proto.Json.Encode.implicit 0 Json.Encode.int value.f33 )
-            , ( "f34", Proto.Json.Encode.implicit 0 Json.Encode.int value.f34 )
-            , ( "f35", Proto.Json.Encode.implicit 0 Json.Encode.int value.f35 )
-            , ( "f36", Proto.Json.Encode.implicit 0 Json.Encode.int value.f36 )
-            , ( "f37", Proto.Json.Encode.implicit 0 Json.Encode.int value.f37 )
-            , ( "f38", Proto.Json.Encode.implicit 0 Json.Encode.int value.f38 )
-            , ( "f39", Proto.Json.Encode.implicit 0 Json.Encode.int value.f39 )
-            , ( "f40", Proto.Json.Encode.implicit 0 Json.Encode.int value.f40 )
-            , ( "f41", Proto.Json.Encode.implicit 0 Json.Encode.int value.f41 )
-            , ( "f42", Proto.Json.Encode.implicit 0 Json.Encode.int value.f42 )
-            , ( "f43", Proto.Json.Encode.implicit 0 Json.Encode.int value.f43 )
-            , ( "f44", Proto.Json.Encode.implicit 0 Json.Encode.int value.f44 )
-            , ( "f45", Proto.Json.Encode.implicit 0 Json.Encode.int value.f45 )
-            , ( "f46", Proto.Json.Encode.implicit 0 Json.Encode.int value.f46 )
-            , ( "f47", Proto.Json.Encode.implicit 0 Json.Encode.int value.f47 )
-            , ( "f48", Proto.Json.Encode.implicit 0 Json.Encode.int value.f48 )
-            , ( "f49", Proto.Json.Encode.implicit 0 Json.Encode.int value.f49 )
-            , ( "f50", Proto.Json.Encode.implicit 0 Json.Encode.int value.f50 )
-            , ( "f51", Proto.Json.Encode.implicit 0 Json.Encode.int value.f51 )
-            , ( "f52", Proto.Json.Encode.implicit 0 Json.Encode.int value.f52 )
-            , ( "f53", Proto.Json.Encode.implicit 0 Json.Encode.int value.f53 )
-            , ( "f54", Proto.Json.Encode.implicit 0 Json.Encode.int value.f54 )
-            , ( "f55", Proto.Json.Encode.implicit 0 Json.Encode.int value.f55 )
-            , ( "f56", Proto.Json.Encode.implicit 0 Json.Encode.int value.f56 )
-            , ( "f57", Proto.Json.Encode.implicit 0 Json.Encode.int value.f57 )
-            , ( "f58", Proto.Json.Encode.implicit 0 Json.Encode.int value.f58 )
-            , ( "f59", Proto.Json.Encode.implicit 0 Json.Encode.int value.f59 )
-            , ( "f60", Proto.Json.Encode.implicit 0 Json.Encode.int value.f60 )
-            , ( "f61", Proto.Json.Encode.implicit 0 Json.Encode.int value.f61 )
-            , ( "f62", Proto.Json.Encode.implicit 0 Json.Encode.int value.f62 )
-            , ( "f63", Proto.Json.Encode.implicit 0 Json.Encode.int value.f63 )
-            , ( "f64", Proto.Json.Encode.implicit 0 Json.Encode.int value.f64 )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "f1", Proto.Json.Encode.implicit 0 Json.Encode.int value.f1 )
+        , ( "f2", Proto.Json.Encode.implicit 0 Json.Encode.int value.f2 )
+        , ( "f3", Proto.Json.Encode.implicit 0 Json.Encode.int value.f3 )
+        , ( "f4", Proto.Json.Encode.implicit 0 Json.Encode.int value.f4 )
+        , ( "f5", Proto.Json.Encode.implicit 0 Json.Encode.int value.f5 )
+        , ( "f6", Proto.Json.Encode.implicit 0 Json.Encode.int value.f6 )
+        , ( "f7", Proto.Json.Encode.implicit 0 Json.Encode.int value.f7 )
+        , ( "f8", Proto.Json.Encode.implicit 0 Json.Encode.int value.f8 )
+        , ( "f9", Proto.Json.Encode.implicit 0 Json.Encode.int value.f9 )
+        , ( "f10", Proto.Json.Encode.implicit 0 Json.Encode.int value.f10 )
+        , ( "f11", Proto.Json.Encode.implicit 0 Json.Encode.int value.f11 )
+        , ( "f12", Proto.Json.Encode.implicit 0 Json.Encode.int value.f12 )
+        , ( "f13", Proto.Json.Encode.implicit 0 Json.Encode.int value.f13 )
+        , ( "f14", Proto.Json.Encode.implicit 0 Json.Encode.int value.f14 )
+        , ( "f15", Proto.Json.Encode.implicit 0 Json.Encode.int value.f15 )
+        , ( "f16", Proto.Json.Encode.implicit 0 Json.Encode.int value.f16 )
+        , ( "f17", Proto.Json.Encode.implicit 0 Json.Encode.int value.f17 )
+        , ( "f18", Proto.Json.Encode.implicit 0 Json.Encode.int value.f18 )
+        , ( "f19", Proto.Json.Encode.implicit 0 Json.Encode.int value.f19 )
+        , ( "f20", Proto.Json.Encode.implicit 0 Json.Encode.int value.f20 )
+        , ( "f21", Proto.Json.Encode.implicit 0 Json.Encode.int value.f21 )
+        , ( "f22", Proto.Json.Encode.implicit 0 Json.Encode.int value.f22 )
+        , ( "f23", Proto.Json.Encode.implicit 0 Json.Encode.int value.f23 )
+        , ( "f24", Proto.Json.Encode.implicit 0 Json.Encode.int value.f24 )
+        , ( "f25", Proto.Json.Encode.implicit 0 Json.Encode.int value.f25 )
+        , ( "f26", Proto.Json.Encode.implicit 0 Json.Encode.int value.f26 )
+        , ( "f27", Proto.Json.Encode.implicit 0 Json.Encode.int value.f27 )
+        , ( "f28", Proto.Json.Encode.implicit 0 Json.Encode.int value.f28 )
+        , ( "f29", Proto.Json.Encode.implicit 0 Json.Encode.int value.f29 )
+        , ( "f30", Proto.Json.Encode.implicit 0 Json.Encode.int value.f30 )
+        , ( "f31", Proto.Json.Encode.implicit 0 Json.Encode.int value.f31 )
+        , ( "f32", Proto.Json.Encode.implicit 0 Json.Encode.int value.f32 )
+        , ( "f33", Proto.Json.Encode.implicit 0 Json.Encode.int value.f33 )
+        , ( "f34", Proto.Json.Encode.implicit 0 Json.Encode.int value.f34 )
+        , ( "f35", Proto.Json.Encode.implicit 0 Json.Encode.int value.f35 )
+        , ( "f36", Proto.Json.Encode.implicit 0 Json.Encode.int value.f36 )
+        , ( "f37", Proto.Json.Encode.implicit 0 Json.Encode.int value.f37 )
+        , ( "f38", Proto.Json.Encode.implicit 0 Json.Encode.int value.f38 )
+        , ( "f39", Proto.Json.Encode.implicit 0 Json.Encode.int value.f39 )
+        , ( "f40", Proto.Json.Encode.implicit 0 Json.Encode.int value.f40 )
+        , ( "f41", Proto.Json.Encode.implicit 0 Json.Encode.int value.f41 )
+        , ( "f42", Proto.Json.Encode.implicit 0 Json.Encode.int value.f42 )
+        , ( "f43", Proto.Json.Encode.implicit 0 Json.Encode.int value.f43 )
+        , ( "f44", Proto.Json.Encode.implicit 0 Json.Encode.int value.f44 )
+        , ( "f45", Proto.Json.Encode.implicit 0 Json.Encode.int value.f45 )
+        , ( "f46", Proto.Json.Encode.implicit 0 Json.Encode.int value.f46 )
+        , ( "f47", Proto.Json.Encode.implicit 0 Json.Encode.int value.f47 )
+        , ( "f48", Proto.Json.Encode.implicit 0 Json.Encode.int value.f48 )
+        , ( "f49", Proto.Json.Encode.implicit 0 Json.Encode.int value.f49 )
+        , ( "f50", Proto.Json.Encode.implicit 0 Json.Encode.int value.f50 )
+        , ( "f51", Proto.Json.Encode.implicit 0 Json.Encode.int value.f51 )
+        , ( "f52", Proto.Json.Encode.implicit 0 Json.Encode.int value.f52 )
+        , ( "f53", Proto.Json.Encode.implicit 0 Json.Encode.int value.f53 )
+        , ( "f54", Proto.Json.Encode.implicit 0 Json.Encode.int value.f54 )
+        , ( "f55", Proto.Json.Encode.implicit 0 Json.Encode.int value.f55 )
+        , ( "f56", Proto.Json.Encode.implicit 0 Json.Encode.int value.f56 )
+        , ( "f57", Proto.Json.Encode.implicit 0 Json.Encode.int value.f57 )
+        , ( "f58", Proto.Json.Encode.implicit 0 Json.Encode.int value.f58 )
+        , ( "f59", Proto.Json.Encode.implicit 0 Json.Encode.int value.f59 )
+        , ( "f60", Proto.Json.Encode.implicit 0 Json.Encode.int value.f60 )
+        , ( "f61", Proto.Json.Encode.implicit 0 Json.Encode.int value.f61 )
+        , ( "f62", Proto.Json.Encode.implicit 0 Json.Encode.int value.f62 )
+        , ( "f63", Proto.Json.Encode.implicit 0 Json.Encode.int value.f63 )
+        , ( "f64", Proto.Json.Encode.implicit 0 Json.Encode.int value.f64 )
+        ]
 
 
 

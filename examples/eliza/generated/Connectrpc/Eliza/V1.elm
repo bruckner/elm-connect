@@ -249,66 +249,54 @@ registry =
 -}
 encodeSayRequest : SayRequest -> Proto.Json.Encode.Encoder x
 encodeSayRequest value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "sentence", Proto.Json.Encode.implicit "" Json.Encode.string value.sentence )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "sentence", Proto.Json.Encode.implicit "" Json.Encode.string value.sentence )
+        ]
 
 
 {-| Encodes a [`SayResponse`](#SayResponse) as proto3 JSON.
 -}
 encodeSayResponse : SayResponse -> Proto.Json.Encode.Encoder x
 encodeSayResponse value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "sentence", Proto.Json.Encode.implicit "" Json.Encode.string value.sentence )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "sentence", Proto.Json.Encode.implicit "" Json.Encode.string value.sentence )
+        ]
 
 
 {-| Encodes a [`ConverseRequest`](#ConverseRequest) as proto3 JSON.
 -}
 encodeConverseRequest : ConverseRequest -> Proto.Json.Encode.Encoder x
 encodeConverseRequest value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "sentence", Proto.Json.Encode.implicit "" Json.Encode.string value.sentence )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "sentence", Proto.Json.Encode.implicit "" Json.Encode.string value.sentence )
+        ]
 
 
 {-| Encodes a [`ConverseResponse`](#ConverseResponse) as proto3 JSON.
 -}
 encodeConverseResponse : ConverseResponse -> Proto.Json.Encode.Encoder x
 encodeConverseResponse value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "sentence", Proto.Json.Encode.implicit "" Json.Encode.string value.sentence )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "sentence", Proto.Json.Encode.implicit "" Json.Encode.string value.sentence )
+        ]
 
 
 {-| Encodes an [`IntroduceRequest`](#IntroduceRequest) as proto3 JSON.
 -}
 encodeIntroduceRequest : IntroduceRequest -> Proto.Json.Encode.Encoder x
 encodeIntroduceRequest value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
+        ]
 
 
 {-| Encodes an [`IntroduceResponse`](#IntroduceResponse) as proto3 JSON.
 -}
 encodeIntroduceResponse : IntroduceResponse -> Proto.Json.Encode.Encoder x
 encodeIntroduceResponse value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "sentence", Proto.Json.Encode.implicit "" Json.Encode.string value.sentence )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "sentence", Proto.Json.Encode.implicit "" Json.Encode.string value.sentence )
+        ]
 
 
 

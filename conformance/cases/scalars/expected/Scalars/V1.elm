@@ -171,34 +171,32 @@ registry =
 -}
 encodeScalars : Scalars -> Proto.Json.Encode.Encoder x
 encodeScalars value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "doubleValue", Proto.Json.Encode.implicitDouble value.doubleValue )
-            , ( "floatValue", Proto.Json.Encode.implicitDouble value.floatValue )
-            , ( "int32Value", Proto.Json.Encode.implicit 0 Json.Encode.int value.int32Value )
-            , ( "int64Value", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.int64Value )
-            , ( "uint32Value", Proto.Json.Encode.implicit 0 Json.Encode.int value.uint32Value )
-            , ( "uint64Value", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.uint64Value )
-            , ( "sint32Value", Proto.Json.Encode.implicit 0 Json.Encode.int value.sint32Value )
-            , ( "sint64Value", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.sint64Value )
-            , ( "fixed32Value", Proto.Json.Encode.implicit 0 Json.Encode.int value.fixed32Value )
-            , ( "fixed64Value", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.fixed64Value )
-            , ( "sfixed32Value", Proto.Json.Encode.implicit 0 Json.Encode.int value.sfixed32Value )
-            , ( "sfixed64Value", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.sfixed64Value )
-            , ( "boolValue", Proto.Json.Encode.implicit False Json.Encode.bool value.boolValue )
-            , ( "text", Proto.Json.Encode.implicit "" Json.Encode.string value.stringValue )
-            , ( "bytesValue", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.bytesValue )
-            , ( "smallCount", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.smallCount )
-            , ( "exactTotal", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.exactTotal )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "doubleValue", Proto.Json.Encode.implicitDouble value.doubleValue )
+        , ( "floatValue", Proto.Json.Encode.implicitDouble value.floatValue )
+        , ( "int32Value", Proto.Json.Encode.implicit 0 Json.Encode.int value.int32Value )
+        , ( "int64Value", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.int64Value )
+        , ( "uint32Value", Proto.Json.Encode.implicit 0 Json.Encode.int value.uint32Value )
+        , ( "uint64Value", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.uint64Value )
+        , ( "sint32Value", Proto.Json.Encode.implicit 0 Json.Encode.int value.sint32Value )
+        , ( "sint64Value", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.sint64Value )
+        , ( "fixed32Value", Proto.Json.Encode.implicit 0 Json.Encode.int value.fixed32Value )
+        , ( "fixed64Value", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.fixed64Value )
+        , ( "sfixed32Value", Proto.Json.Encode.implicit 0 Json.Encode.int value.sfixed32Value )
+        , ( "sfixed64Value", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.sfixed64Value )
+        , ( "boolValue", Proto.Json.Encode.implicit False Json.Encode.bool value.boolValue )
+        , ( "text", Proto.Json.Encode.implicit "" Json.Encode.string value.stringValue )
+        , ( "bytesValue", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.bytesValue )
+        , ( "smallCount", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.smallCount )
+        , ( "exactTotal", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.exactTotal )
+        ]
 
 
 {-| Encodes an [`Empty`](#Empty) as proto3 JSON.
 -}
 encodeEmpty : Empty -> Proto.Json.Encode.Encoder x
 encodeEmpty _ =
-    Proto.Json.Encode.succeed (Json.Encode.object [])
+    Proto.Json.Encode.object []
 
 
 

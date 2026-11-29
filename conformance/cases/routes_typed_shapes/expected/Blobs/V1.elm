@@ -344,13 +344,11 @@ registry =
 -}
 encodeBlob : Blob -> Proto.Json.Encode.Encoder x
 encodeBlob value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "digest", Proto.Json.Encode.implicitBytes value.digest )
-            , ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
-            , ( "salt", Proto.Json.Encode.implicitBytes value.salt )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "digest", Proto.Json.Encode.implicitBytes value.digest )
+        , ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
+        , ( "salt", Proto.Json.Encode.implicitBytes value.salt )
+        ]
 
 
 {-| Encodes a [`Labeled`](#Labeled) as proto3 JSON, or fails if the input contains a bad value.
@@ -385,12 +383,10 @@ encodeLabelBlobRequest value =
 -}
 encodeFolder : Folder -> Proto.Json.Encode.Encoder x
 encodeFolder value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
-            , ( "parent", Proto.Json.Encode.totalOptional encodeFolder_ value.parent )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
+        , ( "parent", Proto.Json.Encode.totalOptional encodeFolder_ value.parent )
+        ]
 
 
 {-| Encodes a [`Folder_`](#Folder_) as proto3 JSON.
@@ -404,12 +400,10 @@ encodeFolder_ (Folder_ value) =
 -}
 encodeSlots : Slots -> Proto.Json.Encode.Encoder x
 encodeSlots value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
-            , ( "nothing", Just (Proto.Json.Encode.empty value.nothing) )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
+        , ( "nothing", Just (Proto.Json.Encode.empty value.nothing) )
+        ]
 
 
 {-| Encodes a [`Free`](#Free) as proto3 JSON, or fails if the input contains a bad value.

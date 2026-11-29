@@ -291,24 +291,20 @@ encodeChar value =
 -}
 encodeDict : Dict -> Proto.Json.Encode.Encoder x
 encodeDict value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
+        ]
 
 
 {-| Encodes a [`Result`](#Result) as proto3 JSON.
 -}
 encodeResult : Result -> Proto.Json.Encode.Encoder x
 encodeResult value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "ok", Proto.Json.Encode.implicit False Json.Encode.bool value.ok )
-            , ( "dict", Proto.Json.Encode.totalOptional encodeDict value.dict )
-            , ( "chars", Proto.Json.Encode.repeated encodeChar value.chars )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "ok", Proto.Json.Encode.implicit False Json.Encode.bool value.ok )
+        , ( "dict", Proto.Json.Encode.totalOptional encodeDict value.dict )
+        , ( "chars", Proto.Json.Encode.repeated encodeChar value.chars )
+        ]
 
 
 {-| Encodes a [`Duration`](#Duration) as proto3 JSON, or fails if the input contains a bad value.
@@ -326,28 +322,28 @@ encodeDuration value =
 -}
 encodeOrder : Order -> Proto.Json.Encode.Encoder x
 encodeOrder _ =
-    Proto.Json.Encode.succeed (Json.Encode.object [])
+    Proto.Json.Encode.object []
 
 
 {-| Encodes a [`Never`](#Never) as proto3 JSON.
 -}
 encodeNever : Never -> Proto.Json.Encode.Encoder x
 encodeNever _ =
-    Proto.Json.Encode.succeed (Json.Encode.object [])
+    Proto.Json.Encode.object []
 
 
 {-| Encodes a [`Cmd`](#Cmd) as proto3 JSON.
 -}
 encodeCmd : Cmd -> Proto.Json.Encode.Encoder x
 encodeCmd _ =
-    Proto.Json.Encode.succeed (Json.Encode.object [])
+    Proto.Json.Encode.object []
 
 
 {-| Encodes a [`True`](#True) as proto3 JSON.
 -}
 encodeTrue : True -> Proto.Json.Encode.Encoder x
 encodeTrue _ =
-    Proto.Json.Encode.succeed (Json.Encode.object [])
+    Proto.Json.Encode.object []
 
 
 

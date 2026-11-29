@@ -454,44 +454,36 @@ encodeNoteLastEvent value =
 -}
 encodeNoteEdit : NoteEdit -> Proto.Json.Encode.Encoder x
 encodeNoteEdit value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "author", Proto.Json.Encode.implicit "" Json.Encode.string value.author )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "author", Proto.Json.Encode.implicit "" Json.Encode.string value.author )
+        ]
 
 
 {-| Encodes a [`Draft`](#Draft) as proto3 JSON.
 -}
 encodeDraft : Draft -> Proto.Json.Encode.Encoder x
 encodeDraft value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "text", Proto.Json.Encode.implicit "" Json.Encode.string value.text )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "text", Proto.Json.Encode.implicit "" Json.Encode.string value.text )
+        ]
 
 
 {-| Encodes a [`GetNoteRequest`](#GetNoteRequest) as proto3 JSON.
 -}
 encodeGetNoteRequest : GetNoteRequest -> Proto.Json.Encode.Encoder x
 encodeGetNoteRequest value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
+        ]
 
 
 {-| Encodes a [`ListNotesRequest`](#ListNotesRequest) as proto3 JSON.
 -}
 encodeListNotesRequest : ListNotesRequest -> Proto.Json.Encode.Encoder x
 encodeListNotesRequest value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "parent", Proto.Json.Encode.implicit "" Json.Encode.string value.parent )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "parent", Proto.Json.Encode.implicit "" Json.Encode.string value.parent )
+        ]
 
 
 {-| Encodes a [`ListNotesResponse`](#ListNotesResponse) as proto3 JSON, or fails if the input contains a bad value.

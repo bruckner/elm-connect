@@ -138,24 +138,20 @@ registry =
 -}
 encodeMessageRequest : MessageRequest -> Proto.Json.Encode.Encoder x
 encodeMessageRequest value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
-            , ( "id", Proto.Json.Encode.implicit "" Json.Encode.string value.id )
-            , ( "sub", Proto.Json.Encode.implicit "" Json.Encode.string value.sub )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
+        , ( "id", Proto.Json.Encode.implicit "" Json.Encode.string value.id )
+        , ( "sub", Proto.Json.Encode.implicit "" Json.Encode.string value.sub )
+        ]
 
 
 {-| Encodes a [`Message`](#Message) as proto3 JSON.
 -}
 encodeMessage : Message -> Proto.Json.Encode.Encoder x
 encodeMessage value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
+        ]
 
 
 

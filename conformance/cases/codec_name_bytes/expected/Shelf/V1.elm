@@ -194,34 +194,28 @@ encodeShelfBytes value =
 -}
 encodeBook : Book -> Proto.Json.Encode.Encoder x
 encodeBook value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
+        ]
 
 
 {-| Encodes a [`BookBytes`](#BookBytes) as proto3 JSON.
 -}
 encodeBookBytes : BookBytes -> Proto.Json.Encode.Encoder x
 encodeBookBytes value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "content", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.content )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "content", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.content )
+        ]
 
 
 {-| Encodes a [`Shelf`](#Shelf) as proto3 JSON.
 -}
 encodeShelf : Shelf -> Proto.Json.Encode.Encoder x
 encodeShelf value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "books", Proto.Json.Encode.totalRepeated encodeBook value.books )
-            , ( "kind", Proto.Json.Encode.implicit ShelfBytesUnspecified encodeShelfBytes value.kind )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "books", Proto.Json.Encode.totalRepeated encodeBook value.books )
+        , ( "kind", Proto.Json.Encode.implicit ShelfBytesUnspecified encodeShelfBytes value.kind )
+        ]
 
 
 

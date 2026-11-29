@@ -516,50 +516,42 @@ encodeKind value =
 -}
 encodeGetMessageRequest : GetMessageRequest -> Proto.Json.Encode.Encoder x
 encodeGetMessageRequest value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "messageId", Proto.Json.Encode.implicit "" Json.Encode.string value.messageId )
-            , ( "revision", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.revision )
-            , ( "sub", Proto.Json.Encode.totalOptional encodeGetMessageRequestSubMessage value.sub )
-            , ( "userId", Proto.Json.Encode.implicit "" Json.Encode.string value.userId )
-            , ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "messageId", Proto.Json.Encode.implicit "" Json.Encode.string value.messageId )
+        , ( "revision", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.revision )
+        , ( "sub", Proto.Json.Encode.totalOptional encodeGetMessageRequestSubMessage value.sub )
+        , ( "userId", Proto.Json.Encode.implicit "" Json.Encode.string value.userId )
+        , ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
+        ]
 
 
 {-| Encodes a [`GetMessageRequestSubMessage`](#GetMessageRequestSubMessage) as proto3 JSON.
 -}
 encodeGetMessageRequestSubMessage : GetMessageRequestSubMessage -> Proto.Json.Encode.Encoder x
 encodeGetMessageRequestSubMessage value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "subfield", Proto.Json.Encode.implicit "" Json.Encode.string value.subfield )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "subfield", Proto.Json.Encode.implicit "" Json.Encode.string value.subfield )
+        ]
 
 
 {-| Encodes a [`Message`](#Message) as proto3 JSON.
 -}
 encodeMessage : Message -> Proto.Json.Encode.Encoder x
 encodeMessage value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "messageId", Proto.Json.Encode.implicit "" Json.Encode.string value.messageId )
-            , ( "text", Proto.Json.Encode.implicit "" Json.Encode.string value.text )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "messageId", Proto.Json.Encode.implicit "" Json.Encode.string value.messageId )
+        , ( "text", Proto.Json.Encode.implicit "" Json.Encode.string value.text )
+        ]
 
 
 {-| Encodes an [`UpdateMessageRequest`](#UpdateMessageRequest) as proto3 JSON.
 -}
 encodeUpdateMessageRequest : UpdateMessageRequest -> Proto.Json.Encode.Encoder x
 encodeUpdateMessageRequest value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "messageId", Proto.Json.Encode.implicit "" Json.Encode.string value.messageId )
-            , ( "message", Proto.Json.Encode.totalOptional encodeMessage value.message )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "messageId", Proto.Json.Encode.implicit "" Json.Encode.string value.messageId )
+        , ( "message", Proto.Json.Encode.totalOptional encodeMessage value.message )
+        ]
 
 
 {-| Encodes an [`Everything`](#Everything) as proto3 JSON, or fails if the input contains a bad value.
@@ -618,50 +610,42 @@ encodeEverythingChoice value =
 -}
 encodeInner : Inner -> Proto.Json.Encode.Encoder x
 encodeInner value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "a", Proto.Json.Encode.implicit "" Json.Encode.string value.a )
-            , ( "deep", Proto.Json.Encode.totalOptional encodeDeep value.deep )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "a", Proto.Json.Encode.implicit "" Json.Encode.string value.a )
+        , ( "deep", Proto.Json.Encode.totalOptional encodeDeep value.deep )
+        ]
 
 
 {-| Encodes a [`Deep`](#Deep) as proto3 JSON.
 -}
 encodeDeep : Deep -> Proto.Json.Encode.Encoder x
 encodeDeep value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "b", Proto.Json.Encode.implicit 0 Json.Encode.int value.b )
-            , ( "c", Proto.Json.Encode.repeated Json.Encode.string value.c )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "b", Proto.Json.Encode.implicit 0 Json.Encode.int value.b )
+        , ( "c", Proto.Json.Encode.repeated Json.Encode.string value.c )
+        ]
 
 
 {-| Encodes a [`FileRequest`](#FileRequest) as proto3 JSON.
 -}
 encodeFileRequest : FileRequest -> Proto.Json.Encode.Encoder x
 encodeFileRequest value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "path", Proto.Json.Encode.implicit "" Json.Encode.string value.path )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "path", Proto.Json.Encode.implicit "" Json.Encode.string value.path )
+        ]
 
 
 {-| Encodes a [`Resource`](#Resource) as proto3 JSON.
 -}
 encodeResource : Resource -> Proto.Json.Encode.Encoder x
 encodeResource value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
-            , ( "displayName", Proto.Json.Encode.implicit "" Json.Encode.string value.displayName )
-            , ( "labels", Proto.Json.Encode.dict identity Json.Encode.string value.labels )
-            , ( "kinds", Proto.Json.Encode.dict identity encodeKind value.kinds )
-            , ( "weights", Proto.Json.Encode.boolMap Proto.Json.Encode.double value.weights )
-            ]
-        )
+    Proto.Json.Encode.object
+        [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
+        , ( "displayName", Proto.Json.Encode.implicit "" Json.Encode.string value.displayName )
+        , ( "labels", Proto.Json.Encode.dict identity Json.Encode.string value.labels )
+        , ( "kinds", Proto.Json.Encode.dict identity encodeKind value.kinds )
+        , ( "weights", Proto.Json.Encode.boolMap Proto.Json.Encode.double value.weights )
+        ]
 
 
 {-| Encodes an [`UpdateResourceRequest`](#UpdateResourceRequest) as proto3 JSON, or fails if the input contains a bad value.

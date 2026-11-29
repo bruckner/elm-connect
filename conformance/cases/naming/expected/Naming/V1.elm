@@ -226,20 +226,18 @@ encodeHttpMethod value =
 -}
 encodeTag : Tag -> Proto.Json.Encode.Encoder x
 encodeTag value =
-    Proto.Json.Encode.succeed
-        (Proto.Json.Encode.object
-            ([ ( "type", Proto.Json.Encode.implicit "" Json.Encode.string value.type_ )
-             , ( "if", Proto.Json.Encode.implicit False Json.Encode.bool value.if_ )
-             , ( "port", Proto.Json.Encode.implicit 0 Json.Encode.int value.port_ )
-             , ( "alias", Proto.Json.Encode.implicit "" Json.Encode.string value.alias )
-             , ( "screenName", Proto.Json.Encode.implicit "" Json.Encode.string value.displayName )
-             , ( "httpUrl", Proto.Json.Encode.implicit "" Json.Encode.string value.httpUrl )
-             , ( "v2Count", Proto.Json.Encode.implicit 0 Json.Encode.int value.v2Count )
-             , ( "shape", Proto.Json.Encode.implicit ShapeUnspecified encodeShape value.shape )
-             , ( "method", Proto.Json.Encode.implicit HttpMethodUnspecified encodeHttpMethod value.method )
-             ]
-                ++ encodeTagCase value.case_
-            )
+    Proto.Json.Encode.object
+        ([ ( "type", Proto.Json.Encode.implicit "" Json.Encode.string value.type_ )
+         , ( "if", Proto.Json.Encode.implicit False Json.Encode.bool value.if_ )
+         , ( "port", Proto.Json.Encode.implicit 0 Json.Encode.int value.port_ )
+         , ( "alias", Proto.Json.Encode.implicit "" Json.Encode.string value.alias )
+         , ( "screenName", Proto.Json.Encode.implicit "" Json.Encode.string value.displayName )
+         , ( "httpUrl", Proto.Json.Encode.implicit "" Json.Encode.string value.httpUrl )
+         , ( "v2Count", Proto.Json.Encode.implicit 0 Json.Encode.int value.v2Count )
+         , ( "shape", Proto.Json.Encode.implicit ShapeUnspecified encodeShape value.shape )
+         , ( "method", Proto.Json.Encode.implicit HttpMethodUnspecified encodeHttpMethod value.method )
+         ]
+            ++ encodeTagCase value.case_
         )
 
 
