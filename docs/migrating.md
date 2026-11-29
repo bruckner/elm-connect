@@ -555,7 +555,7 @@ withColor c note =
     { note | extra = Just (Dict.insert "color" (ValueString c) (Maybe.withDefault Dict.empty note.extra)) }
 
 
-extraJson : Notes.V1.Note -> Json.Encode.Value
+extraJson : Notes.V1.Note -> Maybe Json.Encode.Value
 extraJson note =
     Proto.Value.toJson (ValueStruct (Maybe.withDefault Dict.empty note.extra))
 ```
