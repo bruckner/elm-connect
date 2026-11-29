@@ -99,18 +99,20 @@ title any =
 ```
 
 `Proto.Any.is` tests an `Any`'s type, `typeUrl` and `typeName` read it,
-`bytes` reads its binary, and `Proto.Any.describe descriptors any` finds
-its descriptor.
+`bytes` reads its binary, `toJson registry any` gives its message's proto3
+JSON and `fromJson registry json` reads an `Any` from its proto3 JSON,
+`"@type"` and all, and `Proto.Any.describe descriptors any` finds its
+descriptor.
 
 ### Registries
 
 An `Any`'s proto3 JSON is converted from and to its binary through a
-`Proto.Registry`: reading an `Any` from JSON (`Proto.Json.Decode.any`),
-writing one as JSON (a message holding one, or one alone with
-`Proto.Json.Encode.any`, run by `Proto.Json.Encode.encodeWith`), and
-`Proto.Any.toJson`. An `Any` written alone, as a method whose request is
-an `Any` writes it, counts its nesting as a read of one does: 100 nested
-`Any`s write, 101 fail. A type the registry lacks is a loud miss, as in
+`Proto.Registry`: reading an `Any` from JSON (`Proto.Any.fromJson`, or
+`Proto.Json.Decode.any` inside a decoder), writing one as JSON (a message
+holding one, or one alone with `Proto.Json.Encode.any`, run by
+`Proto.Json.Encode.encodeWith`), and `Proto.Any.toJson`. An `Any` written
+alone, as a method whose request is an `Any` writes it, counts its
+nesting as a read of one does: 100 nested `Any`s write, 101 fail. A type the registry lacks is a loud miss, as in
 protobuf's own runtimes: the read fails naming its type URL, and the
 write gives `UnregisteredType` with it. Over protobuf binary no
 registry is needed.
@@ -175,8 +177,8 @@ nested `Any`s ([calling.md](calling.md#nesting-depth)) bounds the
 depth, not the time.
 
 The conversion happens when an `Any` is read from JSON
-(`Proto.Json.Decode.any`, any JSON answer holding one) and when one is
-written as JSON (`Proto.Json.Encode.encodeWith`, `Proto.Any.toJson`, a JSON
+(`Proto.Any.fromJson`, `Proto.Json.Decode.any`, any JSON answer holding
+one) and when one is written as JSON (`Proto.Json.Encode.encodeWith`, `Proto.Any.toJson`, a JSON
 request holding one). Over the binary codec an `Any` is read and sent as
 its bytes, unconverted, and `Proto.Any.unpack` reads its message once.
 So keep large payloads out of nested `Any`s: hold them in an ordinary

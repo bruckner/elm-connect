@@ -448,9 +448,11 @@ JSON.
   `Proto.Error.toString` describes one for a log. `bytes` reads the
   binary and `toJson registry` its proto3 JSON, failing with
   `UnregisteredType` or `BadBinary`, of a nested `Any` named by its own
-  type.
+  type; `fromJson registry` reads an `Any` from its proto3 JSON, failing
+  with `UnregisteredType` or `BadJson`.
 - Proto3 JSON of an `Any` goes through a registry: `Proto.Json.Decode.any
-  registry` replaces `any`, and a message holding an `Any` is written
+  registry` replaces `any` (`Proto.Any.fromJson registry` reads one
+  outside a decoder), and a message holding an `Any` is written
   with `Proto.Json.Encode.encodeWith registry`, where 0.1 had `encodeAny`.
   An `"@type"` the registry lacks fails the read, naming the URL, and
   the write gives `UnregisteredType`, as protojson does; 0.1 kept such
@@ -820,7 +822,7 @@ Every name `Proto.Json` has had, in 0.1.0 or on `main` before 0.2
 | `encodeFieldMask` | `Proto.Json.Encode.fieldMask`, as for `encodeTimestamp` |
 | `encodeStruct` | `Proto.Json.Encode.struct`, as for `encodeTimestamp`; `Proto.Value.toJson` unchecked |
 | `encodeListValue` | `Proto.Json.Encode.listValue`, as for `encodeTimestamp` |
-| `any` | `Proto.Json.Decode.any registry` |
+| `any` | `Proto.Json.Decode.any registry`; `Proto.Any.fromJson registry` outside a decoder |
 | `encodeAny` | `Proto.Json.Encode.any`, run with `Proto.Json.Encode.encodeWith registry` |
 
 ¹ Not in 0.1.0: added on `main` before 0.2.

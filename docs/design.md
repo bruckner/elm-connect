@@ -1479,9 +1479,11 @@ In detail:
   `typeUrl` and `typeName` read it, `bytes` reads the binary (`Nothing`
   for one a lenient registry holds as JSON alone, §3.10), `toJson
   registry` gives the payload's proto3 JSON (for showing an `Any`, and
-  what the JSON encoder writes), and `describe` looks its descriptor up
-  in `Proto.Descriptors`. `toJson` gives `UnregisteredType` with the
-  type URL for a type the registry lacks, or the `BadBinary` of binary
+  what the JSON encoder writes), `fromJson registry` reads an `Any` from
+  its proto3 JSON, `"@type"` and all, as `Proto.Json.Decode.any` does,
+  its failure a `Proto.Error.Error` as `Proto.Message.decodeJson`'s is,
+  and `describe` looks its descriptor up in `Proto.Descriptors`. `toJson`
+  gives `UnregisteredType` with the type URL for a type the registry lacks, or the `BadBinary` of binary
   that is not the message; an `Any` the message holds, at any depth,
   fails the same ways, named by its own type, since a message's codecs
   carry `Proto.Error`, which sits below `Proto.Message`.
@@ -4156,7 +4158,7 @@ toString : Error -> String              -- for a log, as Json.Decode.errorToStri
   | Operation | Gives | Fails with |
   |---|---|---|
   | `Proto.Binary.decode`, `Proto.Message.decodeBinary` | `Result Binary a` | the report |
-  | `Proto.Message.decodeJson` | `Result Error a` | `UnregisteredType` for an `Any` the registry lacks, else `BadJson` |
+  | `Proto.Message.decodeJson`, `Proto.Any.fromJson` | `Result Error a` | `UnregisteredType` for an `Any` the registry lacks, else `BadJson` |
   | `Proto.Any.tryUnpack` | `Result Error a` | `TypeMismatch`, `BadBinary` |
   | `Proto.Any.toJson`, `Proto.Json.Encode.encode`, `encodeWith` | `Result Error Value` | `BadValue { typeName, path, message }` for a value proto3 JSON has no form for (§3.5); for an `Any`, `UnregisteredType`, or the `BadBinary` of the `Any` that failed, at any depth, named by its own type, or `TooDeep` named `google.protobuf.Any` for one nested past 100 (§5.5); a JSON-alone `Any` that is not its message, `BadJson` (§3.10) |
   | `Proto.Json.Decode.any`, generated `decodeNoteWith` | `Json.Decode.Decoder` | elm/json's error, a registry miss named in its message |

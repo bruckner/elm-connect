@@ -3,7 +3,7 @@ module Proto.Any exposing
     , pack, packWith
     , unpack, tryUnpack
     , bytes
-    , toJson
+    , toJson, fromJson
     , describe
     )
 
@@ -37,7 +37,7 @@ generated code gives each message:
 
 # Converting
 
-@docs toJson
+@docs toJson, fromJson
 
 
 # Describing
@@ -59,6 +59,7 @@ import Proto.Internal.Binary
 import Proto.Internal.JsonError as JsonError
 import Proto.Internal.Message as InternalMessage
 import Proto.Internal.Registry as InternalRegistry
+import Proto.Json.Decode
 import Proto.Message as Message exposing (Message)
 import Proto.Registry exposing (Registry)
 
@@ -232,6 +233,8 @@ named by its own type. Register the type: its package's `registry`,
 [`Proto.WellKnown.registry`](Proto-WellKnown#registry),
 [`Proto.ErrorDetails.registry`](Proto-ErrorDetails#registry), or
 [`Proto.Registry.register`](Proto-Registry#register) of its typed value.
+[`fromJson`](#fromJson) reads an `Any` back from the object with its
+`"@type"`.
 
 An `Any` held as JSON alone, which a [lenient](Proto-Registry#lenient)
 registry reads, gives that JSON as it is held, once the registry's entry
@@ -245,6 +248,45 @@ no entry for its type gives the JSON unread when lenient, and fails with
 toJson : Registry -> Any -> Result Error Json.Encode.Value
 toJson =
     InternalRegistry.anyToJson
+
+
+{-| An `Any` read from its proto3 JSON: an object with `"@type"`, holding the
+message's fields or, for a well-known type with a JSON form of its own, such
+as `google.protobuf.Timestamp`, that form under `"value"`. The registry's
+entry for its type converts the JSON to the message's binary, which the
+`Any` holds; `{}` is the empty `Any`, with no type URL. It reads what
+[`Proto.Json.Encode.any`](Proto-Json-Encode#any) writes, as
+[`Proto.Json.Decode.any`](Proto-Json-Decode#any) does; [`toJson`](#toJson)
+gives the message's JSON alone, without `"@type"`, which this does not read.
+
+    Proto.Any.fromJson Notes.V1.registry json
+        |> Result.map (Proto.Any.unpack Notes.V1.messageNote)
+
+It fails with [`UnregisteredType`](Proto-Error#Error), naming the type URL,
+for a type the registry has no entry for: register the type, as for
+`toJson`. A [lenient](Proto-Registry#lenient) registry reads such an
+`Any` as its JSON alone instead. It fails with [`BadJson`](Proto-Error#Error)
+for anything else that is not an `Any`, lenient or not: JSON that is not an
+object, an object without `"@type"` (but for `{}`), a `"@type"` that is not
+a type URL, JSON that is not the message its type names (the error's path
+leads to the member that is not), and `Any`s nested more than 100 levels
+deep, which protobuf's own runtimes refuse too. Nothing in the program fixes
+those: the JSON is not an `Any` it can read.
+
+-}
+fromJson : Registry -> Json.Decode.Value -> Result Error Any
+fromJson registry json =
+    case Json.Decode.decodeValue (Proto.Json.Decode.any registry) json of
+        Ok any ->
+            Ok any
+
+        Err problem ->
+            case InternalRegistry.unregistered registry problem of
+                Just url ->
+                    Err (UnregisteredType url)
+
+                Nothing ->
+                    Err (BadJson (JsonError.scrub problem))
 
 
 
