@@ -52,8 +52,9 @@ suite =
                 [ "1.\u{DC00}s", "1\u{DC00}2s", "\u{DC00}s" ]
                     |> List.map (Proto.Duration.fromString >> Maybe.map (\_ -> ()))
                     |> Expect.equal [ Nothing, Nothing, Nothing ]
-        , test "stays as it is in a field mask's paths" <|
+        , test "is not a field name of a field mask" <|
             \_ ->
                 Json.Decode.decodeString Proto.Json.Decode.fieldMask "\"\\udc00Ab,a.b\\udc00C\""
-                    |> Expect.equal (Ok [ "\u{DC00}_ab", "a.b\u{DC00}_c" ])
+                    |> Result.toMaybe
+                    |> Expect.equal Nothing
         ]

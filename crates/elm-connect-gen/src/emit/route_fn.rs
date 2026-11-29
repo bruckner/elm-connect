@@ -23,7 +23,7 @@ use std::collections::HashMap;
 
 use super::field::{self, FieldShape, Present, ValueShape, Zeroed};
 use super::scalar::Repr;
-use super::{Emitter, JSON_ENCODE};
+use super::{Emitter, JSON_ENCODE, PROTO_FIELD_MASK};
 use crate::elm::ast::{BinOp, Expr, LetBinding, ModuleName, Pattern};
 use crate::elm::build::{apply, binop, lambda, list, qualified, record, string, var};
 use crate::ir::{Field, Message, ModuleName as IrModule, Oneof, OneofVariant, TypeRef};
@@ -735,11 +735,6 @@ impl Emitter {
         match value {
             ValueShape::Zeroed(Zeroed::Scalar(repr))
             | ValueShape::Present(Present::Wrapper(repr)) => repr_text(self, repr, value),
-            // A mask prints as its JSON text, unchecked, as the path and
-            // query print every value.
-            ValueShape::Present(Present::FieldMask) => {
-                Some(Text::Fn(self.reference((PROTO_ROUTE, "fieldMaskText"))))
-            }
             ValueShape::Zeroed(Zeroed::Enum(..)) => {
                 let encoder = self.value_encoder(value);
                 Some(Text::Fn(apply(
@@ -752,6 +747,9 @@ impl Emitter {
             )),
             ValueShape::Present(Present::Duration) => Some(Text::Partial(
                 self.reference(("Proto.Duration", "toString")),
+            )),
+            ValueShape::Present(Present::FieldMask) => Some(Text::Partial(
+                self.reference((PROTO_FIELD_MASK, "toString")),
             )),
             _ => None,
         }

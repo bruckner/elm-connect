@@ -21,7 +21,7 @@ qualified, as `Proto.Json.Encode.object`, and these write proto3 JSON's forms.
 
 [`encode`](#encode) writes an encoder's JSON, or refuses a value proto3 JSON
 has no form for (a `Timestamp` outside years 1 to 9999, a `FieldMask` path
-with no lowerCamelCase form, a number in a `Value` that is not finite) with
+with no proto3 JSON form, a number in a `Value` that is not finite) with
 [`BadValue`](Proto-Error#Error). A message holding an `Any` is written with
 [`encodeWith`](#encodeWith) and the registry the `Any` converts through.
 
@@ -145,10 +145,11 @@ import Json.Encode
 import Proto.Bytes
 import Proto.Duration exposing (Duration)
 import Proto.Error exposing (Error)
+import Proto.FieldMask
 import Proto.Int64
 import Proto.Internal.Any as InternalAny exposing (Any)
 import Proto.Internal.Duration as InternalDuration
-import Proto.Internal.FieldMask as FieldMask
+import Proto.Internal.FieldMask as InternalFieldMask
 import Proto.Internal.Registry as InternalRegistry
 import Proto.Internal.Timestamp as InternalTimestamp
 import Proto.Registry exposing (Registry)
@@ -634,16 +635,19 @@ duration held =
             refuse "google.protobuf.Duration" (InternalDuration.whyInvalid held)
 
 
-{-| A `google.protobuf.FieldMask`, refused when a path's lowerCamelCase form
-reads back as another path.
+{-| A `google.protobuf.FieldMask`, refused when a path has no proto3 JSON
+form ([`Proto.FieldMask.toString`](Proto-FieldMask#toString)): it is not
+field names joined by dots, or its lowerCamelCase form reads back as
+another path.
 -}
 fieldMask : List String -> Encoder Error
 fieldMask paths =
-    if List.all FieldMask.roundTrips paths then
-        succeed (encodeFieldMask paths)
+    case Proto.FieldMask.toString paths of
+        Just text ->
+            succeed (Json.Encode.string text)
 
-    else
-        refuse "google.protobuf.FieldMask" "a path's JSON form does not read back as the same path"
+        Nothing ->
+            refuse "google.protobuf.FieldMask" (InternalFieldMask.whyInvalid paths)
 
 
 {-| A `google.protobuf.Struct`, refused when it holds a number that is NaN or
@@ -976,15 +980,6 @@ bytes =
 bytesAsBytes : Bytes -> Json.Encode.Value
 bytesAsBytes data =
     Json.Encode.string (Proto.Bytes.toBase64 data)
-
-
-{-| Encode a `google.protobuf.FieldMask` from its paths, written with proto
-field names (`"author.email_address"`): each field name in lowerCamelCase, the
-paths joined by commas.
--}
-encodeFieldMask : List String -> Json.Encode.Value
-encodeFieldMask paths =
-    Json.Encode.string (FieldMask.toText paths)
 
 
 {-| Encode a `google.protobuf.Empty` as `{}`.

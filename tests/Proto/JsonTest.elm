@@ -1565,6 +1565,8 @@ wellKnownTests =
             \_ -> decodes Proto.Json.Decode.fieldMask "\"\"" []
         , test "a field mask path with an underscore fails" <|
             \_ -> failsOnEach Proto.Json.Decode.fieldMask [ "\"foo,bar_bar\"", "\"display_name\"", "\"author.email_address\"", "\"_\"" ]
+        , test "a field mask with an empty path, or a name that is not a letter followed by letters and digits, fails" <|
+            \_ -> failsOnEach Proto.Json.Decode.fieldMask [ "\"a,,b\"", "\"a,\"", "\",\"", "\"a..b\"", "\"1x\"", "\"a.1b\"", "\"a b\"", "\" a\"", "\"a-b\"" ]
         , test "encodes a field mask in lowerCamelCase" <|
             \_ ->
                 encodesTo (encodeFieldMask [ "display_name", "author.email_address" ])

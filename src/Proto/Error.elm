@@ -46,7 +46,7 @@ import Proto.Internal.JsonError as JsonError
     the type.
   - `BadValue`: a value a proto3 JSON write refused, because proto3 JSON has
     no form for it: a `Timestamp` outside years 1 to 9999, a `FieldMask` path
-    whose lowerCamelCase form reads back as another path, a number in a
+    with no proto3 JSON form, a number in a
     `Value` that is NaN or infinite. `typeName` is the full name of its type, such as
     `google.protobuf.Timestamp`; `path` holds the JSON field names and list
     indexes or map keys leading to it from the message written, outermost

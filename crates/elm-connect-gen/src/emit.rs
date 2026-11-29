@@ -258,6 +258,9 @@ const PROTO_BYTES: &str = "Proto.Bytes";
 const PROTO_UNKNOWN: &str = "Proto.Unknown";
 /// The runtime package's `Duration`, written `Proto.Duration.Duration`.
 const PROTO_DURATION: &str = "Proto.Duration";
+/// The runtime package's `FieldMask` conversions, whose `toString` prints a
+/// mask into a route.
+const PROTO_FIELD_MASK: &str = "Proto.FieldMask";
 /// The runtime package's `Timestamp`, written `Proto.Timestamp.Timestamp`.
 const PROTO_TIMESTAMP: &str = "Proto.Timestamp";
 /// The runtime's `google.protobuf.Value`, `Struct` and `ListValue` as Elm data.

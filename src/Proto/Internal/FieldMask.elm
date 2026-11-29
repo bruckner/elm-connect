@@ -1,33 +1,82 @@
-module Proto.Internal.FieldMask exposing (fromJsonPath, roundTrips, toText)
+module Proto.Internal.FieldMask exposing (fromText, toText, whyInvalid)
 
-{-| A `google.protobuf.FieldMask`'s proto3 JSON text, which `Proto.Json.Encode`
-writes, `Proto.Json.Decode` reads and `Proto.Route` prints into a path or
-query.
+{-| A `google.protobuf.FieldMask`'s proto3 JSON text, by protobuf's rule: a
+path is field names joined by dots, each name an ASCII letter or `_`
+followed by ASCII letters, digits or `_`, and the text writes each name in
+lowerCamelCase, which must read back as the name.
 -}
 
 
-{-| The paths, written with proto field names (`"author.email_address"`):
-each field name in lowerCamelCase, the paths joined by commas.
+{-| The text of the paths, if every one has a JSON form.
 -}
-toText : List String -> String
+toText : List String -> Maybe String
 toText paths =
-    paths
-        |> List.map (mapSegments camelCase)
-        |> String.join ","
+    if List.all hasJsonForm paths then
+        Just (String.join "," (List.map jsonPath paths))
+
+    else
+        Nothing
 
 
-{-| A path of the JSON text as proto field names.
+{-| The paths of the text, if every one is a JSON path: no `_`, and field
+names once read back. The empty text is the empty mask.
 -}
-fromJsonPath : String -> String
-fromJsonPath =
-    mapSegments snakeCase
+fromText : String -> Maybe (List String)
+fromText text =
+    if String.isEmpty text then
+        Just []
+
+    else
+        let
+            paths =
+                List.map (mapSegments snakeCase) (String.split "," text)
+        in
+        if not (String.contains "_" text) && List.all isFieldPath paths then
+            Just paths
+
+        else
+            Nothing
 
 
-{-| Whether a path's lowerCamelCase form reads back as the path itself.
+{-| Why `toText` gives `Nothing` for the paths.
 -}
-roundTrips : String -> Bool
-roundTrips path =
-    List.all (\segment -> snakeCase (camelCase segment) == segment) (String.split "." path)
+whyInvalid : List String -> String
+whyInvalid paths =
+    if List.all isFieldPath paths then
+        "a path's JSON form does not read back as the same path"
+
+    else
+        "a path is not field names joined by dots"
+
+
+hasJsonForm : String -> Bool
+hasJsonForm path =
+    isFieldPath path && mapSegments snakeCase (jsonPath path) == path
+
+
+jsonPath : String -> String
+jsonPath =
+    mapSegments camelCase
+
+
+isFieldPath : String -> Bool
+isFieldPath path =
+    List.all isName (String.split "." path)
+
+
+isName : String -> Bool
+isName name =
+    case String.uncons name of
+        Just ( first, rest ) ->
+            isStart first && String.all (\char -> isStart char || Char.isDigit char) rest
+
+        Nothing ->
+            False
+
+
+isStart : Char -> Bool
+isStart char =
+    Char.isUpper char || Char.isLower char || char == '_'
 
 
 mapSegments : (String -> String) -> String -> String
