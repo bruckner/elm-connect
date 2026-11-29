@@ -1340,10 +1340,13 @@ In detail:
   says nothing `()` does not.
 - A wrapper is `Maybe` of its scalar directly (`Maybe Int`, never
   `Maybe (Maybe Int)`); repeated or as a map value it is the bare scalar.
-- `Value` is `Proto.Value.Value`, a union of JSON's kinds:
+- `Value` is `Proto.Value.Value`, a union of JSON's kinds and one more:
   `ValueNull | ValueBool Bool | ValueNumber Float | ValueString String
-  | ValueStruct (Dict String Value) | ValueList (List Value)`, the
-  constructors prefixed by the type's name (§3.1, rule 3). `Struct` is
+  | ValueStruct (Dict String Value) | ValueList (List Value)
+  | ValueKindNotSet`, the constructors prefixed by the type's name (§3.1,
+  rule 3). `ValueKindNotSet` is a `Value` message whose `kind` oneof is
+  not set, which only protobuf binary carries (the empty message) or the
+  application builds. `Struct` is
   `Dict String Proto.Value.Value` and `ListValue` is
   `List Proto.Value.Value`. Both codecs convert at the read and the
   write, so `==` compares content: an object's key order never matters
@@ -1353,12 +1356,17 @@ In detail:
   value's keys. Generated code writes the type qualified,
   `Proto.Value.Value`, so it reserves no name in a user's module.
   `Proto.Value.toJson` and `fromJson` convert to and from elm/json for
-  a port or the application's own decoders; `fromJson` gives `Nothing`
-  for what is not JSON and for nesting past the read limit, and
-  `Proto.Value.decoder` is the read to compose into the application's
-  own decoders, with the reason a read failed. Generated code reads a
-  `Value` held by a message, which then nests, at the message's depth,
-  as `Proto.Value.decoder` reads one from the top:
+  a port or the application's own decoders: `toJson` gives `Nothing` for
+  a value that is not valid (`Proto.Value.isValid`: a number that is not
+  finite or a `ValueKindNotSet`, at any depth), and `fromJson` gives
+  `Nothing` for what is not JSON and for nesting past the read limit.
+  `fromJson` is a plain recursive function that takes each node apart
+  with a shallow decoder. `Proto.Json.Decode.value` is the decoder to
+  compose into the application's own decoders, with the reason a read
+  failed: conversions live with the type, and the codecs generated code
+  calls live in `Proto.Json.Decode` and `Proto.Json.Encode`. Generated
+  code reads a `Value` held by a message, which then nests, at the
+  message's depth, as `Proto.Json.Decode.value` reads one from the top:
   `Proto.Json.Decode.nestedValue depth`, through `Proto.Json.Decode.nullField`
   for a singular field, through `Proto.Json.Decode.nullMember` for a oneof member,
   and as any other value in a list or map.
@@ -1367,18 +1375,28 @@ In detail:
   level, in JSON and in binary alike (a binary `Struct` or `ListValue`
   is one, the `Value` holding it none), against the read budget of
   §5.5, shared with the messages around it. A number that is not
-  finite, which only protobuf binary or the application can give, is
-  kept: binary writes it back as it came, and a proto3 JSON write, which
-  has no form for it, refuses it (`Proto.Error.BadValue`), as protobuf's
-  writers do; `Proto.Value.toJson` writes it as `null`, as
-  `JSON.stringify` does. Whether a read should refuse it is open. A `Dict` writes an object's keys sorted,
+  finite, which only protobuf binary, a port or the application can
+  give, is kept: binary holds it as read and writes it back as it came,
+  JSON text cannot hold one so a JSON read never gives it, and a proto3
+  JSON write, which has no form for it, refuses it
+  (`Proto.Error.BadValue`, "a number is NaN or infinite"), as protobuf's
+  writers do; `Proto.Value.toJson` gives `Nothing`. A `Value` with no
+  kind set is held the same way: binary reads it as `ValueKindNotSet` (at
+  the top, as a `Struct` member, a `ListValue` element or a field) and
+  writes it back as the empty message, so a read then a write keeps the
+  bytes, while `ValueNull` writes an explicit `null_value`; a JSON read
+  never gives it; a JSON write refuses it ("a value's kind is not set"),
+  as protobuf-go and protobuf-es do. A refusal names the first of the
+  two causes it meets, in key and element order. A JSON write walks the
+  value twice, the check and the build, and works out the reason only
+  when it refuses. A `Dict` writes an object's keys sorted,
   and of duplicate keys in JSON the last wins. A `__proto__` key is
   kept, written as text and parsed rather than assigned.
 - The JSON read tries the six kinds in a `oneOf` at each level, in one
   pass. A `oneOf` that fails keeps every way it failed, so a value
   refused at the limit would carry six failures at each level above it;
   each read from outside a value (a field, member, list or map element,
-  `Proto.Value.decoder`, `Proto.Json.Decode.value`, `struct`, `listValue` and
+  `Proto.Json.Decode.value`, `struct`, `listValue` and
   their `nested` forms) runs the levels with `Json.Decode.decodeValue`
   and, when they fail, fails afresh with a short error. A `Value` fails
   only past the limit, with "Expecting messages nested at most 100
@@ -1388,15 +1406,18 @@ In detail:
   (`Expecting an OBJECT`, `Expecting a LIST`), however deep that JSON
   is; the kind is looked at only after the levels failed. (decisions.md:
   "A union for `google.protobuf.Value`, one depth budget".)
+  This table of levels, built once, is the only one: `Proto.Value.fromJson`
+  recurses instead (decisions.md: "A kind not set, a checked `toJson`,
+  a recursive `fromJson`").
 - `Struct` and `ListValue` are messages, so presence is kept: a
   singular field of either is a `Maybe` like any message field, and an
   absent or `null` field (`Nothing`) is distinct from an empty object
   or array (`Just Dict.empty`, `Just []`). Their decoders
   (`Proto.Json.Decode.struct`, `Proto.Json.Decode.listValue`) fail on anything but an
   object or an array; their encoders are `Proto.Json.Encode.struct` and
-  `Proto.Json.Encode.listValue`, which refuse a number that is not finite. A `Value`'s
-  are `Proto.Json.Decode.value`, which reads any JSON (the same decoder as
-  `Proto.Value.decoder`), and `Proto.Json.Encode.value`.
+  `Proto.Json.Encode.listValue`, which refuse a value that is not valid. A `Value`'s
+  are `Proto.Json.Decode.value`, which reads any JSON, and
+  `Proto.Json.Encode.value`.
 - A singular `Value` field, `optional` or not, is `Maybe
   Proto.Value.Value`. `Value` is a message, and `null` is one of its
   values: protojson reads `"payload": null` as set, holding
