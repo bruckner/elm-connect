@@ -86,7 +86,8 @@ also read under its proto name.
   - [`NoteEventKindTitleChanged`](Oneofs-V1-NoteEvent#titleChanged)
   - [`NoteEventKindRecolored`](Oneofs-V1-NoteEvent#recolored)
   - [`NoteEventKindDeletedAt`](Oneofs-V1-NoteEvent#deletedAt)
-  - [`NoteEventKindArchived`](Oneofs-V1-NoteEvent#archived): Empty members carry nothing: constructors without an argument.
+  - [`NoteEventKindArchived`](Oneofs-V1-NoteEvent#archived): An Empty member's case is its presence: a constructor without an
+    argument.
   - [`NoteEventKindClearedAll`](Oneofs-V1-NoteEvent#clearedAll)
 
 -}

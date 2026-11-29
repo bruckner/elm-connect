@@ -1795,8 +1795,7 @@ fieldMask =
             )
 
 
-{-| Decode a `google.protobuf.Empty`: any JSON object, usually `{}`. A field
-of it reads as `()` when absent or `null` too, so its presence is not kept.
+{-| Decode a `google.protobuf.Empty`: any JSON object, usually `{}`.
 -}
 empty : Json.Decode.Decoder ()
 empty =

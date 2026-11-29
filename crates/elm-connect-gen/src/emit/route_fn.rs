@@ -399,21 +399,8 @@ impl Emitter {
                     .fields
                     .iter()
                     .find(|f| f.proto_name == top.field.proto[0])?;
-                let just = var(self.core("Just"));
                 let shape = match body_shape(messages, field, self.holding)? {
                     FieldShape::Maybe(value) if !self.write_reaches(value) => value,
-                    // `Empty`'s JSON is `{}`, whatever the field holds.
-                    FieldShape::Plain(Zeroed::Empty) => {
-                        let empty = apply(self.reference((JSON_ENCODE, "object")), [list([])]);
-                        return Some(self.route_record(
-                            route,
-                            path,
-                            query,
-                            apply(just, [empty]),
-                            checks,
-                            values,
-                        ));
-                    }
                     // A `Value` body reads the request's JSON
                     // (`body_reaches`).
                     _ => return None,

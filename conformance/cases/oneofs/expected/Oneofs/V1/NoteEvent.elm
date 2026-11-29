@@ -80,7 +80,8 @@ deletedAt =
         |> Proto.Field.inOneof "kind"
 
 
-{-| Empty members carry nothing: constructors without an argument.
+{-| An Empty member's case is its presence: a constructor without an
+argument.
 
 `google.protobuf.Empty archived = 9;`, in oneof `kind`
 

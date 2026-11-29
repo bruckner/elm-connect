@@ -283,10 +283,6 @@ fn walked(kind: &Kind) -> Option<&MessageDescriptor> {
     }
 }
 
-fn is_well_known(kind: &Kind, name: &str) -> bool {
-    matches!(kind, Kind::Message(m) if m.full_name() == format!("google.protobuf.{name}"))
-}
-
 /// The value of `field` in `json`, a message's object, under its JSON or
 /// its proto name.
 fn member<'a>(json: &'a Json, field: &FieldDescriptor) -> Option<&'a Json> {
@@ -379,9 +375,6 @@ fn add_unknown(descriptor: &MessageDescriptor, json: &mut Json) {
 ///   JSON writer has no negative zero); prost-reflect's canonical form
 ///   leaves it out as a default. (A form without it decodes as `0`, which
 ///   the encoder leaves out too.)
-/// - A singular `google.protobuf.Empty` field outside a oneof is always
-///   written, as `{}` (§3.4, §3.5: `Empty` carries no presence);
-///   prost-reflect leaves it out when unset.
 ///
 /// Everything else must match; `-0` written elsewhere as `0` does, since
 /// numbers compare by value.
@@ -398,9 +391,6 @@ fn allowed_differences(message: &DynamicMessage, json: &mut Json, input: &Json) 
             if negative_zero && member(input, &field).is_some() {
                 json[field.json_name()] = serde_json::json!(0);
             }
-        }
-        if singular && field.containing_oneof().is_none() && is_well_known(&kind, "Empty") {
-            json[field.json_name()] = serde_json::json!({});
         }
         if walked(&kind).is_none() || !message.has_field(&field) {
             continue;
@@ -517,14 +507,12 @@ fn sample(name: String, message: DynamicMessage) -> Sample {
 
 /// `message` as the generated binary codecs hold it, so that the bytes
 /// [`encode_sorted`] writes for it are what they write back: every
-/// singular `google.protobuf.Empty` field outside a oneof set, since Elm
-/// holds it as `()` without presence and the encoder writes it (as the
-/// JSON encoder writes `{}`); every `Any`'s packed message re-encoded with
-/// [`encode_sorted`], since the runtime keeps an `Any`'s bytes as they
-/// arrive; and every `google.protobuf.Value` that sets no kind given
-/// `null_value`, which prost-reflect leaves unset when it reads JSON's
-/// `null`, and which is the null the runtime reads it as and writes. At
-/// every level, inside an `Any`'s message too.
+/// `Any`'s packed message re-encoded with [`encode_sorted`], since the
+/// runtime keeps an `Any`'s bytes as they arrive; and every
+/// `google.protobuf.Value` that sets no kind given `null_value`, which
+/// prost-reflect leaves unset when it reads JSON's `null`, and which is
+/// the null the runtime reads it as and writes. At every level, inside an
+/// `Any`'s message too.
 fn canonical_message(message: &DynamicMessage) -> DynamicMessage {
     let descriptor = message.descriptor();
     let mut out = message.clone();
@@ -554,17 +542,7 @@ fn canonical_message(message: &DynamicMessage) -> DynamicMessage {
         return out;
     }
     for field in descriptor.fields() {
-        let kind = field.kind();
-        let singular = !field.is_list() && !field.is_map();
-        if let Kind::Message(empty) = &kind
-            && singular
-            && field.containing_oneof().is_none()
-            && is_well_known(&kind, "Empty")
-            && !out.has_field(&field)
-        {
-            out.set_field(&field, Value::Message(DynamicMessage::new(empty.clone())));
-        }
-        if !out.has_field(&field) || !matches!(kind, Kind::Message(_)) {
+        if !out.has_field(&field) || !matches!(field.kind(), Kind::Message(_)) {
             continue;
         }
         let updated = match out.get_field(&field).as_ref() {
@@ -924,6 +902,7 @@ const COVERED: &[(&str, &str)] = &[
     ("json_name override on a oneof member", "\"memberJson\":"),
     ("oneof message member", "\"leaf\":{"),
     ("oneof Empty member", "\"nothing\":{}"),
+    ("singular Empty field", "\"empty\":{}"),
     ("oneof Value member", "\"json\":"),
     ("oneof int64 member", "\"big\":\""),
     ("oneof enum member", "\"kind\":\"KIND_"),

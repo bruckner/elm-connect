@@ -53,8 +53,8 @@
 //!   wrappers); a repeated one is repeated in the query. Maps, repeated
 //!   messages, `Struct`, `Value` and `ListValue`, a message that
 //!   recurses into itself, and a message past the nesting limit have no
-//!   query form and are refused. `Empty` carries nothing and has no
-//!   parameter.
+//!   query form and are refused. An `Empty` field has no parameter: it
+//!   has no fields to send, and the query is left without it.
 //! - Additional bindings take the same rules, and may not nest.
 
 use std::collections::HashMap;

@@ -120,7 +120,7 @@ type Folder_
 -}
 type alias Slots =
     { name : String
-    , nothing : ()
+    , nothing : Maybe ()
     }
 
 
@@ -206,7 +206,7 @@ defaultFolder =
 defaultSlots : Slots
 defaultSlots =
     { name = ""
-    , nothing = ()
+    , nothing = Nothing
     }
 
 
@@ -402,7 +402,7 @@ encodeSlots : Slots -> Proto.Json.Encode.Encoder x
 encodeSlots value =
     Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
-        , ( "nothing", Just (Proto.Json.Encode.empty value.nothing) )
+        , ( "nothing", Maybe.map Proto.Json.Encode.empty value.nothing )
         ]
 
 
@@ -535,7 +535,7 @@ decodeSlots =
     Proto.Json.Decode.message
         (Json.Decode.succeed Slots
             |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "nothing" () Proto.Json.Decode.empty
+            |> Proto.Json.Decode.field "nothing" Nothing (Json.Decode.map Just Proto.Json.Decode.empty)
         )
 
 
@@ -637,7 +637,7 @@ encodeSlotsBinary : Slots -> Bytes.Encode.Encoder
 encodeSlotsBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.implicit Proto.Binary.string 1 value.name
-        , Proto.Binary.present Proto.Binary.empty 2 value.nothing
+        , Proto.Binary.optional Proto.Binary.empty 2 value.nothing
         ]
 
 
@@ -925,7 +925,7 @@ mergeSlotsBinary =
                         Proto.Binary.empty
                         (\v ->
                             { name = value.name
-                            , nothing = v
+                            , nothing = Just v
                             }
                         )
                         wire

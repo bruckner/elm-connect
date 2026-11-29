@@ -418,7 +418,7 @@ type alias WellKnown =
     , timestamp : Maybe Proto.Timestamp.Timestamp
     , duration : Maybe Proto.Duration.Duration
     , mask : Maybe Proto.FieldMask.FieldMask
-    , empty : ()
+    , empty : Maybe ()
     , anys : List Proto.Any.Any
     , values : List Proto.Value.Value
     , valueMap : Dict String Proto.Value.Value
@@ -684,7 +684,7 @@ defaultWellKnown =
     , timestamp = Nothing
     , duration = Nothing
     , mask = Nothing
-    , empty = ()
+    , empty = Nothing
     , anys = []
     , values = []
     , valueMap = Dict.empty
@@ -1226,7 +1226,7 @@ encodeWellKnown value =
             , ( "mask", Proto.Json.Encode.optional Proto.Json.Encode.fieldMask value.mask )
             ]
         , Proto.Json.Encode.fields
-            [ ( "empty", Just (Proto.Json.Encode.empty value.empty) )
+            [ ( "empty", Maybe.map Proto.Json.Encode.empty value.empty )
             ]
         , Proto.Json.Encode.checkedFields
             [ ( "anys", Proto.Json.Encode.checkedRepeated Proto.Json.Encode.any value.anys )
@@ -1613,7 +1613,7 @@ decodeNestedWellKnownWith types depth =
             |> Proto.Json.Decode.field "timestamp" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
             |> Proto.Json.Decode.field "duration" Nothing (Json.Decode.map Just Proto.Json.Decode.duration)
             |> Proto.Json.Decode.field "mask" Nothing (Json.Decode.map Just Proto.Json.Decode.fieldMask)
-            |> Proto.Json.Decode.field "empty" () Proto.Json.Decode.empty
+            |> Proto.Json.Decode.field "empty" Nothing (Json.Decode.map Just Proto.Json.Decode.empty)
             |> Proto.Json.Decode.field "anys" [] (Json.Decode.list (Proto.Json.Decode.nestedAny depth types))
             |> Proto.Json.Decode.field "values" [] (Json.Decode.list (Proto.Json.Decode.nestedValue depth))
             |> Proto.Json.Decode.fieldEither "valueMap" "value_map" Dict.empty (Proto.Json.Decode.stringDict (Proto.Json.Decode.nestedValue depth))
@@ -2028,7 +2028,7 @@ encodeWellKnownBinary value =
         , Proto.Binary.optional Proto.Binary.timestamp 5 value.timestamp
         , Proto.Binary.optional Proto.Binary.duration 6 value.duration
         , Proto.Binary.optional Proto.Binary.fieldMask 7 value.mask
-        , Proto.Binary.present Proto.Binary.empty 8 value.empty
+        , Proto.Binary.optional Proto.Binary.empty 8 value.empty
         , Proto.Binary.list Proto.Binary.any 9 value.anys
         , Proto.Binary.list Proto.Binary.value 10 value.values
         , Proto.Binary.dict Proto.Binary.string Proto.Binary.value 11 value.valueMap
@@ -4266,7 +4266,7 @@ mergeNestedWellKnownBinary depth =
                             , timestamp = value.timestamp
                             , duration = value.duration
                             , mask = value.mask
-                            , empty = v
+                            , empty = Just v
                             , anys = value.anys
                             , values = value.values
                             , valueMap = value.valueMap

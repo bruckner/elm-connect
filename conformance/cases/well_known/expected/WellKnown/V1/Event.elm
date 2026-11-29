@@ -93,7 +93,8 @@ updateMask =
     Proto.Field.descriptor "update_mask" "updateMask" 3 Proto.Field.CardinalitySingular (Proto.Field.KindMessage "google.protobuf.FieldMask")
 
 
-{-| Empty carries nothing, presence included: (), never Maybe ().
+{-| Empty carries nothing but its presence: a singular field is Maybe (),
+Nothing when absent, as any message field is.
 
 `google.protobuf.Empty marker = 4;`
 
@@ -226,7 +227,10 @@ counts =
     Proto.Field.descriptor "counts" "counts" 20 Proto.Field.CardinalityRepeated (Proto.Field.KindMessage "google.protobuf.Int32Value")
 
 
-{-| `optional google.protobuf.Empty acked = 24;`
+{-| An optional Empty is the same Maybe (); a list or map holds () bare.
+
+`optional google.protobuf.Empty acked = 24;`
+
 -}
 acked : Proto.Field.Descriptor
 acked =
