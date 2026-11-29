@@ -11,10 +11,10 @@ runtime may add a module of the same name in any release.
 
 import Bytes.Encode
 import Json.Decode
-import Json.Encode
 import Proto.Binary
 import Proto.Descriptors
-import Proto.Json
+import Proto.Json.Decode
+import Proto.Json.Encode
 import Proto.Message
 import Proto.Registry
 import Proto.Version
@@ -92,9 +92,9 @@ registry =
 
 {-| Encodes a [`Ping`](#Ping) as proto3 JSON.
 -}
-encodePing : Ping -> Proto.Json.Encoder x
+encodePing : Ping -> Proto.Json.Encode.Encoder x
 encodePing _ =
-    Proto.Json.succeed (Json.Encode.object [])
+    Proto.Json.Encode.object []
 
 
 
@@ -105,7 +105,7 @@ encodePing _ =
 -}
 decodePing : Json.Decode.Decoder Ping
 decodePing =
-    Proto.Json.emptyMessage
+    Proto.Json.Decode.emptyMessage
 
 
 
