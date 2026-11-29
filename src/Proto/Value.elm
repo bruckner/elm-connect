@@ -107,9 +107,7 @@ fromJson =
     fromJsonAt 0
 
 
-{-| The value at `depth`, 0 outside any array or object. Each call takes one
-node apart and recurses into its members one level down, so the recursion is
-as deep as the JSON, at most the limit, however wide it is.
+{-| The value at `depth`, 0 outside any array or object.
 -}
 fromJsonAt : Int -> Json.Decode.Value -> Maybe Value
 fromJsonAt depth json =
@@ -118,31 +116,44 @@ fromJsonAt depth json =
             Just value
 
         Err _ ->
-            if depth < Depth.limit then
-                case Json.Decode.decodeValue elementsOf json of
-                    Ok elements ->
-                        readItems (depth + 1) elements []
+            containerAt depth json
+
+
+{-| An array or object at `depth`, read in one run that takes each scalar
+member as its value and leaves each other member as raw JSON; only those are
+read again, a level down. `Nothing` for JSON that is neither, at the limit, or
+holding a member that does not read.
+-}
+containerAt : Int -> Json.Decode.Value -> Maybe Value
+containerAt depth json =
+    if depth < Depth.limit then
+        case Json.Decode.decodeValue elementsOf json of
+            Ok elements ->
+                readItems (depth + 1) elements []
+
+            Err _ ->
+                case Json.Decode.decodeValue pairsOf json of
+                    Ok pairs ->
+                        readMembers (depth + 1) pairs Dict.empty
 
                     Err _ ->
-                        case Json.Decode.decodeValue pairsOf json of
-                            Ok pairs ->
-                                readMembers (depth + 1) pairs Dict.empty
+                        Nothing
 
-                            Err _ ->
-                                Nothing
-
-            else
-                Nothing
+    else
+        Nothing
 
 
-readItems : Int -> List Json.Decode.Value -> List Value -> Maybe Value
+readItems : Int -> List Member -> List Value -> Maybe Value
 readItems depth items done =
     case items of
         [] ->
             Just (ValueList (List.reverse done))
 
-        item :: rest ->
-            case fromJsonAt depth item of
+        (Leaf value) :: rest ->
+            readItems depth rest (value :: done)
+
+        (Nested json) :: rest ->
+            case containerAt depth json of
                 Just value ->
                     readItems depth rest (value :: done)
 
@@ -150,19 +161,44 @@ readItems depth items done =
                     Nothing
 
 
-readMembers : Int -> List ( String, Json.Decode.Value ) -> Dict String Value -> Maybe Value
+{-| A JSON object has no two members of one key, so inserting each in turn
+builds what `Dict.fromList` of its pairs would.
+-}
+readMembers : Int -> List ( String, Member ) -> Dict String Value -> Maybe Value
 readMembers depth members done =
     case members of
         [] ->
             Just (ValueStruct done)
 
-        ( key, member ) :: rest ->
-            case fromJsonAt depth member of
+        ( key, Leaf value ) :: rest ->
+            readMembers depth rest (Dict.insert key value done)
+
+        ( key, Nested json ) :: rest ->
+            case containerAt depth json of
                 Just value ->
                     readMembers depth rest (Dict.insert key value done)
 
                 Nothing ->
                     Nothing
+
+
+{-| A member of an array or object: a scalar, read, or anything else, left as
+raw JSON for `containerAt`.
+-}
+type Member
+    = Leaf Value
+    | Nested Json.Decode.Value
+
+
+member : Json.Decode.Decoder Member
+member =
+    Json.Decode.oneOf
+        [ Json.Decode.map (Leaf << ValueNumber) Json.Decode.float
+        , Json.Decode.map (Leaf << ValueString) Json.Decode.string
+        , Json.Decode.map (Leaf << ValueBool) Json.Decode.bool
+        , Json.Decode.null (Leaf ValueNull)
+        , Json.Decode.map Nested Json.Decode.value
+        ]
 
 
 scalar : Json.Decode.Decoder Value
@@ -175,11 +211,11 @@ scalar =
         ]
 
 
-elementsOf : Json.Decode.Decoder (List Json.Decode.Value)
+elementsOf : Json.Decode.Decoder (List Member)
 elementsOf =
-    Json.Decode.list Json.Decode.value
+    Json.Decode.list member
 
 
-pairsOf : Json.Decode.Decoder (List ( String, Json.Decode.Value ))
+pairsOf : Json.Decode.Decoder (List ( String, Member ))
 pairsOf =
-    Json.Decode.keyValuePairs Json.Decode.value
+    Json.Decode.keyValuePairs member
