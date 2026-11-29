@@ -21,7 +21,8 @@ qualified, as `Proto.Json.Encode.object`, and these write proto3 JSON's forms.
 
 [`encode`](#encode) writes an encoder's JSON, or refuses a value proto3 JSON
 has no form for (a `Timestamp` outside years 1 to 9999, a `FieldMask` path
-with no proto3 JSON form, a number in a `Value` that is not finite) with
+with no proto3 JSON form, a number in a `Value` that is not finite, a
+`Value` whose kind is not set) with
 [`BadValue`](Proto-Error#Error). A message holding an `Any` is written with
 [`encodeWith`](#encodeWith) and the registry the `Any` converts through.
 
@@ -652,7 +653,7 @@ fieldMask paths =
 
 {-| A `google.protobuf.Struct`, refused when it is not valid
 ([`Proto.Value.isValid`](Proto-Value#isValid)): when it holds a number that is
-NaN or infinite.
+NaN or infinite, or a `Value` whose kind is not set (`ValueKindNotSet`).
 -}
 struct : Dict.Dict String Proto.Value.Value -> Encoder Error
 struct members =
@@ -680,7 +681,48 @@ checkedValue typeName held =
             succeed json
 
         Nothing ->
-            refuse typeName "a number is NaN or infinite"
+            refuse typeName (whyInvalid held)
+
+
+{-| What is wrong with a value `Proto.Value.toJson` refuses: the first part of
+it that has no JSON, in key and element order.
+-}
+whyInvalid : Proto.Value.Value -> String
+whyInvalid held =
+    Maybe.withDefault kindNotSet (firstInvalid [ held ])
+
+
+firstInvalid : List Proto.Value.Value -> Maybe String
+firstInvalid pending =
+    case pending of
+        [] ->
+            Nothing
+
+        held :: rest ->
+            case held of
+                Proto.Value.ValueNumber number ->
+                    if isNaN number || isInfinite number then
+                        Just "a number is NaN or infinite"
+
+                    else
+                        firstInvalid rest
+
+                Proto.Value.ValueKindNotSet ->
+                    Just kindNotSet
+
+                Proto.Value.ValueStruct members ->
+                    firstInvalid (Dict.values members ++ rest)
+
+                Proto.Value.ValueList items ->
+                    firstInvalid (items ++ rest)
+
+                _ ->
+                    firstInvalid rest
+
+
+kindNotSet : String
+kindNotSet =
+    "a value's kind is not set"
 
 
 {-| A `google.protobuf.Any` held by a message: the message's own JSON object
