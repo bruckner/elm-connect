@@ -172,6 +172,15 @@ conversions =
                             |> Expect.equal (Ok (ValueNumber (-1 / 0)))
                     ]
                     ()
+        , test "a kind not set, at any depth, has no JSON" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> Proto.Value.toJson ValueKindNotSet |> Expect.equal Nothing
+                    , \_ -> Proto.Value.toJson (struct [ ( "a", ValueNull ), ( "b", ValueList [ ValueBool True, ValueKindNotSet ] ) ]) |> Expect.equal Nothing
+                    , \_ -> Proto.Value.isValid (ValueList [ ValueKindNotSet ]) |> Expect.equal False
+                    , \_ -> Proto.Value.isValid (struct [ ( "a", ValueNull ), ( "b", ValueList [ ValueNumber 1 ] ) ]) |> Expect.equal True
+                    ]
+                    ()
         , fuzz (values 3) "isValid holds exactly when toJson gives JSON" <|
             \value ->
                 Proto.Value.isValid value |> Expect.equal (Proto.Value.toJson value /= Nothing)
@@ -204,7 +213,7 @@ conversions =
 
 
 {-| Any value nested up to `depth` levels, now and then holding one proto3
-JSON has no form for: a number that is NaN or infinite.
+JSON has no form for: a number that is NaN or infinite, or a kind not set.
 -}
 values : Int -> Fuzzer Value
 values depth =
@@ -214,7 +223,7 @@ values depth =
             , ( 1, Fuzz.map ValueBool Fuzz.bool )
             , ( 2, Fuzz.map ValueNumber Fuzz.niceFloat )
             , ( 1, Fuzz.map ValueString Fuzzers.awkwardString )
-            , ( 0.2, Fuzz.oneOfValues [ ValueNumber (0 / 0), ValueNumber (1 / 0), ValueNumber (-1 / 0) ] )
+            , ( 0.2, Fuzz.oneOfValues [ ValueNumber (0 / 0), ValueNumber (1 / 0), ValueNumber (-1 / 0), ValueKindNotSet ] )
             ]
     in
     if depth <= 0 then

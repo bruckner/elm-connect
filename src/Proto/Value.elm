@@ -31,13 +31,20 @@ import Json.Encode
 import Proto.Internal.Depth as Depth
 
 
-{-| One JSON value: JSON's six kinds. A number is a `Float`, as protobuf
-holds it.
+{-| One JSON value: JSON's six kinds, and `ValueKindNotSet` for a
+`google.protobuf.Value` that holds none of them. A number is a `Float`, as
+protobuf holds it.
 
 A number that is not finite can only come from protobuf binary or from the
 application. It is kept: protobuf binary writes it back as it came, and JSON,
 which has no form for it, refuses it: [`toJson`](#toJson) gives `Nothing` and
 a proto3 JSON write fails ([`Proto.Json.Encode.encode`](Proto-Json-Encode#encode)).
+
+`ValueKindNotSet` is a `Value` message whose kind is not set, which only
+protobuf binary can carry (as the empty message) or the application build.
+Protobuf binary reads and writes it as it is, so it is not `ValueNull`, which
+binary writes as an explicit `null`. JSON has no form for it, so it is refused
+as a number that is not finite is.
 
 -}
 type Value
@@ -47,12 +54,13 @@ type Value
     | ValueString String
     | ValueStruct (Dict String Value)
     | ValueList (List Value)
+    | ValueKindNotSet
 
 
 {-| The value as elm/json's JSON, for a port or a decoder of the application's
 own, or `Nothing` when it is not valid ([`isValid`](#isValid)): JSON has no
-form for a number that is NaN or infinite. An object's members come out in key
-order.
+form for a number that is NaN or infinite, nor for
+[`ValueKindNotSet`](#Value). An object's members come out in key order.
 
     toJson (ValueList [ ValueNumber 1, ValueString "x" ])
     -- Just <the JSON [1,"x"]>
@@ -75,8 +83,9 @@ toJson value =
 
 
 {-| Whether proto3 JSON has a form for the value: every number it holds,
-however deeply, is finite. [`toJson`](#toJson) gives `Just` exactly when it
-is, and a proto3 JSON write refuses it otherwise.
+however deeply, is finite, and it holds no `ValueKindNotSet`.
+[`toJson`](#toJson) gives `Just` exactly when it is, and a proto3 JSON write
+refuses it otherwise.
 -}
 isValid : Value -> Bool
 isValid value =
@@ -90,11 +99,15 @@ isValid value =
         ValueList items ->
             List.all isValid items
 
+        ValueKindNotSet ->
+            False
+
         _ ->
             True
 
 
-{-| The JSON of a value `isValid` holds valid.
+{-| The JSON of a value `isValid` holds valid, which holds no
+`ValueKindNotSet`.
 -}
 write : Value -> Json.Encode.Value
 write value =
@@ -116,6 +129,9 @@ write value =
 
         ValueList items ->
             Json.Encode.list write items
+
+        ValueKindNotSet ->
+            Json.Encode.null
 
 
 {-| A JSON object from its members. `Json.Encode.object` assigns each to a

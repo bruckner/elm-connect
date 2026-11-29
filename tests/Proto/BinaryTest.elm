@@ -728,7 +728,26 @@ wellKnown =
                 Expect.all
                     [ \_ -> toHex (B.encode (B.present B.value 1) json) |> Expect.equal "0a2d2a2b0a0e0a0161120911000000000000f83f0a0f0a0162120a32080a0208000a0220010a080a016312031a0178"
                     , \_ -> reads B.value Proto.Value.ValueNull valueText "0a2d2a2b0a0e0a0161120911000000000000f83f0a0f0a0162120a32080a0208000a0220010a080a016312031a0178" (Just """{"a":1.5,"b":[null,true],"c":"x"}""")
-                    , \_ -> reads B.value Proto.Value.ValueNull valueText "0a00" (Just "null")
+                    , \_ -> reads B.value Proto.Value.ValueNull valueText "0a020800" (Just "null")
+                    ]
+                    ()
+        , test "a Value with no kind set reads as ValueKindNotSet and writes back as it came, unlike null" <|
+            \_ ->
+                let
+                    readWrite codec hex =
+                        B.decode (B.messageDecoder codec) (fromHex hex)
+                            |> Result.map (\read -> ( read, toHex (B.encode (B.messageEncoder codec) read) ))
+                in
+                Expect.all
+                    [ \_ -> readWrite B.value "" |> Expect.equal (Ok ( Proto.Value.ValueKindNotSet, "" ))
+                    , \_ -> readWrite B.value "0800" |> Expect.equal (Ok ( Proto.Value.ValueNull, "0800" ))
+                    , \_ -> readWrite B.value "2a070a050a01611200" |> Expect.equal (Ok ( Proto.Value.ValueStruct (Dict.singleton "a" Proto.Value.ValueKindNotSet), "2a070a050a01611200" ))
+                    , \_ -> readWrite B.struct "0a050a01611200" |> Expect.equal (Ok ( Dict.singleton "a" Proto.Value.ValueKindNotSet, "0a050a01611200" ))
+                    , \_ -> readWrite B.struct "0a030a0161" |> Expect.equal (Ok ( Dict.singleton "a" Proto.Value.ValueKindNotSet, "0a050a01611200" ))
+                    , \_ -> readWrite B.listValue "0a000a020800" |> Expect.equal (Ok ( [ Proto.Value.ValueKindNotSet, Proto.Value.ValueNull ], "0a000a020800" ))
+                    , \_ -> wire B.value Proto.Value.ValueNull valueText Proto.Value.ValueKindNotSet "0a00"
+                    , \_ -> B.decode (single B.value Proto.Value.ValueNull).decode (fromHex "0a00") |> Expect.equal (Ok Proto.Value.ValueKindNotSet)
+                    , \_ -> (Proto.Value.ValueKindNotSet == Proto.Value.ValueNull) |> Expect.equal False
                     ]
                     ()
         , test "Any holds the packed message's binary, and writes it back" <|
@@ -819,6 +838,9 @@ wellKnownMerges =
                     , \_ -> mergesTo B.value valueText "0a0d320b0a0911000000000000f03f 0a0d320b0a09110000000000000040" (Just "[1,2]")
                     , \_ -> mergesTo B.value valueText "0a122a100a0e0a0161120911000000000000f03f 0a0d320b0a09110000000000000040" (Just "[2]")
                     , \_ -> mergesTo B.value valueText "0a0d320b0a0911000000000000f03f 0a020800" (Just "null")
+                    , \_ -> mergesTo B.value valueText "0a031a0173 0a00" (Just "\"s\"")
+                    , \_ -> mergesTo B.value valueText "0a00 0a031a0173" (Just "\"s\"")
+                    , \_ -> mergesTo B.value valueText "0a00 0a00" (Just "not valid")
                     ]
                     ()
         , test "ListValue adds the later elements after the earlier" <|
