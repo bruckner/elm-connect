@@ -38,7 +38,7 @@ otherwise.
 | `oneof kind { string text = 11; string link = 12; }` | a field `kind : NoteKind`, with `type NoteKind = NoteKindUnset \| NoteKindText String \| NoteKindLink String`; a `google.protobuf.Empty` member has no argument |
 | `google.protobuf.Timestamp` | `Maybe Proto.Timestamp.Timestamp` (bare in a list, map or oneof): seconds and nanoseconds, exact; `Proto.Timestamp.toPosix` and `fromPosix` convert at the edges. One read from protobuf binary is held as the peer wrote it, which may not be a valid timestamp; `Proto.Timestamp.isValid` says, and a proto3 JSON write refuses one that is not. A timestamp is not `comparable`, and its text does not sort by the instant (it has 0, 3, 6 or 9 fractional digits), so code that keyed a `Dict` or sorted by RFC 3339 strings uses the fields `Proto.Timestamp.toSecondsAndNanos` gives |
 | `google.protobuf.Duration` | `Maybe Proto.Duration.Duration` (bare in a list, map or oneof): seconds and nanoseconds, exact. One read from protobuf binary is held as the peer wrote it, which may not be a valid duration; `Proto.Duration.isValid` says, and a proto3 JSON write refuses one that is not |
-| `google.protobuf.FieldMask` | `Maybe (List String)`, the paths by proto name: `Just [ "create_time" ]`. `Proto.FieldMask.toString` gives its proto3 JSON text, `Nothing` for a mask with a path that is not field names joined by dots or whose lowerCamelCase form reads back as another path (`"address_line_1"`, or a camelCase path such as `"createTime"`); a proto3 JSON write refuses such a mask, and protobuf binary carries it |
+| `google.protobuf.FieldMask` | `Maybe (List String)`, the paths by proto name: `Just [ "create_time" ]`. `Proto.FieldMask.toString` gives its proto3 JSON text, `Nothing` for a mask with a path that is empty or holds a comma, or whose lowerCamelCase form reads back as another path (`"address_line_1"`, or a camelCase path such as `"createTime"`); a proto3 JSON write refuses such a mask, and protobuf binary carries it |
 | `google.protobuf.Empty` | `()`, as a field and as a request or response |
 | `google.protobuf.Struct` | `Maybe (Dict String Proto.Value.Value)` |
 | `google.protobuf.Value` | `Maybe Proto.Value.Value` (bare in a list, map or oneof), a union of JSON's six kinds whose `==` compares content; `Just ValueNull` is a `Value` set to null |
@@ -232,8 +232,8 @@ can refuse the value:
   JSON may have no form for (a `Timestamp`, `Duration`, `FieldMask`,
   `Struct`, `Value` or `ListValue`) or an `Any`. A write refuses a
   `Timestamp` or a `Duration` that is not valid (one read from protobuf
-  binary outside protobuf's range or with nanoseconds out of form), a `FieldMask` path that is not field
-  names joined by dots or does not survive lowerCamelCase, and a number in a `Value` that is NaN or infinite, with
+  binary outside protobuf's range or with nanoseconds out of form), a `FieldMask` path that is empty, holds
+  a comma or does not survive lowerCamelCase, and a number in a `Value` that is NaN or infinite, with
   `Proto.Error.BadValue { typeName, path, message }`.
 
 A message holding nothing refusable is written by plain code, wrapped

@@ -172,8 +172,6 @@ suite =
                 , Proto.Json.Encode.fieldMask [ "address_line_1" ]
                 , Proto.Json.Encode.fieldMask [ "a,b" ]
                 , Proto.Json.Encode.fieldMask [ "" ]
-                , Proto.Json.Encode.fieldMask [ "a..b" ]
-                , Proto.Json.Encode.fieldMask [ "1x" ]
                 , Proto.Json.Encode.fieldMask [ "address_line_1", "a,b" ]
                 , Proto.Json.Encode.value (ValueNumber (0 / 0))
                 , Proto.Json.Encode.struct (Dict.singleton "secret" (ValueStruct (Dict.singleton "x" (ValueNumber (1 / 0)))))
@@ -188,11 +186,9 @@ suite =
                         , Just "the time is outside years 1 to 9999"
                         , Just "a path's JSON form does not read back as the same path"
                         , Just "a path's JSON form does not read back as the same path"
-                        , Just "a path is not field names joined by dots"
-                        , Just "a path is not field names joined by dots"
-                        , Just "a path is not field names joined by dots"
-                        , Just "a path is not field names joined by dots"
-                        , Just "a path is not field names joined by dots"
+                        , Just "a path is empty or holds a comma"
+                        , Just "a path is empty or holds a comma"
+                        , Just "a path is empty or holds a comma"
                         , Just "a number is NaN or infinite"
                         , Just "a number is NaN or infinite"
                         , Just "a number is NaN or infinite"

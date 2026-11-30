@@ -53,19 +53,15 @@ suite =
                 [ "1.\u{DC00}s", "1\u{DC00}2s", "\u{DC00}s" ]
                     |> List.map (Proto.Duration.fromString >> Maybe.map (\_ -> ()))
                     |> Expect.equal [ Nothing, Nothing, Nothing ]
-        , test "is not a field name of a field mask read from JSON" <|
+        , test "stays as it is in a field mask read from JSON" <|
             \_ ->
-                [ "\"\\udc00Ab\"", "\"a.b\\udc00C\"", "\"a\\udc00\"", "\"ab\\udc00\"", "\"ok,a\\udc00\"" ]
+                [ "\"\\udc00Ab,a.b\\udc00C\"", "\"a\\udc00\"", "\"ab\\udc00\"" ]
                     |> List.map (Json.Decode.decodeString Proto.Json.Decode.fieldMask >> Result.toMaybe)
-                    |> Expect.equal [ Nothing, Nothing, Nothing, Nothing, Nothing ]
-        , test "is not a field name of a field mask's paths" <|
+                    |> Expect.equal [ Just [ "\u{DC00}_ab", "a.b\u{DC00}_c" ], Just [ "a\u{DC00}" ], Just [ "ab\u{DC00}" ] ]
+        , test "stays as it is in a field mask's text, written and read" <|
             \_ ->
-                [ [ "\u{DC00}ab" ], [ "a\u{DC00}" ], [ "ab\u{DC00}" ], [ "a.b\u{DC00}_c" ], [ "ok", "a\u{DC00}" ] ]
-                    |> List.map Proto.FieldMask.toString
-                    |> Expect.equal [ Nothing, Nothing, Nothing, Nothing, Nothing ]
-        , test "is not a field name of a field mask's text" <|
-            \_ ->
-                [ "\u{DC00}ab", "a\u{DC00}", "ab\u{DC00}", "a.b\u{DC00}C", "ok,a\u{DC00}" ]
-                    |> List.map Proto.FieldMask.fromString
-                    |> Expect.equal [ Nothing, Nothing, Nothing, Nothing, Nothing ]
+                [ [ "\u{DC00}_ab" ], [ "a\u{DC00}" ], [ "ab\u{DC00}" ], [ "a.b\u{DC00}_c" ], [ "ok", "a\u{DC00}" ] ]
+                    |> List.map (\paths -> Proto.FieldMask.toString paths |> Maybe.andThen Proto.FieldMask.fromString)
+                    |> Expect.equal
+                        (List.map Just [ [ "\u{DC00}_ab" ], [ "a\u{DC00}" ], [ "ab\u{DC00}" ], [ "a.b\u{DC00}_c" ], [ "ok", "a\u{DC00}" ] ])
         ]

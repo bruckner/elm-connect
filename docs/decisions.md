@@ -800,19 +800,32 @@ A `google.protobuf.FieldMask` stays a plain `List String` of proto
 field names, with no opaque type, validity test or checked builder.
 `Proto.FieldMask` holds its two conversions, `toString : List String ->
 Maybe String` and `fromString : String -> Maybe (List String)`, and the
-proto3 JSON write and read go through them. The rule is protojson's: a
-path written must be field names joined by dots (each an ASCII letter
-or `_` followed by ASCII letters, digits or `_`) whose lowerCamelCase
-form reads back as the path; a path read must hold no `_` and be field
-names once turned back to snake_case. Before, the write checked only
-the round trip and the read only the `_`, so `[ "a,b" ]` was written as
-text that read back as two paths, `[ "" ]` as the empty mask, and
-`"a,,b"` read as three paths. Considered: an opaque `FieldMask` like
-`Duration` and `Timestamp`. It was not taken:
+proto3 JSON write and read go through them. The rule is that the text
+reads back as the same mask: a path written must not be empty or hold a
+comma, and its lowerCamelCase form must read back as the path; a text
+read must hold no `_` and no empty path. Before, the write checked only
+the lowerCamelCase round trip and the read only the `_`, so `[ "a,b" ]`
+was written as text that read back as two paths, `[ "" ]` as the empty
+mask, and `"a,,b"` read as three paths.
+
+Considered: protojson's rule in protobuf-go, which also requires each
+path to be field names joined by dots (an ASCII letter or `_`, then
+letters, digits or `_`). It refuses `*`, which AIP-134 requires an
+update mask to support for full replacement and AIP-157 names for a
+read mask, and the forms AIP-161 lets a service add: a wildcard inside
+a path (`authors.*.given_name`) and a map key (`reviews.42`, a quoted
+key). Those are conventions between an API and its callers, not part
+of the type, and a client that refused them could not call a service
+that takes them: protobuf-es writes them, and grpc-gateway passes a
+mask in a query through unchecked. So the write refuses only what the
+text cannot carry back, and a server that takes less says so itself.
+
+Considered: an opaque `FieldMask` like `Duration` and `Timestamp`. It
+was not taken:
 
 - **Two kinds of unwritable mask, one of them a real value.** A path
-  that is not field names joined by dots (`""`, `"a,b"`) names no field
-  anywhere. A path such as `address_line_1` names a real field, which
+  that is empty or holds a comma (`""`, `"a,b"`) cannot be told from
+  other paths in the text. A path such as `address_line_1` names a real field, which
   APIs have, and protobuf binary carries it; only proto3 JSON cannot,
   since `addressLine1` reads back as `address_line1`. A `Timestamp`
   outside years 1 to 9999 is invalid on every wire, so a type can hold
@@ -829,17 +842,16 @@ text that read back as two paths, `[ "" ]` as the empty mask, and
   needs to know is whether a mask can go out as JSON, and `toString`
   says so: `Just` the text, or `Nothing`. The JSON write is a `case` on
   it and refuses with a reason that tells the two kinds apart (`a path
-  is not field names joined by dots`, `a path's JSON form does not read
-  back as the same path`); a generated route prints a mask with it, as
+  is empty or holds a comma`, `a path's JSON form does not read back as
+  the same path`); a generated route prints a mask with it, as
   it prints a `Timestamp` or a `Duration`, and `Proto.Route.fieldMaskText`
   is gone.
 
 What a program pays (`elm make --optimize`, terser, `gzip -9 -n`): one
 that uses no `FieldMask` (a JSON-only client, the Eliza example) is the
 same size, byte for byte, with the same definitions; the notes example,
-which writes a mask in a query, grows by 355 bytes minified and 109
-gzipped, the field-name check and the reason that tells the two kinds
-apart. Where: design §3.5, §4.
+which writes a mask in a query, grows by 201 bytes minified and 64
+gzipped, the check and the reason that tells the two kinds apart. Where: design §3.5, §4.
 
 ### Decoder steps
 

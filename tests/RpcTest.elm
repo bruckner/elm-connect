@@ -829,7 +829,7 @@ responses =
                 )
                     |> Expect.equal
                         ( Just (Rpc.Error.badValue { typeName = "google.protobuf.FieldMask", path = [ "updateMask" ], message = "a path's JSON form does not read back as the same path" })
-                        , Just (Rpc.Error.badValue { typeName = "google.protobuf.FieldMask", path = [ "updateMask" ], message = "a path is not field names joined by dots" })
+                        , Just (Rpc.Error.badValue { typeName = "google.protobuf.FieldMask", path = [ "updateMask" ], message = "a path is empty or holds a comma" })
                         , ( Ok "https://api.example.com/v1/resources/r?update_mask=displayName%2Clabels"
                           , Nothing
                           )

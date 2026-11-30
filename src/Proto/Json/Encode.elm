@@ -636,9 +636,9 @@ duration held =
 
 
 {-| A `google.protobuf.FieldMask`, refused when a path has no proto3 JSON
-form ([`Proto.FieldMask.toString`](Proto-FieldMask#toString)): it is not
-field names joined by dots, or its lowerCamelCase form reads back as
-another path.
+form ([`Proto.FieldMask.toString`](Proto-FieldMask#toString)): it is
+empty or holds a comma, or its lowerCamelCase form reads back as another
+path.
 -}
 fieldMask : List String -> Encoder Error
 fieldMask paths =

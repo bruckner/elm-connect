@@ -1461,20 +1461,22 @@ In detail:
 - `FieldMask`: the Elm list holds paths with proto field names
   (`"author.email_address"`); the wire form joins them with commas and
   writes each field name in lowerCamelCase, as proto3 JSON requires.
-  `Proto.FieldMask.toString` and `fromString` are the conversions, by
-  protojson's rule. A path written must be field names joined by dots,
-  each an ASCII letter or `_` followed by ASCII letters, digits or `_`,
-  and its lowerCamelCase form must read back as the path: `toString` is
-  `Nothing` otherwise, and the JSON write refuses the mask, saying
-  whether a path is not field names joined by dots (`""`, `"a,b"`) or
-  has no JSON form (`"address_line_1"`). A path read must hold no `_`,
-  and its snake_case form must be field names by the same rule; the
-  empty string is the empty mask. So a mask `toString` writes reads back
-  as the same paths, and a text `fromString` reads is written back as
-  the same text. Protobuf binary holds and writes any paths, those with
-  no JSON form too. The list stays a plain `List String`, with no
-  opaque type or checked builder (decisions, "A field mask stays its
-  paths").
+  `Proto.FieldMask.toString` and `fromString` are the conversions. A
+  mask has a JSON form when its text reads back as the same paths: no
+  path is empty or holds a comma, and each path's lowerCamelCase form
+  reads back as the path. `toString` is `Nothing` otherwise, and the
+  JSON write refuses the mask, saying whether a path is empty or holds
+  a comma (`""`, `"a,b"`) or does not survive lowerCamelCase
+  (`"address_line_1"`). A text read must hold no `_` and no empty path;
+  the empty string is the empty mask. So a mask `toString` writes reads
+  back as the same paths, and a text `fromString` reads is written back
+  as the same text. Nothing else about a path is checked: `*`, a
+  wildcard inside a path (`authors.*.given_name`) and a map key
+  (`reviews.42`), which an API may accept beside field names, are
+  written and read as they are. Protobuf binary holds and writes any
+  paths, those with no JSON form too. The list stays a plain
+  `List String`, with no opaque type or checked builder (decisions, "A
+  field mask stays its paths").
 - `Any` is in the runtime as `Proto.Any`: an opaque `Any` holding a
   type URL and the packed message's protobuf binary, as in Go, Java and
   protobuf-es, whatever codec the calls use. One type, no codec

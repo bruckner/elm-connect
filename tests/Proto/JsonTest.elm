@@ -1565,8 +1565,13 @@ wellKnownTests =
             \_ -> decodes Proto.Json.Decode.fieldMask "\"\"" []
         , test "a field mask path with an underscore fails" <|
             \_ -> failsOnEach Proto.Json.Decode.fieldMask [ "\"foo,bar_bar\"", "\"display_name\"", "\"author.email_address\"", "\"_\"" ]
-        , test "a field mask with an empty path, or a name that is not a letter followed by letters and digits, fails" <|
-            \_ -> failsOnEach Proto.Json.Decode.fieldMask [ "\"a,,b\"", "\"a,\"", "\",\"", "\"a..b\"", "\"1x\"", "\"a.1b\"", "\"a b\"", "\" a\"", "\"a-b\"" ]
+        , test "a field mask with an empty path fails" <|
+            \_ -> failsOnEach Proto.Json.Decode.fieldMask [ "\"a,,b\"", "\"a,\"", "\",\"", "\",a\"" ]
+        , test "a field mask's wildcard, and what an API may accept beside field names, read as they are" <|
+            \_ ->
+                [ "\"*\"", "\"authors.*.givenName,reviews.42\"", "\"labels.`a-b`\"" ]
+                    |> List.map (Json.Decode.decodeString Proto.Json.Decode.fieldMask >> Result.toMaybe)
+                    |> Expect.equal [ Just [ "*" ], Just [ "authors.*.given_name", "reviews.42" ], Just [ "labels.`a-b`" ] ]
         , test "encodes a field mask in lowerCamelCase" <|
             \_ ->
                 encodesTo (encodeFieldMask [ "display_name", "author.email_address" ])

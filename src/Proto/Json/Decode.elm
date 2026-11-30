@@ -1778,8 +1778,7 @@ expects them:
 The empty string is the empty mask. It reads as
 [`Proto.FieldMask.fromString`](Proto-FieldMask#fromString) does, failing on
 text proto3 JSON does not write: a path with an `_` (which can only be a
-proto field name), an empty path, or a field name that is not a letter
-followed by letters and digits.
+proto field name) or an empty path.
 
 -}
 fieldMask : Json.Decode.Decoder (List String)

@@ -9,14 +9,19 @@ proto3 JSON writes a mask as one string: each field name in lowerCamelCase,
 the paths joined by commas (`"displayName,author.emailAddress"`). A route
 puts the same text into a URL path or query.
 
-Not every mask has that text. A path must be field names joined by dots,
-each name a letter or `_` followed by letters, digits or `_`; and its
-lowerCamelCase form must read back as the same path. A field named
-`address_line_1` is a real field, but its lowerCamelCase form
-`addressLine1` reads back as `address_line1`, so a mask naming it has no
-proto3 JSON form: it travels in protobuf binary only, which carries every
-path as it is. A proto3 JSON write of such a mask fails with a
-`Proto.Error.BadValue`, and [`toString`](#toString) gives `Nothing` for it.
+Not every mask has that text: it must read back as the same paths. So no
+path may be empty or hold a comma, and each path's lowerCamelCase form must
+read back as the path. A field named `address_line_1` is a real field, but
+its lowerCamelCase form `addressLine1` reads back as `address_line1`, so a
+mask naming it has no proto3 JSON form: it travels in protobuf binary only,
+which carries every path as it is. A proto3 JSON write of such a mask fails
+with a `Proto.Error.BadValue`, and [`toString`](#toString) gives `Nothing`
+for it.
+
+Nothing else about a path is checked. The forms an API may accept beside
+field names are written as they are: `*` for every field, a wildcard inside a
+path (`authors.*.given_name`), a map key (`labels.env`, `reviews.42`). Whether
+a server takes them is the server's to say.
 
 @docs toString, fromString
 
@@ -32,11 +37,13 @@ paths joined by commas. The empty mask is the empty string.
 
     toString [] == Just ""
 
-`Nothing` when a path has no proto3 JSON form: it is not field names joined
-by dots (`""`, `"a,b"`, `"a..b"`, `"1x"`), or its lowerCamelCase form does
-not read back as the same path (`"address_line_1"`, `"foo__bar"`,
-`"fooBar"`). Send such a mask over protobuf binary instead, or name the
-fields some other way the API offers.
+    toString [ "*" ] == Just "*"
+
+`Nothing` when the text would not read back as the same paths: a path is
+empty or holds a comma (`""`, `"a,b"`), or its lowerCamelCase form does not
+read back as the same path (`"address_line_1"`, `"foo__bar"`, `"fooBar"`).
+Send such a mask over protobuf binary instead, or name the fields some other
+way the API offers.
 
     toString [ "address_line_1" ] == Nothing
 
@@ -54,10 +61,9 @@ names. The empty string is the empty mask.
     fromString "" == Just []
 
 `Nothing` when the text is not a mask proto3 JSON writes: a path with an
-`_` (`"display_name"`), an empty path (`"a,,b"`), spaces, or a name that does
-not start with a letter. A mask that [`toString`](#toString) writes reads
-back as the same paths, and every mask this reads is written back as the
-same text.
+`_` (`"display_name"`) or an empty path (`"a,,b"`). A mask that
+[`toString`](#toString) writes reads back as the same paths, and every mask
+this reads is written back as the same text.
 
 -}
 fromString : String -> Maybe (List String)
