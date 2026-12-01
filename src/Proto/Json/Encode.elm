@@ -699,8 +699,7 @@ finite held =
 {-| A `google.protobuf.Any` held by a message: the message's own JSON object
 with `"@type"` added, or `{"@type": …, "value": …}` for a well-known type with
 a JSON form of its own, its message's JSON converted from the binary by the
-registry the encoder is run with ([`Proto.Any.toJson`](Proto-Any#toJson)),
-counting on from its message's depth as a read does; written alone, as a
+registry the encoder is run with, counting on from its message's depth as a read does; written alone, as a
 method's request, it counts from the registry's own depth, as
 [`Proto.Json.Decode.any`](Proto-Json-Decode#any) reads one. The empty
 `Any`, with no type URL, is `{}`. As protobuf's own JSON writers do, it fails for a type the

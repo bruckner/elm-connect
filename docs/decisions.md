@@ -3112,10 +3112,13 @@ type's module: `toString` and `fromString`, `toJson` and `fromJson`
 codecs generated code calls live centrally, by format: `Proto.Json.Encode`,
 `Proto.Json.Decode` and `Proto.Binary`, where every type's codec sits
 beside every other's. A conversion may be a thin wrapper over the central
-codec, as `Proto.Any.fromJson` is over `Proto.Json.Decode.any`: it runs the
-decoder and reports its failure as a `Proto.Error.Error`, as
-`Proto.Message.decodeJson` does, so an application need not reach into the
-module written for generated code. Where the type's module calls the
+codec, as `Proto.Any`'s two are: `toJson` runs `Proto.Json.Encode.any`, and
+`fromJson` runs `Proto.Json.Decode.any` and reports its failure as a
+`Proto.Error.Error`, as `Proto.Message.decodeJson` does, so an application
+need not reach into the modules written for generated code. The two are
+inverses: `toJson` gives the `Any`'s own JSON, with its `"@type"`, and not
+the packed message's alone, which it gave before `fromJson` stood beside
+it. Where the type's module calls the
 central codec, the central module names the type through an internal
 module, so the two import no cycle (`Proto.Json` below `Proto.Any`). A
 program that does not call the wrapper links nothing of it. Where: design

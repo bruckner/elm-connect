@@ -10,6 +10,7 @@ import Proto.Descriptors as Descriptors
 import Proto.Duration as Duration
 import Proto.Error exposing (Error(..))
 import Proto.Field as Field exposing (Cardinality(..), Kind(..), Scalar(..))
+import Proto.Internal.Any
 import Proto.Json.Decode
 import Proto.Json.Encode
 import Proto.Message as Message exposing (Message)
@@ -243,11 +244,14 @@ suite =
                 , Any.unpack WellKnown.duration (Any.pack messageNote note)
                 )
                     |> Expect.equal ( Err "type notes.v1.Note as google.protobuf.Duration", Nothing )
-        , test "toJson gives the message's JSON through the registry" <|
+        , test "toJson gives the Any's JSON, its type URL beside the message's JSON through the registry" <|
             \_ ->
                 [ Any.pack messageNote note, Any.pack WellKnown.stringValue "hi" ]
                     |> List.map (Any.toJson registry >> Result.map (Json.Encode.encode 0))
-                    |> Expect.equal [ Ok """{"title":"groceries","pinned":true}""", Ok "\"hi\"" ]
+                    |> Expect.equal
+                        [ Ok """{"@type":"type.googleapis.com/notes.v1.Note","title":"groceries","pinned":true}"""
+                        , Ok """{"@type":"type.googleapis.com/google.protobuf.StringValue","value":"hi"}"""
+                        ]
         , test "describe finds the type among descriptors" <|
             \_ ->
                 let
@@ -346,7 +350,7 @@ suite =
                         , "read"
                         , "json"
                         ]
-        , test "fromJson reads what Proto.Json.Encode.any writes back to the same Any" <|
+        , test "fromJson reads what toJson gives back to the same Any" <|
             \_ ->
                 let
                     packed =
@@ -356,12 +360,13 @@ suite =
                         ]
                 in
                 packed
-                    |> List.map
-                        (Proto.Json.Encode.any
-                            >> Proto.Json.Encode.encodeWith registry
-                            >> Result.andThen (Any.fromJson registry)
-                        )
+                    |> List.map (Any.toJson registry >> Result.andThen (Any.fromJson registry))
                     |> Expect.equal (List.map Ok packed)
+        , test "toJson gives what Proto.Json.Encode.any writes" <|
+            \_ ->
+                [ Any.pack messageNote note, Any.pack WellKnown.duration (Duration.fromMillis 1500), Proto.Internal.Any.empty ]
+                    |> List.map (\any -> Any.toJson registry any == Proto.Json.Encode.encodeWith registry (Proto.Json.Encode.any any))
+                    |> Expect.equal [ True, True, True ]
         , test "fromJson names the path to a member that is not its message's" <|
             \_ ->
                 [ """{"@type":"type.googleapis.com/notes.v1.Note","title":3,"pinned":true}"""

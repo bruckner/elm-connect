@@ -326,7 +326,7 @@ readers =
                 ( written base, written (base |> Rpc.Client.withRegistry Proto.WellKnown.registry) )
                     |> Expect.equal
                         ( Err (Proto.Error.UnregisteredType "type.googleapis.com/google.protobuf.StringValue")
-                        , Ok "\"kept\""
+                        , Ok """{"@type":"type.googleapis.com/google.protobuf.StringValue","value":"kept"}"""
                         )
         , test "headers added twice are kept in order" <|
             \_ ->

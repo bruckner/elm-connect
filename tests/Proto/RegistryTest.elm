@@ -118,7 +118,7 @@ registry, as an `Any` of it converts.
 -}
 json : Registry -> String -> Bytes -> Maybe String
 json registry name binary =
-    Any.toJson registry (Proto.Internal.Any.Any ("type.googleapis.com/" ++ name) (Proto.Internal.Any.Binary (Proto.Bytes.toBase64 binary)))
+    Proto.Internal.Registry.anyToJson registry (Proto.Internal.Any.Any ("type.googleapis.com/" ++ name) (Proto.Internal.Any.Binary (Proto.Bytes.toBase64 binary)))
         |> Result.toMaybe
         |> Maybe.map (Json.Encode.encode 0)
 

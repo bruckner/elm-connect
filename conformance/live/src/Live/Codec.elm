@@ -14,6 +14,7 @@ import Notes.V1
 import Proto.Any
 import Proto.Bytes
 import Proto.ErrorDetails
+import Proto.Internal.Registry
 import Proto.Message exposing (Message)
 import Proto.Registry exposing (Registry)
 import Proto.WellKnown
@@ -37,7 +38,7 @@ entry toJsonCall toBinaryCall decoder message =
                         Proto.Any.pack message response
                 in
                 [ ( "ok"
-                  , Proto.Any.toJson registry packed
+                  , Proto.Internal.Registry.anyToJson registry packed
                         |> Result.withDefault Json.Encode.null
                   )
                 , ( "okBinary", Json.Encode.string (Proto.Any.bytes packed |> Maybe.map Proto.Bytes.toBase64 |> Maybe.withDefault "") )

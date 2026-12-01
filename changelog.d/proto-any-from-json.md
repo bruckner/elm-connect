@@ -3,3 +3,6 @@
   does, failing with `UnregisteredType` for a type the registry lacks and
   `BadJson` otherwise, as `Proto.Message.decodeJson` does. Before, an
   application read one with the decoder written for generated code.
+- `Proto.Any.toJson` gives the `Any`'s own proto3 JSON, with its
+  `"@type"`, as `Proto.Json.Encode.any` writes it, so `fromJson` reads it
+  back. It gave the packed message's JSON alone.

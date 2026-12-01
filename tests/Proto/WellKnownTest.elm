@@ -105,7 +105,7 @@ suite =
                 , Json.Encode.encode 0 (Enum.encode WellKnown.nullValue (Enum.default WellKnown.nullValue))
                 )
                     |> Expect.equal ( ( "google.protobuf.NullValue", "" ), ( 0, Just (), Just () ), "null" )
-        , test "the wire forms are the well-known types' own" <|
+        , test "an Any of a well-known type holds its own JSON form under \"value\"" <|
             \_ ->
                 [ Any.pack WellKnown.empty ()
                 , Any.pack WellKnown.timestamp (Proto.Timestamp.fromPosix (Time.millisToPosix 1500))
@@ -114,7 +114,13 @@ suite =
                 , Any.pack WellKnown.int64ValueAsInt 7
                 ]
                     |> List.filterMap (Any.toJson WellKnown.registry >> Result.toMaybe >> Maybe.map (Json.Encode.encode 0))
-                    |> Expect.equal [ "{}", "\"1970-01-01T00:00:01.500Z\"", "\"1.500s\"", "\"displayName,author.email\"", "\"7\"" ]
+                    |> Expect.equal
+                        [ """{"@type":"type.googleapis.com/google.protobuf.Empty","value":{}}"""
+                        , """{"@type":"type.googleapis.com/google.protobuf.Timestamp","value":"1970-01-01T00:00:01.500Z"}"""
+                        , """{"@type":"type.googleapis.com/google.protobuf.Duration","value":"1.500s"}"""
+                        , """{"@type":"type.googleapis.com/google.protobuf.FieldMask","value":"displayName,author.email"}"""
+                        , """{"@type":"type.googleapis.com/google.protobuf.Int64Value","value":"7"}"""
+                        ]
         , test "the descriptors are protobuf's" <|
             \_ ->
                 ( fieldsOf "google.protobuf.Timestamp" |> List.map (\field -> ( Field.name field, Field.number field, Field.kind field ))

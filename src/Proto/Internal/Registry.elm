@@ -98,8 +98,8 @@ toBytes (Registry leniency depth entries) name json =
 
 
 {-| An `Any`'s message as proto3 JSON, without its `"@type"`: what
-`Proto.Any.toJson` gives, and what `Proto.Json.Encode.any` writes beside the
-type URL. The empty `Any` gives `{}`. An `Any` holding binary is converted
+`Proto.Json.Encode.any`, and so `Proto.Any.toJson`, writes beside the type
+URL. The empty `Any` gives `{}`. An `Any` holding binary is converted
 through the entry for its type; one held as JSON alone is read through that
 entry, so that what is written is JSON the type's codec accepts, and given
 as it is held. Without an entry, a lenient registry gives the JSON unread

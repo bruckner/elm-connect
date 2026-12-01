@@ -898,7 +898,7 @@ that changed again before the release:
 |---|---|
 | `encodeNoteWith registry note` (a generated encoder taking the registry, giving a `Result`) | `Proto.Json.Encode.encodeWith registry (encodeNote note)` |
 | `encodeNote note : Json.Encode.Value` | `Proto.Json.Encode.encodeTotal (encodeNote note)`, or `Proto.Json.Encode.encode (encodeNote note)` when `encodeNote` can refuse |
-| `Proto.Json.encodeAnyWith registry any` | `Proto.Json.Encode.encodeWith registry (Proto.Json.Encode.any any)`, or `Proto.Any.toJson registry any` for its message's JSON alone |
+| `Proto.Json.encodeAnyWith registry any` | `Proto.Json.Encode.encodeWith registry (Proto.Json.Encode.any any)`, or `Proto.Any.toJson registry any` |
 | `Proto.Json.encodeTimestamp`, `encodeDuration`, `encodeFieldMask`, `encodeStruct`, `encodeValue`, `encodeListValue` | `Proto.Json.Encode.encode (Proto.Json.Encode.timestamp t)` and the other checked value encoders; `Proto.Value.toJson` writes a `Value` unchecked |
 | `Proto.Json.encodeNestedAnyWith`, `registryDeeper`, `tryObjectOfFields` and the other `try` helpers | generated code's `Proto.Json.Encode.any`, `deeper`, `checkedObject` and the checked field encoders |
 | `Proto.Duration.fromParts s n` (clamped past the range) | `Proto.Duration.fromSecondsAndNanos s n : Maybe Duration`, `Nothing` past the range |
