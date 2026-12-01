@@ -118,7 +118,7 @@ registry, as an `Any` of it converts.
 -}
 json : Registry -> String -> Bytes -> Maybe String
 json registry name binary =
-    Any.toJson registry (Proto.Internal.Any.Any ("type.googleapis.com/" ++ name) (Proto.Internal.Any.Binary (Proto.Bytes.toBase64 binary)))
+    Proto.Internal.Registry.anyToJson registry (Proto.Internal.Any.Any ("type.googleapis.com/" ++ name) (Proto.Internal.Any.Binary (Proto.Bytes.toBase64 binary)))
         |> Result.toMaybe
         |> Maybe.map (Json.Encode.encode 0)
 
@@ -258,6 +258,45 @@ suite =
                 , failure known """{"x":7}"""
                 ]
                     |> Expect.equal [ Just "example.com/t.Leaf", Nothing, Nothing, Nothing, Nothing ]
+        , test "a strict read names the type the registry lacks, however deep in registered Anys it stands" <|
+            \_ ->
+                let
+                    reading =
+                        Registry.union (holder "core.Core" Registry.empty) WellKnown.registry
+
+                    lacking inner =
+                        "{\"@type\":\"type.googleapis.com/ext2.Leaf\",\"text\":" ++ inner ++ "}"
+
+                    held inner =
+                        "{\"@type\":\"type.googleapis.com/core.Core\",\"held\":" ++ inner ++ "}"
+
+                    wrapped inner =
+                        "{\"@type\":\"type.googleapis.com/google.protobuf.Any\",\"value\":" ++ inner ++ "}"
+
+                    read text =
+                        Json.Decode.decodeString Json.Decode.value text
+                            |> Result.mapError BadJson
+                            |> Result.andThen
+                                (\parsed ->
+                                    case ( Any.fromJson reading parsed, Message.decodeJson reading WellKnown.any parsed ) of
+                                        ( Err first, Err second ) ->
+                                            if first == second then
+                                                Err first
+
+                                            else
+                                                Ok "the two reads differ"
+
+                                        _ ->
+                                            Ok "read"
+                                )
+                in
+                [ read (lacking "\"deep\"")
+                , read (held (lacking "\"deep\""))
+                , read (held (held (held (lacking "\"deep\""))))
+                , read (wrapped (held (lacking "\"deep\"")))
+                , read (held (lacking "7"))
+                ]
+                    |> Expect.equal (List.repeat 5 (Err (UnregisteredType "type.googleapis.com/ext2.Leaf")))
         , test "of two entries for one name, union keeps the left one's and unionAll the earlier one's" <|
             \_ ->
                 let

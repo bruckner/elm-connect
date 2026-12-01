@@ -3102,6 +3102,28 @@ helper. No program pays for the split: Elm links only what a program
 calls, and the programs measured link the same definitions, renamed.
 Where: design §3.1.
 
+### Conversions with the type, codecs centrally
+
+*2026-11-29.*
+
+A conversion an application calls on one type's values lives in that
+type's module: `toString` and `fromString`, `toJson` and `fromJson`
+(`Proto.Duration`, `Proto.Timestamp`, `Proto.Value`, `Proto.Any`). The
+codecs generated code calls live centrally, by format: `Proto.Json.Encode`,
+`Proto.Json.Decode` and `Proto.Binary`, where every type's codec sits
+beside every other's. A conversion may be a thin wrapper over the central
+codec, as `Proto.Any`'s two are: `toJson` runs `Proto.Json.Encode.any`, and
+`fromJson` runs `Proto.Json.Decode.any` and reports its failure as a
+`Proto.Error.Error`, as `Proto.Message.decodeJson` does, so an application
+need not reach into the modules written for generated code. The two are
+inverses: `toJson` gives the `Any`'s own JSON, with its `"@type"`, and not
+the packed message's alone, which it gave before `fromJson` stood beside
+it. Where the type's module calls the
+central codec, the central module names the type through an internal
+module, so the two import no cycle (`Proto.Json` below `Proto.Any`). A
+program that does not call the wrapper links nothing of it. Where: design
+§3.5.
+
 ### Binary codecs, faster within elm/bytes
 
 *2026-11-13; 2026-11-19; 2026-11-20.*

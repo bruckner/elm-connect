@@ -181,7 +181,7 @@ suite =
                 )
                     |> Expect.equal
                         ( ( Nothing, Just Nothing, Just "hi" )
-                        , ( Just (Ok text), Just (Ok """{"title":"hi","extra":1}"""), Nothing )
+                        , ( Just (Ok text), Just (Ok text), Nothing )
                         )
         , test "an Any held as JSON alone is written as JSON through an entry for its type that reads it, strict or lenient" <|
             \_ ->
@@ -203,7 +203,7 @@ suite =
                 , good |> Maybe.map (writtenWith registry)
                 )
                     |> Expect.equal
-                        ( ( Just (Ok """{"title":"hi","extra":1}"""), Just (Ok """{"title":"hi","extra":1}""") )
+                        ( ( Just (Ok """{"@type":"type.googleapis.com/notes.v1.Title","title":"hi","extra":1}"""), Just (Ok """{"@type":"type.googleapis.com/notes.v1.Title","title":"hi","extra":1}""") )
                         , ( Just True, Just True )
                         , Just (Ok """{"@type":"type.googleapis.com/notes.v1.Title","title":"hi","extra":1}""")
                         )
@@ -228,11 +228,11 @@ suite =
                     |> Expect.equal
                         ( ( Just (Err (UnregisteredType "type.googleapis.com/notes.v1.Title"))
                           , Just (Err (UnregisteredType "type.googleapis.com/notes.v1.Title"))
-                          , Just (Ok """{"title":7}""")
+                          , Just (Ok """{"@type":"type.googleapis.com/notes.v1.Title","title":7}""")
                           )
                         , ( Just (Err (UnregisteredType "type.googleapis.com/notes.v1.Title"))
                           , Just (Err (UnregisteredType "type.googleapis.com/google.protobuf.Any"))
-                          , Just (Ok """{"@type":"type.googleapis.com/notes.v1.Title","title":"hi"}""")
+                          , Just (Ok """{"@type":"type.googleapis.com/google.protobuf.Any","value":{"@type":"type.googleapis.com/notes.v1.Title","title":"hi"}}""")
                           )
                         )
         , test "an Any held as JSON alone is written as binary as its type URL alone, and its JSON fails to unpack as its BadJson" <|

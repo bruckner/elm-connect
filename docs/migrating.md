@@ -448,9 +448,11 @@ JSON.
   `Proto.Error.toString` describes one for a log. `bytes` reads the
   binary and `toJson registry` its proto3 JSON, failing with
   `UnregisteredType` or `BadBinary`, of a nested `Any` named by its own
-  type.
+  type; `fromJson registry` reads an `Any` from its proto3 JSON, failing
+  with `UnregisteredType` or `BadJson`.
 - Proto3 JSON of an `Any` goes through a registry: `Proto.Json.Decode.any
-  registry` replaces `any`, and a message holding an `Any` is written
+  registry` replaces `any` (`Proto.Any.fromJson registry` reads one
+  outside a decoder), and a message holding an `Any` is written
   with `Proto.Json.Encode.encodeWith registry`, where 0.1 had `encodeAny`.
   An `"@type"` the registry lacks fails the read, naming the URL, and
   the write gives `UnregisteredType`, as protojson does; 0.1 kept such
@@ -820,7 +822,7 @@ Every name `Proto.Json` has had, in 0.1.0 or on `main` before 0.2
 | `encodeFieldMask` | `Proto.Json.Encode.fieldMask`, as for `encodeTimestamp` |
 | `encodeStruct` | `Proto.Json.Encode.struct`, as for `encodeTimestamp`; `Proto.Value.toJson` unchecked |
 | `encodeListValue` | `Proto.Json.Encode.listValue`, as for `encodeTimestamp` |
-| `any` | `Proto.Json.Decode.any registry` |
+| `any` | `Proto.Json.Decode.any registry`; `Proto.Any.fromJson registry` outside a decoder |
 | `encodeAny` | `Proto.Json.Encode.any`, run with `Proto.Json.Encode.encodeWith registry` |
 
 ¹ Not in 0.1.0: added on `main` before 0.2.
@@ -896,7 +898,7 @@ that changed again before the release:
 |---|---|
 | `encodeNoteWith registry note` (a generated encoder taking the registry, giving a `Result`) | `Proto.Json.Encode.encodeWith registry (encodeNote note)` |
 | `encodeNote note : Json.Encode.Value` | `Proto.Json.Encode.encodeTotal (encodeNote note)`, or `Proto.Json.Encode.encode (encodeNote note)` when `encodeNote` can refuse |
-| `Proto.Json.encodeAnyWith registry any` | `Proto.Json.Encode.encodeWith registry (Proto.Json.Encode.any any)`, or `Proto.Any.toJson registry any` for its message's JSON alone |
+| `Proto.Json.encodeAnyWith registry any` | `Proto.Json.Encode.encodeWith registry (Proto.Json.Encode.any any)`, or `Proto.Any.toJson registry any` |
 | `Proto.Json.encodeTimestamp`, `encodeDuration`, `encodeFieldMask`, `encodeStruct`, `encodeValue`, `encodeListValue` | `Proto.Json.Encode.encode (Proto.Json.Encode.timestamp t)` and the other checked value encoders; `Proto.Value.toJson` writes a `Value` unchecked |
 | `Proto.Json.encodeNestedAnyWith`, `registryDeeper`, `tryObjectOfFields` and the other `try` helpers | generated code's `Proto.Json.Encode.any`, `deeper`, `checkedObject` and the checked field encoders |
 | `Proto.Duration.fromParts s n` (clamped past the range) | `Proto.Duration.fromSecondsAndNanos s n : Maybe Duration`, `Nothing` past the range |

@@ -10,6 +10,7 @@ import Proto.Descriptors as Descriptors
 import Proto.Duration as Duration
 import Proto.Error exposing (Error(..))
 import Proto.Field as Field exposing (Cardinality(..), Kind(..), Scalar(..))
+import Proto.Internal.Any
 import Proto.Json.Decode
 import Proto.Json.Encode
 import Proto.Message as Message exposing (Message)
@@ -154,6 +155,31 @@ word =
         )
 
 
+{-| Read with `fromJson` and with the central decoder, the decoder's failure
+as text.
+-}
+bothWays : Registry -> String -> ( Result Error Any, Result String Any )
+bothWays reading text =
+    case Json.Decode.decodeString Json.Decode.value text of
+        Ok json ->
+            ( Any.fromJson reading json
+            , Json.Decode.decodeValue (Proto.Json.Decode.any reading) json
+                |> Result.mapError Json.Decode.errorToString
+            )
+
+        Err problem ->
+            ( Err (BadJson problem), Err "not JSON" )
+
+
+{-| `count` `Any`s, each holding the next, the innermost an `Empty`.
+-}
+nestedAnys : Int -> String
+nestedAnys count =
+    List.foldl (\_ inner -> "{\"@type\":\"type.googleapis.com/google.protobuf.Any\",\"value\":" ++ inner ++ "}")
+        "{\"@type\":\"type.googleapis.com/google.protobuf.Empty\",\"value\":{}}"
+        (List.range 2 count)
+
+
 suite : Test
 suite =
     describe "Proto.Any"
@@ -218,11 +244,14 @@ suite =
                 , Any.unpack WellKnown.duration (Any.pack messageNote note)
                 )
                     |> Expect.equal ( Err "type notes.v1.Note as google.protobuf.Duration", Nothing )
-        , test "toJson gives the message's JSON through the registry" <|
+        , test "toJson gives the Any's JSON, its type URL beside the message's JSON through the registry" <|
             \_ ->
                 [ Any.pack messageNote note, Any.pack WellKnown.stringValue "hi" ]
                     |> List.map (Any.toJson registry >> Result.map (Json.Encode.encode 0))
-                    |> Expect.equal [ Ok """{"title":"groceries","pinned":true}""", Ok "\"hi\"" ]
+                    |> Expect.equal
+                        [ Ok """{"@type":"type.googleapis.com/notes.v1.Note","title":"groceries","pinned":true}"""
+                        , Ok """{"@type":"type.googleapis.com/google.protobuf.StringValue","value":"hi"}"""
+                        ]
         , test "describe finds the type among descriptors" <|
             \_ ->
                 let
@@ -275,4 +304,82 @@ suite =
                           )
                         , Ok ( "", "{}" )
                         )
+        , test "fromJson reads what the central decoder reads, its failure a Proto.Error" <|
+            \_ ->
+                [ ( registry, """{"@type":"type.googleapis.com/notes.v1.Note","title":"groceries","pinned":true}""" )
+                , ( registry, """{"@type":"type.googleapis.com/google.protobuf.Duration","value":"1.500s"}""" )
+                , ( registry, """{"@type":"example.com/other.v1.Thing","name":"x"}""" )
+                , ( Registry.lenient registry, """{"@type":"example.com/other.v1.Thing","name":"x"}""" )
+                , ( registry, "{}" )
+                , ( registry, "\"groceries\"" )
+                , ( registry, """{"title":"groceries"}""" )
+                , ( WellKnown.registry, nestedAnys 100 )
+                , ( WellKnown.registry, nestedAnys 101 )
+                ]
+                    |> List.map
+                        (\( reading, text ) ->
+                            case bothWays reading text of
+                                ( Ok any, decoded ) ->
+                                    if decoded == Ok any then
+                                        "read"
+
+                                    else
+                                        "read otherwise"
+
+                                ( Err (UnregisteredType url), Err _ ) ->
+                                    "unregistered " ++ url
+
+                                ( Err (BadJson problem), Err decoded ) ->
+                                    if Json.Decode.errorToString problem == decoded then
+                                        "json"
+
+                                    else
+                                        "json otherwise"
+
+                                _ ->
+                                    "disagree"
+                        )
+                    |> Expect.equal
+                        [ "read"
+                        , "read"
+                        , "unregistered example.com/other.v1.Thing"
+                        , "read"
+                        , "read"
+                        , "json"
+                        , "json"
+                        , "read"
+                        , "json"
+                        ]
+        , test "fromJson reads what toJson gives back to the same Any" <|
+            \_ ->
+                let
+                    packed =
+                        [ Any.pack messageNote note
+                        , Any.pack WellKnown.duration (Duration.fromMillis 1500)
+                        , Any.pack WellKnown.any (Any.pack messageNote note)
+                        ]
+                in
+                packed
+                    |> List.map (Any.toJson registry >> Result.andThen (Any.fromJson registry))
+                    |> Expect.equal (List.map Ok packed)
+        , test "toJson gives what Proto.Json.Encode.any writes" <|
+            \_ ->
+                [ Any.pack messageNote note, Any.pack WellKnown.duration (Duration.fromMillis 1500), Proto.Internal.Any.empty ]
+                    |> List.map (\any -> Any.toJson registry any == Proto.Json.Encode.encodeWith registry (Proto.Json.Encode.any any))
+                    |> Expect.equal [ True, True, True ]
+        , test "fromJson names the path to a member that is not its message's" <|
+            \_ ->
+                [ """{"@type":"type.googleapis.com/notes.v1.Note","title":3,"pinned":true}"""
+                , """{"@type":"type.googleapis.com/google.protobuf.Duration","value":"soon"}"""
+                ]
+                    |> List.map
+                        (\text ->
+                            case Tuple.first (bothWays registry text) of
+                                Err (BadJson (Json.Decode.Field name (Json.Decode.Failure _ _))) ->
+                                    Ok name
+
+                                _ ->
+                                    Err text
+                        )
+                    |> Expect.equal [ Ok "title", Ok "value" ]
         ]

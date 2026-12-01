@@ -98,8 +98,8 @@ toBytes (Registry leniency depth entries) name json =
 
 
 {-| An `Any`'s message as proto3 JSON, without its `"@type"`: what
-`Proto.Any.toJson` gives, and what `Proto.Json.Encode.any` writes beside the
-type URL. The empty `Any` gives `{}`. An `Any` holding binary is converted
+`Proto.Json.Encode.any`, and so `Proto.Any.toJson`, writes beside the type
+URL. The empty `Any` gives `{}`. An `Any` holding binary is converted
 through the entry for its type; one held as JSON alone is read through that
 entry, so that what is written is JSON the type's codec accepts, and given
 as it is held. Without an entry, a lenient registry gives the JSON unread
@@ -175,12 +175,13 @@ isLenient (Registry leniency _ _) =
 no entry for its type, if that is why it failed: the `Any` decoder fails such
 a type with the `Any`'s object as the leaf failure's value, and this finds
 that failure, reads its `"@type"` and tests the registry. An `Any` of a
-registered type that holds one of an unregistered type fails at the outer
-`Any`, whose type the registry has, so it gives `Nothing`.
+registered type that holds one of an unregistered type fails where the inner
+one stands, since the `Any` decoder fails its message's failure again in
+place, so the inner type's URL is found at any depth.
 
-`Proto.Message.decodeJson`, the public JSON read, and the status-detail
-reader turn the result into `UnregisteredType`. The status-detail reader
-calls this rather than `decodeJson`: its one message is `Any`, and
+`Proto.Message.decodeJson` and `Proto.Any.fromJson`, the public JSON reads,
+and the status-detail reader turn the result into `UnregisteredType`. The
+status-detail reader calls this rather than `decodeJson`: its one message is `Any`, and
 `Proto.WellKnown.any` holds `Any`'s binary codecs, which would put the
 binary reader into every program that reads a failed answer, several
 kilobytes gzipped on a JSON-only client.

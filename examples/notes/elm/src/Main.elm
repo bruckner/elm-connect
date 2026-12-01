@@ -413,7 +413,7 @@ viewDetail detail =
         Ok any ->
             case Proto.Any.toJson Api.registry any of
                 Ok json ->
-                    pre [] [ text (Proto.Any.typeName any ++ " " ++ Json.Encode.encode 2 json) ]
+                    pre [] [ text (Json.Encode.encode 2 json) ]
 
                 Err _ ->
                     p [] [ text (Proto.Any.typeName any ++ ", a type this page has no codecs for.") ]
