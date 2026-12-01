@@ -175,8 +175,9 @@ isLenient (Registry leniency _ _) =
 no entry for its type, if that is why it failed: the `Any` decoder fails such
 a type with the `Any`'s object as the leaf failure's value, and this finds
 that failure, reads its `"@type"` and tests the registry. An `Any` of a
-registered type that holds one of an unregistered type fails at the outer
-`Any`, whose type the registry has, so it gives `Nothing`.
+registered type that holds one of an unregistered type fails where the inner
+one stands, since the `Any` decoder fails its message's failure again in
+place, so the inner type's URL is found at any depth.
 
 `Proto.Message.decodeJson` and `Proto.Any.fromJson`, the public JSON reads,
 and the status-detail reader turn the result into `UnregisteredType`. The

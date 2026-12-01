@@ -267,8 +267,8 @@ entry for its type converts the JSON to the message's binary, which the
         |> Result.map (Proto.Any.unpack Notes.V1.messageNote)
 
 It fails with [`UnregisteredType`](Proto-Error#Error), naming the type URL,
-for a type the registry has no entry for: register the type, as for
-`toJson`. A [lenient](Proto-Registry#lenient) registry reads such an
+for a type the registry has no entry for, its own or that of an `Any` its
+message holds, at any depth: register the type, as for `toJson`. A [lenient](Proto-Registry#lenient) registry reads such an
 `Any` as its JSON alone instead. It fails with [`BadJson`](Proto-Error#Error)
 for anything else that is not an `Any`, lenient or not: JSON that is not an
 object, an object without `"@type"` (but for `{}`), a `"@type"` that is not
