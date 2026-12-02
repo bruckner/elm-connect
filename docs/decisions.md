@@ -3169,7 +3169,8 @@ Where: design §3.1.
 
 A conversion an application calls on one type's values lives in that
 type's module: `toString` and `fromString`, `toJson` and `fromJson`
-(`Proto.Duration`, `Proto.Timestamp`, `Proto.Value`, `Proto.Any`). The
+(`Proto.Duration`, `Proto.Timestamp`, `Proto.FieldMask`, `Proto.Value`,
+`Proto.Any`). The
 codecs generated code calls live centrally, by format: `Proto.Json.Encode`,
 `Proto.Json.Decode` and `Proto.Binary`, where every type's codec sits
 beside every other's. A conversion may be a thin wrapper over the central
