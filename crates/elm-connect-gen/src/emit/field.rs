@@ -3,8 +3,8 @@
 
 use super::scalar::{Holding, Repr};
 use super::{
-    CORE_DICT, CORE_STRING, Emitter, JSON_DECODE, PROTO_ANY, PROTO_DURATION, PROTO_JSON_DECODE,
-    PROTO_JSON_ENCODE, PROTO_TIMESTAMP, PROTO_VALUE, call, scalar,
+    CORE_DICT, CORE_STRING, Emitter, JSON_DECODE, PROTO_ANY, PROTO_DURATION, PROTO_FIELD_MASK,
+    PROTO_JSON_DECODE, PROTO_JSON_ENCODE, PROTO_TIMESTAMP, PROTO_VALUE, call, scalar,
 };
 use crate::elm::ast::{Expr, Type};
 use crate::elm::build::{apply, lambda, list, pvar, qualified, ty, var};
@@ -138,7 +138,7 @@ pub(super) enum Present<'p> {
     Timestamp,
     /// `google.protobuf.Duration`: the runtime's `Duration`.
     Duration,
-    /// `google.protobuf.FieldMask`: its paths, a `List String`.
+    /// `google.protobuf.FieldMask`: the runtime's `FieldMask`, its paths.
     FieldMask,
     /// `google.protobuf.Struct`: a JSON object, a
     /// `Dict String Proto.Value.Value`.
@@ -459,7 +459,7 @@ impl Emitter {
                 self.library_type(PROTO_DURATION, "Duration", [])
             }
             ValueShape::Present(Present::FieldMask) => {
-                ty(self.core("List"), [ty(self.core("String"), [])])
+                self.library_type(PROTO_FIELD_MASK, "FieldMask", [])
             }
             ValueShape::Present(Present::Struct) => {
                 let value = self.library_type(PROTO_VALUE, "Value", []);

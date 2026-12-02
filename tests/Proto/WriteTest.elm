@@ -169,6 +169,10 @@ suite =
                 , Proto.Json.Encode.timestamp (heldTimestamp 0 1000000000)
                 , Proto.Json.Encode.timestamp (heldTimestamp 253402300800 -1)
                 , Proto.Json.Encode.fieldMask [ "fooBar" ]
+                , Proto.Json.Encode.fieldMask [ "address_line_1" ]
+                , Proto.Json.Encode.fieldMask [ "a,b" ]
+                , Proto.Json.Encode.fieldMask [ "" ]
+                , Proto.Json.Encode.fieldMask [ "address_line_1", "a,b" ]
                 , Proto.Json.Encode.value (ValueNumber (0 / 0))
                 , Proto.Json.Encode.struct (Dict.singleton "secret" (ValueStruct (Dict.singleton "x" (ValueNumber (1 / 0)))))
                 , Proto.Json.Encode.listValue [ ValueNumber (-1 / 0) ]
@@ -181,6 +185,10 @@ suite =
                         , Just "the nanoseconds are outside 0 to 999,999,999"
                         , Just "the time is outside years 1 to 9999"
                         , Just "a path's JSON form does not read back as the same path"
+                        , Just "a path's JSON form does not read back as the same path"
+                        , Just "a path is empty or holds a comma"
+                        , Just "a path is empty or holds a comma"
+                        , Just "a path is empty or holds a comma"
                         , Just "a number is NaN or infinite"
                         , Just "a number is NaN or infinite"
                         , Just "a number is NaN or infinite"

@@ -39,7 +39,7 @@ calling:
 | `Proto.Json.Decode` | the proto3 JSON decoders generated decoders call |
 | `Proto.Binary` | the protobuf binary wire format over elm/bytes, for binary codecs |
 | `Proto.Unknown` | the fields read from a protobuf binary whose field numbers or types are unrecognized, kept under `unknown_fields=keep` ([generator.md](generator.md#options)) |
-| `Proto.Timestamp`, `Proto.Duration`, `Proto.Value`, `Proto.Int64`, `Proto.Bytes` | the well-known types' Elm forms (`Proto.Value` for `Value`, `Struct` and `ListValue`), and conversions for 64-bit integers and bytes |
+| `Proto.Timestamp`, `Proto.Duration`, `Proto.Value`, `Proto.FieldMask`, `Proto.Int64`, `Proto.Bytes` | the well-known types' Elm forms (`Proto.Value` for `Value`, `Struct` and `ListValue`), a field mask's proto3 JSON text, and conversions for 64-bit integers and bytes |
 | `Proto.Message`, `Proto.Enum` | a type's typed value (its codecs with its default and descriptor) and its descriptor as data |
 | `Proto.Field`, `Proto.EnumValue` | the parts of a descriptor: a field with its unions and its `google.api.field_behavior`, an enum value |
 | `Proto.Method` | a method's typed value (request encoder, response decoder, service and method name, idempotency and routes) and its descriptor as data |
@@ -1020,7 +1020,8 @@ whether the write can be refused:
 A refusal is `Proto.Error.BadValue { typeName, path, message }` for a
 value proto3 JSON has no form for: a `Timestamp` outside years 1 to
 9999 or with nanoseconds out of form, a `Duration` that is not valid, a
-`FieldMask` path with no lowerCamelCase form, or a number in a
+`FieldMask` path with no proto3 JSON form (`Proto.FieldMask.toString`
+gives `Nothing`), or a number in a
 `Value`, `Struct` or `ListValue` that is NaN or infinite. `path` leads
 from the message to the value by JSON field names, list indexes and map
 keys (`[ "events", "3", "createTime" ]`); `message` says which of these

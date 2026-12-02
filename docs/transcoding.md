@@ -38,7 +38,7 @@ a `BadCall` whose message names the field and the template, and
 Before any of that, the request is written as proto3 JSON, as a call
 over Connect writes it, and a request with no JSON is not sent: one
 holding a value proto3 JSON has no form for (a `Timestamp` outside years
-1 to 9999, a `FieldMask` path with no lowerCamelCase form, a number in a
+1 to 9999, a `FieldMask` path with no proto3 JSON form, a number in a
 `Value` that is not finite) fails with `Rpc.Error.badValue`, and one
 holding an `Any` the client's registry cannot write with
 `Rpc.Error.badAny` ([calling.md](calling.md#writing-json-yourself)). A
@@ -67,14 +67,23 @@ says: `ListNotes` with `{ pageSize = 10, pageToken = "abc" }` sends
 `?page_size=10&page_token=abc`, and a field `filter.visibility` sends
 `filter.visibility=…`. A `google.protobuf.FieldMask` is a value like
 any other, so it goes out in its proto3 JSON form, the paths in
-lowerCamelCase joined by commas: `readMask = Just [ "create_time" ]`
-sends `read_mask=createTime`. The parameter's name and its value are
+lowerCamelCase joined by commas (`Proto.FieldMask.toString`):
+`readMask = Just [ "create_time" ]` sends `read_mask=createTime`. A
+mask with no such form (a path `"address_line_1"`) is refused before
+the call is sent, as any value proto3 JSON has no form for is. The parameter's name and its value are
 then spelled differently: `UpdateNote` with
 `updateMask = Just [ "title", "create_time" ]` sends
 `?update_mask=title%2CcreateTime`, the name by proto name and the value
 in JSON form, its comma percent-encoded. A server must read the value
 as a mask's JSON form, turning each path back into proto names; some do
 not (grpc-gateway, [below](#where-the-transcoders-differ)).
+
+The empty mask is sent too, and is not the unset one:
+`updateMask = Just []` sends `update_mask=`, and `updateMask = Nothing`
+sends no parameter. [AIP-134](https://google.aip.dev/134) has a service
+read the first as an update that changes nothing and the second as one
+that changes the fields the request populates; Vanguard v0.5.0 rejects
+the empty parameter ([below](#where-the-transcoders-differ)).
 
 A success is any 2xx, an empty body reading as `{}`, and the response
 decoded from the field `response_body` names when the rule names one.
@@ -272,9 +281,12 @@ other than `google/api/http.proto` and proto3 JSON say:
 - grpc-gateway v2.32.0, under its default unescaping mode, answers 404
   for a single-segment path variable holding `%2F` (above).
 - Vanguard v0.5.0 rejects an empty `google.protobuf.StringValue` sent as
-  `label=` with 400 `INVALID_ARGUMENT`. The fix,
+  `label=` with 400 `INVALID_ARGUMENT`, and the empty
+  `google.protobuf.FieldMask` sent as `update_mask=` the same way, so an
+  update with the empty mask cannot reach a Vanguard server in the
+  query. The fix for both,
   [connectrpc/vanguard-go#208](https://github.com/connectrpc/vanguard-go/pull/208),
-  is merged, but not in a release as of 2026-10-20.
+  is merged, but not in a release as of 2026-12-02.
 - Envoy 1.40.0 serves neither of two bindings with one verb and path
   shape, without a warning (the generator warns of such pairs,
   `route::ambiguous_binding`), and answers a `HEAD` binding with a body
@@ -290,7 +302,10 @@ Where neither side is wrong, the transcoders still answer differently:
   unless `reject_unknown_method` has it answer 404 in plain text;
 - a `PATCH` without an update mask: grpc-gateway fills `update_mask`
   with the fields the body sets (its `allow_patch_feature`, on by
-  default), Vanguard and Envoy pass the request as sent.
+  default), Vanguard and Envoy pass the request as sent. The empty mask
+  sent as `update_mask=` reaches the service as an empty mask under
+  grpc-gateway v2.34.0, which fills only a mask that is not sent, and
+  under Envoy.
 
 The full readings are in
 [`conformance/live/known-divergent-gateway.json`](../conformance/live/known-divergent-gateway.json),

@@ -31,6 +31,7 @@ descriptor =
         , waits
         , after
         , marks
+        , masks
         ]
 
 
@@ -60,3 +61,10 @@ after =
 marks : Proto.Field.Descriptor
 marks =
     Proto.Field.descriptor "marks" "marks" 4 Proto.Field.CardinalityRepeated (Proto.Field.KindMessage "google.protobuf.Timestamp")
+
+
+{-| `repeated google.protobuf.FieldMask masks = 5;`
+-}
+masks : Proto.Field.Descriptor
+masks =
+    Proto.Field.descriptor "masks" "masks" 5 Proto.Field.CardinalityRepeated (Proto.Field.KindMessage "google.protobuf.FieldMask")

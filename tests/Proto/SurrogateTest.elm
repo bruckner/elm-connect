@@ -12,6 +12,7 @@ import Expect
 import Json.Decode
 import Proto.Bytes
 import Proto.Duration
+import Proto.FieldMask
 import Proto.Int64
 import Proto.Json.Decode
 import Proto.Timestamp
@@ -52,8 +53,22 @@ suite =
                 [ "1.\u{DC00}s", "1\u{DC00}2s", "\u{DC00}s" ]
                     |> List.map (Proto.Duration.fromString >> Maybe.map (\_ -> ()))
                     |> Expect.equal [ Nothing, Nothing, Nothing ]
-        , test "stays as it is in a field mask's paths" <|
+        , test "stays as it is in a field mask read from JSON" <|
             \_ ->
-                Json.Decode.decodeString Proto.Json.Decode.fieldMask "\"\\udc00Ab,a.b\\udc00C\""
-                    |> Expect.equal (Ok [ "\u{DC00}_ab", "a.b\u{DC00}_c" ])
+                [ "\"\\udc00Ab,a.b\\udc00C\"", "\"a\\udc00\"", "\"ab\\udc00\"" ]
+                    |> List.map (Json.Decode.decodeString Proto.Json.Decode.fieldMask >> Result.toMaybe)
+                    |> Expect.equal [ Just [ "\u{DC00}_ab", "a.b\u{DC00}_c" ], Just [ "a\u{DC00}" ], Just [ "ab\u{DC00}" ] ]
+        , test "stays as it is in a field mask's text, written and read" <|
+            \_ ->
+                [ [ "\u{DC00}_ab" ], [ "a\u{DC00}" ], [ "ab\u{DC00}" ], [ "a.b\u{DC00}_c" ], [ "ok", "a\u{DC00}" ] ]
+                    |> List.map (\paths -> Proto.FieldMask.toString paths |> Maybe.andThen Proto.FieldMask.fromString)
+                    |> Expect.equal
+                        (List.map Just [ [ "\u{DC00}_ab" ], [ "a\u{DC00}" ], [ "ab\u{DC00}" ], [ "a.b\u{DC00}_c" ], [ "ok", "a\u{DC00}" ] ])
+        , test "is a name like any other where field masks are combined" <|
+            \_ ->
+                ( Proto.FieldMask.normalize [ "\u{DC00}.a", "b\u{DC00}", "\u{DC00}", "b\u{DC00}.c" ]
+                , Proto.FieldMask.union [ "a.\u{DC00}" ] [ "a" ]
+                , Proto.FieldMask.intersect [ "\u{DC00}" ] [ "\u{DC00}.\u{DC00}", "\u{DC00}a" ]
+                )
+                    |> Expect.equal ( [ "b\u{DC00}", "\u{DC00}" ], [ "a" ], [ "\u{DC00}.\u{DC00}" ] )
         ]

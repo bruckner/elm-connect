@@ -12,6 +12,7 @@ import Clock.V1.Moment
 import Clock.V1.Pauses
 import Json.Encode
 import Proto.Duration
+import Proto.FieldMask
 import Proto.Http
 import Proto.Method
 import Proto.Query
@@ -161,7 +162,7 @@ routeMaskMoment0 request_ =
             Maybe.withDefault "" (Maybe.andThen Proto.Timestamp.toString request_.at)
 
         mask_ =
-            Maybe.withDefault "" (Maybe.map Proto.Route.fieldMaskText request_.mask)
+            Maybe.withDefault "" (Maybe.andThen Proto.FieldMask.toString request_.mask)
     in
     { method = "GET"
     , path = "v1/at/" ++ Proto.Route.segment at_ ++ "/mask/" ++ Proto.Route.segment mask_
@@ -387,6 +388,7 @@ descriptorListPauses =
                 , Proto.Http.param [ Clock.V1.Pauses.waits ]
                 , Proto.Http.param [ Clock.V1.Pauses.after ]
                 , Proto.Http.param [ Clock.V1.Pauses.marks ]
+                , Proto.Http.param [ Clock.V1.Pauses.masks ]
                 ]
             }
         ]

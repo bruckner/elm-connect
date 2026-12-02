@@ -147,7 +147,8 @@
 //!   read under either, and an object holding both fails (design §3.4).
 //! - The well-known types map to `Proto.Timestamp.Timestamp`,
 //!   `Proto.Duration.Duration`,
-//!   `List String` (field masks), `()` (`Empty`), `Proto.Any.Any`, holding
+//!   `Proto.FieldMask.FieldMask` (the paths, a `List String`), `()`
+//!   (`Empty`), `Proto.Any.Any`, holding
 //!   its message's binary,
 //!   `Dict String Proto.Value.Value` (`Struct`), `List Proto.Value.Value`
 //!   (`ListValue`), `Proto.Value.Value` (`Value`), every runtime type
@@ -258,6 +259,9 @@ const PROTO_BYTES: &str = "Proto.Bytes";
 const PROTO_UNKNOWN: &str = "Proto.Unknown";
 /// The runtime package's `Duration`, written `Proto.Duration.Duration`.
 const PROTO_DURATION: &str = "Proto.Duration";
+/// The runtime package's `FieldMask`, written `Proto.FieldMask.FieldMask`,
+/// and its conversions, whose `toString` prints a mask into a route.
+const PROTO_FIELD_MASK: &str = "Proto.FieldMask";
 /// The runtime package's `Timestamp`, written `Proto.Timestamp.Timestamp`.
 const PROTO_TIMESTAMP: &str = "Proto.Timestamp";
 /// The runtime's `google.protobuf.Value`, `Struct` and `ListValue` as Elm data.

@@ -100,6 +100,7 @@ import Dict exposing (Dict)
 import Proto.Bytes
 import Proto.Duration exposing (Duration)
 import Proto.Error exposing (Reason(..))
+import Proto.FieldMask exposing (FieldMask)
 import Proto.Internal.Any as InternalAny exposing (Any)
 import Proto.Internal.Binary as Internal exposing (Failure)
 import Proto.Internal.Binary.Wire as Wire exposing (U64(..))
@@ -1483,7 +1484,7 @@ writeDuration ((InternalDuration.Duration parts) as held) =
 binary form carries them. One that arrives twice adds its paths after the
 earlier one's.
 -}
-fieldMask : Codec (List String)
+fieldMask : Codec FieldMask
 fieldMask =
     embedded (list string 1)
         (merge "google.protobuf.FieldMask"

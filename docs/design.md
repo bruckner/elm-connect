@@ -1208,7 +1208,7 @@ The runtime provides the Elm types.
 |---|---|---|
 | `google.protobuf.Timestamp` | `Proto.Timestamp.Timestamp` (opaque: seconds and nanoseconds) | `Time.Posix` holds milliseconds; RFC 3339 on the wire, parsed and printed in the runtime, with no third-party date package |
 | `google.protobuf.Duration` | `Proto.Duration.Duration` (opaque: seconds and nanoseconds) | Elm has no duration type; `"1.5s"` on the wire |
-| `google.protobuf.FieldMask` | `List String` | comma-separated on the wire |
+| `google.protobuf.FieldMask` | `Proto.FieldMask.FieldMask`, an alias of `List String`: the paths | comma-separated lowerCamelCase on the wire; `Proto.FieldMask` converts |
 | `google.protobuf.Empty` | `()`, without presence | see below |
 | `google.protobuf.Struct` | `Dict String Proto.Value.Value` | a JSON object; see below |
 | `google.protobuf.ListValue` | `List Proto.Value.Value` | a JSON array; see below |
@@ -1283,7 +1283,8 @@ types: validity by source"). The opaque types they cover so far:
    binary codec in `Proto.Binary`, the typed value in `Proto.WellKnown`.
    Generated code writes every runtime type qualified
    (`Proto.Timestamp.Timestamp`, `Proto.Duration.Duration`,
-   `Proto.Any.Any`, `Proto.Value.Value`) and imports no runtime module
+   `Proto.FieldMask.FieldMask`, `Proto.Any.Any`, `Proto.Value.Value`)
+   and imports no runtime module
    exposing a name, so no runtime type reserves a name in a generated
    module (§3.7).
 7. **No generator option** changes these types.
@@ -1304,7 +1305,7 @@ In detail:
 - A field of `Timestamp`, `Duration` or `FieldMask` is a message
   field, so a singular one is a `Maybe` (§3.2):
   `Maybe Proto.Timestamp.Timestamp`, `Maybe Proto.Duration.Duration`,
-  `Maybe (List String)`.
+  `Maybe Proto.FieldMask.FieldMask`.
 - `Empty` carries nothing, presence included. A singular
   field of it, `optional` or not, is `()`: encoded as `{}` always,
   decoded as `()` whether the key holds an object, holds `null` or is
@@ -1461,8 +1462,35 @@ In detail:
 - `FieldMask`: the Elm list holds paths with proto field names
   (`"author.email_address"`); the wire form joins them with commas and
   writes each field name in lowerCamelCase, as proto3 JSON requires.
-  A mask whose wire form holds an `_` fails to decode: lowerCamelCase
-  has none, and protobuf's parsers refuse it.
+  `Proto.FieldMask.toString` and `fromString` are the conversions. A
+  mask has a JSON form when its text reads back as the same paths: no
+  path is empty or holds a comma, and each path's lowerCamelCase form
+  reads back as the path. `toString` is `Nothing` otherwise, and the
+  JSON write refuses the mask, saying whether a path is empty or holds
+  a comma (`""`, `"a,b"`) or does not survive lowerCamelCase
+  (`"address_line_1"`). A text read must hold no `_` and no empty path;
+  the empty string is the empty mask. So a mask `toString` writes reads
+  back as the same paths, and a text `fromString` reads is written back
+  as the same text. Nothing else about a path is checked: `*`, a
+  wildcard inside a path (`authors.*.given_name`) and a map key
+  (`reviews.42`), which an API may accept beside field names, are
+  written and read as they are. Protobuf binary holds and writes any
+  paths, those with no JSON form too. A mask is a message, so presence
+  is kept, as for `Struct` and `ListValue` below: `Nothing` is no mask
+  and `Just []` the empty mask, which JSON writes as `""`, binary as an
+  empty message and a route's query as `update_mask=` (§4), where an
+  unset mask has no key, no field and no parameter. The two mean
+  different things: AIP-134 has a service read an update with no mask
+  as changing the fields the request populates, and one with an empty
+  mask as changing nothing. `normalize`, `union` and `intersect`
+  combine masks as protobuf-go's `fieldmaskpb` does: `normalize` sorts
+  the paths name by name and drops each one another covers (`"author"`
+  covers `"author.email_address"`), `union` normalizes the paths of two
+  masks, and `intersect` keeps, wherever a path of one mask covers a
+  path of the other, the deeper of the two. They compare paths as text
+  and take no descriptor, so `*` is a name like any other. The list
+  stays a plain `List String`, with no opaque type or checked builder
+  (decisions, "A field mask stays its paths").
 - `Any` is in the runtime as `Proto.Any`: an opaque `Any` holding a
   type URL and the packed message's protobuf binary, as in Go, Java and
   protobuf-es, whatever codec the calls use. One type, no codec
@@ -2649,9 +2677,10 @@ binding whose rule names a `response_body`:
   `checkSegments`; a value's text is its proto3 JSON text (a string as
   it is, `String.fromInt`, `Proto.Route.boolText`, an enum or float by
   its encoder through `Proto.Route.viaJson`, a timestamp by
-  `Proto.Timestamp.toString` and a duration by
-  `Proto.Duration.toString`, which have no text for one that is not
-  valid: the route then has what it has for an unset one (an empty path
+  `Proto.Timestamp.toString`, a duration by `Proto.Duration.toString`
+  and a field mask by `Proto.FieldMask.toString`, which have no text for
+  one that is not valid, or a mask with no JSON form: the route then has
+  what it has for an unset one (an empty path
   value, no query parameter; a repeated query parameter leaves that
   element out, by `List.filterMap`; the `routes_well_known_path` case
   pins both), and a request over JSON holding one is refused before its
@@ -2699,9 +2728,10 @@ binding whose rule names a `response_body`:
   `Any` it cannot write or a value it refuses (`unencodable`, §5.1). Every
   binding of such a method takes the JSON; a `Value` body field counts
   as one a write can refuse. A path or query prints its values from the
-  typed request, unchecked (a mask with `Proto.Route.fieldMaskText`):
-  the send's check of the whole request's JSON, made on every call over
-  JSON, has refused a value with no JSON form before the route is built.
+  typed request, by each type's own printer (a mask with
+  `Proto.FieldMask.toString`): the send's check of the whole request's
+  JSON, made on every call over JSON, has refused a value with no JSON
+  form before the route is built.
   A binding the
   resolver accepts that the emitter cannot type is a bug, reported as
   `internal::untyped_route`. A method written by hand gives route
@@ -3209,7 +3239,7 @@ before a request is sent, the read limits a successful answer is checked
 against before it is decoded). The data modules, which generated code
 calls whatever the protocol, are the codecs (`Proto.Json.Encode`,
 `Proto.Json.Decode`, `Proto.Binary` (§5.5), `Proto.Timestamp`, `Proto.Duration`, `Proto.Value`,
-`Proto.Int64`, `Proto.Bytes`), the typed values
+`Proto.FieldMask`, `Proto.Int64`, `Proto.Bytes`), the typed values
 and descriptor trees (`Proto.Message`, `Proto.Enum`, `Proto.Method`, and
 `Proto.Field` and `Proto.EnumValue` for the descriptors' parts), the
 HTTP bindings as data (`Proto.Http`), the route record and helpers
@@ -4838,8 +4868,10 @@ Vanguard's answer so that a change either way is noticed:
 - A `google.protobuf.StringValue` set to `""` is sent as `label=`, which
   Vanguard rejects (it quotes a wrapper's value for protojson only when
   non-empty). Vanguard's bug; it accepts `maybe_name=` for a plain
-  string. The fix (connectrpc/vanguard-go#208) was merged upstream on
-  2026-10-16 and is in no release yet; v0.5.0 is pinned.
+  string. The empty `FieldMask`, sent as `update_mask=` (the fixture
+  "an empty update mask is sent as an empty parameter"), is rejected
+  the same way. The fix for both (connectrpc/vanguard-go#208) was merged
+  upstream on 2026-10-16 and is in no release yet; v0.5.0 is pinned.
 - A path variable under an unset message is sent as the field's
   default (§5.3), and Vanguard accepts
   `/v1/typed/0/false/KIND_UNSPECIFIED/0/0`; it reads
@@ -4932,7 +4964,10 @@ asserts.
 - As under Vanguard, a path value under an unset message and an unset
   body field sent as `{}` reach the service as set, empty messages.
 - Where the gateway agrees with the fixtures and Vanguard does not: a
-  `StringValue` set to `""` and sent as `label=` is accepted.
+  `StringValue` set to `""` and sent as `label=` is accepted, and the
+  empty `FieldMask` sent as `update_mask=` reaches the service as an
+  empty mask, which the gateway (v2.34.0) does not fill from the body
+  as it fills one that is not sent.
 - Where the two transcoders differ beyond the fixtures, each known file
   holds the same probes, requests the runtime does not make, with that
   transcoder's answer: an unknown query parameter (Vanguard 400,
@@ -4981,7 +5016,8 @@ which the runtime reads as `GrpcHeaders`, without details.
 - As under the others, a path value under an unset message reaches the
   service as a set, empty message.
 - Where Envoy agrees and another does not: an empty `StringValue` as
-  `label=`, and a `FieldMask` in the query in its JSON form.
+  `label=`, the empty `FieldMask` as `update_mask=`, and a `FieldMask`
+  in the query in its JSON form.
 - Also seen: Envoy writes its own HTTP/1.1 reason phrase, `Unknown` for
   a status it has no name for, which becomes the message of an error
   that states no status; and the header-only form carries no details.

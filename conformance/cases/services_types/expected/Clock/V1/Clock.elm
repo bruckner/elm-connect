@@ -13,6 +13,7 @@ import Json.Decode
 import Json.Encode
 import Proto.Binary
 import Proto.Duration
+import Proto.FieldMask
 import Proto.Json.Decode
 import Proto.Json.Encode
 import Proto.Method
@@ -79,7 +80,7 @@ Transcode: no HTTP rule, follows the Connect path.
 Codecs: JSON and protobuf binary. Described by [`descriptorMask`](#descriptorMask).
 
 -}
-mask : List String -> Rpc.Call codec (List String) (Dict String Proto.Value.Value)
+mask : Proto.FieldMask.FieldMask -> Rpc.Call codec Proto.FieldMask.FieldMask (Dict String Proto.Value.Value)
 mask =
     Rpc.call
         (Proto.Method.init "clock.v1.Clock"

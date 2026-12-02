@@ -1,33 +1,75 @@
-module Proto.Internal.FieldMask exposing (fromJsonPath, roundTrips, toText)
+module Proto.Internal.FieldMask exposing (fromText, toText, whyInvalid)
 
-{-| A `google.protobuf.FieldMask`'s proto3 JSON text, which `Proto.Json.Encode`
-writes, `Proto.Json.Decode` reads and `Proto.Route` prints into a path or
-query.
+{-| A `google.protobuf.FieldMask`'s proto3 JSON text: each path with its
+field names in lowerCamelCase, the paths joined by commas. A mask has that
+text when the text reads back as the same paths: no path is empty or holds a
+comma, and each path's lowerCamelCase form reads back as the path. Nothing
+else about a path is checked, so the forms an API may add to field names
+(`*`, `authors.*.given_name`, a map key) are written as they are.
 -}
 
 
-{-| The paths, written with proto field names (`"author.email_address"`):
-each field name in lowerCamelCase, the paths joined by commas.
+{-| The text of the paths, if every one has a JSON form.
 -}
-toText : List String -> String
+toText : List String -> Maybe String
 toText paths =
-    paths
-        |> List.map (mapSegments camelCase)
-        |> String.join ","
+    if List.all hasJsonForm paths then
+        Just (String.join "," (List.map jsonPath paths))
+
+    else
+        Nothing
 
 
-{-| A path of the JSON text as proto field names.
+{-| The paths of the text, if it is text `toText` writes: no `_`, and no
+empty path. The empty text is the empty mask.
 -}
-fromJsonPath : String -> String
-fromJsonPath =
-    mapSegments snakeCase
+fromText : String -> Maybe (List String)
+fromText text =
+    if String.isEmpty text then
+        Just []
+
+    else if String.contains "_" text then
+        Nothing
+
+    else
+        let
+            jsonPaths =
+                String.split "," text
+        in
+        if List.any String.isEmpty jsonPaths then
+            Nothing
+
+        else
+            Just (List.map (mapSegments snakeCase) jsonPaths)
 
 
-{-| Whether a path's lowerCamelCase form reads back as the path itself.
+{-| Why `toText` gives `Nothing` for the paths.
 -}
-roundTrips : String -> Bool
-roundTrips path =
-    List.all (\segment -> snakeCase (camelCase segment) == segment) (String.split "." path)
+whyInvalid : List String -> String
+whyInvalid paths =
+    if List.all separable paths then
+        "a path's JSON form does not read back as the same path"
+
+    else
+        "a path is empty or holds a comma"
+
+
+hasJsonForm : String -> Bool
+hasJsonForm path =
+    separable path && mapSegments snakeCase (jsonPath path) == path
+
+
+{-| Whether the path stays one path in the text, where commas part the paths
+and the empty text is the empty mask.
+-}
+separable : String -> Bool
+separable path =
+    not (String.isEmpty path || String.contains "," path)
+
+
+jsonPath : String -> String
+jsonPath =
+    mapSegments camelCase
 
 
 mapSegments : (String -> String) -> String -> String

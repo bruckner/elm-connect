@@ -758,6 +758,8 @@ wellKnown =
                     ()
         , test "a field mask's paths" <|
             \_ -> wire B.fieldMask [] (String.join ",") [ "a.b_c", "d" ] "0a0a 0a05612e625f63 0a0164"
+        , test "a field mask's paths that proto3 JSON has no form for, held and written as they are" <|
+            \_ -> wire B.fieldMask [] (String.join "|") [ "address_line_1", "a,b", "" ] "0a17 0a0e616464726573735f6c696e655f31 0a03612c62 0a00"
         ]
 
 

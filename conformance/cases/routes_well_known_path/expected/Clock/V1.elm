@@ -7,9 +7,9 @@ module Clock.V1 exposing (..)
 {-| Path variables of well-known types whose JSON is one string or scalar:
 the variable's text is that JSON value, and the field is not repeated
 in the query. And query parameters of a type whose text a value may
-lack (a Timestamp or a Duration that is not valid): a singular one is
-left out as an unset one is, and a repeated one leaves that element
-out.
+lack (a Timestamp or a Duration that is not valid, a FieldMask with a
+path that has no JSON form): a singular one is left out as an unset one
+is, and a repeated one leaves that element out.
 -}
 
 import Bytes.Encode
@@ -21,6 +21,7 @@ import Proto.Binary
 import Proto.Descriptors
 import Proto.Duration
 import Proto.Error
+import Proto.FieldMask
 import Proto.Json.Decode
 import Proto.Json.Encode
 import Proto.Message
@@ -55,7 +56,7 @@ elmConnectVersion_ =
 -}
 type alias Moment =
     { at : Maybe Proto.Timestamp.Timestamp
-    , mask : Maybe (List String)
+    , mask : Maybe Proto.FieldMask.FieldMask
     , count : Maybe Int
     , seen : Maybe Bool
     , wait : Maybe Proto.Duration.Duration
@@ -69,6 +70,7 @@ type alias Moment =
   - [`waits`](Clock-V1-Pauses#waits)
   - [`after`](Clock-V1-Pauses#after)
   - [`marks`](Clock-V1-Pauses#marks)
+  - [`masks`](Clock-V1-Pauses#masks)
 
 -}
 type alias Pauses =
@@ -76,6 +78,7 @@ type alias Pauses =
     , waits : List Proto.Duration.Duration
     , after : Maybe Proto.Timestamp.Timestamp
     , marks : List Proto.Timestamp.Timestamp
+    , masks : List Proto.FieldMask.FieldMask
     }
 
 
@@ -104,6 +107,7 @@ defaultPauses =
     , waits = []
     , after = Nothing
     , marks = []
+    , masks = []
     }
 
 
@@ -188,6 +192,7 @@ encodePauses value =
             , ( "waits", Proto.Json.Encode.checkedRepeated Proto.Json.Encode.duration value.waits )
             , ( "after", Proto.Json.Encode.optional Proto.Json.Encode.timestamp value.after )
             , ( "marks", Proto.Json.Encode.checkedRepeated Proto.Json.Encode.timestamp value.marks )
+            , ( "masks", Proto.Json.Encode.checkedRepeated Proto.Json.Encode.fieldMask value.masks )
             ]
         ]
 
@@ -221,6 +226,7 @@ decodePauses =
             |> Proto.Json.Decode.field "waits" [] (Json.Decode.list Proto.Json.Decode.duration)
             |> Proto.Json.Decode.field "after" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
             |> Proto.Json.Decode.field "marks" [] (Json.Decode.list Proto.Json.Decode.timestamp)
+            |> Proto.Json.Decode.field "masks" [] (Json.Decode.list Proto.Json.Decode.fieldMask)
         )
 
 
@@ -251,6 +257,7 @@ encodePausesBinary value =
         , Proto.Binary.list Proto.Binary.duration 2 value.waits
         , Proto.Binary.optional Proto.Binary.timestamp 3 value.after
         , Proto.Binary.list Proto.Binary.timestamp 4 value.marks
+        , Proto.Binary.list Proto.Binary.fieldMask 5 value.masks
         ]
 
 
@@ -385,6 +392,7 @@ mergePausesBinary =
                             , waits = value.waits
                             , after = value.after
                             , marks = value.marks
+                            , masks = value.masks
                             }
                         )
                         wire
@@ -398,6 +406,7 @@ mergePausesBinary =
                             , waits = v
                             , after = value.after
                             , marks = value.marks
+                            , masks = value.masks
                             }
                         )
                         value.waits
@@ -412,6 +421,7 @@ mergePausesBinary =
                             , waits = value.waits
                             , after = Just v
                             , marks = value.marks
+                            , masks = value.masks
                             }
                         )
                         wire
@@ -425,9 +435,25 @@ mergePausesBinary =
                             , waits = value.waits
                             , after = value.after
                             , marks = v
+                            , masks = value.masks
                             }
                         )
                         value.marks
+                        wire
+                        value
+
+                5 ->
+                    Proto.Binary.repeated
+                        Proto.Binary.fieldMask
+                        (\v ->
+                            { wait = value.wait
+                            , waits = value.waits
+                            , after = value.after
+                            , marks = value.marks
+                            , masks = v
+                            }
+                        )
+                        value.masks
                         wire
                         value
 
@@ -439,6 +465,7 @@ mergePausesBinary =
             , waits = List.reverse value.waits
             , after = value.after
             , marks = List.reverse value.marks
+            , masks = List.reverse value.masks
             }
         )
 
@@ -460,7 +487,7 @@ queryOfMoment : Moment -> List ( String, String )
 queryOfMoment request_ =
     List.concat
         [ Proto.Query.optional "at" (Maybe.andThen Proto.Timestamp.toString request_.at)
-        , Proto.Query.optional "mask" (Maybe.map Proto.Route.fieldMaskText request_.mask)
+        , Proto.Query.optional "mask" (Maybe.andThen Proto.FieldMask.toString request_.mask)
         , Proto.Query.optional "count" (Maybe.map String.fromInt request_.count)
         , Proto.Query.optional "seen" (Maybe.map Proto.Route.boolText request_.seen)
         , Proto.Query.optional "wait" (Maybe.andThen Proto.Duration.toString request_.wait)
@@ -477,4 +504,5 @@ queryOfPauses request_ =
         , Proto.Query.repeated "waits" (List.filterMap Proto.Duration.toString request_.waits)
         , Proto.Query.optional "after" (Maybe.andThen Proto.Timestamp.toString request_.after)
         , Proto.Query.repeated "marks" (List.filterMap Proto.Timestamp.toString request_.marks)
+        , Proto.Query.repeated "masks" (List.filterMap Proto.FieldMask.toString request_.masks)
         ]

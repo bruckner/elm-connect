@@ -155,10 +155,10 @@ import Json.Encode
 import Proto.Bytes
 import Proto.Duration exposing (Duration)
 import Proto.Error exposing (Error)
+import Proto.FieldMask exposing (FieldMask)
 import Proto.Int64
 import Proto.Internal.Any as InternalAny exposing (Any)
 import Proto.Internal.Depth as Depth
-import Proto.Internal.FieldMask as FieldMask
 import Proto.Internal.Percent as Percent
 import Proto.Internal.Registry as InternalRegistry
 import Proto.Internal.ValueJson as ValueJson
@@ -1775,26 +1775,23 @@ expects them:
     Json.Decode.decodeString fieldMask "\"displayName,author.emailAddress\""
     -- Ok [ "display_name", "author.email_address" ]
 
-The empty string is the empty mask. A path with an `_` fails: lowerCamelCase
-has none, so it can only be a proto field name, which proto3 JSON does not
-write here.
+The empty string is the empty mask. It reads as
+[`Proto.FieldMask.fromString`](Proto-FieldMask#fromString) does, failing on
+text proto3 JSON does not write: a path with an `_` (which can only be a
+proto field name) or an empty path.
 
 -}
-fieldMask : Json.Decode.Decoder (List String)
+fieldMask : Json.Decode.Decoder FieldMask
 fieldMask =
     Json.Decode.string
         |> Json.Decode.andThen
             (\text ->
-                if String.isEmpty text then
-                    Json.Decode.succeed []
+                case Proto.FieldMask.fromString text of
+                    Just paths ->
+                        Json.Decode.succeed paths
 
-                else if String.contains "_" text then
-                    Json.Decode.fail "Expecting a FieldMask of lowerCamelCase paths"
-
-                else
-                    String.split "," text
-                        |> List.map FieldMask.fromJsonPath
-                        |> Json.Decode.succeed
+                    Nothing ->
+                        Json.Decode.fail "Expecting a FieldMask of lowerCamelCase paths"
             )
 
 

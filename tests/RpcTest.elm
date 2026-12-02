@@ -6,6 +6,8 @@ import Dict
 import Expect
 import Fuzz exposing (Fuzzer)
 import Fuzzers
+import Generated.Routes.Routes.V1 exposing (defaultResource)
+import Generated.Routes.Routes.V1.Routes as Routes
 import Http
 import Json.Decode
 import Json.Encode
@@ -809,6 +811,41 @@ responses =
                     |> Expect.equal
                         ( Just (Rpc.Error.badValue { typeName = "google.protobuf.Timestamp", path = [], message = "the time is outside years 1 to 9999" })
                         , Nothing
+                        )
+        , test "a transcoded request whose field mask has no JSON form is not sent, rather than sent without the mask" <|
+            \_ ->
+                let
+                    update mask =
+                        Routes.updateResource { resource = Just { defaultResource | name = "resources/r" }, updateMask = Just mask }
+
+                    transcoding =
+                        over Rpc.Protocol.transcode
+                in
+                ( refusalOf transcoding (update [ "address_line_1" ])
+                , refusalOf transcoding (update [ "a,b" ])
+                , ( Result.map .url (Rpc.request transcoding (update [ "display_name", "labels" ]))
+                  , refusalOf (Rpc.client Rpc.Protocol.connectBinary "https://api.example.com") (update [ "address_line_1" ])
+                  )
+                )
+                    |> Expect.equal
+                        ( Just (Rpc.Error.badValue { typeName = "google.protobuf.FieldMask", path = [ "updateMask" ], message = "a path's JSON form does not read back as the same path" })
+                        , Just (Rpc.Error.badValue { typeName = "google.protobuf.FieldMask", path = [ "updateMask" ], message = "a path is empty or holds a comma" })
+                        , ( Ok "https://api.example.com/v1/resources/r?update_mask=displayName%2Clabels"
+                          , Nothing
+                          )
+                        )
+        , test "an empty field mask is sent as an empty parameter, and an unset one as none" <|
+            \_ ->
+                let
+                    update mask =
+                        Routes.updateResource { resource = Just { defaultResource | name = "resources/r" }, updateMask = mask }
+                in
+                ( Result.map .url (Rpc.request (over Rpc.Protocol.transcode) (update (Just [])))
+                , Result.map .url (Rpc.request (over Rpc.Protocol.transcode) (update Nothing))
+                )
+                    |> Expect.equal
+                        ( Ok "https://api.example.com/v1/resources/r?update_mask="
+                        , Ok "https://api.example.com/v1/resources/r"
                         )
         , test "message and details are optional" <|
             \_ ->

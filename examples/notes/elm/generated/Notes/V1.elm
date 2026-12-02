@@ -29,6 +29,7 @@ import Proto.Descriptors
 import Proto.Duration
 import Proto.Enum
 import Proto.Error
+import Proto.FieldMask
 import Proto.Json.Decode
 import Proto.Json.Encode
 import Proto.Message
@@ -176,7 +177,7 @@ type alias CreateNoteRequest =
 -}
 type alias UpdateNoteRequest =
     { note : Maybe Note
-    , updateMask : Maybe (List String)
+    , updateMask : Maybe Proto.FieldMask.FieldMask
     }
 
 
@@ -1513,4 +1514,4 @@ queryOfListNotesRequest request_ =
 -}
 queryOfUpdateNoteRequest : UpdateNoteRequest -> List ( String, String )
 queryOfUpdateNoteRequest request_ =
-    Proto.Query.optional "update_mask" (Maybe.map Proto.Route.fieldMaskText request_.updateMask)
+    Proto.Query.optional "update_mask" (Maybe.andThen Proto.FieldMask.toString request_.updateMask)

@@ -20,6 +20,7 @@ import Proto.Descriptors
 import Proto.Duration
 import Proto.Enum
 import Proto.Error
+import Proto.FieldMask
 import Proto.Json.Decode
 import Proto.Json.Encode
 import Proto.Message
@@ -164,7 +165,7 @@ type alias Everything =
     , maybeName : Maybe String
     , at : Maybe Proto.Timestamp.Timestamp
     , wait : Maybe Proto.Duration.Duration
-    , mask : Maybe (List String)
+    , mask : Maybe Proto.FieldMask.FieldMask
     , limit : Maybe Int
     , label : Maybe String
     , inner : Maybe Inner
@@ -247,7 +248,7 @@ type alias Resource =
 -}
 type alias UpdateResourceRequest =
     { resource : Maybe Resource
-    , updateMask : Maybe (List String)
+    , updateMask : Maybe Proto.FieldMask.FieldMask
     }
 
 
@@ -2222,7 +2223,7 @@ queryOfEverything request_ =
         , Proto.Query.optional "maybe_name" request_.maybeName
         , Proto.Query.optional "at" (Maybe.andThen Proto.Timestamp.toString request_.at)
         , Proto.Query.optional "wait" (Maybe.andThen Proto.Duration.toString request_.wait)
-        , Proto.Query.optional "mask" (Maybe.map Proto.Route.fieldMaskText request_.mask)
+        , Proto.Query.optional "mask" (Maybe.andThen Proto.FieldMask.toString request_.mask)
         , Proto.Query.optional "limit" (Maybe.map String.fromInt request_.limit)
         , Proto.Query.optional "label" request_.label
         , Proto.Query.string "inner.a" (Maybe.withDefault "" (Maybe.map .a request_.inner))
@@ -2253,4 +2254,4 @@ queryOfEverything request_ =
 -}
 queryOfUpdateResourceRequest : UpdateResourceRequest -> List ( String, String )
 queryOfUpdateResourceRequest request_ =
-    Proto.Query.optional "update_mask" (Maybe.map Proto.Route.fieldMaskText request_.updateMask)
+    Proto.Query.optional "update_mask" (Maybe.andThen Proto.FieldMask.toString request_.updateMask)
