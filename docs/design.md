@@ -1208,7 +1208,7 @@ The runtime provides the Elm types.
 |---|---|---|
 | `google.protobuf.Timestamp` | `Proto.Timestamp.Timestamp` (opaque: seconds and nanoseconds) | `Time.Posix` holds milliseconds; RFC 3339 on the wire, parsed and printed in the runtime, with no third-party date package |
 | `google.protobuf.Duration` | `Proto.Duration.Duration` (opaque: seconds and nanoseconds) | Elm has no duration type; `"1.5s"` on the wire |
-| `google.protobuf.FieldMask` | `List String`, the paths | comma-separated lowerCamelCase on the wire; `Proto.FieldMask` converts |
+| `google.protobuf.FieldMask` | `List String`, the paths (`Proto.FieldMask.FieldMask` is an alias of it) | comma-separated lowerCamelCase on the wire; `Proto.FieldMask` converts |
 | `google.protobuf.Empty` | `()`, without presence | see below |
 | `google.protobuf.Struct` | `Dict String Proto.Value.Value` | a JSON object; see below |
 | `google.protobuf.ListValue` | `List Proto.Value.Value` | a JSON array; see below |

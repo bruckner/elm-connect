@@ -155,7 +155,7 @@ import Json.Encode
 import Proto.Bytes
 import Proto.Duration exposing (Duration)
 import Proto.Error exposing (Error)
-import Proto.FieldMask
+import Proto.FieldMask exposing (FieldMask)
 import Proto.Int64
 import Proto.Internal.Any as InternalAny exposing (Any)
 import Proto.Internal.Depth as Depth
@@ -1781,7 +1781,7 @@ text proto3 JSON does not write: a path with an `_` (which can only be a
 proto field name) or an empty path.
 
 -}
-fieldMask : Json.Decode.Decoder (List String)
+fieldMask : Json.Decode.Decoder FieldMask
 fieldMask =
     Json.Decode.string
         |> Json.Decode.andThen

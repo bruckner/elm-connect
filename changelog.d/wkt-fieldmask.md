@@ -2,6 +2,9 @@
   JSON text, each field name in lowerCamelCase and the paths joined by
   commas. `toString` is `Nothing` for a mask whose text would not read
   back as the same paths.
+- `Proto.FieldMask.FieldMask`, an alias of the `List String` a mask is
+  held as, which the runtime's signatures now name
+  (`Proto.Json.Encode.fieldMask : FieldMask -> Encoder Error`).
 - Breaking: a proto3 JSON write refuses a field mask with a path that is
   empty or holds a comma, with `Proto.Error.BadValue` and the message
   `a path is empty or holds a comma`. Such a path was written as text

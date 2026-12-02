@@ -145,7 +145,7 @@ import Json.Encode
 import Proto.Bytes
 import Proto.Duration exposing (Duration)
 import Proto.Error exposing (Error)
-import Proto.FieldMask
+import Proto.FieldMask exposing (FieldMask)
 import Proto.Int64
 import Proto.Internal.Any as InternalAny exposing (Any)
 import Proto.Internal.Duration as InternalDuration
@@ -640,7 +640,7 @@ form ([`Proto.FieldMask.toString`](Proto-FieldMask#toString)): it is
 empty or holds a comma, or its lowerCamelCase form reads back as another
 path.
 -}
-fieldMask : List String -> Encoder Error
+fieldMask : FieldMask -> Encoder Error
 fieldMask paths =
     case Proto.FieldMask.toString paths of
         Just text ->

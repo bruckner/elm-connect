@@ -1,9 +1,17 @@
-module Proto.FieldMask exposing (toString, fromString)
+module Proto.FieldMask exposing
+    ( FieldMask
+    , toString, fromString
+    )
 
 {-| `google.protobuf.FieldMask`: the fields a request reads or changes, such
 as an update's `update_mask`. Generated code holds a mask as its paths, a
 `List String`, each path the proto field names leading to one field, joined
 by dots: `[ "display_name", "author.email_address" ]`.
+
+@docs FieldMask
+
+
+# proto3 JSON
 
 proto3 JSON writes a mask as one string: each field name in lowerCamelCase,
 the paths joined by commas (`"displayName,author.emailAddress"`). A route
@@ -30,6 +38,13 @@ a server takes them is the server's to say.
 import Proto.Internal.FieldMask as Internal
 
 
+{-| A mask: its paths. It is a plain list, so a mask is written as a list
+and every `List` function works on one.
+-}
+type alias FieldMask =
+    List String
+
+
 {-| Write a mask as proto3 JSON does: each field name in lowerCamelCase, the
 paths joined by commas. The empty mask is the empty string.
 
@@ -48,7 +63,7 @@ way the API offers.
     toString [ "address_line_1" ] == Nothing
 
 -}
-toString : List String -> Maybe String
+toString : FieldMask -> Maybe String
 toString =
     Internal.toText
 
@@ -66,6 +81,6 @@ names. The empty string is the empty mask.
 this reads is written back as the same text.
 
 -}
-fromString : String -> Maybe (List String)
+fromString : String -> Maybe FieldMask
 fromString =
     Internal.fromText

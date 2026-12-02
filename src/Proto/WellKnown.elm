@@ -56,6 +56,7 @@ import Proto.Binary
 import Proto.Descriptors
 import Proto.Duration exposing (Duration)
 import Proto.Enum exposing (Enum, enum)
+import Proto.FieldMask exposing (FieldMask)
 import Proto.Internal.WellKnown as Descriptors
 import Proto.Json.Decode
 import Proto.Json.Encode
@@ -88,7 +89,7 @@ duration =
 
 {-| `google.protobuf.FieldMask`: its paths, written comma-separated.
 -}
-fieldMask : Message (List String)
+fieldMask : Message FieldMask
 fieldMask =
     init "google.protobuf.FieldMask" Proto.Json.Encode.fieldMask Proto.Json.Decode.fieldMask (Proto.Binary.messageEncoder Proto.Binary.fieldMask) (Proto.Binary.messageDecoder Proto.Binary.fieldMask)
 

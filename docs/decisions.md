@@ -798,9 +798,11 @@ JSON, now with nine fractional digits where it wrote three, was within
 
 A `google.protobuf.FieldMask` stays a plain `List String` of proto
 field names, with no opaque type, validity test or checked builder.
-`Proto.FieldMask` holds its two conversions, `toString : List String ->
-Maybe String` and `fromString : String -> Maybe (List String)`, and the
-proto3 JSON write and read go through them. The rule is that the text
+`Proto.FieldMask` names it, `type alias FieldMask = List String`, so
+that the runtime's signatures say what they hold, and holds its two
+conversions, `toString : FieldMask -> Maybe String` and `fromString :
+String -> Maybe FieldMask`; the proto3 JSON write and read go through
+them. The rule is that the text
 reads back as the same mask: a path written must not be empty or hold a
 comma, and its lowerCamelCase form must read back as the path; a text
 read must hold no `_` and no empty path. Before, the write checked only
