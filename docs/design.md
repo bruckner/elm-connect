@@ -1474,7 +1474,14 @@ In detail:
   wildcard inside a path (`authors.*.given_name`) and a map key
   (`reviews.42`), which an API may accept beside field names, are
   written and read as they are. Protobuf binary holds and writes any
-  paths, those with no JSON form too. The list stays a plain
+  paths, those with no JSON form too. A mask is a message, so presence
+  is kept, as for `Struct` and `ListValue` below: `Nothing` is no mask
+  and `Just []` the empty mask, which JSON writes as `""`, binary as an
+  empty message and a route's query as `update_mask=` (§4), where an
+  unset mask has no key, no field and no parameter. The two mean
+  different things: AIP-134 has a service read an update with no mask
+  as changing the fields the request populates, and one with an empty
+  mask as changing nothing. The list stays a plain
   `List String`, with no opaque type or checked builder (decisions, "A
   field mask stays its paths").
 - `Any` is in the runtime as `Proto.Any`: an opaque `Any` holding a
@@ -4854,8 +4861,10 @@ Vanguard's answer so that a change either way is noticed:
 - A `google.protobuf.StringValue` set to `""` is sent as `label=`, which
   Vanguard rejects (it quotes a wrapper's value for protojson only when
   non-empty). Vanguard's bug; it accepts `maybe_name=` for a plain
-  string. The fix (connectrpc/vanguard-go#208) was merged upstream on
-  2026-10-16 and is in no release yet; v0.5.0 is pinned.
+  string. The empty `FieldMask`, sent as `update_mask=` (the fixture
+  "an empty update mask is sent as an empty parameter"), is rejected
+  the same way. The fix for both (connectrpc/vanguard-go#208) was merged
+  upstream on 2026-10-16 and is in no release yet; v0.5.0 is pinned.
 - A path variable under an unset message is sent as the field's
   default (§5.3), and Vanguard accepts
   `/v1/typed/0/false/KIND_UNSPECIFIED/0/0`; it reads
@@ -4948,7 +4957,10 @@ asserts.
 - As under Vanguard, a path value under an unset message and an unset
   body field sent as `{}` reach the service as set, empty messages.
 - Where the gateway agrees with the fixtures and Vanguard does not: a
-  `StringValue` set to `""` and sent as `label=` is accepted.
+  `StringValue` set to `""` and sent as `label=` is accepted, and the
+  empty `FieldMask` sent as `update_mask=` reaches the service as an
+  empty mask, which the gateway (v2.34.0) does not fill from the body
+  as it fills one that is not sent.
 - Where the two transcoders differ beyond the fixtures, each known file
   holds the same probes, requests the runtime does not make, with that
   transcoder's answer: an unknown query parameter (Vanguard 400,
@@ -4997,7 +5009,8 @@ which the runtime reads as `GrpcHeaders`, without details.
 - As under the others, a path value under an unset message reaches the
   service as a set, empty message.
 - Where Envoy agrees and another does not: an empty `StringValue` as
-  `label=`, and a `FieldMask` in the query in its JSON form.
+  `label=`, the empty `FieldMask` as `update_mask=`, and a `FieldMask`
+  in the query in its JSON form.
 - Also seen: Envoy writes its own HTTP/1.1 reason phrase, `Unknown` for
   a status it has no name for, which becomes the message of an error
   that states no status; and the header-only form carries no details.

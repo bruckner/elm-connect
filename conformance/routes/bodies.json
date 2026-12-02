@@ -22,6 +22,18 @@
       }
     },
     {
+      "name": "an empty update mask is sent as an empty parameter, a mask naming no field (AIP-134)",
+      "method": "routes.v1.Routes.UpdateResource",
+      "binding": 0,
+      "rule": { "verb": "PATCH", "template": "/v1/{resource.name=resources/*}", "body": "resource" },
+      "request": { "resource": { "name": "resources/r1", "displayName": "R" }, "updateMask": "" },
+      "expect": {
+        "path": "/v1/resources/r1",
+        "query": [["update_mask", ""]],
+        "body": { "name": "resources/r1", "displayName": "R" }
+      }
+    },
+    {
       "name": "an unset body field is an empty object",
       "method": "routes.v1.Routes.UpdateMessage",
       "binding": 0,

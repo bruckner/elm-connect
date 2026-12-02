@@ -834,6 +834,19 @@ responses =
                           , Nothing
                           )
                         )
+        , test "an empty field mask is sent as an empty parameter, and an unset one as none" <|
+            \_ ->
+                let
+                    update mask =
+                        Routes.updateResource { resource = Just { defaultResource | name = "resources/r" }, updateMask = mask }
+                in
+                ( Result.map .url (Rpc.request (over Rpc.Protocol.transcode) (update (Just [])))
+                , Result.map .url (Rpc.request (over Rpc.Protocol.transcode) (update Nothing))
+                )
+                    |> Expect.equal
+                        ( Ok "https://api.example.com/v1/resources/r?update_mask="
+                        , Ok "https://api.example.com/v1/resources/r"
+                        )
         , test "message and details are optional" <|
             \_ ->
                 failed 503 "Service Unavailable" """{"code":"unavailable"}"""

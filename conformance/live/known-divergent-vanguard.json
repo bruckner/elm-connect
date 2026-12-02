@@ -33,6 +33,23 @@
       }
     },
     {
+      "file": "bodies.json",
+      "fixture": "an empty update mask is sent as an empty parameter, a mask naming no field (AIP-134)",
+      "url": "PATCH /v1/resources/r1?update_mask= with body {\"name\":\"resources/r1\",\"displayName\":\"R\"}",
+      "answer": "400 {\"code\":3,\"message\":\"invalid parameter \\\"update_mask\\\" value for type \\\"message\\\": \"}",
+      "reading": "Vanguard, as for label= above: an empty google.protobuf.FieldMask's query form is its JSON string's text, the empty string, and params.go quotes a value for protojson only when it is non-empty. update_mask=%22%22 is accepted. The runtime is right: AIP-134 has a service read an empty mask as a no-op and an omitted one as the fields the request populates, so the two must be sent apart. The same upstream fix (https://github.com/connectrpc/vanguard-go/pull/208, which tests an empty field_mask) is in no release as of v0.5.0, checked 2026-12-02.",
+      "observed": {
+        "trace": { "httpStatus": 400 },
+        "result": {
+          "badStatus": {
+            "code": "invalid_argument",
+            "message": "invalid parameter \"update_mask\" value for type \"message\": ",
+            "source": "StatusBody"
+          }
+        }
+      }
+    },
+    {
       "file": "query.json",
       "fixture": "a path value under an unset message is its default; defaults are written",
       "url": "DELETE /v1/typed/0/false/KIND_UNSPECIFIED/0/0",

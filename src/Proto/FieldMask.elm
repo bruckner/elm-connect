@@ -8,6 +8,13 @@ as an update's `update_mask`. Generated code holds a mask as its paths, a
 `List String`, each path the proto field names leading to one field, joined
 by dots: `[ "display_name", "author.email_address" ]`.
 
+A mask field of a generated record is a `Maybe`, and no mask is not the empty
+mask. [AIP-134](https://google.aip.dev/134) has a service read an update with
+no mask (`Nothing`) as changing the fields the request populates, and one with
+an empty mask (`Just []`) as changing nothing. Both are sent as they are: the
+empty mask is `""` in proto3 JSON and `update_mask=` in a transcoded call's
+query, and an unset one is left out.
+
 @docs FieldMask
 
 

@@ -392,9 +392,10 @@ records each answer, with a reading):
   under an unset message is its default; defaults are written").
 
 Where Envoy agrees and another does not: an empty
-`google.protobuf.StringValue` sent as `label=` is accepted (Vanguard
-rejects it), and a `google.protobuf.FieldMask` in the query is read in
-its JSON form (grpc-gateway keeps it as written). The probes of the
+`google.protobuf.StringValue` sent as `label=` is accepted, and the
+empty `google.protobuf.FieldMask` sent as `update_mask=` is read as an
+empty mask (Vanguard rejects both), and a `google.protobuf.FieldMask` in
+the query is read in its JSON form (grpc-gateway keeps it as written). The probes of the
 other files answer: an unknown query parameter 400 (with
 `reject_unknown_query_parameters`), a verb without a route 404 (with
 `reject_unknown_method`), and `PATCH` without an update mask is passed
