@@ -64,4 +64,11 @@ suite =
                     |> List.map (\paths -> Proto.FieldMask.toString paths |> Maybe.andThen Proto.FieldMask.fromString)
                     |> Expect.equal
                         (List.map Just [ [ "\u{DC00}_ab" ], [ "a\u{DC00}" ], [ "ab\u{DC00}" ], [ "a.b\u{DC00}_c" ], [ "ok", "a\u{DC00}" ] ])
+        , test "is a name like any other where field masks are combined" <|
+            \_ ->
+                ( Proto.FieldMask.normalize [ "\u{DC00}.a", "b\u{DC00}", "\u{DC00}", "b\u{DC00}.c" ]
+                , Proto.FieldMask.union [ "a.\u{DC00}" ] [ "a" ]
+                , Proto.FieldMask.intersect [ "\u{DC00}" ] [ "\u{DC00}.\u{DC00}", "\u{DC00}a" ]
+                )
+                    |> Expect.equal ( [ "b\u{DC00}", "\u{DC00}" ], [ "a" ], [ "\u{DC00}.\u{DC00}" ] )
         ]

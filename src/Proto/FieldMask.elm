@@ -1,6 +1,7 @@
 module Proto.FieldMask exposing
     ( FieldMask
     , toString, fromString
+    , normalize, union, intersect
     )
 
 {-| `google.protobuf.FieldMask`: the fields a request reads or changes, such
@@ -39,6 +40,19 @@ path (`authors.*.given_name`), a map key (`labels.env`, `reviews.42`). Whether
 a server takes them is the server's to say.
 
 @docs toString, fromString
+
+
+# Combining masks
+
+These compare paths as text, name by name, and know nothing of the message a
+mask is for. A path covers itself and every path under it: `"author"` covers
+`"author.email_address"`. `*` is a name like any other, so `"authors.*"`
+covers `"authors.*.given_name"` and not `"authors.smith"`. A map key quoted in
+backticks that holds a dot (`` labels.`a.b` ``) is split at that dot too, which
+changes a result only beside a path that ends inside the key
+(`` labels.`a ``).
+
+@docs normalize, union, intersect
 
 -}
 
@@ -91,3 +105,120 @@ this reads is written back as the same text.
 fromString : String -> Maybe FieldMask
 fromString =
     Internal.fromText
+
+
+{-| A mask's one canonical form: its paths sorted, without any path that
+another covers, a repeated path kept once.
+
+    normalize [ "title", "author.email_address", "author", "title" ] == [ "author", "title" ]
+
+The paths are sorted name by name: `"a.b"` stands before `"a-b"`, as `"a"`
+stands before `"a-b"`. Two masks with the same normal form select the same
+fields.
+
+-}
+normalize : FieldMask -> FieldMask
+normalize mask =
+    List.map (String.join ".") (canonical mask)
+
+
+{-| The fields of either mask, in [`normalize`](#normalize)'s form: `union a
+b` is `normalize (a ++ b)`.
+
+    union [ "title", "author.email_address" ] [ "author" ] == [ "author", "title" ]
+
+-}
+union : FieldMask -> FieldMask -> FieldMask
+union one other =
+    normalize (one ++ other)
+
+
+{-| The fields of both masks, in [`normalize`](#normalize)'s form: wherever a
+path of one covers a path of the other, the deeper of the two.
+
+    intersect [ "author" ] [ "author.email_address", "title" ] == [ "author.email_address" ]
+
+    intersect [ "title" ] [ "author" ] == []
+
+-}
+intersect : FieldMask -> FieldMask -> FieldMask
+intersect one other =
+    List.map (String.join ".") (shared [] (canonical one) (canonical other))
+
+
+{-| A mask's paths as their names, sorted, without those another covers.
+Sorted by names, a path stands directly before the paths it covers, so each
+path is checked against the last one kept.
+-}
+canonical : FieldMask -> List (List String)
+canonical mask =
+    uncovered [] (List.sort (List.map (String.split ".") mask))
+
+
+uncovered : List (List String) -> List (List String) -> List (List String)
+uncovered kept sorted =
+    case sorted of
+        [] ->
+            List.reverse kept
+
+        path :: rest ->
+            case kept of
+                last :: _ ->
+                    if covers last path then
+                        uncovered kept rest
+
+                    else
+                        uncovered (path :: kept) rest
+
+                [] ->
+                    uncovered [ path ] rest
+
+
+{-| The paths two canonical masks both cover, onto `found`, which holds them
+last first. Each mask is sorted and holds no path that another of its own
+covers, so the paths found come out sorted, and none covers another.
+-}
+shared : List (List String) -> List (List String) -> List (List String) -> List (List String)
+shared found left right =
+    case left of
+        [] ->
+            List.reverse found
+
+        l :: ls ->
+            case right of
+                [] ->
+                    List.reverse found
+
+                r :: rs ->
+                    if covers r l then
+                        shared (l :: found) ls right
+
+                    else if covers l r then
+                        shared (r :: found) left rs
+
+                    else if l < r then
+                        shared found ls right
+
+                    else
+                        shared found left rs
+
+
+{-| Whether the first path is the second or leads to it.
+-}
+covers : List String -> List String -> Bool
+covers prefix path =
+    case prefix of
+        [] ->
+            True
+
+        name :: names ->
+            case path of
+                [] ->
+                    False
+
+                first :: others ->
+                    if name == first then
+                        covers names others
+
+                    else
+                        False

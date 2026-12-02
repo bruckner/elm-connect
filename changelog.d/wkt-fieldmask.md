@@ -2,6 +2,11 @@
   JSON text, each field name in lowerCamelCase and the paths joined by
   commas. `toString` is `Nothing` for a mask whose text would not read
   back as the same paths.
+- `Proto.FieldMask.normalize`, `union` and `intersect`, which combine
+  masks by their paths' text, as protobuf-go's `fieldmaskpb` does:
+  `normalize` sorts a mask's paths and drops each one another covers,
+  `union` normalizes the paths of two masks, and `intersect` keeps the
+  deeper path wherever one mask's path covers the other's.
 - `Proto.FieldMask.FieldMask`, an alias of the `List String` a mask is
   held as, which the runtime's signatures now name
   (`Proto.Json.Encode.fieldMask : FieldMask -> Encoder Error`).

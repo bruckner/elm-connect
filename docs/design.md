@@ -1481,9 +1481,15 @@ In detail:
   unset mask has no key, no field and no parameter. The two mean
   different things: AIP-134 has a service read an update with no mask
   as changing the fields the request populates, and one with an empty
-  mask as changing nothing. The list stays a plain
-  `List String`, with no opaque type or checked builder (decisions, "A
-  field mask stays its paths").
+  mask as changing nothing. `normalize`, `union` and `intersect`
+  combine masks as protobuf-go's `fieldmaskpb` does: `normalize` sorts
+  the paths name by name and drops each one another covers (`"author"`
+  covers `"author.email_address"`), `union` normalizes the paths of two
+  masks, and `intersect` keeps, wherever a path of one mask covers a
+  path of the other, the deeper of the two. They compare paths as text
+  and take no descriptor, so `*` is a name like any other. The list
+  stays a plain `List String`, with no opaque type or checked builder
+  (decisions, "A field mask stays its paths").
 - `Any` is in the runtime as `Proto.Any`: an opaque `Any` holding a
   type URL and the packed message's protobuf binary, as in Go, Java and
   protobuf-es, whatever codec the calls use. One type, no codec

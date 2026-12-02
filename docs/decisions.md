@@ -848,6 +848,21 @@ was not taken:
   the same path`); a generated route prints a mask with it, as
   it prints a `Timestamp` or a `Duration`, and `Proto.Route.fieldMaskText`
   is gone.
+- **Masks are combined as text.** `normalize`, `union` and `intersect`
+  work on the paths alone, as protobuf-go's `fieldmaskpb` does, with no
+  descriptor: a path covers itself and the paths under it, name by
+  name. So `*` is a name like any other (`"authors.*"` does not cover
+  `"authors.smith"`), which is right for an operation that does not
+  know the message, and a quoted map key holding a dot is split at the
+  dot, which changes a result only beside a path that ends inside the
+  key. The paths kept are protobuf-go's (1.36.12, compared on 3,000
+  random pairs of masks); their order is not always. Both sort name by
+  name, this by `compare` on the names and protobuf-go by bytes with
+  the characters below `.` last, so it puts `*` after the letters
+  (`[ "title", "*" ]`) where this puts it before. A normal form is
+  compared with another of the same library, so the simpler order
+  stands. Checking a mask against a message's fields, and building one
+  from them, need the message's descriptor and are not here.
 
 What a program pays (`elm make --optimize`, terser, `gzip -9 -n`): one
 that uses no `FieldMask` (a JSON-only client, the Eliza example) is the
