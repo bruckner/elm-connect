@@ -1208,7 +1208,7 @@ The runtime provides the Elm types.
 |---|---|---|
 | `google.protobuf.Timestamp` | `Proto.Timestamp.Timestamp` (opaque: seconds and nanoseconds) | `Time.Posix` holds milliseconds; RFC 3339 on the wire, parsed and printed in the runtime, with no third-party date package |
 | `google.protobuf.Duration` | `Proto.Duration.Duration` (opaque: seconds and nanoseconds) | Elm has no duration type; `"1.5s"` on the wire |
-| `google.protobuf.FieldMask` | `List String`, the paths (`Proto.FieldMask.FieldMask` is an alias of it) | comma-separated lowerCamelCase on the wire; `Proto.FieldMask` converts |
+| `google.protobuf.FieldMask` | `Proto.FieldMask.FieldMask`, an alias of `List String`: the paths | comma-separated lowerCamelCase on the wire; `Proto.FieldMask` converts |
 | `google.protobuf.Empty` | `()`, without presence | see below |
 | `google.protobuf.Struct` | `Dict String Proto.Value.Value` | a JSON object; see below |
 | `google.protobuf.ListValue` | `List Proto.Value.Value` | a JSON array; see below |
@@ -1283,7 +1283,8 @@ types: validity by source"). The opaque types they cover so far:
    binary codec in `Proto.Binary`, the typed value in `Proto.WellKnown`.
    Generated code writes every runtime type qualified
    (`Proto.Timestamp.Timestamp`, `Proto.Duration.Duration`,
-   `Proto.Any.Any`, `Proto.Value.Value`) and imports no runtime module
+   `Proto.FieldMask.FieldMask`, `Proto.Any.Any`, `Proto.Value.Value`)
+   and imports no runtime module
    exposing a name, so no runtime type reserves a name in a generated
    module (§3.7).
 7. **No generator option** changes these types.
@@ -1304,7 +1305,7 @@ In detail:
 - A field of `Timestamp`, `Duration` or `FieldMask` is a message
   field, so a singular one is a `Maybe` (§3.2):
   `Maybe Proto.Timestamp.Timestamp`, `Maybe Proto.Duration.Duration`,
-  `Maybe (List String)`.
+  `Maybe Proto.FieldMask.FieldMask`.
 - `Empty` carries nothing, presence included. A singular
   field of it, `optional` or not, is `()`: encoded as `{}` always,
   decoded as `()` whether the key holds an object, holds `null` or is

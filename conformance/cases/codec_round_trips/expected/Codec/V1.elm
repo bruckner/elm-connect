@@ -38,6 +38,7 @@ import Proto.Descriptors
 import Proto.Duration
 import Proto.Enum
 import Proto.Error
+import Proto.FieldMask
 import Proto.Json.Decode
 import Proto.Json.Encode
 import Proto.Message
@@ -416,7 +417,7 @@ type alias WellKnown =
     , value : Maybe Proto.Value.Value
     , timestamp : Maybe Proto.Timestamp.Timestamp
     , duration : Maybe Proto.Duration.Duration
-    , mask : Maybe (List String)
+    , mask : Maybe Proto.FieldMask.FieldMask
     , empty : ()
     , anys : List Proto.Any.Any
     , values : List Proto.Value.Value

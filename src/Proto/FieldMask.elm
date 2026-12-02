@@ -5,9 +5,9 @@ module Proto.FieldMask exposing
     )
 
 {-| `google.protobuf.FieldMask`: the fields a request reads or changes, such
-as an update's `update_mask`. Generated code holds a mask as its paths, a
-`List String`, each path the proto field names leading to one field, joined
-by dots: `[ "display_name", "author.email_address" ]`.
+as an update's `update_mask`. Generated code holds a mask as a
+[`FieldMask`](#FieldMask), its paths, each path the proto field names leading
+to one field, joined by dots: `[ "display_name", "author.email_address" ]`.
 
 A mask field of a generated record is a `Maybe`, and no mask is not the empty
 mask. [AIP-134](https://google.aip.dev/134) has a service read an update with

@@ -687,7 +687,9 @@ normal form.
 ## Field masks
 
 A `google.protobuf.FieldMask` is still its paths, a `List String` of
-proto field names (`"author.email_address"`). proto3 JSON's text of
+proto field names (`"author.email_address"`). Generated code now writes
+the type as `Proto.FieldMask.FieldMask`, an alias of that list, so code
+that says `List String` compiles as before. proto3 JSON's text of
 one, each name in lowerCamelCase and the paths joined by commas, must
 read back as the same paths. A proto3 JSON write refuses, with
 `Proto.Error.BadValue`, a mask with a path that is empty or holds a

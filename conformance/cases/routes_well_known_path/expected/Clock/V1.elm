@@ -56,7 +56,7 @@ elmConnectVersion_ =
 -}
 type alias Moment =
     { at : Maybe Proto.Timestamp.Timestamp
-    , mask : Maybe (List String)
+    , mask : Maybe Proto.FieldMask.FieldMask
     , count : Maybe Int
     , seen : Maybe Bool
     , wait : Maybe Proto.Duration.Duration
@@ -78,7 +78,7 @@ type alias Pauses =
     , waits : List Proto.Duration.Duration
     , after : Maybe Proto.Timestamp.Timestamp
     , marks : List Proto.Timestamp.Timestamp
-    , masks : List (List String)
+    , masks : List Proto.FieldMask.FieldMask
     }
 
 

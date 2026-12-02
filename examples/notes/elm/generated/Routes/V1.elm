@@ -165,7 +165,7 @@ type alias Everything =
     , maybeName : Maybe String
     , at : Maybe Proto.Timestamp.Timestamp
     , wait : Maybe Proto.Duration.Duration
-    , mask : Maybe (List String)
+    , mask : Maybe Proto.FieldMask.FieldMask
     , limit : Maybe Int
     , label : Maybe String
     , inner : Maybe Inner
@@ -248,7 +248,7 @@ type alias Resource =
 -}
 type alias UpdateResourceRequest =
     { resource : Maybe Resource
-    , updateMask : Maybe (List String)
+    , updateMask : Maybe Proto.FieldMask.FieldMask
     }
 
 

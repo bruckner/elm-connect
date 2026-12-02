@@ -151,7 +151,7 @@ type alias CreateNoteRequest =
 -}
 type alias UpdateNoteRequest =
     { note : Maybe Note
-    , updateMask : Maybe (List String)
+    , updateMask : Maybe Proto.FieldMask.FieldMask
     }
 
 

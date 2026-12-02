@@ -8,8 +8,11 @@
   `union` normalizes the paths of two masks, and `intersect` keeps the
   deeper path wherever one mask's path covers the other's.
 - `Proto.FieldMask.FieldMask`, an alias of the `List String` a mask is
-  held as, which the runtime's signatures now name
-  (`Proto.Json.Encode.fieldMask : FieldMask -> Encoder Error`).
+  held as, which generated code (`updateMask : Maybe
+  Proto.FieldMask.FieldMask`; regenerate) and the runtime's signatures
+  (`Proto.Json.Encode.fieldMask : FieldMask -> Encoder Error`) now name.
+  It is the same type, so code that says `List String` compiles as
+  before.
 - Breaking: a proto3 JSON write refuses a field mask with a path that is
   empty or holds a comma, with `Proto.Error.BadValue` and the message
   `a path is empty or holds a comma`. Such a path was written as text

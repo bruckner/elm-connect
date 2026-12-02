@@ -19,6 +19,7 @@ import Proto.Binary
 import Proto.Descriptors
 import Proto.Duration
 import Proto.Error
+import Proto.FieldMask
 import Proto.Json.Decode
 import Proto.Json.Encode
 import Proto.Message
@@ -84,7 +85,7 @@ elmConnectVersion_ =
 type alias Event =
     { createdAt : Maybe Proto.Timestamp.Timestamp
     , timeout : Maybe Proto.Duration.Duration
-    , updateMask : Maybe (List String)
+    , updateMask : Maybe Proto.FieldMask.FieldMask
     , marker : ()
     , metadata : Maybe (Dict String Proto.Value.Value)
     , payload : Maybe Proto.Value.Value
