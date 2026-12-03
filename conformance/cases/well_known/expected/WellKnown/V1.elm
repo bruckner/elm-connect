@@ -5,10 +5,10 @@
 module WellKnown.V1 exposing (..)
 
 {-| Well-known types (design §3.5): Timestamp and Duration as the runtime's
-Timestamp and Duration, FieldMask as its paths, Empty as () without
-presence, Struct and ListValue as a Dict and a List of JSON values,
-Value as a Maybe of JSON, the wrappers as a Maybe of their scalar, and
-the enum NullValue as () without presence.
+Timestamp and Duration, FieldMask as its paths, Empty as (), Struct and
+ListValue as a Dict and a List of JSON values, Value as a Maybe of JSON,
+the wrappers as a Maybe of their scalar, and the enum NullValue as ()
+without presence.
 -}
 
 import Bytes.Encode
@@ -47,7 +47,8 @@ elmConnectVersion_ =
   - [`createdAt`](WellKnown-V1-Event#createdAt): Message types: a singular field has presence.
   - [`timeout`](WellKnown-V1-Event#timeout)
   - [`updateMask`](WellKnown-V1-Event#updateMask)
-  - [`marker`](WellKnown-V1-Event#marker): Empty carries nothing, presence included: (), never Maybe ().
+  - [`marker`](WellKnown-V1-Event#marker): Empty carries nothing but its presence: a singular field is Maybe (),
+    Nothing when absent, as any message field is.
   - [`metadata`](WellKnown-V1-Event#metadata): Struct and ListValue are a Dict and a List of JSON values, with
     presence like any message. Value is any JSON, with presence too,
     `optional` or not: Nothing when absent, Just null when null.
@@ -66,7 +67,7 @@ elmConnectVersion_ =
   - [`limits`](WellKnown-V1-Event#limits)
   - [`values`](WellKnown-V1-Event#values)
   - [`counts`](WellKnown-V1-Event#counts)
-  - [`acked`](WellKnown-V1-Event#acked)
+  - [`acked`](WellKnown-V1-Event#acked): An optional Empty is the same Maybe (); a list or map holds () bare.
   - [`pings`](WellKnown-V1-Event#pings)
   - [`seen`](WellKnown-V1-Event#seen)
   - [`records`](WellKnown-V1-Event#records)
@@ -86,7 +87,7 @@ type alias Event =
     { createdAt : Maybe Proto.Timestamp.Timestamp
     , timeout : Maybe Proto.Duration.Duration
     , updateMask : Maybe Proto.FieldMask.FieldMask
-    , marker : ()
+    , marker : Maybe ()
     , metadata : Maybe (Dict String Proto.Value.Value)
     , payload : Maybe Proto.Value.Value
     , items : Maybe (List Proto.Value.Value)
@@ -103,7 +104,7 @@ type alias Event =
     , limits : Dict String Proto.Duration.Duration
     , values : List Proto.Value.Value
     , counts : List Int
-    , acked : ()
+    , acked : Maybe ()
     , pings : List ()
     , seen : Dict String ()
     , records : List (Dict String Proto.Value.Value)
@@ -150,7 +151,7 @@ defaultEvent =
     { createdAt = Nothing
     , timeout = Nothing
     , updateMask = Nothing
-    , marker = ()
+    , marker = Nothing
     , metadata = Nothing
     , payload = Nothing
     , items = Nothing
@@ -167,7 +168,7 @@ defaultEvent =
     , limits = Dict.empty
     , values = []
     , counts = []
-    , acked = ()
+    , acked = Nothing
     , pings = []
     , seen = Dict.empty
     , records = []
@@ -233,7 +234,7 @@ encodeEvent value =
             , ( "updateMask", Proto.Json.Encode.optional Proto.Json.Encode.fieldMask value.updateMask )
             ]
         , Proto.Json.Encode.fields
-            [ ( "marker", Just (Proto.Json.Encode.empty value.marker) )
+            [ ( "marker", Maybe.map Proto.Json.Encode.empty value.marker )
             ]
         , Proto.Json.Encode.checkedFields
             [ ( "metadata", Proto.Json.Encode.optional Proto.Json.Encode.struct value.metadata )
@@ -258,7 +259,7 @@ encodeEvent value =
             ]
         , Proto.Json.Encode.fields
             [ ( "counts", Proto.Json.Encode.repeated Json.Encode.int value.counts )
-            , ( "acked", Just (Proto.Json.Encode.empty value.acked) )
+            , ( "acked", Maybe.map Proto.Json.Encode.empty value.acked )
             , ( "pings", Proto.Json.Encode.repeated Proto.Json.Encode.empty value.pings )
             , ( "seen", Proto.Json.Encode.dict identity Proto.Json.Encode.empty value.seen )
             ]
@@ -331,7 +332,7 @@ decodeNestedEvent depth =
             |> Proto.Json.Decode.fieldEither "createdAt" "created_at" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
             |> Proto.Json.Decode.field "timeout" Nothing (Json.Decode.map Just Proto.Json.Decode.duration)
             |> Proto.Json.Decode.fieldEither "updateMask" "update_mask" Nothing (Json.Decode.map Just Proto.Json.Decode.fieldMask)
-            |> Proto.Json.Decode.field "marker" () Proto.Json.Decode.empty
+            |> Proto.Json.Decode.field "marker" Nothing (Json.Decode.map Just Proto.Json.Decode.empty)
             |> Proto.Json.Decode.field "metadata" Nothing (Json.Decode.map Just (Proto.Json.Decode.nestedStruct depth))
             |> Proto.Json.Decode.nullField "payload" (Proto.Json.Decode.nestedValue depth)
             |> Proto.Json.Decode.field "items" Nothing (Json.Decode.map Just (Proto.Json.Decode.nestedListValue depth))
@@ -348,7 +349,7 @@ decodeNestedEvent depth =
             |> Proto.Json.Decode.field "limits" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.duration)
             |> Proto.Json.Decode.field "values" [] (Json.Decode.list (Proto.Json.Decode.nestedValue depth))
             |> Proto.Json.Decode.field "counts" [] (Json.Decode.list Proto.Json.Decode.int32)
-            |> Proto.Json.Decode.field "acked" () Proto.Json.Decode.empty
+            |> Proto.Json.Decode.field "acked" Nothing (Json.Decode.map Just Proto.Json.Decode.empty)
             |> Proto.Json.Decode.field "pings" [] (Json.Decode.list Proto.Json.Decode.empty)
             |> Proto.Json.Decode.field "seen" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.empty)
             |> Proto.Json.Decode.field "records" [] (Json.Decode.list (Proto.Json.Decode.nestedStruct depth))
@@ -397,7 +398,7 @@ encodeEventBinary value =
         [ Proto.Binary.optional Proto.Binary.timestamp 1 value.createdAt
         , Proto.Binary.optional Proto.Binary.duration 2 value.timeout
         , Proto.Binary.optional Proto.Binary.fieldMask 3 value.updateMask
-        , Proto.Binary.present Proto.Binary.empty 4 value.marker
+        , Proto.Binary.optional Proto.Binary.empty 4 value.marker
         , Proto.Binary.optional Proto.Binary.struct 5 value.metadata
         , Proto.Binary.optional Proto.Binary.value 6 value.payload
         , Proto.Binary.optional Proto.Binary.listValue 7 value.items
@@ -426,7 +427,7 @@ encodeEventBinary value =
 
             _ ->
                 Bytes.Encode.sequence []
-        , Proto.Binary.present Proto.Binary.empty 24 value.acked
+        , Proto.Binary.optional Proto.Binary.empty 24 value.acked
         , Proto.Binary.list Proto.Binary.empty 25 value.pings
         , Proto.Binary.dict Proto.Binary.string Proto.Binary.empty 26 value.seen
         , Proto.Binary.list Proto.Binary.struct 27 value.records
@@ -631,7 +632,7 @@ mergeNestedEventBinary depth =
                             { createdAt = value.createdAt
                             , timeout = value.timeout
                             , updateMask = value.updateMask
-                            , marker = v
+                            , marker = Just v
                             , metadata = value.metadata
                             , payload = value.payload
                             , items = value.items
@@ -1472,7 +1473,7 @@ mergeNestedEventBinary depth =
                             , limits = value.limits
                             , values = value.values
                             , counts = value.counts
-                            , acked = v
+                            , acked = Just v
                             , pings = value.pings
                             , seen = value.seen
                             , records = value.records

@@ -108,15 +108,10 @@ pub(super) enum Zeroed<'p> {
     /// [`FieldShape::Plain`], since `null` is a value it can be set to
     /// (design §3.5).
     Json,
-    /// `google.protobuf.Empty`: `()`, which carries nothing, so a singular
-    /// field of it has no presence either: absent, `null` and `{}` all read
-    /// as `()` (design §3.5). A oneof member of it is a constructor without
-    /// arguments.
-    Empty,
-    /// `google.protobuf.NullValue`: `()`, as for [`Zeroed::Empty`], since
-    /// its one value carries nothing; a singular field of it, `optional`
-    /// too, has no presence, and its zero value is never written. It is
-    /// written `null`, which also sets a oneof member of it (design §3.5).
+    /// `google.protobuf.NullValue`: `()`, since its one value carries
+    /// nothing; a singular field of it, `optional` too, has no presence,
+    /// and its zero value is never written. It is written `null`, which
+    /// also sets a oneof member of it (design §3.5).
     Null,
 }
 
@@ -149,6 +144,10 @@ pub(super) enum Present<'p> {
     /// `google.protobuf.Any`: the runtime's `Proto.Any.Any`, holding JSON
     /// under `codec=json` and binary otherwise.
     Any,
+    /// `google.protobuf.Empty`: `()`, which carries nothing but its
+    /// presence, so a singular field of it is a `Maybe ()` (design §3.5).
+    /// A oneof member of it is a constructor without arguments.
+    Empty,
 }
 
 /// The shape of a well-known type's values; `holding` says how the 64-bit
@@ -162,7 +161,7 @@ fn well_known(well_known: WellKnown, holding: Holding) -> ValueShape<'static> {
         WellKnown::Timestamp => Present::Timestamp,
         WellKnown::Duration => Present::Duration,
         WellKnown::FieldMask => Present::FieldMask,
-        WellKnown::Empty => return ValueShape::Zeroed(Zeroed::Empty),
+        WellKnown::Empty => Present::Empty,
         WellKnown::Any => Present::Any,
         WellKnown::DoubleValue => wrapper(ScalarKind::Double),
         WellKnown::FloatValue => wrapper(ScalarKind::Float),
@@ -214,17 +213,10 @@ impl Emitter {
     /// left out at its proto3 default, a field with presence when
     /// `Nothing`, a repeated or map field when empty. A field of
     /// `google.protobuf.Value` is its value's JSON when `Just`, so
-    /// `Just ValueNull` writes `null`. A field of
-    /// `google.protobuf.Empty` is always written, as `{}`: Elm holds it as
-    /// `()`, without the presence its proto type has, and writing it keeps
-    /// it set (design §3.5).
+    /// `Just ValueNull` writes `null`.
     pub(super) fn encode_field(&mut self, shape: FieldShape, value: Expr) -> Expr {
         let (helper, args) = match shape {
             FieldShape::Json => unreachable!("a field of google.protobuf.Value can be refused"),
-            FieldShape::Plain(Zeroed::Empty) => {
-                let encoded = self.encode_value(ValueShape::Zeroed(Zeroed::Empty), value);
-                return apply(var(self.core("Just")), [encoded]);
-            }
             FieldShape::Plain(Zeroed::Scalar(Repr::Float | Repr::Float32)) => {
                 return apply(
                     self.reference((PROTO_JSON_ENCODE, "implicitDouble")),
@@ -362,7 +354,9 @@ impl Emitter {
                 | Present::ListValue,
             )
             | ValueShape::Zeroed(Zeroed::Json) => true,
-            ValueShape::Present(Present::Wrapper(_)) | ValueShape::Zeroed(_) => false,
+            ValueShape::Present(Present::Wrapper(_) | Present::Empty) | ValueShape::Zeroed(_) => {
+                false
+            }
         }
     }
 
@@ -437,7 +431,7 @@ impl Emitter {
             FieldShape::Plain(Zeroed::Json) => {
                 unreachable!("a singular field of google.protobuf.Value is FieldShape::Json")
             }
-            FieldShape::Plain(Zeroed::Empty | Zeroed::Null) => Expr::Unit,
+            FieldShape::Plain(Zeroed::Null) => Expr::Unit,
             FieldShape::Maybe(_) | FieldShape::Json => var(self.core("Nothing")),
             FieldShape::List(_) | FieldShape::BoolMap(_) => list([]),
             FieldShape::Dict(..) => self.reference((CORE_DICT, "empty")),
@@ -471,7 +465,7 @@ impl Emitter {
                 ty(self.core("List"), [value])
             }
             ValueShape::Present(Present::Any) => self.library_type(PROTO_ANY, "Any", []),
-            ValueShape::Zeroed(Zeroed::Empty | Zeroed::Null) => Type::Unit,
+            ValueShape::Present(Present::Empty) | ValueShape::Zeroed(Zeroed::Null) => Type::Unit,
             ValueShape::Present(Present::Wrapped(wrapper, _)) => ty(wrapper.elm_name.clone(), []),
         }
     }
@@ -573,7 +567,7 @@ impl Emitter {
                 | Present::ListValue
                 | Present::Any,
             ) => unreachable!("a value whose write can be refused has no plain encoder"),
-            ValueShape::Zeroed(Zeroed::Empty) => self.reference((PROTO_JSON_ENCODE, "empty")),
+            ValueShape::Present(Present::Empty) => self.reference((PROTO_JSON_ENCODE, "empty")),
             ValueShape::Zeroed(Zeroed::Null) => self.reference((PROTO_JSON_ENCODE, "nullValue")),
         }
     }
@@ -681,7 +675,7 @@ impl Emitter {
             ValueShape::Present(Present::Any) => {
                 unreachable!("an Any reaches an Any, so its decoder takes the registry")
             }
-            ValueShape::Zeroed(Zeroed::Empty) => self.reference((PROTO_JSON_DECODE, "empty")),
+            ValueShape::Present(Present::Empty) => self.reference((PROTO_JSON_DECODE, "empty")),
             ValueShape::Zeroed(Zeroed::Null) => self.reference((PROTO_JSON_DECODE, "nullValue")),
             ValueShape::Present(Present::Wrapped(wrapper, _)) => var(wrapper.decoder_name()),
         }
@@ -710,11 +704,6 @@ pub(super) fn field_shape<'m>(
         ty => value_shape(ty, field_holding(field.jstype, holding)),
     };
     match (field.cardinality, value) {
-        // `optional` adds no presence to a message type, and `Empty` has
-        // none to add.
-        (Cardinality::Singular | Cardinality::Optional, ValueShape::Zeroed(Zeroed::Empty)) => {
-            FieldShape::Plain(Zeroed::Empty)
-        }
         // `NullValue` has one value, so `optional` has nothing to tell
         // apart.
         (Cardinality::Singular | Cardinality::Optional, ValueShape::Zeroed(Zeroed::Null)) => {

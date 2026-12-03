@@ -29,7 +29,8 @@
 //! the record's `unknownFields_`, and the encoder's sequence ends in
 //! `Proto.Binary.unknown` of that field.
 
-use super::field::{FieldShape, Present, ValueShape, Zeroed, field_holding};
+use super::field::{FieldShape, Present, ValueShape, field_holding};
+use super::oneof;
 use super::scalar::Holding;
 use super::{Emitter, MessageShape, OneofShape, RecordField, docs};
 use crate::elm::ast::{BinOp, Decl, Expr, Pattern, Type};
@@ -389,11 +390,6 @@ impl Emitter {
             let number = int(field.number.into());
             let codec = self.field_codec(field, field_shape, false);
             let encoded = match field_shape {
-                // `()` has no presence to leave it out by; it is written,
-                // as the JSON encoder writes `{}`.
-                FieldShape::Plain(Zeroed::Empty) => {
-                    apply(self.binary("present"), [codec, number, value])
-                }
                 FieldShape::Plain(_) => apply(self.binary("implicit"), [codec, number, value]),
                 FieldShape::Maybe(_) | FieldShape::Json => {
                     apply(self.binary("optional"), [codec, number, value])
@@ -603,7 +599,7 @@ impl Emitter {
                 let holding = field_holding(variant.jstype, self.holding);
                 let counted = variant.cyclic || self.counted.type_ref(&variant.ty);
                 let codec = self.binary_codec(&variant.ty, holding, None, deep && counted);
-                let set = if matches!(value, ValueShape::Zeroed(Zeroed::Empty | Zeroed::Null)) {
+                let set = if oneof::is_empty(value) {
                     lambda(
                         [Pattern::Wildcard],
                         update(name, var(variant.elm_ctor.clone())),
@@ -750,7 +746,7 @@ impl Emitter {
         let codec = self.binary_codec(&variant.ty, holding, None, false);
         let number = int(variant.number.into());
         let present = self.binary("present");
-        if matches!(value, ValueShape::Zeroed(Zeroed::Empty | Zeroed::Null)) {
+        if oneof::is_empty(value) {
             (
                 pctor(variant.elm_ctor.clone(), []),
                 apply(present, [codec, number, Expr::Unit]),

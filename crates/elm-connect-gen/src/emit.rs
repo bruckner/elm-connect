@@ -154,10 +154,10 @@
 //!   (`ListValue`), `Proto.Value.Value` (`Value`), every runtime type
 //!   written qualified so that none reserves a name, and the wrappers'
 //!   scalars (design §3.5).
-//!   All but `Empty` are held with presence, a `Value`'s `Nothing` being
-//!   absent and `Just ValueNull` a JSON `null`; `Empty`
-//!   has no presence, and a oneof member of it is a constructor without
-//!   an argument.
+//!   A singular field of any of them is held with presence, a `Value`'s
+//!   `Nothing` being absent and `Just ValueNull` a JSON `null`, and an
+//!   `Empty`'s `Maybe ()` its presence alone; a oneof member of `Empty` is
+//!   a constructor without an argument.
 //! - A recursive message also gets a wrapper, `type Node_ = Node_ Node`,
 //!   with an encoder and a decoder; a field that closes a cycle of record
 //!   fields holds the wrapper, and the wrapper's decoder reads the message

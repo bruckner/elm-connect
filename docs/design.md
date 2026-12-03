@@ -753,7 +753,7 @@ rpc shared call =
   its proto3 default, the value it decodes to when absent: `0`, `0.0`,
   `False`, `""`, `"0"` for a 64-bit integer held as a `String` (`0` as
   an `Int`), an enum's zero constructor, `Nothing`, `[]`, `Dict.empty`,
-  `()` for `Empty`, and each oneof's
+  `()` for `NullValue`, and each oneof's
   unset constructor. The name is the naming layer's (`default` + the
   type name), in the value namespace with the encoders and decoders,
   where it cannot collide (§3.7). The generated module has a
@@ -982,17 +982,16 @@ Encoders leave out every field at its default:
   written, `-0` as `0`: JavaScript's JSON writer has no negative zero,
   and a server reads `+0` either way.
 - A field with presence (`Maybe`: `optional`, a message, a wrapper,
-  `Timestamp`, `Duration`, `FieldMask`, `Struct`, `ListValue`, `Value`,
-  `Any`) is left out when `Nothing` and written when `Just`, at its
-  default too (`Just 0` writes `0`, `Just` an empty message writes `{}`,
-  `Just ValueNull` writes `null`): presence is what the `Maybe` says
+  `Timestamp`, `Duration`, `FieldMask`, `Empty`, `Struct`, `ListValue`,
+  `Value`, `Any`) is left out when `Nothing` and written when `Just`, at
+  its default too (`Just 0` writes `0`, `Just` an empty message or
+  `Just ()` writes `{}`, `Just ValueNull` writes `null`): presence is what the `Maybe` says
   (`Maybe.map encoder value`, or `Proto.Json.Encode.optional` for a value a
   write can refuse).
 - A oneof's set member is always written, at its default too; an unset
   oneof writes nothing (§3.6).
 - A repeated or map field is left out when empty (`Proto.Json.Encode.repeated`,
   `Proto.Json.Encode.dict`, `Proto.Json.Encode.boolMap`).
-- An `Empty` field always writes `{}` (§3.5).
 
 Why: request bodies shrink to what the message holds; protobuf-go's
 `protojson`, and so connect-go, writes the same way unless
@@ -1209,7 +1208,7 @@ The runtime provides the Elm types.
 | `google.protobuf.Timestamp` | `Proto.Timestamp.Timestamp` (opaque: seconds and nanoseconds) | `Time.Posix` holds milliseconds; RFC 3339 on the wire, parsed and printed in the runtime, with no third-party date package |
 | `google.protobuf.Duration` | `Proto.Duration.Duration` (opaque: seconds and nanoseconds) | Elm has no duration type; `"1.5s"` on the wire |
 | `google.protobuf.FieldMask` | `Proto.FieldMask.FieldMask`, an alias of `List String`: the paths | comma-separated lowerCamelCase on the wire; `Proto.FieldMask` converts |
-| `google.protobuf.Empty` | `()`, without presence | see below |
+| `google.protobuf.Empty` | `()`; a singular field `Maybe ()` | see below |
 | `google.protobuf.Struct` | `Dict String Proto.Value.Value` | a JSON object; see below |
 | `google.protobuf.ListValue` | `List Proto.Value.Value` | a JSON array; see below |
 | `google.protobuf.Value` | `Proto.Value.Value`, a union of JSON's six kinds; a singular field `Maybe Proto.Value.Value` | any JSON; see below |
@@ -1306,19 +1305,24 @@ In detail:
   field, so a singular one is a `Maybe` (§3.2):
   `Maybe Proto.Timestamp.Timestamp`, `Maybe Proto.Duration.Duration`,
   `Maybe Proto.FieldMask.FieldMask`.
-- `Empty` carries nothing, presence included. A singular
-  field of it, `optional` or not, is `()`: encoded as `{}` always,
-  decoded as `()` whether the key holds an object, holds `null` or is
-  absent. Repeated it is `List ()`, as a map value `Dict K ()`. A oneof
-  member of it is a constructor without an argument (`ActionClear`, not
-  `ActionClear ()`), encoded as `{"clear": {}}` and decoded from the
+- `Empty` carries nothing but its presence, so a singular field of it,
+  `optional` or not, is a message field like any other (§3.2):
+  `Maybe ()`, `Nothing` when absent, and left out when `Nothing`;
+  `Just ()` is written `{}` in proto3 JSON and as the field with an
+  empty payload in protobuf binary. It decodes as `Nothing` from an
+  absent key or `null` and as `Just ()` from an object, and from
+  binary as `Just ()` when the field is present, so a read followed by
+  a write sends what arrived (decisions.md, "A singular `Empty` field
+  holds its presence"). Repeated it is `List ()`, as a map value
+  `Dict K ()`. A oneof member of it is a constructor without an
+  argument (`ActionClear`, not `ActionClear ()`): the case is the
+  presence. It is encoded as `{"clear": {}}` and decoded from the
   member's key holding an object; a member present as `null` reads as
   unset, as for any member (a `Proto.Json.Decode.member` mapping
-  `Proto.Json.Decode.empty` onto the constructor). Whether such a field was sent is lost
-  (§3.8).
+  `Proto.Json.Decode.empty` onto the constructor). A method's request
+  or response of it is `()`.
 - `NullValue`, the enum whose one value `NULL_VALUE` proto3 JSON writes
-  as `null`, is `()` as `Empty` is, and for the same reason: it carries
-  nothing. A singular field of it, `optional` too, has no presence and
+  as `null`, is `()`: its one value carries nothing. A singular field of it, `optional` too, has no presence and
   is left out like any field at its default, so an `optional` one that
   protojson would write as `null` is not written; it decodes as `()`
   from `null`, `"NULL_VALUE"`, `0` or an absent key. Repeated it is
@@ -1865,12 +1869,9 @@ Dropped distinctions:
   widens the drop to unknown names, which the default, `fail`, refuses
   instead: an option that loses more, chosen for clients that must
   survive values added after them, not an escape.
-- **Presence of an `Empty` field.** A singular `google.protobuf.Empty`
-  field is `()` (§3.5), so a message that sent `{}` and one that left
-  the field out decode alike, and the encoder always sends `{}`.
 
-None of these is a diagnostic, and none has an escape yet: each would be
-an option choosing an Elm form that keeps the distinction.
+It is not a diagnostic, and has no escape yet: that would be an option
+choosing an Elm form that keeps the distinction.
 
 Refused (each a diagnostic, pinned in the conformance corpus where a
 case names it):
@@ -2690,8 +2691,8 @@ binding whose rule names a `response_body`:
   through a message on a recursion cycle reads through its wrapper. The
   body is the request's encoder less the path's fields
   (`Proto.Route.without`) for `*`, the field's encoder (`{}` when unset)
-  for one field: a cyclic field's by its wrapper's encoder, an `Empty`
-  field's `{}`, a `Value` field's the value itself (`null` set to null).
+  for one field: a cyclic field's by its wrapper's encoder, a `Value`
+  field's the value itself (`null` set to null).
   The query
   is the request message's query encoder in its package's module,
   `queryOfListNotesRequest : ListNotesRequest -> List ( String, String
@@ -3732,8 +3733,8 @@ reads its fields, for both.
   held deeper than 100 messages below the request, protobuf's nesting
   limit for parsing ([proto limits]), is refused at the field holding it
   too, for the query and for a path variable: no server reads it, and
-  the limit bounds the walk of a deep chain. `Empty` carries nothing and
-  has no parameter.
+  the limit bounds the walk of a deep chain. An `Empty` field has no
+  parameter: it has no fields to send.
 
 [proto limits]: https://protobuf.dev/programming-guides/proto-limits/
 
@@ -4578,9 +4579,7 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
   ±315,576,000,000 s, field masks, enums, maps, repeated fields,
   `Struct`, `ListValue`, `Value`), decoders accept the other forms
   proto3 JSON allows, the generated codecs of `routes.proto` leave out
-  defaults (a default message is `{}`, which holds for every message
-  but one with an `Empty` field, always written as `{}` (§3.5); `{}`
-  decodes to it, and
+  defaults (a default message is `{}`; `{}` decodes to it, and
   `encode (decode (encode x)) == encode x`), and the request built over
   Transcode keeps structural laws (a path segment percent-decodes to its
   field's value, a field bound in the path is in neither the query nor
@@ -4622,10 +4621,9 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
   forms: canonical (defaults left out), with defaults written, and under
   proto names with an unknown field in every message object. The
   samples become Elm data with what the encoders must write back,
-  prost-reflect's canonical form but for two differences the design
+  prost-reflect's canonical form but for one difference the design
   allows: a float without presence received as `-0` is written as `0`
-  (§3.4), and a singular `Empty` field is always written as `{}` (§3.5);
-  an `Any`'s packed message comes back as it arrived. The test writes
+  (§3.4); an `Any`'s packed message comes back as it arrived. The test writes
   them, with the modules generated from the protos under the default
   options, `int64=int`, `enum_unknown=zero` and `bytes=bytes`, into
   `tests/Generated/` on every run (`just tests-gen`); none of it is
@@ -4642,7 +4640,7 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
 - Binary round trips, over the same samples: the test also writes each
   sample's protobuf binary, deterministic where prost-reflect's is not
   (a map's entries in the order of the Elm `Dict` holding them, a
-  `bool`-keyed map's `False` first; every singular `Empty` set, each
+  `bool`-keyed map's `False` first; each
   `Any`'s packed message re-encoded the same way and a kind-less `Value`
   given `null_value`), and checks that prost-reflect reads each back as
   the sample. The protos are generated under `codec=both` (also with

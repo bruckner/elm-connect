@@ -1,8 +1,8 @@
 // Well-known types (design §3.5): Timestamp and Duration as the runtime's
-// Timestamp and Duration, FieldMask as its paths, Empty as () without
-// presence, Struct and ListValue as a Dict and a List of JSON values,
-// Value as a Maybe of JSON, the wrappers as a Maybe of their scalar, and
-// the enum NullValue as () without presence.
+// Timestamp and Duration, FieldMask as its paths, Empty as (), Struct and
+// ListValue as a Dict and a List of JSON values, Value as a Maybe of JSON,
+// the wrappers as a Maybe of their scalar, and the enum NullValue as ()
+// without presence.
 syntax = "proto3";
 
 package well_known.v1;
@@ -19,7 +19,8 @@ message Event {
   google.protobuf.Timestamp created_at = 1;
   google.protobuf.Duration timeout = 2;
   google.protobuf.FieldMask update_mask = 3;
-  // Empty carries nothing, presence included: (), never Maybe ().
+  // Empty carries nothing but its presence: a singular field is Maybe (),
+  // Nothing when absent, as any message field is.
   google.protobuf.Empty marker = 4;
   // Struct and ListValue are a Dict and a List of JSON values, with
   // presence like any message. Value is any JSON, with presence too,
@@ -42,6 +43,7 @@ message Event {
   map<string, google.protobuf.Duration> limits = 18;
   repeated google.protobuf.Value values = 19;
   repeated google.protobuf.Int32Value counts = 20;
+  // An optional Empty is the same Maybe (); a list or map holds () bare.
   optional google.protobuf.Empty acked = 24;
   repeated google.protobuf.Empty pings = 25;
   map<string, google.protobuf.Empty> seen = 26;

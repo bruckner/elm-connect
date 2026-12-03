@@ -874,6 +874,15 @@ Every name `Proto.Json` has had, in 0.1.0 or on `main` before 0.2
   `naming::value_collision`, and a `rename` resolves it. Under
   `codec=binary` a method gets no routes, since transcoding takes JSON.
 
+- A singular or `optional` `google.protobuf.Empty` field is
+  `Maybe ()`, where it was `()`, written only when `Just` and read as
+  `Nothing` when absent or `null`; 0.1 always wrote it as `{}`. A
+  record that set it, `{ request | marker = () }`, sets `Just ()` to
+  send the field or `Nothing` to leave it out, and code that reads
+  whether the peer sent it compares with `Just ()`. A oneof member, a
+  list, a map value and a method's request or response keep their
+  forms.
+
 ## Regenerating
 
 Generated code names the runtime release it was generated for, and

@@ -166,6 +166,27 @@ alternative, a bare `Json.Encode.Value` that read a missing key as
 send `null` and the server see it set. Repeated, as a map value and as
 a oneof member it stays a bare value. Where: design §3.5.
 
+### A singular `Empty` field holds its presence
+
+*2026-11-29.*
+
+A singular or `optional` field of `google.protobuf.Empty` is
+`Maybe ()`, as any other singular message field is: `Nothing` when
+absent and left out of a write, `Just ()` written `{}` in proto3 JSON
+and as the field with an empty payload in protobuf binary. It was
+`()`, written always, and read as `()` whether the field was absent,
+`null` or an object. That rule assumed nobody conveys meaning by
+whether an `Empty` field is present. But presence is the only thing
+such a field can carry, so the type has to hold it: a client must be
+able to leave the field out, and a read followed by a write must not
+add a field the peer never sent. A oneof member of `Empty` stays a
+constructor without an argument: the case is already the presence,
+and a `Maybe ()` inside it would be a second presence bit the wire
+does not have. Repeated (`List ()`), as a map value (`Dict K ()`) and
+as a method's request or response (`()`) nothing changes, since there
+each value is present by being there. `google.protobuf.NullValue`, an
+enum also held as `()`, is not affected. Where: design §3.5.
+
 ### A union for `google.protobuf.Value`, one depth budget
 
 *2026-11-22. Supersedes, for its type, `google.protobuf.Value` fields as

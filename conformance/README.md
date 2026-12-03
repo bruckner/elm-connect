@@ -250,16 +250,15 @@ is all that is committed under `tests/Codec/`.
 decoder of each option set, re-encodes it with the generated encoder, and
 compares the JSON with the expected structurally, numbers by value; then
 it checks what each option changes. What the encoders must write is
-prost-reflect's canonical form but for the differences the design allows,
-listed in `allowed_differences` in the Rust test: a float without
-presence received as `-0` is written as `0`, and a singular `Empty` field
-is always written as `{}`. An `Any`'s packed message is written back as it
-arrived.
+prost-reflect's canonical form but for the difference the design allows,
+in `allowed_differences` in the Rust test: a float without presence
+received as `-0` is written as `0`. An `Any`'s packed message is written
+back as it arrived.
 
 The binary codecs run against the same samples. The test also writes each
 sample's protobuf binary (hex, `binary` in the data modules), deterministic
 where prost-reflect's is not: fields in number order, a map's entries in
-the order of the Elm `Dict` holding them, every singular `Empty` set, every
+the order of the Elm `Dict` holding them, every
 `Any`'s packed message re-encoded the same way and a kind-less `Value` given
 `null_value`; another test checks that prost-reflect reads each back as
 the sample. It generates the protos under `codec=both` (with `int64=int`,

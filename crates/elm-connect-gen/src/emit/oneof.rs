@@ -2,7 +2,7 @@
 //! decoder (design §3.6).
 
 use super::Deep;
-use super::field::{ValueShape, Zeroed};
+use super::field::{Present, ValueShape, Zeroed};
 use super::recursion::DEPTH;
 use super::{
     Emitter, FAILS, JSON_DECODE, JSON_ENCODE, OneofShape, PROTO_ERROR, PROTO_JSON_DECODE,
@@ -73,7 +73,7 @@ impl Emitter {
             .variants
             .iter()
             .map(|&(variant, value)| {
-                let (pattern, encoded) = if matches!(value, ValueShape::Zeroed(Zeroed::Empty)) {
+                let (pattern, encoded) = if matches!(value, ValueShape::Present(Present::Empty)) {
                     let object = self.reference((JSON_ENCODE, "object"));
                     (
                         pctor(variant.elm_ctor.clone(), []),
@@ -188,7 +188,7 @@ impl Emitter {
             .map(|&(variant, value)| {
                 let ctor = var(variant.elm_ctor.clone());
                 let (helper, arg) = match value {
-                    ValueShape::Zeroed(Zeroed::Empty) => {
+                    ValueShape::Present(Present::Empty) => {
                         let map = self.reference((JSON_DECODE, "map"));
                         let empty = self.reference((PROTO_JSON_DECODE, "empty"));
                         ("member", apply(map, [lambda([Pattern::Unit], ctor), empty]))
@@ -283,8 +283,12 @@ impl Emitter {
 }
 
 /// Whether a member is of `google.protobuf.Empty` or
-/// `google.protobuf.NullValue`, which carry nothing, so its constructor
-/// takes no argument.
-fn is_empty(value: ValueShape) -> bool {
-    matches!(value, ValueShape::Zeroed(Zeroed::Empty | Zeroed::Null))
+/// `google.protobuf.NullValue`, whose constructor takes no argument: an
+/// `Empty` member's case is all it carries, and `NullValue`'s one value
+/// carries nothing.
+pub(super) fn is_empty(value: ValueShape) -> bool {
+    matches!(
+        value,
+        ValueShape::Present(Present::Empty) | ValueShape::Zeroed(Zeroed::Null)
+    )
 }

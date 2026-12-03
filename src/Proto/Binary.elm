@@ -900,8 +900,7 @@ optional codec number maybe =
             nothing
 
 
-{-| A field written whatever its value: a set oneof member, or a field of
-`google.protobuf.Empty`.
+{-| A field written whatever its value: a set oneof member.
 -}
 present : Codec v -> Int -> v -> Encoder
 present (Codec c) number v =

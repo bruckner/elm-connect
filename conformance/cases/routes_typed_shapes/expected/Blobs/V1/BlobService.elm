@@ -410,7 +410,7 @@ routeTouch0 request_ =
     { method = "POST"
     , path = "v1/" ++ Proto.Route.segments name_ ++ ":touch"
     , query = []
-    , body = Just (Json.Encode.object [])
+    , body = Just (Maybe.withDefault (Json.Encode.object []) (Maybe.map Proto.Json.Encode.empty request_.nothing))
     , invalid = Proto.Route.checkSegments "name" [ "slots", "*" ] name_
     }
 

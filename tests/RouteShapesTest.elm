@@ -196,7 +196,7 @@ suite =
         , agree "a body * holding an Any" Service.descriptorPutLabel Service.putLabel labeleds
         , agree "a path through a message on a cycle" Service.descriptorAddFolder Service.addFolder folders
         , agree "a body field on a cycle" Service.descriptorMoveFolder Service.moveFolder folders
-        , agree "a body field of Empty" Service.descriptorTouch Service.touch [ { name = "slots/1", nothing = () }, { name = "", nothing = () } ]
+        , agree "a body field of Empty" Service.descriptorTouch Service.touch [ { name = "slots/1", nothing = Just () }, { name = "slots/2", nothing = Nothing }, { name = "", nothing = Nothing } ]
         , agree "a body field of Value" Service.descriptorSetValue Service.setValue frees
         , agree "a Timestamp in a path and in the query" Service.descriptorGetMoment Service.getMoment moments
         , agree "a body * holding a Timestamp" Service.descriptorPutMoment Service.putMoment moments
