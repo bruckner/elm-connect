@@ -91,13 +91,13 @@ type alias Link =
 
 {-| `oneof Target` of `first.v1.Link`
 
-  - `LinkTargetUnset`: none of the fields is set.
+  - `LinkTargetNotSet`: none of the fields is set.
   - [`LinkTargetURL`](First-V1-Link#url)
   - [`LinkTargetCount`](First-V1-Link#count)
 
 -}
 type LinkTarget
-    = LinkTargetUnset
+    = LinkTargetNotSet
     | LinkTargetURL String
     | LinkTargetCount Int
 
@@ -132,7 +132,7 @@ defaultURLPath =
 defaultLink : Link
 defaultLink =
     { label = ""
-    , target = LinkTargetUnset
+    , target = LinkTargetNotSet
     }
 
 
@@ -223,7 +223,7 @@ encodeLink value =
 encodeLinkTarget : LinkTarget -> List ( String, Maybe Json.Encode.Value )
 encodeLinkTarget value =
     case value of
-        LinkTargetUnset ->
+        LinkTargetNotSet ->
             []
 
         LinkTargetURL member ->
@@ -278,7 +278,7 @@ decodeLink =
 decodeLinkTarget : Json.Decode.Decoder LinkTarget
 decodeLinkTarget =
     Proto.Json.Decode.members "Target"
-        LinkTargetUnset
+        LinkTargetNotSet
         [ Proto.Json.Decode.member "URL" (Json.Decode.map LinkTargetURL Proto.Json.Decode.string)
         , Proto.Json.Decode.member "Count" (Json.Decode.map LinkTargetCount Proto.Json.Decode.int32)
         ]
@@ -325,7 +325,7 @@ encodeLinkBinary value =
 encodeLinkTargetBinary : LinkTarget -> Bytes.Encode.Encoder
 encodeLinkTargetBinary value =
     case value of
-        LinkTargetUnset ->
+        LinkTargetNotSet ->
             Bytes.Encode.sequence []
 
         LinkTargetURL member ->

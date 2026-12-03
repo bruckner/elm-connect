@@ -175,13 +175,13 @@ type alias Everything =
 
 {-| `oneof choice` of `routes.v1.Everything`
 
-  - `EverythingChoiceUnset`: none of the fields is set.
+  - `EverythingChoiceNotSet`: none of the fields is set.
   - [`EverythingChoiceText`](Routes-V1-Everything#text)
   - [`EverythingChoiceNumber`](Routes-V1-Everything#number)
 
 -}
 type EverythingChoice
-    = EverythingChoiceUnset
+    = EverythingChoiceNotSet
     | EverythingChoiceText String
     | EverythingChoiceNumber Int
 
@@ -318,7 +318,7 @@ defaultEverything =
     , limit = Nothing
     , label = Nothing
     , inner = Nothing
-    , choice = EverythingChoiceUnset
+    , choice = EverythingChoiceNotSet
     }
 
 
@@ -595,7 +595,7 @@ encodeEverything value =
 encodeEverythingChoice : EverythingChoice -> List ( String, Maybe Json.Encode.Value )
 encodeEverythingChoice value =
     case value of
-        EverythingChoiceUnset ->
+        EverythingChoiceNotSet ->
             []
 
         EverythingChoiceText member ->
@@ -760,7 +760,7 @@ decodeEverything =
 decodeEverythingChoice : Json.Decode.Decoder EverythingChoice
 decodeEverythingChoice =
     Proto.Json.Decode.members "choice"
-        EverythingChoiceUnset
+        EverythingChoiceNotSet
         [ Proto.Json.Decode.member "text" (Json.Decode.map EverythingChoiceText Proto.Json.Decode.string)
         , Proto.Json.Decode.member "number" (Json.Decode.map EverythingChoiceNumber Proto.Json.Decode.int32)
         ]
@@ -918,7 +918,7 @@ encodeEverythingBinary value =
 encodeEverythingChoiceBinary : EverythingChoice -> Bytes.Encode.Encoder
 encodeEverythingChoiceBinary value =
     case value of
-        EverythingChoiceUnset ->
+        EverythingChoiceNotSet ->
             Bytes.Encode.sequence []
 
         EverythingChoiceText member ->

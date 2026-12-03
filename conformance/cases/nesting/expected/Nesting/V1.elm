@@ -182,13 +182,13 @@ type alias Expr =
 
 {-| `oneof value` of `nesting.v1.Expr`
 
-  - `ExprValueUnset`: none of the fields is set.
+  - `ExprValueNotSet`: none of the fields is set.
   - [`ExprValueNumber`](Nesting-V1-Expr#number)
   - [`ExprValueSum`](Nesting-V1-Expr#sum)
 
 -}
 type ExprValue
-    = ExprValueUnset
+    = ExprValueNotSet
     | ExprValueNumber String
     | ExprValueSum Sum
 
@@ -273,7 +273,7 @@ defaultForest =
 -}
 defaultExpr : Expr
 defaultExpr =
-    { value = ExprValueUnset
+    { value = ExprValueNotSet
     }
 
 
@@ -522,7 +522,7 @@ encodeExpr value =
 encodeExprValue : ExprValue -> List ( String, Maybe Json.Encode.Value )
 encodeExprValue value =
     case value of
-        ExprValueUnset ->
+        ExprValueNotSet ->
             []
 
         ExprValueNumber member ->
@@ -723,7 +723,7 @@ decodeExprValue =
 decodeNestedExprValue : Int -> Json.Decode.Decoder ExprValue
 decodeNestedExprValue depth =
     Proto.Json.Decode.members "value"
-        ExprValueUnset
+        ExprValueNotSet
         [ Proto.Json.Decode.member "number" (Json.Decode.map ExprValueNumber Proto.Json.Decode.int64)
         , Proto.Json.Decode.member "sum" (Json.Decode.map ExprValueSum (Json.Decode.lazy (\_ -> decodeNestedSum (depth + 1))))
         ]
@@ -872,7 +872,7 @@ encodeExprBinary value =
 encodeExprValueBinary : ExprValue -> Bytes.Encode.Encoder
 encodeExprValueBinary value =
     case value of
-        ExprValueUnset ->
+        ExprValueNotSet ->
             Bytes.Encode.sequence []
 
         ExprValueNumber member ->

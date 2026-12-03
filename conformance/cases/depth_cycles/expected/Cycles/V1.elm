@@ -140,13 +140,13 @@ type alias Expr =
 
 {-| `oneof kind` of `cycles.v1.Expr`
 
-  - `ExprKindUnset`: none of the fields is set.
+  - `ExprKindNotSet`: none of the fields is set.
   - [`ExprKindNumber`](Cycles-V1-Expr#number)
   - [`ExprKindNegated`](Cycles-V1-Expr#negated)
 
 -}
 type ExprKind
-    = ExprKindUnset
+    = ExprKindNotSet
     | ExprKindNumber Int
     | ExprKindNegated Expr
 
@@ -442,12 +442,12 @@ type Envelope_
 
 {-| `oneof aside` of `cycles.v1.Envelope`
 
-  - `EnvelopeAsideUnset`: none of the fields is set.
+  - `EnvelopeAsideNotSet`: none of the fields is set.
   - [`EnvelopeAsideNote`](Cycles-V1-Envelope#note)
 
 -}
 type EnvelopeAside
-    = EnvelopeAsideUnset
+    = EnvelopeAsideNotSet
     | EnvelopeAsideNote Sealed
 
 
@@ -583,7 +583,7 @@ defaultDir =
 -}
 defaultExpr : Expr
 defaultExpr =
-    { kind = ExprKindUnset
+    { kind = ExprKindNotSet
     }
 
 
@@ -722,7 +722,7 @@ defaultEnvelope =
     , structs = Dict.empty
     , lists = Dict.empty
     , sealed = Nothing
-    , aside = EnvelopeAsideUnset
+    , aside = EnvelopeAsideNotSet
     }
 
 
@@ -1066,7 +1066,7 @@ encodeExpr value =
 encodeExprKind : ExprKind -> List ( String, Maybe Json.Encode.Value )
 encodeExprKind value =
     case value of
-        ExprKindUnset ->
+        ExprKindNotSet ->
             []
 
         ExprKindNumber member ->
@@ -1281,7 +1281,7 @@ encodeEnvelope_ (Envelope_ value) =
 encodeEnvelopeAside : EnvelopeAside -> List ( String, Proto.Json.Encode.Field Proto.Error.Error )
 encodeEnvelopeAside value =
     case value of
-        EnvelopeAsideUnset ->
+        EnvelopeAsideNotSet ->
             []
 
         EnvelopeAsideNote member ->
@@ -1489,7 +1489,7 @@ decodeExprKind =
 decodeNestedExprKind : Int -> Json.Decode.Decoder ExprKind
 decodeNestedExprKind depth =
     Proto.Json.Decode.members "kind"
-        ExprKindUnset
+        ExprKindNotSet
         [ Proto.Json.Decode.member "number" (Json.Decode.map ExprKindNumber Proto.Json.Decode.int32)
         , Proto.Json.Decode.member "negated" (Json.Decode.map ExprKindNegated (Json.Decode.lazy (\_ -> decodeNestedExpr (depth + 1))))
         ]
@@ -1785,7 +1785,7 @@ decodeEnvelopeAsideWith types =
 decodeNestedEnvelopeAsideWith : Proto.Registry.Registry -> Int -> Json.Decode.Decoder EnvelopeAside
 decodeNestedEnvelopeAsideWith types depth =
     Proto.Json.Decode.members "aside"
-        EnvelopeAsideUnset
+        EnvelopeAsideNotSet
         [ Proto.Json.Decode.member "note" (Json.Decode.map EnvelopeAsideNote (Proto.Json.Decode.deeper depth (decodeNestedSealedWith types)))
         ]
 
@@ -1983,7 +1983,7 @@ encodeExprBinary value =
 encodeExprKindBinary : ExprKind -> Bytes.Encode.Encoder
 encodeExprKindBinary value =
     case value of
-        ExprKindUnset ->
+        ExprKindNotSet ->
             Bytes.Encode.sequence []
 
         ExprKindNumber member ->
@@ -2194,7 +2194,7 @@ encodeEnvelope_Binary (Envelope_ value) =
 encodeEnvelopeAsideBinary : EnvelopeAside -> Bytes.Encode.Encoder
 encodeEnvelopeAsideBinary value =
     case value of
-        EnvelopeAsideUnset ->
+        EnvelopeAsideNotSet ->
             Bytes.Encode.sequence []
 
         EnvelopeAsideNote member ->

@@ -882,6 +882,11 @@ Every name `Proto.Json` has had, in 0.1.0 or on `main` before 0.2
   whether the peer sent it compares with `Just ()`. A oneof member, a
   list, a map value and a method's request or response keep their
   forms.
+- A oneof's unset constructor is named `…NotSet`, where 0.1 named it
+  `…Unset`: `NoteKindUnset` is `NoteKindNotSet`. Replace each one; the
+  compiler names every place. A oneof member named `not_set` now
+  collides with it and needs a `rename`; one named `unset`, which
+  collided in 0.1, generates.
 
 ## Regenerating
 

@@ -501,7 +501,7 @@ type alias Event =
 
 
 type EventKind
-    = EventKindUnset
+    = EventKindNotSet
     | EventKindText String
     | EventKindTitleChanged String
     | EventKindCleared
@@ -521,7 +521,7 @@ decodeEvent =
 decodeEventKind : Decoder EventKind
 decodeEventKind =
     Proto.Json.Decode.members "kind"
-        EventKindUnset
+        EventKindNotSet
         [ Proto.Json.Decode.member "text" (Json.Decode.map EventKindText Json.Decode.string)
         , Proto.Json.Decode.memberEither "titleChanged" "title_changed" (Json.Decode.map EventKindTitleChanged Json.Decode.string)
         , Proto.Json.Decode.memberEither "clearedAll" "cleared_all" (Json.Decode.map (\() -> EventKindCleared) Proto.Json.Decode.empty)
@@ -551,9 +551,9 @@ oneofTests =
         , test "a member under its proto name" <|
             \_ -> decodes decodeEvent """{"title_changed":"x"}""" (Event "" (EventKindTitleChanged "x"))
         , test "no member is unset" <|
-            \_ -> decodes decodeEvent """{"id":"a"}""" (Event "a" EventKindUnset)
+            \_ -> decodes decodeEvent """{"id":"a"}""" (Event "a" EventKindNotSet)
         , test "a member present as null is unset" <|
-            \_ -> decodes decodeEvent """{"text":null}""" (Event "" EventKindUnset)
+            \_ -> decodes decodeEvent """{"text":null}""" (Event "" EventKindNotSet)
         , test "a null member does not count against another" <|
             \_ -> decodes decodeEvent """{"text":null,"titleChanged":"x"}""" (Event "" (EventKindTitleChanged "x"))
         , test "a malformed member fails the message" <|
@@ -580,7 +580,7 @@ oneofTests =
         , test "an Empty member reads {}" <|
             \_ -> decodes decodeEvent """{"cleared_all":{}}""" (Event "" EventKindCleared)
         , test "an Empty member reads null as unset" <|
-            \_ -> decodes decodeEvent """{"clearedAll":null}""" (Event "" EventKindUnset)
+            \_ -> decodes decodeEvent """{"clearedAll":null}""" (Event "" EventKindNotSet)
         , test "an Empty member fails on a value that is not an object" <|
             \_ -> fails decodeEvent """{"clearedAll":1}"""
         , test "a Value nullMember holds any JSON" <|

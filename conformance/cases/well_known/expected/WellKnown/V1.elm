@@ -121,7 +121,7 @@ type alias Event =
 
 {-| `oneof when` of `well_known.v1.Event`
 
-  - `EventWhenUnset`: none of the fields is set.
+  - `EventWhenNotSet`: none of the fields is set.
   - [`EventWhenAt`](WellKnown-V1-Event#at)
   - [`EventWhenAfter`](WellKnown-V1-Event#after)
   - [`EventWhenWhenever`](WellKnown-V1-Event#whenever)
@@ -131,7 +131,7 @@ type alias Event =
 
 -}
 type EventWhen
-    = EventWhenUnset
+    = EventWhenNotSet
     | EventWhenAt Proto.Timestamp.Timestamp
     | EventWhenAfter Proto.Duration.Duration
     | EventWhenWhenever Proto.Value.Value
@@ -179,7 +179,7 @@ defaultEvent =
     , maybeNothing = ()
     , nulls = []
     , nullMap = Dict.empty
-    , when = EventWhenUnset
+    , when = EventWhenNotSet
     }
 
 
@@ -284,7 +284,7 @@ encodeEvent value =
 encodeEventWhen : EventWhen -> List ( String, Proto.Json.Encode.Field Proto.Error.Error )
 encodeEventWhen value =
     case value of
-        EventWhenUnset ->
+        EventWhenNotSet ->
             []
 
         EventWhenAt member ->
@@ -376,7 +376,7 @@ decodeEventWhen =
 decodeNestedEventWhen : Int -> Json.Decode.Decoder EventWhen
 decodeNestedEventWhen depth =
     Proto.Json.Decode.members "when"
-        EventWhenUnset
+        EventWhenNotSet
         [ Proto.Json.Decode.member "at" (Json.Decode.map EventWhenAt Proto.Json.Decode.timestamp)
         , Proto.Json.Decode.member "after" (Json.Decode.map EventWhenAfter Proto.Json.Decode.duration)
         , Proto.Json.Decode.nullMember "whenever" (Json.Decode.map EventWhenWhenever (Proto.Json.Decode.nestedValue depth))
@@ -461,7 +461,7 @@ encodeEventBinary value =
 encodeEventWhenBinary : EventWhen -> Bytes.Encode.Encoder
 encodeEventWhenBinary value =
     case value of
-        EventWhenUnset ->
+        EventWhenNotSet ->
             Bytes.Encode.sequence []
 
         EventWhenAt member ->

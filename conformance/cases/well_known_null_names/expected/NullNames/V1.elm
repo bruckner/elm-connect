@@ -50,13 +50,13 @@ type alias Reading =
 
 {-| `oneof choice` of `null_names.v1.Reading`
 
-  - `ReadingChoiceUnset`: none of the fields is set.
+  - `ReadingChoiceNotSet`: none of the fields is set.
   - [`ReadingChoiceJsonValue`](NullNames-V1-Reading#jsonValue)
   - [`ReadingChoiceNullValue`](NullNames-V1-Reading#nullValue)
 
 -}
 type ReadingChoice
-    = ReadingChoiceUnset
+    = ReadingChoiceNotSet
     | ReadingChoiceJsonValue Proto.Value.Value
     | ReadingChoiceNullValue
 
@@ -70,7 +70,7 @@ type ReadingChoice
 defaultReading : Reading
 defaultReading =
     { rawValue = Nothing
-    , choice = ReadingChoiceUnset
+    , choice = ReadingChoiceNotSet
     }
 
 
@@ -131,7 +131,7 @@ encodeReading value =
 encodeReadingChoice : ReadingChoice -> List ( String, Proto.Json.Encode.Field Proto.Error.Error )
 encodeReadingChoice value =
     case value of
-        ReadingChoiceUnset ->
+        ReadingChoiceNotSet ->
             []
 
         ReadingChoiceJsonValue member ->
@@ -177,7 +177,7 @@ decodeReadingChoice =
 decodeNestedReadingChoice : Int -> Json.Decode.Decoder ReadingChoice
 decodeNestedReadingChoice depth =
     Proto.Json.Decode.members "choice"
-        ReadingChoiceUnset
+        ReadingChoiceNotSet
         [ Proto.Json.Decode.nullMemberEither "jsonValue" "json_value" (Json.Decode.map ReadingChoiceJsonValue (Proto.Json.Decode.nestedValue depth))
         , Proto.Json.Decode.nullMemberEither "nullValue" "null_value" (Json.Decode.map (\() -> ReadingChoiceNullValue) Proto.Json.Decode.nullValue)
         ]
@@ -202,7 +202,7 @@ encodeReadingBinary value =
 encodeReadingChoiceBinary : ReadingChoice -> Bytes.Encode.Encoder
 encodeReadingChoiceBinary value =
     case value of
-        ReadingChoiceUnset ->
+        ReadingChoiceNotSet ->
             Bytes.Encode.sequence []
 
         ReadingChoiceJsonValue member ->

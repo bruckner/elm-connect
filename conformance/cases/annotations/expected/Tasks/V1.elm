@@ -77,13 +77,13 @@ type alias Task =
 
 {-| `oneof due` of `tasks.v1.Task`
 
-  - `TaskDueUnset`: none of the fields is set.
+  - `TaskDueNotSet`: none of the fields is set.
   - [`TaskDueDate`](Tasks-V1-Task#date): Input only.
   - [`TaskDueNever`](Tasks-V1-Task#never): Deprecated.
 
 -}
 type TaskDue
-    = TaskDueUnset
+    = TaskDueNotSet
     | TaskDueDate String
     | TaskDueNever String
 
@@ -113,7 +113,7 @@ defaultTask =
     , owner = ""
     , notes = ""
     , made = ""
-    , due = TaskDueUnset
+    , due = TaskDueNotSet
     }
 
 
@@ -219,7 +219,7 @@ encodeTask value =
 encodeTaskDue : TaskDue -> List ( String, Maybe Json.Encode.Value )
 encodeTaskDue value =
     case value of
-        TaskDueUnset ->
+        TaskDueNotSet ->
             []
 
         TaskDueDate member ->
@@ -278,7 +278,7 @@ decodeTask =
 decodeTaskDue : Json.Decode.Decoder TaskDue
 decodeTaskDue =
     Proto.Json.Decode.members "due"
-        TaskDueUnset
+        TaskDueNotSet
         [ Proto.Json.Decode.member "date" (Json.Decode.map TaskDueDate Proto.Json.Decode.string)
         , Proto.Json.Decode.member "never" (Json.Decode.map TaskDueNever Proto.Json.Decode.string)
         ]
@@ -334,7 +334,7 @@ encodeTaskBinary value =
 encodeTaskDueBinary : TaskDue -> Bytes.Encode.Encoder
 encodeTaskDueBinary value =
     case value of
-        TaskDueUnset ->
+        TaskDueNotSet ->
             Bytes.Encode.sequence []
 
         TaskDueDate member ->

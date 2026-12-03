@@ -1033,10 +1033,11 @@ parser and printer stay in the runtime.
 
 ### Oneofs as a union with an unset constructor
 
-*2026-10-10.*
+*2026-10-10. The unset constructor was renamed from `…Unset` to
+`…NotSet` on 2026-12-02 (next entry).*
 
-A oneof is a custom type with an `Unset` constructor, and its field is
-typed as that type. The alternative was a custom type without `Unset`,
+A oneof is a custom type with a `NotSet` constructor, and its field is
+typed as that type. The alternative was a custom type without `NotSet`,
 the field typed `Maybe` of it: more idiomatic Elm, and it composes with
 `Maybe.map`. The chosen shape puts every case in one `case`, as the
 in-house generator does. The first decoder was `Json.Decode.oneOf` over
@@ -1045,6 +1046,20 @@ let a malformed member read as unset and took the first of several
 members, since it cannot see two at once, and gave way to
 `Proto.Json.members`, which is strict as protojson is. Where: design
 §3.6.
+
+### The unset constructor is `…NotSet`
+
+*2026-12-02.*
+
+A oneof's unset constructor is the oneof's type name followed by
+`NotSet` (`NoteKindNotSet`), where it was followed by `Unset`. Only
+the name changed: the constructor is still the type's first and its
+default, and the codecs are the same. "Not set" states the fact
+plainly, and it is the name protobuf's own generated code gives the
+case (`KIND_NOT_SET` in C++ and Java). A oneof member named `not_set`
+now collides with the constructor (`naming::constructor_collision`),
+and one named `unset` is an ordinary member. Where: design §3.6,
+`naming::oneof_unset_constructor`.
 
 ### No option to leave the descriptors out
 
@@ -1112,7 +1127,7 @@ The rules as implemented (`crates/elm-connect-gen/src/naming.rs`):
 - An enum value's constructor is the enum's Elm name and the value
   with the enum's own `UPPER_SNAKE` prefix stripped (`STATUS_ACTIVE` →
   `StatusActive`). A oneof's type is the message's name and the
-  oneof's, its constructors that and each member's, and `…Unset`; a
+  oneof's, its constructors that and each member's, and `…NotSet`; a
   recursive message's wrapper is the name and `_` (`Node_`).
 - A package module's values are a prefix and a type name (`encode`,
   `decode`, `default`, `message`, `enum`), `registry` and

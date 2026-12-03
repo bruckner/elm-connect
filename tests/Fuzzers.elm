@@ -489,7 +489,7 @@ everything floats =
         |> Fuzz.andMap (Fuzz.maybe inner)
         |> Fuzz.andMap
             (Fuzz.oneOf
-                [ Fuzz.constant V1.EverythingChoiceUnset
+                [ Fuzz.constant V1.EverythingChoiceNotSet
                 , Fuzz.map V1.EverythingChoiceText (Fuzz.oneOf [ Fuzz.constant "", awkwardString ])
                 , Fuzz.map V1.EverythingChoiceNumber (Fuzz.oneOf [ Fuzz.constant 0, Fuzz.int ])
                 ]

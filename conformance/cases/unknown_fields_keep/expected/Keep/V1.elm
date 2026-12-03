@@ -69,13 +69,13 @@ type alias Note =
 
 {-| `oneof origin` of `keep.v1.Note`
 
-  - `NoteOriginUnset`: none of the fields is set.
+  - `NoteOriginNotSet`: none of the fields is set.
   - [`NoteOriginAuthor`](Keep-V1-Note#author)
   - [`NoteOriginCopiedFrom`](Keep-V1-Note#copiedFrom)
 
 -}
 type NoteOrigin
-    = NoteOriginUnset
+    = NoteOriginNotSet
     | NoteOriginAuthor String
     | NoteOriginCopiedFrom Detail
 
@@ -254,7 +254,7 @@ defaultNote =
     , tags = []
     , counts = Dict.empty
     , detail = Nothing
-    , origin = NoteOriginUnset
+    , origin = NoteOriginNotSet
     , marks = []
     , weight = 0.0
     , unknownFields_ = Proto.Unknown.empty
@@ -439,7 +439,7 @@ encodeNote value =
 encodeNoteOrigin : NoteOrigin -> List ( String, Maybe Json.Encode.Value )
 encodeNoteOrigin value =
     case value of
-        NoteOriginUnset ->
+        NoteOriginNotSet ->
             []
 
         NoteOriginAuthor member ->
@@ -566,7 +566,7 @@ decodeNote =
 decodeNoteOrigin : Json.Decode.Decoder NoteOrigin
 decodeNoteOrigin =
     Proto.Json.Decode.members "origin"
-        NoteOriginUnset
+        NoteOriginNotSet
         [ Proto.Json.Decode.member "author" (Json.Decode.map NoteOriginAuthor Proto.Json.Decode.string)
         , Proto.Json.Decode.memberEither "copiedFrom" "copied_from" (Json.Decode.map NoteOriginCopiedFrom decodeDetail)
         ]
@@ -690,7 +690,7 @@ encodeNoteBinary value =
 encodeNoteOriginBinary : NoteOrigin -> Bytes.Encode.Encoder
 encodeNoteOriginBinary value =
     case value of
-        NoteOriginUnset ->
+        NoteOriginNotSet ->
             Bytes.Encode.sequence []
 
         NoteOriginAuthor member ->

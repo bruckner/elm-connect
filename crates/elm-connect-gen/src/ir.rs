@@ -732,7 +732,7 @@ pub struct Oneof {
     pub elm_field_name: String,
     /// The Elm custom type, such as `NoteEventKind`.
     pub elm_type_name: String,
-    /// The constructor for the unset case, such as `NoteEventKindUnset`.
+    /// The constructor for the unset case, such as `NoteEventKindNotSet`.
     pub unset_ctor: String,
     /// Where the oneof sits among the message's record fields: the number
     /// of [`Message::fields`] declared before its first member. Oneofs

@@ -71,13 +71,13 @@ type alias Memo =
 
 {-| `oneof kind` of `notes.v1.Note`
 
-  - `MemoBodyUnset`: none of the fields is set.
+  - `MemoBodyNotSet`: none of the fields is set.
   - [`MemoBodyText`](Notes-Api-Memo#text)
   - [`BodyUrl`](Notes-Api-Memo#link)
 
 -}
 type MemoBody
-    = MemoBodyUnset
+    = MemoBodyNotSet
     | MemoBodyText String
     | BodyUrl String
 
@@ -113,7 +113,7 @@ defaultMemo =
     { heading = ""
     , visibility = AudienceUnspecified
     , revisions = []
-    , body = MemoBodyUnset
+    , body = MemoBodyNotSet
     }
 
 
@@ -229,7 +229,7 @@ encodeMemo value =
 encodeMemoBody : MemoBody -> List ( String, Maybe Json.Encode.Value )
 encodeMemoBody value =
     case value of
-        MemoBodyUnset ->
+        MemoBodyNotSet ->
             []
 
         MemoBodyText member ->
@@ -292,7 +292,7 @@ decodeMemo =
 decodeMemoBody : Json.Decode.Decoder MemoBody
 decodeMemoBody =
     Proto.Json.Decode.members "kind"
-        MemoBodyUnset
+        MemoBodyNotSet
         [ Proto.Json.Decode.member "text" (Json.Decode.map MemoBodyText Proto.Json.Decode.string)
         , Proto.Json.Decode.member "link" (Json.Decode.map BodyUrl Proto.Json.Decode.string)
         ]
@@ -351,7 +351,7 @@ encodeMemoBinary value =
 encodeMemoBodyBinary : MemoBody -> Bytes.Encode.Encoder
 encodeMemoBodyBinary value =
     case value of
-        MemoBodyUnset ->
+        MemoBodyNotSet ->
             Bytes.Encode.sequence []
 
         MemoBodyText member ->

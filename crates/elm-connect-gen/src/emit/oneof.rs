@@ -14,7 +14,7 @@ use crate::ir::{Message, ModuleName};
 use crate::naming::{ENCODER_ARGUMENT, ONEOF_MEMBER, REGISTRY_ARGUMENT, with_registry};
 
 impl Emitter {
-    /// `type FooKind = FooKindUnset | FooKindBar Bar | ...`: the unset case
+    /// `type FooKind = FooKindNotSet | FooKindBar Bar | ...`: the unset case
     /// first, then a constructor per member carrying its value, or nothing
     /// for a member of `google.protobuf.Empty` or `google.protobuf.NullValue`.
     /// `message` holds it, and
@@ -150,7 +150,7 @@ impl Emitter {
     }
 
     /// `decodeFooKind : Json.Decode.Decoder FooKind`:
-    /// `Proto.Json.Decode.members "kind" FooKindUnset [ ... ]`, a member step per
+    /// `Proto.Json.Decode.members "kind" FooKindNotSet [ ... ]`, a member step per
     /// member in declaration order, which reads the one member present
     /// (absent or `null` being not present), unset when none is, and fails
     /// on a malformed member or on more than one present (design §3.6).

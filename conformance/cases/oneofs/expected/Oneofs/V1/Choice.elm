@@ -31,6 +31,7 @@ descriptor =
     Proto.Message.descriptor "oneofs.v1.Choice"
         [ number
         , text
+        , unset
         ]
 
 
@@ -47,4 +48,17 @@ number =
 text : Proto.Field.Descriptor
 text =
     Proto.Field.descriptor "text" "label" 2 Proto.Field.CardinalitySingular (Proto.Field.KindScalar Proto.Field.ScalarString)
+        |> Proto.Field.inOneof "value"
+
+
+{-| A member named `unset` is an ordinary member, `ChoiceValueUnset`
+beside the unset case `ChoiceValueNotSet`; one named `not_set` would
+collide with that case.
+
+`bool unset = 3;`, in oneof `value`
+
+-}
+unset : Proto.Field.Descriptor
+unset =
+    Proto.Field.descriptor "unset" "unset" 3 Proto.Field.CardinalitySingular (Proto.Field.KindScalar Proto.Field.ScalarBool)
         |> Proto.Field.inOneof "value"

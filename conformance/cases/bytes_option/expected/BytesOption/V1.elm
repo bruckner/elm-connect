@@ -63,13 +63,13 @@ type alias Blob =
 
 {-| `oneof source` of `bytes_option.v1.Blob`
 
-  - `BlobSourceUnset`: none of the fields is set.
+  - `BlobSourceNotSet`: none of the fields is set.
   - [`BlobSourceInline`](BytesOption-V1-Blob#inline)
   - [`BlobSourceUrl`](BytesOption-V1-Blob#url)
 
 -}
 type BlobSource
-    = BlobSourceUnset
+    = BlobSourceNotSet
     | BlobSourceInline Bytes.Bytes
     | BlobSourceUrl String
 
@@ -88,7 +88,7 @@ defaultBlob =
     , byName = Dict.empty
     , wrapped = Nothing
     , wrappedChunks = []
-    , source = BlobSourceUnset
+    , source = BlobSourceNotSet
     , name = ""
     }
 
@@ -155,7 +155,7 @@ encodeBlob value =
 encodeBlobSource : BlobSource -> List ( String, Maybe Json.Encode.Value )
 encodeBlobSource value =
     case value of
-        BlobSourceUnset ->
+        BlobSourceNotSet ->
             []
 
         BlobSourceInline member ->
@@ -193,7 +193,7 @@ decodeBlob =
 decodeBlobSource : Json.Decode.Decoder BlobSource
 decodeBlobSource =
     Proto.Json.Decode.members "source"
-        BlobSourceUnset
+        BlobSourceNotSet
         [ Proto.Json.Decode.member "inline" (Json.Decode.map BlobSourceInline Proto.Json.Decode.bytesAsBytes)
         , Proto.Json.Decode.member "url" (Json.Decode.map BlobSourceUrl Proto.Json.Decode.string)
         ]
@@ -224,7 +224,7 @@ encodeBlobBinary value =
 encodeBlobSourceBinary : BlobSource -> Bytes.Encode.Encoder
 encodeBlobSourceBinary value =
     case value of
-        BlobSourceUnset ->
+        BlobSourceNotSet ->
             Bytes.Encode.sequence []
 
         BlobSourceInline member ->

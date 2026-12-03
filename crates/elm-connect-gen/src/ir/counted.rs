@@ -143,7 +143,7 @@ mod tests {
             proto_name: "o".into(),
             elm_field_name: "o".into(),
             elm_type_name: "O".into(),
-            unset_ctor: "OUnset".into(),
+            unset_ctor: "ONotSet".into(),
             position: 0,
             variants: vec![OneofVariant {
                 proto_name: "m".into(),

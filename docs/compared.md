@@ -33,7 +33,7 @@ that closes a cycle. What differs:
 
 | protoc-gen-elm | elm-connect |
 |---|---|
-| a oneof is `Maybe` of a custom type, `Nothing` when unset | a custom type with an `…Unset` constructor, such as `NoteKindUnset`, as protobuf-es's `{ case: undefined }` |
+| a oneof is `Maybe` of a custom type, `Nothing` when unset | a custom type with a `…NotSet` constructor, such as `NoteKindNotSet`, as protobuf-es's `{ case: undefined }` |
 | 64-bit integers are `Protobuf.Types.Int64`, opaque | `String`, the exact decimal; under `int64=int`, `Int` |
 | `bytes` is `Bytes.Bytes` | the base64 `String`; under `bytes=bytes`, `Bytes.Bytes` |
 | the well-known types come from elm-protoc-types (`Proto.Google.Protobuf.*`) | the runtime maps them: `Proto.Timestamp.Timestamp`, `Proto.Duration.Duration`, `Maybe` for the wrappers, `Proto.Any.Any` ([generator.md](generator.md#what-a-proto-becomes)) |

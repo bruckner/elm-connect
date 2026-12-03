@@ -395,7 +395,7 @@ leafDefault =
 
 
 type Pick
-    = PickUnset
+    = PickNotSet
     | PickText String
     | PickBig String
     | PickNothing
@@ -403,7 +403,7 @@ type Pick
 
 sampleDefault : Sample
 sampleDefault =
-    { number = 0, name = "", leaf = Nothing, counts = [], names = [], table = Dict.empty, flags = [], pick = PickUnset }
+    { number = 0, name = "", leaf = Nothing, counts = [], names = [], table = Dict.empty, flags = [], pick = PickNotSet }
 
 
 encodeLeaf : Leaf -> Bytes.Encode.Encoder
@@ -445,7 +445,7 @@ encodeSample value =
 encodePick : Pick -> Bytes.Encode.Encoder
 encodePick pick =
     case pick of
-        PickUnset ->
+        PickNotSet ->
             Bytes.Encode.sequence []
 
         PickText member ->
@@ -511,7 +511,7 @@ showSample s =
         , String.join "," (List.map (\( k, v ) -> k ++ "=" ++ String.fromInt v) (Dict.toList s.table))
         , String.join "," (List.map (\( k, v ) -> boolText k ++ "=" ++ v) s.flags)
         , case s.pick of
-            PickUnset ->
+            PickNotSet ->
                 "unset"
 
             PickText t ->
