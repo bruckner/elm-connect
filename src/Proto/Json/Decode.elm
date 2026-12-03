@@ -504,7 +504,7 @@ since each member of a oneof is a key of the message. The decoder is usually
 [`members`](#members).
 
     type NoteKind
-        = NoteKindUnset
+        = NoteKindNotSet
         | NoteKindText String
 
     decodeNote : Json.Decode.Decoder Note
@@ -527,7 +527,7 @@ error messages), its unset value and its members:
     decodeNoteKind : Json.Decode.Decoder NoteKind
     decodeNoteKind =
         members "kind"
-            NoteKindUnset
+            NoteKindNotSet
             [ member "text" (Json.Decode.map NoteKindText string)
             , memberEither "pageCount" "page_count" (Json.Decode.map NoteKindPageCount int32)
             ]
@@ -710,14 +710,14 @@ A member of type `google.protobuf.Value` is read so, with
 [`nullValue`](#nullValue), since proto3 JSON writes it as `null`.
 
     type ActionKind
-        = ActionKindUnset
+        = ActionKindNotSet
         | ActionKindPayload Proto.Value.Value
         | ActionKindNothing
 
     decodeNestedActionKind : Int -> Json.Decode.Decoder ActionKind
     decodeNestedActionKind depth =
         members "kind"
-            ActionKindUnset
+            ActionKindNotSet
             [ nullMember "payload" (Json.Decode.map ActionKindPayload (nestedValue depth))
             , nullMember "nothing" (Json.Decode.map (\() -> ActionKindNothing) nullValue)
             ]

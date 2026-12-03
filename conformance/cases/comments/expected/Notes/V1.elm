@@ -133,13 +133,13 @@ type alias Note =
 
 `oneof last_event` of `notes.v1.Note`
 
-  - `NoteLastEventUnset`: none of the fields is set.
+  - `NoteLastEventNotSet`: none of the fields is set.
   - [`NoteLastEventArchived`](Notes-V1-Note#archived): When it was archived.
   - [`NoteLastEventEdited`](Notes-V1-Note#edited): The last edit.
 
 -}
 type NoteLastEvent
-    = NoteLastEventUnset
+    = NoteLastEventNotSet
     | NoteLastEventArchived Proto.Timestamp.Timestamp
     | NoteLastEventEdited NoteEdit
 
@@ -226,7 +226,7 @@ defaultNote =
     , pinned = Nothing
     , subject = ""
     , created = Nothing
-    , lastEvent = NoteLastEventUnset
+    , lastEvent = NoteLastEventNotSet
     }
 
 
@@ -438,7 +438,7 @@ encodeNote value =
 encodeNoteLastEvent : NoteLastEvent -> List ( String, Proto.Json.Encode.Field Proto.Error.Error )
 encodeNoteLastEvent value =
     case value of
-        NoteLastEventUnset ->
+        NoteLastEventNotSet ->
             []
 
         NoteLastEventArchived member ->
@@ -558,7 +558,7 @@ decodeNote =
 decodeNoteLastEvent : Json.Decode.Decoder NoteLastEvent
 decodeNoteLastEvent =
     Proto.Json.Decode.members "last_event"
-        NoteLastEventUnset
+        NoteLastEventNotSet
         [ Proto.Json.Decode.member "archived" (Json.Decode.map NoteLastEventArchived Proto.Json.Decode.timestamp)
         , Proto.Json.Decode.member "edited" (Json.Decode.map NoteLastEventEdited decodeNoteEdit)
         ]
@@ -674,7 +674,7 @@ encodeNoteBinary value =
 encodeNoteLastEventBinary : NoteLastEvent -> Bytes.Encode.Encoder
 encodeNoteLastEventBinary value =
     case value of
-        NoteLastEventUnset ->
+        NoteLastEventNotSet ->
             Bytes.Encode.sequence []
 
         NoteLastEventArchived member ->

@@ -57,13 +57,13 @@ type alias Note =
 
 {-| `oneof owner` of `notes.v1.Note`
 
-  - `NoteOwnerUnset`: none of the fields is set.
+  - `NoteOwnerNotSet`: none of the fields is set.
   - [`NoteOwnerUser`](Notes-V1-Note#user)
   - [`NoteOwnerTeam`](Notes-V1-Note#team)
 
 -}
 type NoteOwner
-    = NoteOwnerUnset
+    = NoteOwnerNotSet
     | NoteOwnerUser Users.V1.User
     | NoteOwnerTeam String
 
@@ -81,7 +81,7 @@ defaultNote =
     , requiredRole = Users.V1.RoleUnspecified
     , readers = []
     , roles = Dict.empty
-    , owner = NoteOwnerUnset
+    , owner = NoteOwnerNotSet
     }
 
 
@@ -145,7 +145,7 @@ encodeNote value =
 encodeNoteOwner : NoteOwner -> List ( String, Maybe Json.Encode.Value )
 encodeNoteOwner value =
     case value of
-        NoteOwnerUnset ->
+        NoteOwnerNotSet ->
             []
 
         NoteOwnerUser member ->
@@ -181,7 +181,7 @@ decodeNote =
 decodeNoteOwner : Json.Decode.Decoder NoteOwner
 decodeNoteOwner =
     Proto.Json.Decode.members "owner"
-        NoteOwnerUnset
+        NoteOwnerNotSet
         [ Proto.Json.Decode.member "user" (Json.Decode.map NoteOwnerUser Users.V1.decodeUser)
         , Proto.Json.Decode.member "team" (Json.Decode.map NoteOwnerTeam Proto.Json.Decode.string)
         ]
@@ -210,7 +210,7 @@ encodeNoteBinary value =
 encodeNoteOwnerBinary : NoteOwner -> Bytes.Encode.Encoder
 encodeNoteOwnerBinary value =
     case value of
-        NoteOwnerUnset ->
+        NoteOwnerNotSet ->
             Bytes.Encode.sequence []
 
         NoteOwnerUser member ->

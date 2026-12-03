@@ -101,13 +101,13 @@ type alias Tag =
 
 `oneof case` of `naming.v1.Tag`
 
-  - `TagCaseUnset`: none of the fields is set.
+  - `TagCaseNotSet`: none of the fields is set.
   - [`TagCaseThen`](Naming-V1-Tag#then_)
   - [`TagCaseOf`](Naming-V1-Tag#of_)
 
 -}
 type TagCase
-    = TagCaseUnset
+    = TagCaseNotSet
     | TagCaseThen String
     | TagCaseOf Int
 
@@ -129,7 +129,7 @@ defaultTag =
     , v2Count = 0
     , shape = ShapeUnspecified
     , method = HttpMethodUnspecified
-    , case_ = TagCaseUnset
+    , case_ = TagCaseNotSet
     }
 
 
@@ -246,7 +246,7 @@ encodeTag value =
 encodeTagCase : TagCase -> List ( String, Maybe Json.Encode.Value )
 encodeTagCase value =
     case value of
-        TagCaseUnset ->
+        TagCaseNotSet ->
             []
 
         TagCaseThen member ->
@@ -311,7 +311,7 @@ decodeTag =
 decodeTagCase : Json.Decode.Decoder TagCase
 decodeTagCase =
     Proto.Json.Decode.members "case"
-        TagCaseUnset
+        TagCaseNotSet
         [ Proto.Json.Decode.member "then" (Json.Decode.map TagCaseThen Proto.Json.Decode.string)
         , Proto.Json.Decode.member "of" (Json.Decode.map TagCaseOf Proto.Json.Decode.int32)
         ]
@@ -377,7 +377,7 @@ encodeTagBinary value =
 encodeTagCaseBinary : TagCase -> Bytes.Encode.Encoder
 encodeTagCaseBinary value =
     case value of
-        TagCaseUnset ->
+        TagCaseNotSet ->
             Bytes.Encode.sequence []
 
         TagCaseThen member ->

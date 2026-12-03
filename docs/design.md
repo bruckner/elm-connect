@@ -1563,9 +1563,9 @@ In detail:
 
 ### 3.6 Oneof
 
-A oneof is a custom type with an `Unset` constructor, and its field is
+A oneof is a custom type with a `NotSet` constructor, and its field is
 typed as the custom type: `kind : NoteEventKind` where
-`NoteEventKind = NoteEventKindUnset | NoteEventKindCreated Created | ...`.
+`NoteEventKind = NoteEventKindNotSet | NoteEventKindCreated Created | ...`.
 The unset case is a constructor of the union itself, with no `Maybe`
 wrapper, so every case is in one `case` (decisions.md: Oneofs as a
 union with an unset constructor).
@@ -1583,7 +1583,7 @@ In detail:
   gives its member as a `Proto.Json.Encode.Field` (`Proto.Json.Encode.member`). The member is written at its
   default too: being set is what a oneof says (§3.4).
 - The oneof's decoder is `Proto.Json.Decode.members "kind"
-  NoteEventKindUnset [ ... ]`, given the oneof's proto name (for error
+  NoteEventKindNotSet [ ... ]`, given the oneof's proto name (for error
   messages), its unset constructor and a `Proto.Json.Decode.member` per
   member (`memberEither` when the JSON and proto names differ). The
   message's decoder reads it with a `Proto.Json.Decode.oneof` step.
@@ -1801,7 +1801,7 @@ what the proto name resolves to among the generated packages:
 - a field (`notes.v1.Note.title`): its record field;
 - a oneof (`notes.v1.Note.kind`): its record field, and its custom type,
   which is named from the oneof (`kind` gives `NoteKind`) and so from
-  the new name (`body` gives `NoteBody`, and `NoteBodyUnset`,
+  the new name (`body` gives `NoteBody`, and `NoteBodyNotSet`,
   `NoteBodyText`);
 - a field of a oneof (`notes.v1.Note.link`): its constructor;
 - an enum value, under its enum (`notes.v1.Visibility.VISIBILITY_PUBLIC`,

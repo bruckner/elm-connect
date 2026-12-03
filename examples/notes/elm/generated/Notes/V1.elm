@@ -109,13 +109,13 @@ type alias Note =
 
 `oneof kind` of `notes.v1.Note`
 
-  - `NoteKindUnset`: none of the fields is set.
+  - `NoteKindNotSet`: none of the fields is set.
   - [`NoteKindText`](Notes-V1-Note#text)
   - [`NoteKindLink`](Notes-V1-Note#link)
 
 -}
 type NoteKind
-    = NoteKindUnset
+    = NoteKindNotSet
     | NoteKindText String
     | NoteKindLink String
 
@@ -219,7 +219,7 @@ defaultNote =
     , ttl = Nothing
     , metadata = Dict.empty
     , extra = Nothing
-    , kind = NoteKindUnset
+    , kind = NoteKindNotSet
     , attachment = Nothing
     , revision = Nothing
     }
@@ -448,7 +448,7 @@ encodeNote value =
 encodeNoteKind : NoteKind -> List ( String, Maybe Json.Encode.Value )
 encodeNoteKind value =
     case value of
-        NoteKindUnset ->
+        NoteKindNotSet ->
             []
 
         NoteKindText member ->
@@ -586,7 +586,7 @@ decodeNestedNoteWith types depth =
 decodeNoteKind : Json.Decode.Decoder NoteKind
 decodeNoteKind =
     Proto.Json.Decode.members "kind"
-        NoteKindUnset
+        NoteKindNotSet
         [ Proto.Json.Decode.member "text" (Json.Decode.map NoteKindText Proto.Json.Decode.string)
         , Proto.Json.Decode.member "link" (Json.Decode.map NoteKindLink Proto.Json.Decode.string)
         ]
@@ -733,7 +733,7 @@ encodeNoteBinary value =
 encodeNoteKindBinary : NoteKind -> Bytes.Encode.Encoder
 encodeNoteKindBinary value =
     case value of
-        NoteKindUnset ->
+        NoteKindNotSet ->
             Bytes.Encode.sequence []
 
         NoteKindText member ->

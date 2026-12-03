@@ -57,13 +57,13 @@ type alias Envelope =
 
 {-| `oneof body` of `envelope.v1.Envelope`
 
-  - `EnvelopeBodyUnset`: none of the fields is set.
+  - `EnvelopeBodyNotSet`: none of the fields is set.
   - [`EnvelopeBodyPacked`](Envelope-V1-Envelope#packed)
   - [`EnvelopeBodyText`](Envelope-V1-Envelope#text)
 
 -}
 type EnvelopeBody
-    = EnvelopeBodyUnset
+    = EnvelopeBodyNotSet
     | EnvelopeBodyPacked Proto.Any.Any
     | EnvelopeBodyText String
 
@@ -80,7 +80,7 @@ defaultEnvelope =
     , payload = Nothing
     , attachments = []
     , headers = Dict.empty
-    , body = EnvelopeBodyUnset
+    , body = EnvelopeBodyNotSet
     }
 
 
@@ -146,7 +146,7 @@ encodeEnvelope value =
 encodeEnvelopeBody : EnvelopeBody -> List ( String, Proto.Json.Encode.Field Proto.Error.Error )
 encodeEnvelopeBody value =
     case value of
-        EnvelopeBodyUnset ->
+        EnvelopeBodyNotSet ->
             []
 
         EnvelopeBodyPacked member ->
@@ -195,7 +195,7 @@ decodeEnvelopeBodyWith types =
 decodeNestedEnvelopeBodyWith : Proto.Registry.Registry -> Int -> Json.Decode.Decoder EnvelopeBody
 decodeNestedEnvelopeBodyWith types depth =
     Proto.Json.Decode.members "body"
-        EnvelopeBodyUnset
+        EnvelopeBodyNotSet
         [ Proto.Json.Decode.member "packed" (Json.Decode.map EnvelopeBodyPacked (Proto.Json.Decode.nestedAny depth types))
         , Proto.Json.Decode.member "text" (Json.Decode.map EnvelopeBodyText Proto.Json.Decode.string)
         ]
@@ -223,7 +223,7 @@ encodeEnvelopeBinary value =
 encodeEnvelopeBodyBinary : EnvelopeBody -> Bytes.Encode.Encoder
 encodeEnvelopeBodyBinary value =
     case value of
-        EnvelopeBodyUnset ->
+        EnvelopeBodyNotSet ->
             Bytes.Encode.sequence []
 
         EnvelopeBodyPacked member ->

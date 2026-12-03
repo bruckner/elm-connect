@@ -66,7 +66,7 @@ suite =
                     [ \_ -> Proto.Json.Encode.encode (V1.encodeChoice set) |> Result.map (Json.Encode.encode 0) |> Expect.equal (Ok """{"nothing":{}}""")
                     , \_ -> toHex (Proto.Binary.encode V1.encodeChoiceBinary set) |> Expect.equal "4a00"
                     , \_ -> Json.Decode.decodeString V1.decodeChoice """{"nothing":{}}""" |> Result.map .pick |> Expect.equal (Ok ChoicePickNothing)
-                    , \_ -> Json.Decode.decodeString V1.decodeChoice """{"nothing":null}""" |> Result.map .pick |> Expect.equal (Ok V1.ChoicePickUnset)
+                    , \_ -> Json.Decode.decodeString V1.decodeChoice """{"nothing":null}""" |> Result.map .pick |> Expect.equal (Ok V1.ChoicePickNotSet)
                     , \_ -> Proto.Binary.decode V1.decodeChoiceBinary (fromHex "4a00") |> Result.map .pick |> Expect.equal (Ok ChoicePickNothing)
                     ]
                     ()

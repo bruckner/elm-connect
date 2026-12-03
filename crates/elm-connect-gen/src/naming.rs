@@ -370,9 +370,9 @@ pub fn oneof_variant_constructor(oneof_type_name: &str, field_name: &str) -> Str
 }
 
 /// The constructor for a oneof's unset case: the oneof's type name followed
-/// by `Unset`.
+/// by `NotSet`.
 pub fn oneof_unset_constructor(oneof_type_name: &str) -> String {
-    format!("{oneof_type_name}Unset")
+    format!("{oneof_type_name}NotSet")
 }
 
 /// The wrapper type of a recursive message, which is also its only
@@ -1187,7 +1187,7 @@ mod tests {
             oneof_variant_constructor(&ty, "title_changed"),
             "NoteEventKindTitleChanged"
         );
-        assert_eq!(oneof_unset_constructor(&ty), "NoteEventKindUnset");
+        assert_eq!(oneof_unset_constructor(&ty), "NoteEventKindNotSet");
     }
 
     #[test]

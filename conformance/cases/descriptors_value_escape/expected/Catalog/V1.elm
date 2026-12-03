@@ -65,13 +65,13 @@ type alias Part =
 
 {-| `oneof kind` of `catalog.v1.Part`
 
-  - `PartKindUnset`: none of the fields is set.
+  - `PartKindNotSet`: none of the fields is set.
   - [`PartKindDescriptor`](Catalog-V1-Part#descriptor_)
   - [`PartKindCount`](Catalog-V1-Part#count)
 
 -}
 type PartKind
-    = PartKindUnset
+    = PartKindNotSet
     | PartKindDescriptor String
     | PartKindCount Int
 
@@ -108,7 +108,7 @@ defaultEntry =
 -}
 defaultPart : Part
 defaultPart =
-    { kind = PartKindUnset
+    { kind = PartKindNotSet
     }
 
 
@@ -203,7 +203,7 @@ encodePart value =
 encodePartKind : PartKind -> List ( String, Maybe Json.Encode.Value )
 encodePartKind value =
     case value of
-        PartKindUnset ->
+        PartKindNotSet ->
             []
 
         PartKindDescriptor member ->
@@ -255,7 +255,7 @@ decodePart =
 decodePartKind : Json.Decode.Decoder PartKind
 decodePartKind =
     Proto.Json.Decode.members "kind"
-        PartKindUnset
+        PartKindNotSet
         [ Proto.Json.Decode.member "descriptor" (Json.Decode.map PartKindDescriptor Proto.Json.Decode.string)
         , Proto.Json.Decode.member "count" (Json.Decode.map PartKindCount Proto.Json.Decode.int32)
         ]
@@ -302,7 +302,7 @@ encodePartBinary value =
 encodePartKindBinary : PartKind -> Bytes.Encode.Encoder
 encodePartKindBinary value =
     case value of
-        PartKindUnset ->
+        PartKindNotSet ->
             Bytes.Encode.sequence []
 
         PartKindDescriptor member ->

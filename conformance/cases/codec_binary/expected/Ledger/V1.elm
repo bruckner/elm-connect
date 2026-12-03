@@ -73,13 +73,13 @@ type alias Entry =
 
 {-| `oneof source` of `ledger.v1.Entry`
 
-  - `EntrySourceUnset`: none of the fields is set.
+  - `EntrySourceNotSet`: none of the fields is set.
   - [`EntrySourceAccount`](Ledger-V1-Entry#account)
   - [`EntrySourceReversal`](Ledger-V1-Entry#reversal)
 
 -}
 type EntrySource
-    = EntrySourceUnset
+    = EntrySourceNotSet
     | EntrySourceAccount String
     | EntrySourceReversal Entry
 
@@ -106,7 +106,7 @@ defaultEntry =
     , amount = "0"
     , kind = KindUnspecified
     , tags = Dict.empty
-    , source = EntrySourceUnset
+    , source = EntrySourceNotSet
     , marks = []
     }
 
@@ -211,7 +211,7 @@ encodeEntry value =
 encodeEntrySource : EntrySource -> List ( String, Maybe Json.Encode.Value )
 encodeEntrySource value =
     case value of
-        EntrySourceUnset ->
+        EntrySourceNotSet ->
             []
 
         EntrySourceAccount member ->
@@ -285,7 +285,7 @@ decodeEntrySource =
 decodeNestedEntrySource : Int -> Json.Decode.Decoder EntrySource
 decodeNestedEntrySource depth =
     Proto.Json.Decode.members "source"
-        EntrySourceUnset
+        EntrySourceNotSet
         [ Proto.Json.Decode.member "account" (Json.Decode.map EntrySourceAccount Proto.Json.Decode.string)
         , Proto.Json.Decode.member "reversal" (Json.Decode.map EntrySourceReversal (Json.Decode.lazy (\_ -> decodeNestedEntry (depth + 1))))
         ]
@@ -339,7 +339,7 @@ encodeEntryBinary value =
 encodeEntrySourceBinary : EntrySource -> Bytes.Encode.Encoder
 encodeEntrySourceBinary value =
     case value of
-        EntrySourceUnset ->
+        EntrySourceNotSet ->
             Bytes.Encode.sequence []
 
         EntrySourceAccount member ->

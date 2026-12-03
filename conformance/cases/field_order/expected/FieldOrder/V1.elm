@@ -72,13 +72,13 @@ after `title`; by number, `blob` would put it first.
 
 `oneof body` of `field_order.v1.Draft`
 
-  - `DraftBodyUnset`: none of the fields is set.
+  - `DraftBodyNotSet`: none of the fields is set.
   - [`DraftBodyText`](FieldOrder-V1-Draft#text)
   - [`DraftBodyBlob`](FieldOrder-V1-Draft#blob)
 
 -}
 type DraftBody
-    = DraftBodyUnset
+    = DraftBodyNotSet
     | DraftBodyText String
     | DraftBodyBlob String
 
@@ -106,7 +106,7 @@ type alias DraftMargin =
 defaultDraft : Draft
 defaultDraft =
     { title = ""
-    , body = DraftBodyUnset
+    , body = DraftBodyNotSet
     , mood = MoodUnspecified
     , margin = Nothing
     , tags = []
@@ -210,7 +210,7 @@ encodeDraft value =
 encodeDraftBody : DraftBody -> List ( String, Maybe Json.Encode.Value )
 encodeDraftBody value =
     case value of
-        DraftBodyUnset ->
+        DraftBodyNotSet ->
             []
 
         DraftBodyText member ->
@@ -266,7 +266,7 @@ decodeDraft =
 decodeDraftBody : Json.Decode.Decoder DraftBody
 decodeDraftBody =
     Proto.Json.Decode.members "body"
-        DraftBodyUnset
+        DraftBodyNotSet
         [ Proto.Json.Decode.member "text" (Json.Decode.map DraftBodyText Proto.Json.Decode.string)
         , Proto.Json.Decode.member "blob" (Json.Decode.map DraftBodyBlob Proto.Json.Decode.bytes)
         ]
@@ -328,7 +328,7 @@ encodeDraftBinary value =
 encodeDraftBodyBinary : DraftBody -> Bytes.Encode.Encoder
 encodeDraftBodyBinary value =
     case value of
-        DraftBodyUnset ->
+        DraftBodyNotSet ->
             Bytes.Encode.sequence []
 
         DraftBodyText member ->

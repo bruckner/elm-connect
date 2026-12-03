@@ -244,7 +244,7 @@ fn real_oneof_is_a_union_with_an_unset_case() {
     assert_eq!(kind.proto_name, "kind");
     assert_eq!(kind.elm_field_name, "kind");
     assert_eq!(kind.elm_type_name, "NoteEventKind");
-    assert_eq!(kind.unset_ctor, "NoteEventKindUnset");
+    assert_eq!(kind.unset_ctor, "NoteEventKindNotSet");
     // Declared after `note_id`, before `actor`.
     assert_eq!(kind.position, 1);
     let variants: Vec<_> = kind
@@ -814,14 +814,33 @@ message Note {
 }
 
 #[test]
-fn oneof_member_named_unset_collides_with_the_unset_case() {
+fn oneof_member_named_not_set_collides_with_the_unset_case() {
     let source = r#"
 syntax = "proto3";
 package t;
-message M { oneof choice { bool unset = 1; } }
+message M { oneof choice { bool not_set = 1; } }
 "#;
     let diagnostics = problems(&[("test.proto", source)], &["test.proto"]);
     assert_eq!(codes(&diagnostics), [Code::ConstructorCollision]);
+}
+
+#[test]
+fn oneof_member_named_unset_is_an_ordinary_member() {
+    let package = package(
+        r#"
+        syntax = "proto3";
+        package t;
+        message M { oneof choice { bool unset = 1; } }
+        "#,
+    );
+    let choice = &message(&package, "M").oneofs[0];
+    assert_eq!(choice.unset_ctor, "MChoiceNotSet");
+    let variants: Vec<_> = choice
+        .variants
+        .iter()
+        .map(|v| v.elm_ctor.as_str())
+        .collect();
+    assert_eq!(variants, ["MChoiceUnset"]);
 }
 
 #[test]

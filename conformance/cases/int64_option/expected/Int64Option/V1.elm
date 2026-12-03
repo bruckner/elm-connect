@@ -71,13 +71,13 @@ type alias Counters =
 
 {-| `oneof limit` of `int64_option.v1.Counters`
 
-  - `CountersLimitUnset`: none of the fields is set.
+  - `CountersLimitNotSet`: none of the fields is set.
   - [`CountersLimitAtMost`](Int64Option-V1-Counters#atMost)
   - [`CountersLimitExactly`](Int64Option-V1-Counters#exactly)
 
 -}
 type CountersLimit
-    = CountersLimitUnset
+    = CountersLimitNotSet
     | CountersLimitAtMost Int
     | CountersLimitExactly String
 
@@ -102,7 +102,7 @@ defaultCounters =
     , exactSamples = []
     , byId = Dict.empty
     , wrapped = Nothing
-    , limit = CountersLimitUnset
+    , limit = CountersLimitNotSet
     }
 
 
@@ -173,7 +173,7 @@ encodeCounters value =
 encodeCountersLimit : CountersLimit -> List ( String, Maybe Json.Encode.Value )
 encodeCountersLimit value =
     case value of
-        CountersLimitUnset ->
+        CountersLimitNotSet ->
             []
 
         CountersLimitAtMost member ->
@@ -216,7 +216,7 @@ decodeCounters =
 decodeCountersLimit : Json.Decode.Decoder CountersLimit
 decodeCountersLimit =
     Proto.Json.Decode.members "limit"
-        CountersLimitUnset
+        CountersLimitNotSet
         [ Proto.Json.Decode.memberEither "atMost" "at_most" (Json.Decode.map CountersLimitAtMost Proto.Json.Decode.int64AsInt)
         , Proto.Json.Decode.member "exactly" (Json.Decode.map CountersLimitExactly Proto.Json.Decode.int64)
         ]
@@ -252,7 +252,7 @@ encodeCountersBinary value =
 encodeCountersLimitBinary : CountersLimit -> Bytes.Encode.Encoder
 encodeCountersLimitBinary value =
     case value of
-        CountersLimitUnset ->
+        CountersLimitNotSet ->
             Bytes.Encode.sequence []
 
         CountersLimitAtMost member ->

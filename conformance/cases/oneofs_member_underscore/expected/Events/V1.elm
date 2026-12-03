@@ -49,13 +49,13 @@ type alias Event =
 
 {-| `oneof kind` of `events.v1.Event`
 
-  - `EventKindUnset`: none of the fields is set.
+  - `EventKindNotSet`: none of the fields is set.
   - [`EventKindLegacy`](Events-V1-Event#legacy)
   - [`EventKindCount`](Events-V1-Event#count)
 
 -}
 type EventKind
-    = EventKindUnset
+    = EventKindNotSet
     | EventKindLegacy String
     | EventKindCount Int
 
@@ -74,12 +74,12 @@ type alias ListEventsRequest =
 
 {-| `oneof filter` of `events.v1.ListEventsRequest`
 
-  - `ListEventsRequestFilterUnset`: none of the fields is set.
+  - `ListEventsRequestFilterNotSet`: none of the fields is set.
   - [`ListEventsRequestFilterLegacy`](Events-V1-ListEventsRequest#legacy)
 
 -}
 type ListEventsRequestFilter
-    = ListEventsRequestFilterUnset
+    = ListEventsRequestFilterNotSet
     | ListEventsRequestFilterLegacy String
 
 
@@ -102,7 +102,7 @@ type alias ListEventsResponse =
 defaultEvent : Event
 defaultEvent =
     { name = ""
-    , kind = EventKindUnset
+    , kind = EventKindNotSet
     }
 
 
@@ -111,7 +111,7 @@ defaultEvent =
 defaultListEventsRequest : ListEventsRequest
 defaultListEventsRequest =
     { parent = ""
-    , filter = ListEventsRequestFilterUnset
+    , filter = ListEventsRequestFilterNotSet
     }
 
 
@@ -197,7 +197,7 @@ encodeEvent value =
 encodeEventKind : EventKind -> List ( String, Maybe Json.Encode.Value )
 encodeEventKind value =
     case value of
-        EventKindUnset ->
+        EventKindNotSet ->
             []
 
         EventKindLegacy member ->
@@ -225,7 +225,7 @@ encodeListEventsRequest value =
 encodeListEventsRequestFilter : ListEventsRequestFilter -> List ( String, Maybe Json.Encode.Value )
 encodeListEventsRequestFilter value =
     case value of
-        ListEventsRequestFilterUnset ->
+        ListEventsRequestFilterNotSet ->
             []
 
         ListEventsRequestFilterLegacy member ->
@@ -262,7 +262,7 @@ decodeEvent =
 decodeEventKind : Json.Decode.Decoder EventKind
 decodeEventKind =
     Proto.Json.Decode.members "kind"
-        EventKindUnset
+        EventKindNotSet
         [ Proto.Json.Decode.memberEither "Legacy" "_legacy" (Json.Decode.map EventKindLegacy Proto.Json.Decode.string)
         , Proto.Json.Decode.member "count" (Json.Decode.map EventKindCount Proto.Json.Decode.int32)
         ]
@@ -284,7 +284,7 @@ decodeListEventsRequest =
 decodeListEventsRequestFilter : Json.Decode.Decoder ListEventsRequestFilter
 decodeListEventsRequestFilter =
     Proto.Json.Decode.members "filter"
-        ListEventsRequestFilterUnset
+        ListEventsRequestFilterNotSet
         [ Proto.Json.Decode.memberEither "Legacy" "_legacy" (Json.Decode.map ListEventsRequestFilterLegacy Proto.Json.Decode.string)
         ]
 
@@ -318,7 +318,7 @@ encodeEventBinary value =
 encodeEventKindBinary : EventKind -> Bytes.Encode.Encoder
 encodeEventKindBinary value =
     case value of
-        EventKindUnset ->
+        EventKindNotSet ->
             Bytes.Encode.sequence []
 
         EventKindLegacy member ->
@@ -343,7 +343,7 @@ encodeListEventsRequestBinary value =
 encodeListEventsRequestFilterBinary : ListEventsRequestFilter -> Bytes.Encode.Encoder
 encodeListEventsRequestFilterBinary value =
     case value of
-        ListEventsRequestFilterUnset ->
+        ListEventsRequestFilterNotSet ->
             Bytes.Encode.sequence []
 
         ListEventsRequestFilterLegacy member ->

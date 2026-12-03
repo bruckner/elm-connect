@@ -246,7 +246,7 @@ type alias Choice =
 
 {-| `oneof pick` of `codec.v1.Choice`
 
-  - `ChoicePickUnset`: none of the fields is set.
+  - `ChoicePickNotSet`: none of the fields is set.
   - [`ChoicePickText`](Codec-V1-Choice#text)
   - [`ChoicePickBig`](Codec-V1-Choice#big)
   - [`ChoicePickRatio`](Codec-V1-Choice#ratio)
@@ -263,7 +263,7 @@ type alias Choice =
 
 -}
 type ChoicePick
-    = ChoicePickUnset
+    = ChoicePickNotSet
     | ChoicePickText String
     | ChoicePickBig String
     | ChoicePickRatio Float
@@ -303,13 +303,13 @@ type alias Names =
 
 {-| `oneof named` of `codec.v1.Names`
 
-  - `NamesNamedUnset`: none of the fields is set.
+  - `NamesNamedNotSet`: none of the fields is set.
   - [`NamesNamedMemberOverride`](Codec-V1-Names#memberOverride)
   - [`NamesNamedMemberPlain`](Codec-V1-Names#memberPlain)
 
 -}
 type NamesNamed
-    = NamesNamedUnset
+    = NamesNamedNotSet
     | NamesNamedMemberOverride String
     | NamesNamedMemberPlain Int
 
@@ -375,13 +375,13 @@ type Tree_
 
 {-| `oneof link` of `codec.v1.Tree`
 
-  - `TreeLinkUnset`: none of the fields is set.
+  - `TreeLinkNotSet`: none of the fields is set.
   - [`TreeLinkNext`](Codec-V1-Tree#next)
   - [`TreeLinkEnd`](Codec-V1-Tree#end)
 
 -}
 type TreeLink
-    = TreeLinkUnset
+    = TreeLinkNotSet
     | TreeLinkNext Tree
     | TreeLinkEnd String
 
@@ -622,7 +622,7 @@ defaultMaps =
 defaultChoice : Choice
 defaultChoice =
     { before = ""
-    , pick = ChoicePickUnset
+    , pick = ChoicePickNotSet
     , after = 0
     }
 
@@ -636,7 +636,7 @@ defaultNames =
     , withOverride = ""
     , bigOverride = "0"
     , leafOverride = Nothing
-    , named = NamesNamedUnset
+    , named = NamesNamedNotSet
     }
 
 
@@ -669,7 +669,7 @@ defaultTree =
     , left = Nothing
     , children = []
     , named = Dict.empty
-    , link = TreeLinkUnset
+    , link = TreeLinkNotSet
     }
 
 
@@ -1062,7 +1062,7 @@ encodeChoice value =
 encodeChoicePick : ChoicePick -> List ( String, Proto.Json.Encode.Field Proto.Error.Error )
 encodeChoicePick value =
     case value of
-        ChoicePickUnset ->
+        ChoicePickNotSet ->
             []
 
         ChoicePickText member ->
@@ -1138,7 +1138,7 @@ encodeNames value =
 encodeNamesNamed : NamesNamed -> List ( String, Maybe Json.Encode.Value )
 encodeNamesNamed value =
     case value of
-        NamesNamedUnset ->
+        NamesNamedNotSet ->
             []
 
         NamesNamedMemberOverride member ->
@@ -1199,7 +1199,7 @@ encodeTree_ (Tree_ value) =
 encodeTreeLink : TreeLink -> List ( String, Maybe Json.Encode.Value )
 encodeTreeLink value =
     case value of
-        TreeLinkUnset ->
+        TreeLinkNotSet ->
             []
 
         TreeLinkNext member ->
@@ -1476,7 +1476,7 @@ decodeChoicePick =
 decodeNestedChoicePick : Int -> Json.Decode.Decoder ChoicePick
 decodeNestedChoicePick depth =
     Proto.Json.Decode.members "pick"
-        ChoicePickUnset
+        ChoicePickNotSet
         [ Proto.Json.Decode.member "text" (Json.Decode.map ChoicePickText Proto.Json.Decode.string)
         , Proto.Json.Decode.member "big" (Json.Decode.map ChoicePickBig Proto.Json.Decode.int64)
         , Proto.Json.Decode.member "ratio" (Json.Decode.map ChoicePickRatio Proto.Json.Decode.double)
@@ -1513,7 +1513,7 @@ decodeNames =
 decodeNamesNamed : Json.Decode.Decoder NamesNamed
 decodeNamesNamed =
     Proto.Json.Decode.members "named"
-        NamesNamedUnset
+        NamesNamedNotSet
         [ Proto.Json.Decode.memberEither "memberJson" "member_override" (Json.Decode.map NamesNamedMemberOverride Proto.Json.Decode.string)
         , Proto.Json.Decode.memberEither "memberPlain" "member_plain" (Json.Decode.map NamesNamedMemberPlain Proto.Json.Decode.int32)
         ]
@@ -1587,7 +1587,7 @@ decodeTreeLink =
 decodeNestedTreeLink : Int -> Json.Decode.Decoder TreeLink
 decodeNestedTreeLink depth =
     Proto.Json.Decode.members "link"
-        TreeLinkUnset
+        TreeLinkNotSet
         [ Proto.Json.Decode.member "next" (Json.Decode.map TreeLinkNext (Json.Decode.lazy (\_ -> decodeNestedTree (depth + 1))))
         , Proto.Json.Decode.member "end" (Json.Decode.map TreeLinkEnd Proto.Json.Decode.string)
         ]
@@ -1886,7 +1886,7 @@ encodeChoiceBinary value =
 encodeChoicePickBinary : ChoicePick -> Bytes.Encode.Encoder
 encodeChoicePickBinary value =
     case value of
-        ChoicePickUnset ->
+        ChoicePickNotSet ->
             Bytes.Encode.sequence []
 
         ChoicePickText member ->
@@ -1948,7 +1948,7 @@ encodeNamesBinary value =
 encodeNamesNamedBinary : NamesNamed -> Bytes.Encode.Encoder
 encodeNamesNamedBinary value =
     case value of
-        NamesNamedUnset ->
+        NamesNamedNotSet ->
             Bytes.Encode.sequence []
 
         NamesNamedMemberOverride member ->
@@ -2006,7 +2006,7 @@ encodeTree_Binary (Tree_ value) =
 encodeTreeLinkBinary : TreeLink -> Bytes.Encode.Encoder
 encodeTreeLinkBinary value =
     case value of
-        TreeLinkUnset ->
+        TreeLinkNotSet ->
             Bytes.Encode.sequence []
 
         TreeLinkNext member ->

@@ -81,7 +81,7 @@ also read under its proto name.
 
 `oneof kind` of `oneofs.v1.NoteEvent`
 
-  - `NoteEventKindUnset`: none of the fields is set.
+  - `NoteEventKindNotSet`: none of the fields is set.
   - [`NoteEventKindCreated`](Oneofs-V1-NoteEvent#created)
   - [`NoteEventKindTitleChanged`](Oneofs-V1-NoteEvent#titleChanged)
   - [`NoteEventKindRecolored`](Oneofs-V1-NoteEvent#recolored)
@@ -92,7 +92,7 @@ also read under its proto name.
 
 -}
 type NoteEventKind
-    = NoteEventKindUnset
+    = NoteEventKindNotSet
     | NoteEventKindCreated Created
     | NoteEventKindTitleChanged String
     | NoteEventKindRecolored Color
@@ -105,13 +105,13 @@ type NoteEventKind
 
 `oneof source` of `oneofs.v1.NoteEvent`
 
-  - `NoteEventSourceUnset`: none of the fields is set.
+  - `NoteEventSourceNotSet`: none of the fields is set.
   - [`NoteEventSourceUser`](Oneofs-V1-NoteEvent#user)
   - [`NoteEventSourceAutomated`](Oneofs-V1-NoteEvent#automated)
 
 -}
 type NoteEventSource
-    = NoteEventSourceUnset
+    = NoteEventSourceNotSet
     | NoteEventSourceUser String
     | NoteEventSourceAutomated Bool
 
@@ -130,15 +130,19 @@ type alias Choice =
 
 {-| `oneof value` of `oneofs.v1.Choice`
 
-  - `ChoiceValueUnset`: none of the fields is set.
+  - `ChoiceValueNotSet`: none of the fields is set.
   - [`ChoiceValueNumber`](Oneofs-V1-Choice#number)
   - [`ChoiceValueText`](Oneofs-V1-Choice#text)
+  - [`ChoiceValueUnset`](Oneofs-V1-Choice#unset): A member named `unset` is an ordinary member, `ChoiceValueUnset`
+    beside the unset case `ChoiceValueNotSet`; one named `not_set` would
+    collide with that case.
 
 -}
 type ChoiceValue
-    = ChoiceValueUnset
+    = ChoiceValueNotSet
     | ChoiceValueNumber Float
     | ChoiceValueText String
+    | ChoiceValueUnset Bool
 
 
 
@@ -158,8 +162,8 @@ defaultCreated =
 defaultNoteEvent : NoteEvent
 defaultNoteEvent =
     { id = ""
-    , kind = NoteEventKindUnset
-    , source = NoteEventSourceUnset
+    , kind = NoteEventKindNotSet
+    , source = NoteEventSourceNotSet
     , tags = []
     }
 
@@ -168,7 +172,7 @@ defaultNoteEvent =
 -}
 defaultChoice : Choice
 defaultChoice =
-    { value = ChoiceValueUnset
+    { value = ChoiceValueNotSet
     }
 
 
@@ -277,7 +281,7 @@ encodeNoteEvent value =
 encodeNoteEventKind : NoteEventKind -> List ( String, Maybe Json.Encode.Value )
 encodeNoteEventKind value =
     case value of
-        NoteEventKindUnset ->
+        NoteEventKindNotSet ->
             []
 
         NoteEventKindCreated member ->
@@ -310,7 +314,7 @@ encodeNoteEventKind value =
 encodeNoteEventSource : NoteEventSource -> List ( String, Maybe Json.Encode.Value )
 encodeNoteEventSource value =
     case value of
-        NoteEventSourceUnset ->
+        NoteEventSourceNotSet ->
             []
 
         NoteEventSourceUser member ->
@@ -334,7 +338,7 @@ encodeChoice value =
 encodeChoiceValue : ChoiceValue -> List ( String, Maybe Json.Encode.Value )
 encodeChoiceValue value =
     case value of
-        ChoiceValueUnset ->
+        ChoiceValueNotSet ->
             []
 
         ChoiceValueNumber member ->
@@ -343,6 +347,10 @@ encodeChoiceValue value =
 
         ChoiceValueText member ->
             [ ( "label", Just (Json.Encode.string member) )
+            ]
+
+        ChoiceValueUnset member ->
+            [ ( "unset", Just (Json.Encode.bool member) )
             ]
 
 
@@ -389,7 +397,7 @@ decodeNoteEvent =
 decodeNoteEventKind : Json.Decode.Decoder NoteEventKind
 decodeNoteEventKind =
     Proto.Json.Decode.members "kind"
-        NoteEventKindUnset
+        NoteEventKindNotSet
         [ Proto.Json.Decode.member "created" (Json.Decode.map NoteEventKindCreated decodeCreated)
         , Proto.Json.Decode.memberEither "titleChanged" "title_changed" (Json.Decode.map NoteEventKindTitleChanged Proto.Json.Decode.string)
         , Proto.Json.Decode.member "recolored" (Json.Decode.map NoteEventKindRecolored decodeColor)
@@ -404,7 +412,7 @@ decodeNoteEventKind =
 decodeNoteEventSource : Json.Decode.Decoder NoteEventSource
 decodeNoteEventSource =
     Proto.Json.Decode.members "source"
-        NoteEventSourceUnset
+        NoteEventSourceNotSet
         [ Proto.Json.Decode.member "user" (Json.Decode.map NoteEventSourceUser Proto.Json.Decode.string)
         , Proto.Json.Decode.member "automated" (Json.Decode.map NoteEventSourceAutomated Json.Decode.bool)
         ]
@@ -423,9 +431,10 @@ decodeChoice =
 decodeChoiceValue : Json.Decode.Decoder ChoiceValue
 decodeChoiceValue =
     Proto.Json.Decode.members "value"
-        ChoiceValueUnset
+        ChoiceValueNotSet
         [ Proto.Json.Decode.member "number" (Json.Decode.map ChoiceValueNumber Proto.Json.Decode.double)
         , Proto.Json.Decode.memberEither "label" "text" (Json.Decode.map ChoiceValueText Proto.Json.Decode.string)
+        , Proto.Json.Decode.member "unset" (Json.Decode.map ChoiceValueUnset Json.Decode.bool)
         ]
 
 
@@ -494,7 +503,7 @@ encodeNoteEventBinary value =
 encodeNoteEventKindBinary : NoteEventKind -> Bytes.Encode.Encoder
 encodeNoteEventKindBinary value =
     case value of
-        NoteEventKindUnset ->
+        NoteEventKindNotSet ->
             Bytes.Encode.sequence []
 
         NoteEventKindCreated member ->
@@ -521,7 +530,7 @@ encodeNoteEventKindBinary value =
 encodeNoteEventSourceBinary : NoteEventSource -> Bytes.Encode.Encoder
 encodeNoteEventSourceBinary value =
     case value of
-        NoteEventSourceUnset ->
+        NoteEventSourceNotSet ->
             Bytes.Encode.sequence []
 
         NoteEventSourceUser member ->
@@ -545,7 +554,7 @@ encodeChoiceBinary value =
 encodeChoiceValueBinary : ChoiceValue -> Bytes.Encode.Encoder
 encodeChoiceValueBinary value =
     case value of
-        ChoiceValueUnset ->
+        ChoiceValueNotSet ->
             Bytes.Encode.sequence []
 
         ChoiceValueNumber member ->
@@ -553,6 +562,9 @@ encodeChoiceValueBinary value =
 
         ChoiceValueText member ->
             Proto.Binary.present Proto.Binary.string 2 member
+
+        ChoiceValueUnset member ->
+            Proto.Binary.present Proto.Binary.bool 3 member
 
 
 
@@ -790,6 +802,16 @@ mergeChoiceBinary =
                         Proto.Binary.string
                         (\v ->
                             { value = ChoiceValueText v
+                            }
+                        )
+                        wire
+                        value
+
+                3 ->
+                    Proto.Binary.field
+                        Proto.Binary.bool
+                        (\v ->
+                            { value = ChoiceValueUnset v
                             }
                         )
                         wire
