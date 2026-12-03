@@ -397,7 +397,7 @@ protobuf-es refuse a `Value` with none of its oneof fields set, and a
 JSON read never gives it. It is public, so an application's exhaustive
 `case` gains a branch; holding it as `ValueNull` was the alternative,
 and it is the one that lost bytes. The name says what it is in the
-type's own words; a generated oneof calls its own case `…Unset`.
+type's own words, as a generated oneof names its own case `…NotSet`.
 
 `Proto.Value.toJson` gives a `Maybe`: `Nothing` for a value that is not
 valid, which `Proto.Value.isValid` tells without writing (a number that
