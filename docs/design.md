@@ -1340,11 +1340,12 @@ In detail:
   says nothing `()` does not.
 - A wrapper is `Maybe` of its scalar directly (`Maybe Int`, never
   `Maybe (Maybe Int)`); repeated or as a map value it is the bare scalar.
-- `Value` is `Proto.Value.Value`, a union of JSON's kinds and one more:
-  `ValueNull | ValueBool Bool | ValueNumber Float | ValueString String
-  | ValueStruct (Dict String Value) | ValueList (List Value)
-  | ValueKindNotSet`, the constructors prefixed by the type's name (§3.1,
-  rule 3). `ValueKindNotSet` is a `Value` message whose `kind` oneof is
+- `Value` is `Proto.Value.Value`, a union of one case and JSON's kinds:
+  `ValueKindNotSet | ValueNull | ValueBool Bool | ValueNumber Float
+  | ValueString String | ValueStruct (Dict String Value)
+  | ValueList (List Value)`, the constructors prefixed by the type's name
+  (§3.1, rule 3), the case that is not set first, as in a generated
+  oneof (§3.6). `ValueKindNotSet` is a `Value` message whose `kind` oneof is
   not set, which only protobuf binary carries (the empty message) or the
   application builds. `Struct` is
   `Dict String Proto.Value.Value` and `ListValue` is

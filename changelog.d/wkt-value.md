@@ -1,4 +1,4 @@
-- Breaking: `Proto.Value.Value` has a seventh constructor,
+- Breaking: `Proto.Value.Value` has a seventh constructor, its first,
   `ValueKindNotSet`, for a `google.protobuf.Value` whose kind is not set,
   so an exhaustive `case` on it gains a branch. Protobuf binary reads
   such a `Value` (the empty message) as `ValueKindNotSet` wherever it

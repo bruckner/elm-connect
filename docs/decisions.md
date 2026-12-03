@@ -387,7 +387,7 @@ converted back: 1.29× for 1,000 members, 12.4 to 70 µs for the tree. Where: de
 *2026-11-29.*
 
 A `google.protobuf.Value` message whose `kind` oneof is not set is held
-as a seventh constructor, `ValueKindNotSet`. It read as `ValueNull`, and
+as a constructor of its own, `ValueKindNotSet`. It read as `ValueNull`, and
 a binary write then gave it an explicit `null_value`, so a read and a
 write changed the bytes; it now reads as itself wherever a `Value` sits
 (the top, a `Struct` member, a `ListValue` element, a field) and is
@@ -397,7 +397,8 @@ protobuf-es refuse a `Value` with none of its oneof fields set, and a
 JSON read never gives it. It is public, so an application's exhaustive
 `case` gains a branch; holding it as `ValueNull` was the alternative,
 and it is the one that lost bytes. The name says what it is in the
-type's own words, as a generated oneof names its own case `…NotSet`.
+type's own words, as a generated oneof names its own case `…NotSet`,
+and like that case it is the type's first constructor.
 
 `Proto.Value.toJson` gives a `Maybe`: `Nothing` for a value that is not
 valid, which `Proto.Value.isValid` tells without writing (a number that

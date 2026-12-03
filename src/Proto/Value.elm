@@ -31,9 +31,8 @@ import Json.Encode
 import Proto.Internal.Depth as Depth
 
 
-{-| One JSON value: JSON's six kinds, and `ValueKindNotSet` for a
-`google.protobuf.Value` that holds none of them. A number is a `Float`, as
-protobuf holds it.
+{-| One JSON value: `ValueKindNotSet` for a `google.protobuf.Value` that holds
+no kind, then JSON's six kinds. A number is a `Float`, as protobuf holds it.
 
 A number that is not finite can only come from protobuf binary or from the
 application. It is kept: protobuf binary writes it back as it came, and JSON,
@@ -48,13 +47,13 @@ as a number that is not finite is.
 
 -}
 type Value
-    = ValueNull
+    = ValueKindNotSet
+    | ValueNull
     | ValueBool Bool
     | ValueNumber Float
     | ValueString String
     | ValueStruct (Dict String Value)
     | ValueList (List Value)
-    | ValueKindNotSet
 
 
 {-| The value as elm/json's JSON, for a port or a decoder of the application's
