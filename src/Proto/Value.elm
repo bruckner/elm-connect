@@ -1,6 +1,6 @@
 module Proto.Value exposing
     ( Value(..)
-    , toJson, fromJson
+    , toJson, fromJson, fromJsonWithin
     )
 
 {-| `google.protobuf.Value`, `Struct` and `ListValue` as Elm data. A
@@ -21,7 +21,7 @@ matters, `1` and `1.0` are equal, and so are `-0` and `0`.
 
 # JSON
 
-@docs toJson, fromJson
+@docs toJson, fromJson, fromJsonWithin
 
 -}
 
@@ -105,6 +105,33 @@ For the reason a read failed, decode with
 fromJson : Json.Decode.Value -> Maybe Value
 fromJson =
     fromJsonAt 0
+
+
+{-| [`fromJson`](#fromJson) with a stricter limit: `Nothing` also when the
+value's arrays and objects nest more than `levels` deep.
+
+    fromJsonWithin 1 (Json.Encode.list Json.Encode.int [ 1, 2 ])
+    -- Just (ValueList [ ValueNumber 1, ValueNumber 2 ])
+
+    fromJsonWithin 1 (Json.Encode.list (Json.Encode.list Json.Encode.int) [ [ 1 ] ])
+    -- Nothing
+
+A smaller limit suits input you do not trust: the read stops at the first
+array or object deeper than you allow. It also tells whether a value fits a
+message: a `Value` field of a message nested `k` deep can nest `100 - k`
+levels before a protobuf reader refuses the whole message.
+
+With a limit of 0 only a string, number, boolean or `null` reads; below 0
+nothing does. A limit above 100 reads no deeper than `fromJson`.
+
+-}
+fromJsonWithin : Int -> Json.Decode.Value -> Maybe Value
+fromJsonWithin levels json =
+    if levels < 0 then
+        Nothing
+
+    else
+        fromJsonAt (Depth.limit - min levels Depth.limit) json
 
 
 {-| The value at `depth`, 0 outside any array or object.
@@ -193,9 +220,9 @@ type Member
 member : Json.Decode.Decoder Member
 member =
     Json.Decode.oneOf
-        [ Json.Decode.map (Leaf << ValueNumber) Json.Decode.float
-        , Json.Decode.map (Leaf << ValueString) Json.Decode.string
-        , Json.Decode.map (Leaf << ValueBool) Json.Decode.bool
+        [ Json.Decode.map (\n -> Leaf (ValueNumber n)) Json.Decode.float
+        , Json.Decode.map (\s -> Leaf (ValueString s)) Json.Decode.string
+        , Json.Decode.map (\b -> Leaf (ValueBool b)) Json.Decode.bool
         , Json.Decode.null (Leaf ValueNull)
         , Json.Decode.map Nested Json.Decode.value
         ]

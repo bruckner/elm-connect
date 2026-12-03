@@ -147,7 +147,7 @@ roundTrips =
 
 conversions : Test
 conversions =
-    describe "toJson and fromJson"
+    describe "toJson, fromJson and fromJsonWithin"
         [ test "fromJson reads what toJson writes" <|
             \_ ->
                 List.filterMap (fromText >> Result.toMaybe) samples
@@ -184,4 +184,18 @@ conversions =
                 in
                 ( ( lists 100, lists 101 ), ( objects 100, objects 101 ) )
                     |> Expect.equal ( ( Just (), Nothing ), ( Just (), Nothing ) )
+        , test "fromJsonWithin reads as deep as its limit and never deeper than fromJson" <|
+            \_ ->
+                let
+                    within levels text =
+                        Json.Decode.decodeString Json.Decode.value text
+                            |> Result.toMaybe
+                            |> Maybe.andThen (Proto.Value.fromJsonWithin levels)
+                            |> Maybe.map (\_ -> ())
+
+                    lists depth =
+                        String.repeat depth "[" ++ String.repeat depth "]"
+                in
+                [ within 2 "[[1]]", within 1 "[[1]]", within 0 "\"x\"", within 0 "[]", within -1 "\"x\"", within 150 (lists 100), within 150 (lists 101) ]
+                    |> Expect.equal [ Just (), Nothing, Just (), Nothing, Nothing, Just (), Nothing ]
         ]
