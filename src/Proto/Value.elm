@@ -1,6 +1,7 @@
 module Proto.Value exposing
     ( Value(..)
-    , toJson, fromJson, fromJsonWithin
+    , toJson, fromJson, fromJsonToDepth
+    , structFromJson, structFromJsonToDepth, listFromJson, listFromJsonToDepth
     )
 
 {-| `google.protobuf.Value`, `Struct` and `ListValue` as Elm data. A
@@ -21,7 +22,15 @@ matters, `1` and `1.0` are equal, and so are `-0` and `0`.
 
 # JSON
 
-@docs toJson, fromJson, fromJsonWithin
+@docs toJson, fromJson, fromJsonToDepth
+
+
+# A `Struct` or `ListValue` alone
+
+A message's `Struct` field holds a `Dict String Value` and a `ListValue` field
+a `List Value`. These read one straight from JSON, trying no other kind first.
+
+@docs structFromJson, structFromJsonToDepth, listFromJson, listFromJsonToDepth
 
 -}
 
@@ -110,10 +119,10 @@ fromJson =
 {-| [`fromJson`](#fromJson) with a stricter limit: `Nothing` also when the
 value's arrays and objects nest more than `levels` deep.
 
-    fromJsonWithin 1 (Json.Encode.list Json.Encode.int [ 1, 2 ])
+    fromJsonToDepth 1 (Json.Encode.list Json.Encode.int [ 1, 2 ])
     -- Just (ValueList [ ValueNumber 1, ValueNumber 2 ])
 
-    fromJsonWithin 1 (Json.Encode.list (Json.Encode.list Json.Encode.int) [ [ 1 ] ])
+    fromJsonToDepth 1 (Json.Encode.list (Json.Encode.list Json.Encode.int) [ [ 1 ] ])
     -- Nothing
 
 A smaller limit suits input you do not trust: the read stops at the first
@@ -121,17 +130,95 @@ array or object deeper than you allow. It also tells whether a value fits a
 message: a `Value` field of a message nested `k` deep can nest `100 - k`
 levels before a protobuf reader refuses the whole message.
 
-With a limit of 0 only a string, number, boolean or `null` reads; below 0
-nothing does. A limit above 100 reads no deeper than `fromJson`.
+Every array and object is a level, an empty one too: with a limit of 0 only a
+string, number, boolean or `null` reads, and below 0 nothing does. A limit
+above 100 reads no deeper than `fromJson`.
 
 -}
-fromJsonWithin : Int -> Json.Decode.Value -> Maybe Value
-fromJsonWithin levels json =
+fromJsonToDepth : Int -> Json.Decode.Value -> Maybe Value
+fromJsonToDepth levels json =
     if levels < 0 then
         Nothing
 
     else
-        fromJsonAt (Depth.limit - min levels Depth.limit) json
+        fromJsonAt (startingDepth levels) json
+
+
+{-| A `google.protobuf.Struct` from elm/json's JSON: the members of a JSON
+object. `Nothing` for JSON that is not an object, and otherwise as
+[`fromJson`](#fromJson) says, the object itself counting as one of the 100
+levels.
+
+    structFromJson (Json.Encode.object [ ( "a", Json.Encode.int 1 ) ])
+    -- Just (Dict.fromList [ ( "a", ValueNumber 1 ) ])
+
+    structFromJson (Json.Encode.list Json.Encode.int [ 1 ])
+    -- Nothing
+
+It gives `Just members` exactly when `fromJson` gives
+`Just (ValueStruct members)`. For the reason a read failed, decode with
+[`Proto.Json.Decode.struct`](Proto-Json-Decode#struct).
+
+-}
+structFromJson : Json.Decode.Value -> Maybe (Dict String Value)
+structFromJson =
+    objectAt 0
+
+
+{-| [`structFromJson`](#structFromJson) with a stricter limit, as
+[`fromJsonToDepth`](#fromJsonToDepth) is `fromJson`'s: `Nothing` also when
+the object's arrays and objects, the object itself among them, nest more than
+`levels` deep. The object is a level, so a limit of 0 or below reads nothing.
+
+    structFromJsonToDepth 1 (Json.Encode.object [ ( "a", Json.Encode.list Json.Encode.int [] ) ])
+    -- Nothing
+
+-}
+structFromJsonToDepth : Int -> Json.Decode.Value -> Maybe (Dict String Value)
+structFromJsonToDepth levels json =
+    if levels < 0 then
+        Nothing
+
+    else
+        objectAt (startingDepth levels) json
+
+
+{-| A `google.protobuf.ListValue` from elm/json's JSON: the elements of a JSON
+array. `Nothing` for JSON that is not an array, and otherwise as
+[`fromJson`](#fromJson) says, the array itself counting as one of the 100
+levels.
+
+    listFromJson (Json.Encode.list Json.Encode.int [ 1, 2 ])
+    -- Just [ ValueNumber 1, ValueNumber 2 ]
+
+It gives `Just elements` exactly when `fromJson` gives
+`Just (ValueList elements)`. For the reason a read failed, decode with
+[`Proto.Json.Decode.listValue`](Proto-Json-Decode#listValue).
+
+-}
+listFromJson : Json.Decode.Value -> Maybe (List Value)
+listFromJson =
+    arrayAt 0
+
+
+{-| [`listFromJson`](#listFromJson) with a stricter limit, as
+[`structFromJsonToDepth`](#structFromJsonToDepth) is `structFromJson`'s.
+-}
+listFromJsonToDepth : Int -> Json.Decode.Value -> Maybe (List Value)
+listFromJsonToDepth levels json =
+    if levels < 0 then
+        Nothing
+
+    else
+        arrayAt (startingDepth levels) json
+
+
+{-| The depth a read with `levels` to go starts at: the reader counts up from
+0 to the limit, as every reader of the package does.
+-}
+startingDepth : Int -> Int
+startingDepth levels =
+    Depth.limit - min levels Depth.limit
 
 
 {-| The value at `depth`, 0 outside any array or object.
@@ -165,6 +252,48 @@ containerAt depth json =
 
                     Err _ ->
                         Nothing
+
+    else
+        Nothing
+
+
+{-| An object at `depth`, as `containerAt` reads one, its members unwrapped.
+-}
+objectAt : Int -> Json.Decode.Value -> Maybe (Dict String Value)
+objectAt depth json =
+    if depth < Depth.limit then
+        case Json.Decode.decodeValue pairsOf json of
+            Ok pairs ->
+                case readMembers (depth + 1) pairs Dict.empty of
+                    Just (ValueStruct members) ->
+                        Just members
+
+                    _ ->
+                        Nothing
+
+            Err _ ->
+                Nothing
+
+    else
+        Nothing
+
+
+{-| An array at `depth`, as `objectAt` reads an object.
+-}
+arrayAt : Int -> Json.Decode.Value -> Maybe (List Value)
+arrayAt depth json =
+    if depth < Depth.limit then
+        case Json.Decode.decodeValue elementsOf json of
+            Ok elements ->
+                case readItems (depth + 1) elements [] of
+                    Just (ValueList items) ->
+                        Just items
+
+                    _ ->
+                        Nothing
+
+            Err _ ->
+                Nothing
 
     else
         Nothing
