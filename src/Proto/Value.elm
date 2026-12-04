@@ -1,6 +1,6 @@
 module Proto.Value exposing
     ( Value(..)
-    , toJson, fromJson
+    , toJson, fromJson, fromJsonToDepth
     )
 
 {-| `google.protobuf.Value`, `Struct` and `ListValue` as Elm data. A
@@ -21,13 +21,14 @@ matters, `1` and `1.0` are equal, and so are `-0` and `0`.
 
 # JSON
 
-@docs toJson, fromJson
+@docs toJson, fromJson, fromJsonToDepth
 
 -}
 
 import Dict exposing (Dict)
 import Json.Decode
 import Json.Encode
+import Proto.Internal.Depth as Depth
 import Proto.Internal.Value as InternalValue
 
 
@@ -104,7 +105,31 @@ For the reason a read failed, decode with
 -}
 fromJson : Json.Decode.Value -> Maybe Value
 fromJson =
-    InternalValue.value reader 0
+    InternalValue.value reader Depth.limit
+
+
+{-| [`fromJson`](#fromJson) with a stricter limit: `Nothing` also when the
+value's arrays and objects nest more than `levels` deep.
+
+    fromJsonToDepth 1 (Json.Encode.list Json.Encode.int [ 1, 2 ])
+    -- Just (ValueList [ ValueNumber 1, ValueNumber 2 ])
+
+    fromJsonToDepth 1 (Json.Encode.list (Json.Encode.list Json.Encode.int) [ [ 1 ] ])
+    -- Nothing
+
+A smaller limit suits input you do not trust: the read stops at the first
+array or object deeper than you allow. It also tells whether a value fits a
+message: a `Value` field of a message nested `k` deep can nest `100 - k`
+levels before a protobuf reader refuses the whole message.
+
+Every array and object is a level, an empty one too: with a limit of 0 only a
+string, number, boolean or `null` reads, and below 0 nothing does. A limit
+above 100 reads no deeper than `fromJson`.
+
+-}
+fromJsonToDepth : Int -> Json.Decode.Value -> Maybe Value
+fromJsonToDepth =
+    InternalValue.value reader
 
 
 reader : InternalValue.Reader Value

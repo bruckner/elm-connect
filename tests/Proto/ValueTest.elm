@@ -15,6 +15,8 @@ import Json.Encode
 import Proto.Binary
 import Proto.Error
 import Proto.Json.Decode
+import Proto.ListValue
+import Proto.Struct
 import Proto.Value exposing (Value(..))
 import Test exposing (Test, describe, test)
 
@@ -147,7 +149,7 @@ roundTrips =
 
 conversions : Test
 conversions =
-    describe "toJson and fromJson"
+    describe "toJson, fromJson and fromJsonToDepth"
         [ test "fromJson reads what toJson writes" <|
             \_ ->
                 List.filterMap (fromText >> Result.toMaybe) samples
@@ -184,4 +186,48 @@ conversions =
                 in
                 ( ( lists 100, lists 101 ), ( objects 100, objects 101 ) )
                     |> Expect.equal ( ( Just (), Nothing ), ( Just (), Nothing ) )
+        , test "fromJsonToDepth reads as deep as its limit and never deeper than fromJson" <|
+            \_ ->
+                let
+                    within levels text =
+                        Json.Decode.decodeString Json.Decode.value text
+                            |> Result.toMaybe
+                            |> Maybe.andThen (Proto.Value.fromJsonToDepth levels)
+                            |> Maybe.map (\_ -> ())
+
+                    lists depth =
+                        String.repeat depth "[" ++ String.repeat depth "]"
+                in
+                [ within 2 "[[1]]", within 1 "[[1]]", within 0 "\"x\"", within 0 "[]", within -1 "\"x\"", within 150 (lists 100), within 150 (lists 101) ]
+                    |> Expect.equal [ Just (), Nothing, Just (), Nothing, Nothing, Just (), Nothing ]
+        , test "a Struct or ListValue reads only its own kind, as deep as its limit" <|
+            \_ ->
+                let
+                    read f text =
+                        Json.Decode.decodeString Json.Decode.value text
+                            |> Result.toMaybe
+                            |> Maybe.andThen f
+                            |> Maybe.map (\_ -> ())
+
+                    lists depth =
+                        String.repeat depth "[" ++ String.repeat depth "]"
+
+                    objects depth =
+                        String.repeat (depth - 1) "{\"a\":" ++ "{}" ++ String.repeat (depth - 1) "}"
+                in
+                [ read Proto.Struct.fromJson """{"a":[1]}"""
+                , read Proto.Struct.fromJson "[1]"
+                , read Proto.Struct.fromJson (objects 100)
+                , read Proto.Struct.fromJson (objects 101)
+                , read (Proto.Struct.fromJsonToDepth 1) "{}"
+                , read (Proto.Struct.fromJsonToDepth 0) "{}"
+                , read (Proto.Struct.fromJsonToDepth 150) (objects 101)
+                , read Proto.ListValue.fromJson "[{}]"
+                , read Proto.ListValue.fromJson "{}"
+                , read Proto.ListValue.fromJson (lists 100)
+                , read Proto.ListValue.fromJson (lists 101)
+                , read (Proto.ListValue.fromJsonToDepth 1) "[[]]"
+                , read (Proto.ListValue.fromJsonToDepth -1) "[]"
+                ]
+                    |> Expect.equal [ Just (), Nothing, Just (), Nothing, Just (), Nothing, Nothing, Just (), Nothing, Just (), Nothing, Nothing, Nothing ]
         ]

@@ -1,10 +1,10 @@
 module Proto.Internal.Value exposing (Kinds, Reader, reader, value, list, object)
 
-{-| How a `google.protobuf.Value` is read from JSON, shared by `Proto.Value`
-and `Proto.Json.Decode`. `Proto.Value` defines the type and
-`Proto.Json.Decode` imports it, so neither can hold the reader for the other,
-and this module cannot name the constructors: each user hands them over as
-`Kinds` and keeps the [`Reader`](#Reader) built from them at its top level.
+{-| How a `google.protobuf.Value`, `Struct` or `ListValue` is read from JSON,
+shared by `Proto.Value`, `Proto.Struct` and `Proto.ListValue`. `Proto.Value`
+defines the type and the other two import it, so this module cannot name the
+constructors: each user hands them over as `Kinds` and keeps the
+[`Reader`](#Reader) built from them at its top level.
 
 Each array or object is read in one run that takes each scalar member as its
 value and leaves each other member as raw JSON; only those are read again, a
@@ -73,13 +73,14 @@ reader kinds =
         (Json.Decode.keyValuePairs member)
 
 
-{-| The value at `depth`, 0 outside any array or object: `Nothing` for
-something that is not JSON, for an array or object at the limit or inside one
-past it, and for a depth outside 0 to the limit.
+{-| A value whose arrays and objects nest at most `levels` deep: `Nothing` for
+something that is not JSON, for an array or object past the limit, and for
+any value when `levels` is below 0. A limit above the package's reads no
+deeper than it.
 -}
 value : Reader v -> Int -> Json.Decode.Value -> Maybe v
-value ((Reader _ scalar _ _) as r) depth json =
-    if depth < 0 || depth > Depth.limit then
+value ((Reader _ scalar _ _) as r) levels json =
+    if levels < 0 then
         Nothing
 
     else
@@ -88,24 +89,19 @@ value ((Reader _ scalar _ _) as r) depth json =
                 Just v
 
             Err _ ->
-                containerAt r depth json
+                containerAt r (startingDepth levels) json
 
 
-{-| An array at `depth`, its elements a level down: `Nothing` for JSON that is
-not an array, at the limit, or holding a member that does not read. A member
-below depth 0 never reads, as `value` says; only an entry can ask for one, so
-that is checked here rather than per member.
+{-| An array's elements, the array a level of `levels` as in `value`:
+`Nothing` for JSON that is not an array, or holding a member that does not
+read.
 -}
 list : Reader v -> Int -> Json.Decode.Value -> Maybe (List v)
-list ((Reader _ _ elementsOf _) as r) depth json =
-    if depth < Depth.limit then
+list ((Reader _ _ elementsOf _) as r) levels json =
+    if levels > 0 then
         case Json.Decode.decodeValue elementsOf json of
             Ok elements ->
-                if depth < -1 && not (List.isEmpty elements) then
-                    Nothing
-
-                else
-                    items r identity (depth + 1) elements []
+                items r identity (startingDepth levels + 1) elements []
 
             Err _ ->
                 Nothing
@@ -114,24 +110,28 @@ list ((Reader _ _ elementsOf _) as r) depth json =
         Nothing
 
 
-{-| An object at `depth`, as `list` reads an array.
+{-| An object's members, as `list` reads an array's elements.
 -}
 object : Reader v -> Int -> Json.Decode.Value -> Maybe (Dict String v)
-object ((Reader _ _ _ pairsOf) as r) depth json =
-    if depth < Depth.limit then
+object ((Reader _ _ _ pairsOf) as r) levels json =
+    if levels > 0 then
         case Json.Decode.decodeValue pairsOf json of
             Ok pairs ->
-                if depth < -1 && not (List.isEmpty pairs) then
-                    Nothing
-
-                else
-                    members r identity (depth + 1) pairs Dict.empty
+                members r identity (startingDepth levels + 1) pairs Dict.empty
 
             Err _ ->
                 Nothing
 
     else
         Nothing
+
+
+{-| The depth a read with `levels` to go starts at: the reader counts up from
+0 to the limit, as every reader of the package does.
+-}
+startingDepth : Int -> Int
+startingDepth levels =
+    Depth.limit - min levels Depth.limit
 
 
 {-| An array or object at `depth`, as a value.
