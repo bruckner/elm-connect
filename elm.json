@@ -39,6 +39,8 @@
         "Proto.Bytes",
         "Proto.Duration",
         "Proto.Value",
+        "Proto.Struct",
+        "Proto.ListValue",
         "Proto.Timestamp",
         "Proto.Version"
     ],

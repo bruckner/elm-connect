@@ -161,7 +161,9 @@ import Proto.Internal.Depth as Depth
 import Proto.Internal.FieldMask as FieldMask
 import Proto.Internal.Percent as Percent
 import Proto.Internal.Registry as InternalRegistry
+import Proto.ListValue
 import Proto.Registry exposing (Registry)
+import Proto.Struct
 import Proto.Timestamp exposing (Timestamp)
 import Proto.Value
 
@@ -1930,7 +1932,7 @@ nestedValue depth =
 {-| The value at `depth`, 0 outside any array or object: `Nothing` for
 something that is not JSON, for an array or object at the limit or inside one
 past it, and for a depth outside 0 to the limit. The levels left below
-`depth` are what `Proto.Value.fromJsonWithin` is given.
+`depth` are what `Proto.Value.fromJsonToDepth` is given.
 -}
 valueAt : Int -> Json.Decode.Value -> Maybe Proto.Value.Value
 valueAt depth json =
@@ -1938,12 +1940,12 @@ valueAt depth json =
         Nothing
 
     else
-        Proto.Value.fromJsonWithin (Depth.limit - depth) json
+        Proto.Value.fromJsonToDepth (Depth.limit - depth) json
 
 
 {-| An array at `depth`, its elements a level down: `Nothing` for JSON that is
 not an array, at the limit, or holding a member that does not read. Below
-depth 0 the array is taken apart here, since `fromJsonWithin` reads no deeper
+depth 0 the array is taken apart here, since `fromJsonToDepth` reads no deeper
 than the limit: at -1 each element reads at depth 0, and below that only an
 empty array reads, as `valueAt` refuses every member below 0.
 -}
@@ -1953,12 +1955,7 @@ valueList depth json =
         Json.Decode.decodeValue (Json.Decode.list (nestedValue (depth + 1))) json |> Result.toMaybe
 
     else
-        case valueAt depth json of
-            Just (Proto.Value.ValueList elements) ->
-                Just elements
-
-            _ ->
-                Nothing
+        Proto.ListValue.fromJsonToDepth (Depth.limit - depth) json
 
 
 {-| An object at `depth`, as `valueList` reads an array.
@@ -1969,12 +1966,7 @@ valueObject depth json =
         Json.Decode.decodeValue (Json.Decode.keyValuePairs (nestedValue (depth + 1))) json |> Result.toMaybe |> Maybe.map Dict.fromList
 
     else
-        case valueAt depth json of
-            Just (Proto.Value.ValueStruct pairs) ->
-                Just pairs
-
-            _ ->
-                Nothing
+        Proto.Struct.fromJsonToDepth (Depth.limit - depth) json
 
 
 {-| Decode a `google.protobuf.Any` into one holding its message's protobuf
