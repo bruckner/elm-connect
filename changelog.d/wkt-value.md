@@ -15,6 +15,15 @@
 - Breaking: `Proto.Value.decoder` is removed; `Proto.Json.Decode.value`
   is the same decoder. `Proto.Value.fromJson` behaves as before, and is
   faster on most values.
+- `Proto.Value.structFromJson` and `Proto.Value.listFromJson` read a
+  `Struct`'s members or a `ListValue`'s elements from elm/json's JSON,
+  and `fromJsonToDepth`, `structFromJsonToDepth` and
+  `listFromJsonToDepth` read with a stricter nesting limit, for input
+  you do not trust.
+- `Proto.Json.Decode.value`, `struct`, `listValue` and their `nested`
+  forms read through `Proto.Value`'s reader: what they read and how they
+  fail is unchanged, most reads are faster, and a program no longer
+  builds a table of decoders at start.
 - A proto3 JSON write that refuses a `Value`, `Struct` or `ListValue`
   says which cause it met: "a number is NaN or infinite" or "a value's
   kind is not set".

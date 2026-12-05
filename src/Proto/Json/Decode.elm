@@ -147,7 +147,7 @@ their scalar's helpers.
 
 -}
 
-import Array exposing (Array)
+import Array
 import Bytes exposing (Bytes)
 import Dict
 import Json.Decode
@@ -1838,11 +1838,16 @@ object is one level deeper.
 -}
 nestedStruct : Int -> Json.Decode.Decoder (Dict.Dict String Proto.Value.Value)
 nestedStruct depth =
-    if depth < Depth.limit then
-        readValue (Json.Decode.dict (valueNode (depth + 1))) notAnObjectOrTooDeep
+    Json.Decode.value
+        |> Json.Decode.andThen
+            (\json ->
+                case valueObject depth json of
+                    Just pairs ->
+                        Json.Decode.succeed pairs
 
-    else
-        notAnObjectOrTooDeep
+                    Nothing ->
+                        notAnObjectOrTooDeep
+            )
 
 
 {-| The failure of a `Struct` that did not read: elm/json's for JSON that is
@@ -1867,11 +1872,16 @@ listValue =
 -}
 nestedListValue : Int -> Json.Decode.Decoder (List Proto.Value.Value)
 nestedListValue depth =
-    if depth < Depth.limit then
-        readValue (Json.Decode.list (valueNode (depth + 1))) notAListOrTooDeep
+    Json.Decode.value
+        |> Json.Decode.andThen
+            (\json ->
+                case valueList depth json of
+                    Just elements ->
+                        Json.Decode.succeed elements
 
-    else
-        notAListOrTooDeep
+                    Nothing ->
+                        notAListOrTooDeep
+            )
 
 
 {-| The failure of a `ListValue` that did not read, as
@@ -1901,70 +1911,58 @@ arrays and objects are a level deeper each.
 -}
 nestedValue : Int -> Json.Decode.Decoder Proto.Value.Value
 nestedValue depth =
-    readValue (valueNode depth) Depth.tooDeep
-
-
-{-| The decoders of a `Value` by depth, from 0 to the limit, built once: an
-array's or object's members are read with the next depth's, so a read never
-goes deeper than the table and fails past the limit instead of overflowing the
-stack.
--}
-valueNode : Int -> Json.Decode.Decoder Proto.Value.Value
-valueNode depth =
-    Array.get depth valueDecoders |> Maybe.withDefault Depth.tooDeep
-
-
-valueDecoders : Array (Json.Decode.Decoder Proto.Value.Value)
-valueDecoders =
-    Array.initialize (Depth.limit + 1) valueLevel
-
-
-{-| The decoder of a value at `depth`: each kind tried in turn, an array's or
-object's members read with `valueNode (depth + 1)`, and an array or object at
-the limit failing. The table reads in one pass, but its failure holds each way
-every level above the refused one failed, so it runs only through
-`readValue`.
--}
-valueLevel : Int -> Json.Decode.Decoder Proto.Value.Value
-valueLevel depth =
-    let
-        below =
-            Json.Decode.lazy (\_ -> valueNode (depth + 1))
-
-        containers =
-            if depth < Depth.limit then
-                [ Json.Decode.map Proto.Value.ValueList (Json.Decode.list below)
-                , Json.Decode.map Proto.Value.ValueStruct (Json.Decode.dict below)
-                ]
-
-            else
-                [ Depth.tooDeep ]
-    in
-    Json.Decode.oneOf
-        (Json.Decode.map Proto.Value.ValueNumber Json.Decode.float
-            :: Json.Decode.map Proto.Value.ValueString Json.Decode.string
-            :: Json.Decode.map Proto.Value.ValueBool Json.Decode.bool
-            :: Json.Decode.null Proto.Value.ValueNull
-            :: containers
-        )
-
-
-{-| Read the JSON with `table`, a decoder built from `valueLevel`; if it
-fails, with `otherwise` instead, which fails with the error to return. The
-table's own failure is dropped, so its size never reaches an error.
--}
-readValue : Json.Decode.Decoder a -> Json.Decode.Decoder a -> Json.Decode.Decoder a
-readValue table otherwise =
     Json.Decode.value
         |> Json.Decode.andThen
             (\json ->
-                case Json.Decode.decodeValue table json of
-                    Ok read ->
+                case valueAt depth json of
+                    Just read ->
                         Json.Decode.succeed read
 
-                    Err _ ->
-                        otherwise
+                    Nothing ->
+                        Depth.tooDeep
             )
+
+
+{-| The value at `depth`, 0 outside any array or object: `Nothing` for
+something that is not JSON, for an array or object at the limit or inside one
+past it, and for a depth below 0. `Proto.Value.fromJsonToDepth` reads it,
+given the levels left below `depth`. A failure is a fresh, short error made
+by the entry, never the reader's, so a refusal at the limit carries nothing
+of the levels above it.
+-}
+valueAt : Int -> Json.Decode.Value -> Maybe Proto.Value.Value
+valueAt depth json =
+    if depth < 0 then
+        Nothing
+
+    else
+        Proto.Value.fromJsonToDepth (Depth.limit - depth) json
+
+
+{-| An array at `depth`, its elements a level down: `Nothing` for JSON that is
+not an array, at the limit, or holding a member that does not read. Below
+depth 0 the array is taken apart here, since `listFromJsonToDepth` reads no
+deeper than the limit: at -1 each element reads at depth 0, and below that
+only an empty array reads, as `valueAt` refuses every member below 0.
+-}
+valueList : Int -> Json.Decode.Value -> Maybe (List Proto.Value.Value)
+valueList depth json =
+    if depth < 0 then
+        Json.Decode.decodeValue (Json.Decode.list (nestedValue (depth + 1))) json |> Result.toMaybe
+
+    else
+        Proto.Value.listFromJsonToDepth (Depth.limit - depth) json
+
+
+{-| An object at `depth`, as `valueList` reads an array.
+-}
+valueObject : Int -> Json.Decode.Value -> Maybe (Dict.Dict String Proto.Value.Value)
+valueObject depth json =
+    if depth < 0 then
+        Json.Decode.decodeValue (Json.Decode.keyValuePairs (nestedValue (depth + 1))) json |> Result.toMaybe |> Maybe.map Dict.fromList
+
+    else
+        Proto.Value.structFromJsonToDepth (Depth.limit - depth) json
 
 
 {-| Decode a `google.protobuf.Any` into one holding its message's protobuf

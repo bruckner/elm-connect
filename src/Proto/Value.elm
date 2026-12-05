@@ -1,6 +1,7 @@
 module Proto.Value exposing
     ( Value(..)
-    , toJson, fromJson, isValid
+    , toJson, fromJson, fromJsonToDepth, isValid
+    , structFromJson, structFromJsonToDepth, listFromJson, listFromJsonToDepth
     )
 
 {-| `google.protobuf.Value`, `Struct` and `ListValue` as Elm data. A
@@ -21,7 +22,19 @@ matters, `1` and `1.0` are equal, and so are `-0` and `0`.
 
 # JSON
 
-@docs toJson, fromJson, isValid
+The reads give `Nothing` past 100 levels of arrays and objects, as protobuf's
+readers do; their `…ToDepth` forms take a stricter limit, for input you do not
+trust.
+
+@docs toJson, fromJson, fromJsonToDepth, isValid
+
+
+# A `Struct` or `ListValue` alone
+
+A message's `Struct` field holds a `Dict String Value` and a `ListValue` field
+a `List Value`. These read one straight from JSON, trying no other kind first.
+
+@docs structFromJson, structFromJsonToDepth, listFromJson, listFromJsonToDepth
 
 -}
 
@@ -166,9 +179,125 @@ fromJson =
     fromJsonAt 0
 
 
-{-| The value at `depth`, 0 outside any array or object. Each call takes one
-node apart and recurses into its members one level down, so the recursion is
-as deep as the JSON, at most the limit, however wide it is.
+{-| [`fromJson`](#fromJson) with a stricter limit: `Nothing` also when the
+value's arrays and objects nest more than `levels` deep.
+
+    fromJsonToDepth 1 (Json.Encode.list Json.Encode.int [ 1, 2 ])
+    -- Just (ValueList [ ValueNumber 1, ValueNumber 2 ])
+
+    fromJsonToDepth 1 (Json.Encode.list (Json.Encode.list Json.Encode.int) [ [ 1 ] ])
+    -- Nothing
+
+The read stops at the first array or object deeper than you allow. The limit
+also tells whether a value fits a message: a `Value` field of a message
+nested `k` deep, the outermost message counting as 1, can nest `100 - k`
+levels before a protobuf reader refuses the whole message.
+
+Every array and object is a level, an empty one too: with a limit of 0 only a
+string, number, boolean or `null` reads, and below 0 nothing does. A limit
+above 100 reads no deeper than `fromJson`.
+
+-}
+fromJsonToDepth : Int -> Json.Decode.Value -> Maybe Value
+fromJsonToDepth levels json =
+    if levels < 0 then
+        Nothing
+
+    else
+        fromJsonAt (startingDepth levels) json
+
+
+{-| A `google.protobuf.Struct` from elm/json's JSON: the members of a JSON
+object. `Nothing` for JSON that is not an object, and otherwise as
+[`fromJson`](#fromJson) says, the object itself counting as one of the 100
+levels.
+
+    structFromJson (Json.Encode.object [ ( "a", Json.Encode.int 1 ) ])
+    -- Just (Dict.fromList [ ( "a", ValueNumber 1 ) ])
+
+    structFromJson (Json.Encode.list Json.Encode.int [ 1 ])
+    -- Nothing
+
+It gives `Just members` exactly when `fromJson` gives
+`Just (ValueStruct members)`. For the reason a read failed, decode with
+[`Proto.Json.Decode.struct`](Proto-Json-Decode#struct).
+
+-}
+structFromJson : Json.Decode.Value -> Maybe (Dict String Value)
+structFromJson =
+    objectAt 0
+
+
+{-| [`structFromJson`](#structFromJson) with a stricter limit, as
+[`fromJsonToDepth`](#fromJsonToDepth) is `fromJson`'s: `Nothing` also when
+the object's arrays and objects, the object itself among them, nest more than
+`levels` deep. The object is a level, so a limit of 0 or below reads nothing,
+and a limit above 100 reads no deeper than `structFromJson`.
+
+    structFromJsonToDepth 1 (Json.Encode.object [ ( "a", Json.Encode.int 1 ) ])
+    -- Just (Dict.fromList [ ( "a", ValueNumber 1 ) ])
+
+    structFromJsonToDepth 1 (Json.Encode.object [ ( "a", Json.Encode.list Json.Encode.int [] ) ])
+    -- Nothing
+
+-}
+structFromJsonToDepth : Int -> Json.Decode.Value -> Maybe (Dict String Value)
+structFromJsonToDepth levels json =
+    if levels < 0 then
+        Nothing
+
+    else
+        objectAt (startingDepth levels) json
+
+
+{-| A `google.protobuf.ListValue` from elm/json's JSON: the elements of a JSON
+array. `Nothing` for JSON that is not an array, and otherwise as
+[`fromJson`](#fromJson) says, the array itself counting as one of the 100
+levels.
+
+    listFromJson (Json.Encode.list Json.Encode.int [ 1, 2 ])
+    -- Just [ ValueNumber 1, ValueNumber 2 ]
+
+    listFromJson (Json.Encode.object [ ( "a", Json.Encode.int 1 ) ])
+    -- Nothing
+
+It gives `Just elements` exactly when `fromJson` gives
+`Just (ValueList elements)`. For the reason a read failed, decode with
+[`Proto.Json.Decode.listValue`](Proto-Json-Decode#listValue).
+
+-}
+listFromJson : Json.Decode.Value -> Maybe (List Value)
+listFromJson =
+    arrayAt 0
+
+
+{-| [`listFromJson`](#listFromJson) with a stricter limit, as
+[`structFromJsonToDepth`](#structFromJsonToDepth) is `structFromJson`'s: the
+array is a level, so a limit of 0 or below reads nothing, and a limit above
+100 reads no deeper than `listFromJson`.
+
+    listFromJsonToDepth 1 (Json.Encode.list (Json.Encode.list Json.Encode.int) [ [] ])
+    -- Nothing
+
+-}
+listFromJsonToDepth : Int -> Json.Decode.Value -> Maybe (List Value)
+listFromJsonToDepth levels json =
+    if levels < 0 then
+        Nothing
+
+    else
+        arrayAt (startingDepth levels) json
+
+
+{-| The depth a read allowed `levels` more levels starts at: the reader counts
+up from 0 towards the limit, as every reader of the package does.
+-}
+startingDepth : Int -> Int
+startingDepth levels =
+    Depth.limit - min levels Depth.limit
+
+
+{-| The value at `depth`, 0 outside any array or object.
 -}
 fromJsonAt : Int -> Json.Decode.Value -> Maybe Value
 fromJsonAt depth json =
@@ -177,31 +306,88 @@ fromJsonAt depth json =
             Just value
 
         Err _ ->
-            if depth < Depth.limit then
-                case Json.Decode.decodeValue elementsOf json of
-                    Ok elements ->
-                        readItems (depth + 1) elements []
+            containerAt depth json
+
+
+{-| An array or object at `depth`, read in one run that takes each scalar
+member as its value and leaves each other member as raw JSON; only those are
+read again, a level down. `Nothing` for JSON that is neither, at the limit, or
+holding a member that does not read. The recursion is as deep as the JSON,
+at most the limit. The member loops call themselves only in tail position,
+which the compiler turns into a loop, so a wide container takes no stack.
+-}
+containerAt : Int -> Json.Decode.Value -> Maybe Value
+containerAt depth json =
+    if depth < Depth.limit then
+        case Json.Decode.decodeValue elementsOf json of
+            Ok elements ->
+                readItems (depth + 1) elements []
+
+            Err _ ->
+                case Json.Decode.decodeValue pairsOf json of
+                    Ok pairs ->
+                        readMembers (depth + 1) pairs Dict.empty
 
                     Err _ ->
-                        case Json.Decode.decodeValue pairsOf json of
-                            Ok pairs ->
-                                readMembers (depth + 1) pairs Dict.empty
+                        Nothing
 
-                            Err _ ->
-                                Nothing
+    else
+        Nothing
 
-            else
+
+{-| An object at `depth`, as `containerAt` reads one, its members unwrapped.
+-}
+objectAt : Int -> Json.Decode.Value -> Maybe (Dict String Value)
+objectAt depth json =
+    if depth < Depth.limit then
+        case Json.Decode.decodeValue pairsOf json of
+            Ok pairs ->
+                case readMembers (depth + 1) pairs Dict.empty of
+                    Just (ValueStruct members) ->
+                        Just members
+
+                    _ ->
+                        Nothing
+
+            Err _ ->
                 Nothing
 
+    else
+        Nothing
 
-readItems : Int -> List Json.Decode.Value -> List Value -> Maybe Value
+
+{-| An array at `depth`, as `objectAt` reads an object.
+-}
+arrayAt : Int -> Json.Decode.Value -> Maybe (List Value)
+arrayAt depth json =
+    if depth < Depth.limit then
+        case Json.Decode.decodeValue elementsOf json of
+            Ok elements ->
+                case readItems (depth + 1) elements [] of
+                    Just (ValueList items) ->
+                        Just items
+
+                    _ ->
+                        Nothing
+
+            Err _ ->
+                Nothing
+
+    else
+        Nothing
+
+
+readItems : Int -> List Member -> List Value -> Maybe Value
 readItems depth items done =
     case items of
         [] ->
             Just (ValueList (List.reverse done))
 
-        item :: rest ->
-            case fromJsonAt depth item of
+        (Leaf value) :: rest ->
+            readItems depth rest (value :: done)
+
+        (Nested json) :: rest ->
+            case containerAt depth json of
                 Just value ->
                     readItems depth rest (value :: done)
 
@@ -209,19 +395,44 @@ readItems depth items done =
                     Nothing
 
 
-readMembers : Int -> List ( String, Json.Decode.Value ) -> Dict String Value -> Maybe Value
+{-| A JSON object has no two members of one key, so inserting each in turn
+builds what `Dict.fromList` of its pairs would.
+-}
+readMembers : Int -> List ( String, Member ) -> Dict String Value -> Maybe Value
 readMembers depth members done =
     case members of
         [] ->
             Just (ValueStruct done)
 
-        ( key, member ) :: rest ->
-            case fromJsonAt depth member of
+        ( key, Leaf value ) :: rest ->
+            readMembers depth rest (Dict.insert key value done)
+
+        ( key, Nested json ) :: rest ->
+            case containerAt depth json of
                 Just value ->
                     readMembers depth rest (Dict.insert key value done)
 
                 Nothing ->
                     Nothing
+
+
+{-| A member of an array or object: a scalar, read, or anything else, left as
+raw JSON for `containerAt`.
+-}
+type Member
+    = Leaf Value
+    | Nested Json.Decode.Value
+
+
+leafOrNested : Json.Decode.Decoder Member
+leafOrNested =
+    Json.Decode.oneOf
+        [ Json.Decode.map (\n -> Leaf (ValueNumber n)) Json.Decode.float
+        , Json.Decode.map (\s -> Leaf (ValueString s)) Json.Decode.string
+        , Json.Decode.map (\b -> Leaf (ValueBool b)) Json.Decode.bool
+        , Json.Decode.null (Leaf ValueNull)
+        , Json.Decode.map Nested Json.Decode.value
+        ]
 
 
 scalar : Json.Decode.Decoder Value
@@ -234,11 +445,11 @@ scalar =
         ]
 
 
-elementsOf : Json.Decode.Decoder (List Json.Decode.Value)
+elementsOf : Json.Decode.Decoder (List Member)
 elementsOf =
-    Json.Decode.list Json.Decode.value
+    Json.Decode.list leafOrNested
 
 
-pairsOf : Json.Decode.Decoder (List ( String, Json.Decode.Value ))
+pairsOf : Json.Decode.Decoder (List ( String, Member ))
 pairsOf =
-    Json.Decode.keyValuePairs Json.Decode.value
+    Json.Decode.keyValuePairs leafOrNested

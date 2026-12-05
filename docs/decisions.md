@@ -427,7 +427,71 @@ the level builder the two tables shared, folded into
 `Proto.Json.Decode`, whose table is now the only one. That table stays
 for the central decoder: recursion for both reads slowed a flat `Struct`
 by 11 to 14 % and a flat array by 16 %, and grew the notes example's
-minified size. Where: design §3.5; docs/migrating.md.
+minified size. Where: design §3.5; docs/migrating.md. (Since 2026-12-05 one reader serves
+both: One reader for `Value`, `Struct` and `ListValue`, a read per kind.)
+
+### One reader for `Value`, `Struct` and `ListValue`, a read per kind
+
+*2026-12-05.*
+
+`Proto.Value` holds the one JSON reader of the three types, and
+`Proto.Json.Decode`'s `value`, `struct`, `listValue` and their `nested`
+forms call it; the table of 101 decoders by depth, built at program
+start, is gone. The reader reads an array or object in one elm/json run
+that takes each scalar member as its value and each other member as raw
+JSON, and reads only those again, a level down; a scalar member costs
+no second run, and a nested level costs one run where a failed scalar
+probe and a run cost two. `Proto.Value` exposes a read per kind:
+`fromJson`, `structFromJson` and `listFromJson`, each with a `…ToDepth`
+form taking how many levels may nest. The central decoders call those
+forms with the levels left below their depth, so a `Struct` read starts
+at the object and a `ListValue` read at the array, and turn `Nothing`
+into the failures they gave before (`Expecting an OBJECT`, `Expecting a
+LIST`, the depth text), at every depth an `Int` can ask for: 744 cases
+of the three decoders at depths −2 to 150, 100,000-level input among
+them, read and fail as they did. The public forms clamp above 100 and
+refuse below 0, so below depth 0 the decoders take a `Struct` or
+`ListValue` apart themselves.
+
+Four other arrangements were measured against the table (node 24, one
+build per process, an A/A control first; noise bound 3 to 5 %; bytes
+are against the table, beside this arrangement's):
+
+- Two copies of the reader, one in each module: as fast, but two
+  copies to keep in step, and the largest where both reads are linked,
+  +933 B minified against +57.
+- One generic reader in an internal module, built from the
+  constructors: as fast on content, but every program that reads one
+  way pays for the generic form (+455 / +54 B minified / gzip for a
+  `Value` field read through generated code, against +358 / +30), and
+  with thin public callers over it a refusal or a scalar cost 7 to
+  10 ns more (1.12 to 1.22 of the direct reader).
+- One depth-limited read, `fromJsonToDepth` alone, through which the
+  decoders read a `Struct` or `ListValue` as a `Value` and unwrap it: a
+  `Struct` then pays two failed probes before the object, 1.29 of the
+  table for five members, 5 to 6 times for one refused as an array, and
+  4 to 6 % on a generated message holding one.
+- `Proto.Struct` and `Proto.ListValue` modules with aliases and their
+  own reads: the same compiled reader and speed, but two more modules,
+  137 more lines and two public names for each read.
+
+This arrangement against the table, measured again on the change itself
+(median of 18 timings per build, shapes outside the noise timed again
+alone; below 1 is faster): `Proto.Json.Decode.value` 0.54 to 0.87 on every
+shape with content, a 101-level refusal 0.55; `struct` 0.76 to 0.98, a
+five-member one 0.94 and one refused as an array 0.86; `listValue` of
+nested or object elements 0.81 to 0.89; a generated message holding a
+five-member `Struct` 0.96. `fromJson` is 0.65 to 1.00 of the recursion
+it replaces (0.67 on a 101-level refusal, 0.65 on 300 numbers), the
+same within the noise on single-member nesting. A flat `ListValue` is
+slower: 300 numbers 1.21 and five scalars 1.16, since each element
+goes through the member decoder into a wrapper and a loop unwraps it.
+Program start no longer builds the table (about 0.6 ms in the spike's
+measurement). In bytes, a program reading a `Value` field grows by 392
+/ 64 B minified / gzip, one that also calls `fromJson` shrinks by 185 /
+121, the notes example grows by 1,114 / 191; a program that reads none
+of these types (the JSON-only client, Eliza) links the same
+definitions as before. Where: design §3.5; docs/migrating.md.
 
 ### Unrecognised enum values: an option, never the default
 
