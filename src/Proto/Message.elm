@@ -1,6 +1,6 @@
 module Proto.Message exposing
     ( Message, init, initWith, typeName
-    , decodeJson, decodeBinary
+    , decodeJson, decodeBinary, encodeJson
     , Descriptor, descriptor
     , fullName, typeUrl, fields, fieldNumbered, fieldNamed, oneofs
     )
@@ -16,9 +16,9 @@ gives one per well-known type.
 @docs Message, init, initWith, typeName
 
 
-# Reading a message
+# Reading and writing a message
 
-@docs decodeJson, decodeBinary
+@docs decodeJson, decodeBinary, encodeJson
 
 
 # Descriptors
@@ -152,6 +152,40 @@ Proto.Error.BadBinary` lifts one into the other.
 decodeBinary : Message a -> Bytes -> Result Proto.Error.Binary a
 decodeBinary (Internal.Message _ codecs) bytes =
     Proto.Internal.Binary.run codecs.decodeBinary bytes
+
+
+{-| A message written as proto3 JSON, converting any `google.protobuf.Any`
+it holds through the registry: the JSON its encoder (a generated message's
+`encodeNote`) writes, run with
+[`Proto.Json.Encode.encodeWith`](Proto-Json-Encode#encodeWith).
+
+    Proto.Message.encodeJson Proto.WellKnown.registry Proto.WellKnown.any any
+
+A message that holds no `Any`, at any depth, is written the same whatever the
+registry, so [`Proto.Registry.empty`](Proto-Registry#empty) will do. Code that
+knows the message's type can call its encoder instead, written with
+[`Proto.Json.Encode.encode`](Proto-Json-Encode#encode) or `encodeWith`.
+
+It fails as `encodeWith` does, with a [`Proto.Error.Error`](Proto-Error#Error):
+
+  - `BadValue`, for a value proto3 JSON has no form for: a `Timestamp` or
+    `Duration` that is not valid ([`Proto.Timestamp.isValid`](Proto-Timestamp#isValid),
+    [`Proto.Duration.isValid`](Proto-Duration#isValid)), such as a time
+    outside years 1 to 9999, a `FieldMask` path with no proto3 JSON form, a
+    number in a `Struct`, `ListValue` or `Value` that is NaN or infinite;
+  - `UnregisteredType`, with its type URL, for an `Any` of a type the
+    registry has no entry for (a [lenient](Proto-Registry#lenient) registry
+    writes an `Any` it read as JSON alone as that JSON instead);
+  - `BadBinary`, for an `Any` whose binary is not its type's message, and
+    with the reason [`TooDeep`](Proto-Error#Reason) for an `Any` nested more
+    than 100 levels deep, counting `Any`s and the messages around them;
+  - `BadJson`, for an `Any` held as JSON alone that the registry's entry for
+    its type does not read as that message.
+
+-}
+encodeJson : Registry -> Message a -> a -> Result Proto.Error.Error Json.Encode.Value
+encodeJson registry (Internal.Message _ codecs) value =
+    codecs.encodeJson registry value
 
 
 {-| A message type's descriptor: its full name, its fields, and the names of
