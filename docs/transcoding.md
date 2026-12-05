@@ -39,7 +39,8 @@ Before any of that, the request is written as proto3 JSON, as a call
 over Connect writes it, and a request with no JSON is not sent: one
 holding a value proto3 JSON has no form for (a `Timestamp` outside years
 1 to 9999, a `FieldMask` path with no proto3 JSON form, a number in a
-`Value` that is not finite) fails with `Rpc.Error.badValue`, and one
+`Value` that is not finite, a `Value` whose kind is not set) fails with
+`Rpc.Error.badValue`, and one
 holding an `Any` the client's registry cannot write with
 `Rpc.Error.badAny` ([calling.md](calling.md#writing-json-yourself)). A
 path and a query write a value in its JSON form, so the check covers

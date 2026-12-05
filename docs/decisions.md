@@ -210,10 +210,12 @@ at 110–150 ns per value) kept the broken `==` and paid for a walk the
 union does while building. An opaque wrapper over canonical JSON text
 would have given exact `==` at a parse per use. A number that is not
 finite is kept, written `null` in JSON as `JSON.stringify` does; whether
-a read refuses it is left open.
+a read refuses it is left open. (Since 2026-11-29 `toJson` gives
+`Nothing` for it and the question is settled: A kind not set, a checked
+`toJson`, a recursive `fromJson`.)
 
 The JSON read tries the six kinds in a `oneOf` at each level, and each
-read from outside a value (a field, member or element, `Proto.Value.decoder`,
+read from outside a value (a field, member or element, `Proto.Json.Decode.value`,
 `Proto.Json.struct` and the rest) runs those levels with
 `Json.Decode.decodeValue` and, when they fail, fails afresh: a `Value`,
 which fails only past the limit, with the limit's text at the field
@@ -379,6 +381,128 @@ five members, 1.08× for 1,000, 2.2× for a list of 300 small ones, 0.86 to
 161 µs for a 1,111-value tree that was passed through unvisited. So is the JSON write of large values,
 converted back: 1.29× for 1,000 members, 12.4 to 70 µs for the tree. Where: design §3.2, §3.5, §5.4, §5.5; the calling guide,
 "Nesting depth"; docs/migrating.md.
+
+### A kind not set, a checked `toJson`, a recursive `fromJson`
+
+*2026-11-29.*
+
+A `google.protobuf.Value` message whose `kind` oneof is not set is held
+as a constructor of its own, `ValueKindNotSet`. It read as `ValueNull`, and
+a binary write then gave it an explicit `null_value`, so a read and a
+write changed the bytes; it now reads as itself wherever a `Value` sits
+(the top, a `Struct` member, a `ListValue` element, a field) and is
+written as the empty message. A proto3 JSON write refuses it
+(`BadValue`, "a value's kind is not set"), as protobuf-go and
+protobuf-es refuse a `Value` with none of its oneof fields set, and a
+JSON read never gives it. It is public, so an application's exhaustive
+`case` gains a branch; holding it as `ValueNull` was the alternative,
+and it is the one that lost bytes. The name says what it is in the
+type's own words, as a generated oneof names its own case `…NotSet`,
+and like that case it is the type's first constructor.
+
+`Proto.Value.toJson` gives a `Maybe`: `Nothing` for a value that is not
+valid, which `Proto.Value.isValid` tells without writing (a number that
+is NaN or infinite or a kind not set, at any depth). It wrote such a
+number as `null`, as `JSON.stringify` does, so a value handed to a port
+could come out other than it was; `Proto.Duration.toString` and
+`Proto.Timestamp.toString` already gave a `Maybe` for a value that is not
+valid. `Proto.Json.Encode.value`, `struct` and `listValue` are a `case`
+on it, and their refusal names the first of the two causes it meets, in
+key and element order; the reason is worked out only on that path, so a
+write still walks the value twice, the check and the build. Whether a
+read should refuse a number that is not finite, left open on 2026-11-22,
+is settled: binary holds it as read, JSON text cannot hold one, and the
+JSON write refuses it.
+
+`Proto.Value.decoder` left the public API: conversions (`toJson`,
+`fromJson`) live with the type, and the codecs generated code calls live
+centrally, so `Proto.Json.Decode.value` is the decoder to name. With no
+`Decoder` to give, `fromJson` is a plain recursive function that takes
+each node apart with a shallow decoder (the scalars in one `oneOf`, then
+an array's elements, then an object's members) and counts depth as it
+goes. Measured in node against the table it replaced, it was faster on
+six of eight shapes, at 0.63 to 0.92 of the table's time, and slower on
+a flat array of 300 numbers, by 7 to 16 %. `Proto.Internal.ValueJson`,
+the level builder the two tables shared, folded into
+`Proto.Json.Decode`, whose table is now the only one. That table stays
+for the central decoder: recursion for both reads slowed a flat `Struct`
+by 11 to 14 % and a flat array by 16 %, and grew the notes example's
+minified size. Where: design §3.5; docs/migrating.md. (Since 2026-12-05 one reader serves
+both: One reader for `Value`, `Struct` and `ListValue`, a read per kind.)
+
+### One reader for `Value`, `Struct` and `ListValue`, a read per kind
+
+*2026-12-05.*
+
+`Proto.Value` holds the one JSON reader of the three types, and
+`Proto.Json.Decode`'s `value`, `struct`, `listValue` and their `nested`
+forms call it; the table of 101 decoders by depth, built at program
+start, is gone. The reader reads an array or object in one elm/json run
+that takes each scalar member as its value and each other member as raw
+JSON, and reads only those again, a level down; a scalar member costs
+no second run, and a nested level costs one run where a failed scalar
+probe and a run cost two. `Proto.Value` exposes a read per kind:
+`fromJson`, `structFromJson` and `listFromJson`, each with a `…ToDepth`
+form taking how many levels may nest. The central decoders call those
+forms with the levels left below their depth, so a `Struct` read starts
+at the object and a `ListValue` read at the array, and turn `Nothing`
+into the failures they gave before (`Expecting an OBJECT`, `Expecting a
+LIST`, the depth text), at every depth an `Int` can ask for: 744 cases
+of the three decoders at depths −2 to 150, 100,000-level input among
+them, read and fail as they did. The public forms clamp above 100 and
+refuse below 0, so below depth 0 the decoders take a `Struct` or
+`ListValue` apart themselves.
+
+Four other arrangements were measured against the table (node 24, one
+build per process, an A/A control first; noise bound 3 to 5 %; bytes
+are against the table, beside this arrangement's):
+
+- Two copies of the reader, one in each module: as fast, but two
+  copies to keep in step, and the largest where both reads are linked,
+  +933 B minified against +57.
+- One generic reader in an internal module, built from the
+  constructors: as fast on content, but every program that reads one
+  way pays for the generic form (+455 / +54 B minified / gzip for a
+  `Value` field read through generated code, against +358 / +30), and
+  with thin public callers over it a refusal or a scalar cost 7 to
+  10 ns more (1.12 to 1.22 of the direct reader).
+- One depth-limited read, `fromJsonToDepth` alone, through which the
+  decoders read a `Struct` or `ListValue` as a `Value` and unwrap it: a
+  `Struct` then pays two failed probes before the object, 1.29 of the
+  table for five members, 5 to 6 times for one refused as an array, and
+  4 to 6 % on a generated message holding one.
+- `Proto.Struct` and `Proto.ListValue` modules with aliases and their
+  own reads: the same compiled reader and speed, but two more modules,
+  137 more lines and two public names for each read.
+
+This arrangement against the table, measured again on the change itself
+(median of 18 timings per build, shapes outside the noise timed again
+alone; below 1 is faster): `Proto.Json.Decode.value` 0.54 to 0.87 on every
+shape with content, a 101-level refusal 0.55; `struct` 0.76 to 0.98, a
+five-member one 0.94 and one refused as an array 0.86; `listValue` of
+nested or object elements 0.81 to 0.89; a generated message holding a
+five-member `Struct` 0.96. `fromJson` is 0.65 to 1.00 of the recursion
+it replaces (0.67 on a 101-level refusal, 0.65 on 300 numbers), the
+same within the noise on single-member nesting. A flat `ListValue`
+read member by member is slower, 300 numbers 1.21 and five scalars
+1.16, since each element goes through the member decoder into a
+wrapper and a loop unwraps it; so a `ListValue` read first tries the
+array as scalars alone, which brings both to 1.01 and 0.99 of the
+table. That run fails at an element for an array holding a container,
+which is then read member by member (300 small objects 0.82, 49 nested
+arrays 0.87), and at the top for JSON that is not an array, which is
+then refused (an object given as a `ListValue` 1.01 of the table, 1.08
+of the read without the first run). Only the array entry tries it: on
+the object entry the spike measured +6 % on a five-member `Struct` and
++15 ns on a refusal, and at every level, 1.45 to 1.67 on nested
+shapes. The first run costs 82 / 42 B minified / gzip where the
+`ListValue` read is linked (the notes example), nothing elsewhere.
+Program start no longer builds the table (about 0.6 ms in the spike's
+measurement). In bytes, a program reading a `Value` field grows by 392
+/ 64 B minified / gzip, one that also calls `fromJson` shrinks by 185 /
+121, the notes example grows by 1,114 / 191; a program that reads none
+of these types (the JSON-only client, Eliza) links the same
+definitions as before. Where: design §3.5; docs/migrating.md.
 
 ### Unrecognised enum values: an option, never the default
 
@@ -578,8 +702,9 @@ opaque encoder and not encoders giving a `Result`:
   message that gains a refusable field breaks only its `encodeTotal`
   call sites, where the new failure has to be handled.
 - Correct by default: the common call, `encode`, checks, and the
-  unchecked writers are gone from the public surface; a writer that
-  skips the check (`Proto.Value.toJson`) says so in its name and docs.
+  unchecked writers are gone from the public surface. `Proto.Value.toJson`,
+  which skipped the check, checks too since 2026-11-29 and gives
+  `Nothing` for a value with no JSON.
 - The registry stays hidden: an `Any` needs one, but a message's encoder
   takes none; `encodeWith` gives it at the top, so a message that gains
   an `Any` does not change how its encoder is called.

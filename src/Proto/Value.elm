@@ -1,6 +1,7 @@
 module Proto.Value exposing
     ( Value(..)
-    , toJson, fromJson, decoder
+    , toJson, fromJson, fromJsonToDepth, isValid
+    , structFromJson, structFromJsonToDepth, listFromJson, listFromJsonToDepth
     )
 
 {-| `google.protobuf.Value`, `Struct` and `ListValue` as Elm data. A
@@ -21,29 +22,46 @@ matters, `1` and `1.0` are equal, and so are `-0` and `0`.
 
 # JSON
 
-@docs toJson, fromJson, decoder
+The reads give `Nothing` past 100 levels of arrays and objects, as protobuf's
+readers do; their `…ToDepth` forms take a stricter limit, for input you do not
+trust.
+
+@docs toJson, fromJson, fromJsonToDepth, isValid
+
+
+# A `Struct` or `ListValue` alone
+
+A message's `Struct` field holds a `Dict String Value` and a `ListValue` field
+a `List Value`. These read one straight from JSON, trying no other kind first.
+
+@docs structFromJson, structFromJsonToDepth, listFromJson, listFromJsonToDepth
 
 -}
 
-import Array exposing (Array)
 import Dict exposing (Dict)
-import Json.Decode exposing (Decoder)
+import Json.Decode
 import Json.Encode
 import Proto.Internal.Depth as Depth
-import Proto.Internal.ValueJson as ValueJson
 
 
-{-| One JSON value: JSON's six kinds. A number is a `Float`, as protobuf
-holds it.
+{-| One JSON value: `ValueKindNotSet` for a `google.protobuf.Value` that holds
+no kind, then JSON's six kinds. A number is a `Float`, as protobuf holds it.
 
 A number that is not finite can only come from protobuf binary or from the
-application. It is kept: protobuf binary writes it back as it came, and a
-proto3 JSON write, which has no form for it, refuses it
-([`Proto.Json.Encode.encode`](Proto-Json-Encode#encode)); [`toJson`](#toJson) writes `null`.
+application. It is kept: protobuf binary writes it back as it came, and JSON,
+which has no form for it, refuses it: [`toJson`](#toJson) gives `Nothing` and
+a proto3 JSON write fails ([`Proto.Json.Encode.encode`](Proto-Json-Encode#encode)).
+
+`ValueKindNotSet` is a `Value` message whose kind is not set, which only
+protobuf binary can carry (as the empty message) or the application build.
+Protobuf binary reads and writes it as it is, so it is not `ValueNull`, which
+binary writes as an explicit `null`. JSON has no form for it, so it is refused
+as a number that is not finite is.
 
 -}
 type Value
-    = ValueNull
+    = ValueKindNotSet
+    | ValueNull
     | ValueBool Bool
     | ValueNumber Float
     | ValueString String
@@ -52,11 +70,59 @@ type Value
 
 
 {-| The value as elm/json's JSON, for a port or a decoder of the application's
-own. An object's members come out in key order, and a number that is not
-finite comes out as `null`, as JavaScript writes it.
+own, or `Nothing` when it is not valid ([`isValid`](#isValid)): JSON has no
+form for a number that is NaN or infinite, nor for
+[`ValueKindNotSet`](#Value). An object's members come out in key order.
+
+    toJson (ValueList [ ValueNumber 1, ValueString "x" ])
+    -- Just <the JSON [1,"x"]>
+
+    toJson (ValueList [ ValueNumber (0 / 0) ])
+    -- Nothing
+
+`Nothing` can only come from a value read from protobuf binary or built by the
+application. To learn what is wrong with it, write it with
+[`Proto.Json.Encode.value`](Proto-Json-Encode#value), whose refusal says.
+
 -}
-toJson : Value -> Json.Encode.Value
+toJson : Value -> Maybe Json.Encode.Value
 toJson value =
+    if isValid value then
+        Just (write value)
+
+    else
+        Nothing
+
+
+{-| Whether proto3 JSON has a form for the value: every number it holds,
+however deeply, is finite, and it holds no `ValueKindNotSet`.
+[`toJson`](#toJson) gives `Just` exactly when it is, and a proto3 JSON write
+refuses it otherwise.
+-}
+isValid : Value -> Bool
+isValid value =
+    case value of
+        ValueNumber n ->
+            not (isNaN n || isInfinite n)
+
+        ValueStruct members ->
+            Dict.foldl (\_ member ok -> ok && isValid member) True members
+
+        ValueList items ->
+            List.all isValid items
+
+        ValueKindNotSet ->
+            False
+
+        _ ->
+            True
+
+
+{-| The JSON of a value `isValid` holds valid, which holds no
+`ValueKindNotSet`.
+-}
+write : Value -> Json.Encode.Value
+write value =
     case value of
         ValueNull ->
             Json.Encode.null
@@ -74,7 +140,10 @@ toJson value =
             objectOf (Dict.toList members)
 
         ValueList items ->
-            Json.Encode.list toJson items
+            Json.Encode.list write items
+
+        ValueKindNotSet ->
+            Json.Encode.null
 
 
 {-| A JSON object from its members. `Json.Encode.object` assigns each to a
@@ -85,64 +154,319 @@ objectOf : List ( String, Value ) -> Json.Encode.Value
 objectOf pairs =
     if List.any (\( key, _ ) -> key == "__proto__") pairs then
         pairs
-            |> List.map (\( key, value ) -> Json.Encode.encode 0 (Json.Encode.string key) ++ ":" ++ Json.Encode.encode 0 (toJson value))
+            |> List.map (\( key, value ) -> Json.Encode.encode 0 (Json.Encode.string key) ++ ":" ++ Json.Encode.encode 0 (write value))
             |> String.join ","
             |> (\body -> "{" ++ body ++ "}")
             |> Json.Decode.decodeString Json.Decode.value
-            |> Result.withDefault (Json.Encode.object (List.map (Tuple.mapSecond toJson) pairs))
+            |> Result.withDefault (Json.Encode.object (List.map (Tuple.mapSecond write) pairs))
 
     else
-        Json.Encode.object (List.map (Tuple.mapSecond toJson) pairs)
+        Json.Encode.object (List.map (Tuple.mapSecond write) pairs)
 
 
 {-| A value from elm/json's JSON, such as a port hands over. `Nothing` for
 something that is not JSON (a function, `undefined`) and for arrays and
 objects nested more than 100 deep, which is as deeply as protobuf's readers
-nest. A number that is not finite is kept, as `toJson` documents.
+nest. A number that is not finite, which JSON text cannot hold but a port can
+hand over, is kept, and the value is then not valid ([`isValid`](#isValid)).
 
-For the reason a read failed, decode with [`decoder`](#decoder).
+For the reason a read failed, decode with
+[`Proto.Json.Decode.value`](Proto-Json-Decode#value).
 
 -}
 fromJson : Json.Decode.Value -> Maybe Value
-fromJson json =
-    Json.Decode.decodeValue decoder json |> Result.toMaybe
+fromJson =
+    fromJsonAt 0
 
 
-{-| Decode any JSON, its arrays and objects nested at most 100 deep. Deeper
-JSON fails with "Expecting messages nested at most 100 deep", the failure of
-messages nested too deeply, since the levels of both count against one limit.
-It is the only failure, as any JSON is a `Value`, and it does not say where
-inside the value the limit was passed.
+{-| [`fromJson`](#fromJson) with a stricter limit: `Nothing` also when the
+value's arrays and objects nest more than `levels` deep.
 
-    Json.Decode.decodeString decoder """{"a":[1,"x",null]}"""
-    -- Ok (ValueStruct (Dict.fromList [ ( "a", ValueList [ ValueNumber 1, ValueString "x", ValueNull ] ) ]))
+    fromJsonToDepth 1 (Json.Encode.list Json.Encode.int [ 1, 2 ])
+    -- Just (ValueList [ ValueNumber 1, ValueNumber 2 ])
+
+    fromJsonToDepth 1 (Json.Encode.list (Json.Encode.list Json.Encode.int) [ [ 1 ] ])
+    -- Nothing
+
+The read stops at the first array or object deeper than you allow. The limit
+also tells whether a value fits a message: a `Value` field of a message
+nested `k` deep, the outermost message counting as 1, can nest `100 - k`
+levels before a protobuf reader refuses the whole message.
+
+Every array and object is a level, an empty one too: with a limit of 0 only a
+string, number, boolean or `null` reads, and below 0 nothing does. A limit
+above 100 reads no deeper than `fromJson`.
 
 -}
-decoder : Decoder Value
-decoder =
-    ValueJson.read (nodeDecoder 0) Depth.tooDeep
+fromJsonToDepth : Int -> Json.Decode.Value -> Maybe Value
+fromJsonToDepth levels json =
+    if levels < 0 then
+        Nothing
+
+    else
+        fromJsonAt (startingDepth levels) json
 
 
-nodeDecoder : Int -> Decoder Value
-nodeDecoder depth =
-    Array.get depth decoders |> Maybe.withDefault Depth.tooDeep
+{-| A `google.protobuf.Struct` from elm/json's JSON: the members of a JSON
+object. `Nothing` for JSON that is not an object, and otherwise as
+[`fromJson`](#fromJson) says, the object itself counting as one of the 100
+levels.
 
+    structFromJson (Json.Encode.object [ ( "a", Json.Encode.int 1 ) ])
+    -- Just (Dict.fromList [ ( "a", ValueNumber 1 ) ])
 
-{-| The decoders by depth, from 0 to the limit, built once: an array's or
-object's members are read with the next depth's, so a read never goes deeper
-than the table and fails past the limit instead of overflowing the stack.
+    structFromJson (Json.Encode.list Json.Encode.int [ 1 ])
+    -- Nothing
+
+It gives `Just members` exactly when `fromJson` gives
+`Just (ValueStruct members)`. For the reason a read failed, decode with
+[`Proto.Json.Decode.struct`](Proto-Json-Decode#struct).
+
 -}
-decoders : Array (Decoder Value)
-decoders =
-    Array.initialize (Depth.limit + 1) (ValueJson.level kinds nodeDecoder)
+structFromJson : Json.Decode.Value -> Maybe (Dict String Value)
+structFromJson =
+    objectAt 0
 
 
-kinds : ValueJson.Kinds Value
-kinds =
-    { null = ValueNull
-    , bool = ValueBool
-    , number = ValueNumber
-    , string = ValueString
-    , list = ValueList
-    , object = ValueStruct
-    }
+{-| [`structFromJson`](#structFromJson) with a stricter limit, as
+[`fromJsonToDepth`](#fromJsonToDepth) is `fromJson`'s: `Nothing` also when
+the object's arrays and objects, the object itself among them, nest more than
+`levels` deep. The object is a level, so a limit of 0 or below reads nothing,
+and a limit above 100 reads no deeper than `structFromJson`.
+
+    structFromJsonToDepth 1 (Json.Encode.object [ ( "a", Json.Encode.int 1 ) ])
+    -- Just (Dict.fromList [ ( "a", ValueNumber 1 ) ])
+
+    structFromJsonToDepth 1 (Json.Encode.object [ ( "a", Json.Encode.list Json.Encode.int [] ) ])
+    -- Nothing
+
+-}
+structFromJsonToDepth : Int -> Json.Decode.Value -> Maybe (Dict String Value)
+structFromJsonToDepth levels json =
+    if levels < 0 then
+        Nothing
+
+    else
+        objectAt (startingDepth levels) json
+
+
+{-| A `google.protobuf.ListValue` from elm/json's JSON: the elements of a JSON
+array. `Nothing` for JSON that is not an array, and otherwise as
+[`fromJson`](#fromJson) says, the array itself counting as one of the 100
+levels.
+
+    listFromJson (Json.Encode.list Json.Encode.int [ 1, 2 ])
+    -- Just [ ValueNumber 1, ValueNumber 2 ]
+
+    listFromJson (Json.Encode.object [ ( "a", Json.Encode.int 1 ) ])
+    -- Nothing
+
+It gives `Just elements` exactly when `fromJson` gives
+`Just (ValueList elements)`. For the reason a read failed, decode with
+[`Proto.Json.Decode.listValue`](Proto-Json-Decode#listValue).
+
+-}
+listFromJson : Json.Decode.Value -> Maybe (List Value)
+listFromJson =
+    arrayAt 0
+
+
+{-| [`listFromJson`](#listFromJson) with a stricter limit, as
+[`structFromJsonToDepth`](#structFromJsonToDepth) is `structFromJson`'s: the
+array is a level, so a limit of 0 or below reads nothing, and a limit above
+100 reads no deeper than `listFromJson`.
+
+    listFromJsonToDepth 1 (Json.Encode.list (Json.Encode.list Json.Encode.int) [ [] ])
+    -- Nothing
+
+-}
+listFromJsonToDepth : Int -> Json.Decode.Value -> Maybe (List Value)
+listFromJsonToDepth levels json =
+    if levels < 0 then
+        Nothing
+
+    else
+        arrayAt (startingDepth levels) json
+
+
+{-| The depth a read allowed `levels` more levels starts at: the reader counts
+up from 0 towards the limit, as every reader of the package does.
+-}
+startingDepth : Int -> Int
+startingDepth levels =
+    Depth.limit - min levels Depth.limit
+
+
+{-| The value at `depth`, 0 outside any array or object.
+-}
+fromJsonAt : Int -> Json.Decode.Value -> Maybe Value
+fromJsonAt depth json =
+    case Json.Decode.decodeValue scalar json of
+        Ok value ->
+            Just value
+
+        Err _ ->
+            containerAt depth json
+
+
+{-| An array or object at `depth`, read in one run that takes each scalar
+member as its value and leaves each other member as raw JSON; only those are
+read again, a level down. `Nothing` for JSON that is neither, at the limit, or
+holding a member that does not read. The recursion is as deep as the JSON,
+at most the limit. The member loops call themselves only in tail position,
+which the compiler turns into a loop, so a wide container takes no stack.
+-}
+containerAt : Int -> Json.Decode.Value -> Maybe Value
+containerAt depth json =
+    if depth < Depth.limit then
+        case Json.Decode.decodeValue elementsOf json of
+            Ok elements ->
+                readItems (depth + 1) elements []
+
+            Err _ ->
+                case Json.Decode.decodeValue pairsOf json of
+                    Ok pairs ->
+                        readMembers (depth + 1) pairs Dict.empty
+
+                    Err _ ->
+                        Nothing
+
+    else
+        Nothing
+
+
+{-| An object at `depth`, as `containerAt` reads one, its members unwrapped.
+-}
+objectAt : Int -> Json.Decode.Value -> Maybe (Dict String Value)
+objectAt depth json =
+    if depth < Depth.limit then
+        case Json.Decode.decodeValue pairsOf json of
+            Ok pairs ->
+                case readMembers (depth + 1) pairs Dict.empty of
+                    Just (ValueStruct members) ->
+                        Just members
+
+                    _ ->
+                        Nothing
+
+            Err _ ->
+                Nothing
+
+    else
+        Nothing
+
+
+{-| An array at `depth`, as `objectAt` reads an object, but first tried as an
+array of scalars alone, which reads in one run with nothing to unwrap. That
+run fails at the top (`Failure`) for JSON that is not an array, which is then
+refused, and at an element (`Index`) for an array holding a container, which
+is then read member by member.
+-}
+arrayAt : Int -> Json.Decode.Value -> Maybe (List Value)
+arrayAt depth json =
+    if depth < Depth.limit then
+        case Json.Decode.decodeValue scalars json of
+            Ok items ->
+                Just items
+
+            Err (Json.Decode.Index _ _) ->
+                case Json.Decode.decodeValue elementsOf json of
+                    Ok elements ->
+                        case readItems (depth + 1) elements [] of
+                            Just (ValueList items) ->
+                                Just items
+
+                            _ ->
+                                Nothing
+
+                    Err _ ->
+                        Nothing
+
+            Err _ ->
+                Nothing
+
+    else
+        Nothing
+
+
+readItems : Int -> List Member -> List Value -> Maybe Value
+readItems depth items done =
+    case items of
+        [] ->
+            Just (ValueList (List.reverse done))
+
+        (Leaf value) :: rest ->
+            readItems depth rest (value :: done)
+
+        (Nested json) :: rest ->
+            case containerAt depth json of
+                Just value ->
+                    readItems depth rest (value :: done)
+
+                Nothing ->
+                    Nothing
+
+
+{-| A JSON object has no two members of one key, so inserting each in turn
+builds what `Dict.fromList` of its pairs would.
+-}
+readMembers : Int -> List ( String, Member ) -> Dict String Value -> Maybe Value
+readMembers depth members done =
+    case members of
+        [] ->
+            Just (ValueStruct done)
+
+        ( key, Leaf value ) :: rest ->
+            readMembers depth rest (Dict.insert key value done)
+
+        ( key, Nested json ) :: rest ->
+            case containerAt depth json of
+                Just value ->
+                    readMembers depth rest (Dict.insert key value done)
+
+                Nothing ->
+                    Nothing
+
+
+{-| A member of an array or object: a scalar, read, or anything else, left as
+raw JSON for `containerAt`.
+-}
+type Member
+    = Leaf Value
+    | Nested Json.Decode.Value
+
+
+leafOrNested : Json.Decode.Decoder Member
+leafOrNested =
+    Json.Decode.oneOf
+        [ Json.Decode.map (\n -> Leaf (ValueNumber n)) Json.Decode.float
+        , Json.Decode.map (\s -> Leaf (ValueString s)) Json.Decode.string
+        , Json.Decode.map (\b -> Leaf (ValueBool b)) Json.Decode.bool
+        , Json.Decode.null (Leaf ValueNull)
+        , Json.Decode.map Nested Json.Decode.value
+        ]
+
+
+scalar : Json.Decode.Decoder Value
+scalar =
+    Json.Decode.oneOf
+        [ Json.Decode.map ValueNumber Json.Decode.float
+        , Json.Decode.map ValueString Json.Decode.string
+        , Json.Decode.map ValueBool Json.Decode.bool
+        , Json.Decode.null ValueNull
+        ]
+
+
+scalars : Json.Decode.Decoder (List Value)
+scalars =
+    Json.Decode.list scalar
+
+
+elementsOf : Json.Decode.Decoder (List Member)
+elementsOf =
+    Json.Decode.list leafOrNested
+
+
+pairsOf : Json.Decode.Decoder (List ( String, Member ))
+pairsOf =
+    Json.Decode.keyValuePairs leafOrNested

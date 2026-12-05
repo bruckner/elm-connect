@@ -1,8 +1,8 @@
 module Proto.Internal.Depth exposing (limit, tooDeep, tooDeepText)
 
 {-| The nesting limit of a read, the one definition every reader takes it
-from: `Proto.Binary`, `Proto.Json.Decode`, `Proto.Value`, `Proto.Internal.ValueJson`
-and `Proto.Internal.Registry`. It imports nothing of the package, so any of
+from: `Proto.Binary`, `Proto.Json.Decode`, `Proto.Value` and
+`Proto.Internal.Registry`. It imports nothing of the package, so any of
 them can import it, and a program links only what it uses of it.
 
 A level is a message that nests (one that reaches a cycle of references, a
@@ -10,9 +10,9 @@ A level is a message that nests (one that reaches a cycle of references, a
 `Any`, or an array or object of a `Value`, `Struct` or `ListValue`; all count against [`limit`](#limit). Every reader compares the
 same way: a read at depth `d` enters the level below only while
 `d < limit`, at `d + 1`, so 100 levels read and the 101st is the first
-refused. A table of readers by depth holds one per depth a read can be at:
-`limit` of them for messages (depths 1 to 100), `limit + 1` for a `Value`,
-whose depth starts at 0 outside any array or object.
+refused. A table of a message's readers by depth holds one per depth a read
+can be at, `limit` of them (depths 1 to 100). A `Value`'s depth starts at 0
+outside any array or object.
 
 The places that write the number out, for a change of the limit, are listed
 in design §5.5.

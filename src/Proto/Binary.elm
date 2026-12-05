@@ -1524,7 +1524,9 @@ listValue =
 
 
 {-| `google.protobuf.Value`: an object's members are written in key order.
-One that arrives twice replaces the earlier, unless both hold an object,
+One with no kind set reads as `ValueKindNotSet`, which is written back as
+that, the empty message. One that arrives twice replaces the earlier, unless
+both hold an object,
 whose members are then merged as `struct`'s, or both a list, whose elements
 are then added after the earlier ones, as protobuf merges a oneof's message
 member.
@@ -1550,7 +1552,7 @@ listCodec () =
 
 valueCodec : () -> Codec Value
 valueCodec () =
-    embedded writeValue (valueInto 0) ValueNull
+    embedded writeValue (valueInto 0) ValueKindNotSet
 
 
 {-| A `Struct`, a `ListValue` or a `Value` read as a field of a message at
@@ -1573,7 +1575,7 @@ nestedListValue depth =
 -}
 nestedValue : Int -> Codec Value
 nestedValue depth =
-    embedded writeValue (valueInto depth) ValueNull
+    embedded writeValue (valueInto depth) ValueKindNotSet
 
 
 structInto : Int -> Dict String Value -> Decoder (Dict String Value)
@@ -1681,6 +1683,9 @@ writeValue v =
 
         ValueList items ->
             present (listCodec ()) 6 items
+
+        ValueKindNotSet ->
+            nothing
 
 
 {-| `google.protobuf.Any`, holding the packed message's binary, which

@@ -21,7 +21,8 @@ qualified, as `Proto.Json.Encode.object`, and these write proto3 JSON's forms.
 
 [`encode`](#encode) writes an encoder's JSON, or refuses a value proto3 JSON
 has no form for (a `Timestamp` outside years 1 to 9999, a `FieldMask` path
-with no proto3 JSON form, a number in a `Value` that is not finite) with
+with no proto3 JSON form, a number in a `Value` that is not finite, a
+`Value` whose kind is not set) with
 [`BadValue`](Proto-Error#Error). A message holding an `Any` is written with
 [`encodeWith`](#encodeWith) and the registry the `Any` converts through.
 
@@ -650,54 +651,78 @@ fieldMask paths =
             refuse "google.protobuf.FieldMask" (InternalFieldMask.whyInvalid paths)
 
 
-{-| A `google.protobuf.Struct`, refused when it holds a number that is NaN or
-infinite.
+{-| A `google.protobuf.Struct`, refused when it is not valid
+([`Proto.Value.isValid`](Proto-Value#isValid)): when it holds a number that is
+NaN or infinite, or a `Value` whose kind is not set (`ValueKindNotSet`).
 -}
 struct : Dict.Dict String Proto.Value.Value -> Encoder Error
 struct members =
-    checkedValue "google.protobuf.Struct" (Proto.Value.ValueStruct members) (\() -> encodeStruct members)
+    checkedValue "google.protobuf.Struct" (Proto.Value.ValueStruct members)
 
 
 {-| A `google.protobuf.ListValue`, refused as [`struct`](#struct) is.
 -}
 listValue : List Proto.Value.Value -> Encoder Error
 listValue items =
-    checkedValue "google.protobuf.ListValue" (Proto.Value.ValueList items) (\() -> encodeListValue items)
+    checkedValue "google.protobuf.ListValue" (Proto.Value.ValueList items)
 
 
 {-| A `google.protobuf.Value`, refused as [`struct`](#struct) is.
 -}
 value : Proto.Value.Value -> Encoder Error
 value held =
-    checkedValue "google.protobuf.Value" held (\() -> encodeValue held)
+    checkedValue "google.protobuf.Value" held
 
 
-checkedValue : String -> Proto.Value.Value -> (() -> Json.Encode.Value) -> Encoder Error
-checkedValue typeName held write =
-    if finite held then
-        succeed (write ())
+checkedValue : String -> Proto.Value.Value -> Encoder Error
+checkedValue typeName held =
+    case Proto.Value.toJson held of
+        Just json ->
+            succeed json
 
-    else
-        refuse typeName "a number is NaN or infinite"
+        Nothing ->
+            refuse typeName (whyInvalid held)
 
 
-{-| Whether every number the value holds is finite. It walks the whole value,
-however deeply it nests.
+{-| What is wrong with a value `Proto.Value.toJson` refuses: the first part of
+it that has no JSON, in key and element order.
 -}
-finite : Proto.Value.Value -> Bool
-finite held =
-    case held of
-        Proto.Value.ValueNumber number ->
-            not (isNaN number || isInfinite number)
+whyInvalid : Proto.Value.Value -> String
+whyInvalid held =
+    Maybe.withDefault kindNotSet (firstInvalid [ held ])
 
-        Proto.Value.ValueStruct structMembers ->
-            Dict.foldl (\_ item ok -> ok && finite item) True structMembers
 
-        Proto.Value.ValueList items ->
-            List.all finite items
+firstInvalid : List Proto.Value.Value -> Maybe String
+firstInvalid pending =
+    case pending of
+        [] ->
+            Nothing
 
-        _ ->
-            True
+        held :: rest ->
+            case held of
+                Proto.Value.ValueNumber number ->
+                    if isNaN number || isInfinite number then
+                        Just "a number is NaN or infinite"
+
+                    else
+                        firstInvalid rest
+
+                Proto.Value.ValueKindNotSet ->
+                    Just kindNotSet
+
+                Proto.Value.ValueStruct members ->
+                    firstInvalid (Dict.values members ++ rest)
+
+                Proto.Value.ValueList items ->
+                    firstInvalid (items ++ rest)
+
+                _ ->
+                    firstInvalid rest
+
+
+kindNotSet : String
+kindNotSet =
+    "a value's kind is not set"
 
 
 {-| A `google.protobuf.Any` held by a message: the message's own JSON object
@@ -995,27 +1020,6 @@ empty () =
 nullValue : () -> Json.Encode.Value
 nullValue () =
     Json.Encode.null
-
-
-{-| Encode a `google.protobuf.Struct` from its members, as a JSON object.
--}
-encodeStruct : Dict.Dict String Proto.Value.Value -> Json.Encode.Value
-encodeStruct members =
-    Proto.Value.toJson (Proto.Value.ValueStruct members)
-
-
-{-| Encode a `google.protobuf.ListValue` from its elements, as a JSON array.
--}
-encodeListValue : List Proto.Value.Value -> Json.Encode.Value
-encodeListValue =
-    Json.Encode.list Proto.Value.toJson
-
-
-{-| Encode a `google.protobuf.Value` as its JSON.
--}
-encodeValue : Proto.Value.Value -> Json.Encode.Value
-encodeValue =
-    Proto.Value.toJson
 
 
 {-| An `Any`'s proto3 JSON: the message's own JSON object with `"@type"`

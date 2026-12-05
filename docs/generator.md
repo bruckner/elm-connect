@@ -233,7 +233,8 @@ can refuse the value:
   `Struct`, `Value` or `ListValue`) or an `Any`. A write refuses a
   `Timestamp` or a `Duration` that is not valid (one read from protobuf
   binary outside protobuf's range or with nanoseconds out of form), a `FieldMask` path that is empty, holds
-  a comma or does not survive lowerCamelCase, and a number in a `Value` that is NaN or infinite, with
+  a comma or does not survive lowerCamelCase, and a number in a `Value` that is NaN or infinite or a
+  `Value` whose kind is not set (one read from protobuf binary), with
   `Proto.Error.BadValue { typeName, path, message }`.
 
 A message holding nothing refusable is written by plain code, wrapped
