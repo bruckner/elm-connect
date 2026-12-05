@@ -483,9 +483,20 @@ five-member one 0.94 and one refused as an array 0.86; `listValue` of
 nested or object elements 0.81 to 0.89; a generated message holding a
 five-member `Struct` 0.96. `fromJson` is 0.65 to 1.00 of the recursion
 it replaces (0.67 on a 101-level refusal, 0.65 on 300 numbers), the
-same within the noise on single-member nesting. A flat `ListValue` is
-slower: 300 numbers 1.21 and five scalars 1.16, since each element
-goes through the member decoder into a wrapper and a loop unwraps it.
+same within the noise on single-member nesting. A flat `ListValue`
+read member by member is slower, 300 numbers 1.21 and five scalars
+1.16, since each element goes through the member decoder into a
+wrapper and a loop unwraps it; so a `ListValue` read first tries the
+array as scalars alone, which brings both to 1.01 and 0.99 of the
+table. That run fails at an element for an array holding a container,
+which is then read member by member (300 small objects 0.82, 49 nested
+arrays 0.87), and at the top for JSON that is not an array, which is
+then refused (an object given as a `ListValue` 1.01 of the table, 1.08
+of the read without the first run). Only the array entry tries it: on
+the object entry the spike measured +6 % on a five-member `Struct` and
++15 ns on a refusal, and at every level, 1.45 to 1.67 on nested
+shapes. The first run costs 82 / 42 B minified / gzip where the
+`ListValue` read is linked (the notes example), nothing elsewhere.
 Program start no longer builds the table (about 0.6 ms in the spike's
 measurement). In bytes, a program reading a `Value` field grows by 392
 / 64 B minified / gzip, one that also calls `fromJson` shrinks by 185 /

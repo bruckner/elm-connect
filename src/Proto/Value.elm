@@ -356,18 +356,30 @@ objectAt depth json =
         Nothing
 
 
-{-| An array at `depth`, as `objectAt` reads an object.
+{-| An array at `depth`, as `objectAt` reads an object, but first tried as an
+array of scalars alone, which reads in one run with nothing to unwrap. That
+run fails at the top (`Failure`) for JSON that is not an array, which is then
+refused, and at an element (`Index`) for an array holding a container, which
+is then read member by member.
 -}
 arrayAt : Int -> Json.Decode.Value -> Maybe (List Value)
 arrayAt depth json =
     if depth < Depth.limit then
-        case Json.Decode.decodeValue elementsOf json of
-            Ok elements ->
-                case readItems (depth + 1) elements [] of
-                    Just (ValueList items) ->
-                        Just items
+        case Json.Decode.decodeValue scalars json of
+            Ok items ->
+                Just items
 
-                    _ ->
+            Err (Json.Decode.Index _ _) ->
+                case Json.Decode.decodeValue elementsOf json of
+                    Ok elements ->
+                        case readItems (depth + 1) elements [] of
+                            Just (ValueList items) ->
+                                Just items
+
+                            _ ->
+                                Nothing
+
+                    Err _ ->
                         Nothing
 
             Err _ ->
@@ -443,6 +455,11 @@ scalar =
         , Json.Decode.map ValueBool Json.Decode.bool
         , Json.Decode.null ValueNull
         ]
+
+
+scalars : Json.Decode.Decoder (List Value)
+scalars =
+    Json.Decode.list scalar
 
 
 elementsOf : Json.Decode.Decoder (List Member)

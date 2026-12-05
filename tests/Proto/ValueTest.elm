@@ -291,6 +291,8 @@ limitedReads =
                     , ( 1, "[1,\"a\",true,null]", True )
                     , ( 1, "[[]]", False )
                     , ( 2, "[{}]", True )
+                    , ( 2, "[1,\"a\",[true]]", True )
+                    , ( 1, "[1,\"a\",[true]]", False )
                     , ( 99, nestedArrays 99, True )
                     , ( 99, nestedArrays 100, False )
                     , ( 100, nestedArrays 100, True )
