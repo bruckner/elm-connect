@@ -2,7 +2,7 @@ module Proto.ValueTest exposing (suite)
 
 {-| `google.protobuf.Value`, `Struct` and `ListValue` held as `Proto.Value.Value`:
 `==` compares what they hold, what is read writes back in both codecs, and
-`toJson`/`fromJson` hand values to and from elm/json.
+`toJson` and the reads hand values to and from elm/json.
 -}
 
 import Bytes
@@ -18,7 +18,7 @@ import Proto.Binary
 import Proto.Error
 import Proto.Json.Decode
 import Proto.Value exposing (Value(..))
-import Test exposing (Test, describe, fuzz, test)
+import Test exposing (Test, describe, fuzz, fuzz2, test)
 
 
 suite : Test
@@ -27,6 +27,9 @@ suite =
         [ equality
         , roundTrips
         , conversions
+        , limitedReads
+        , readsAgree
+        , farReads
         ]
 
 
@@ -210,6 +213,252 @@ conversions =
                 ( ( lists 100, lists 101 ), ( objects 100, objects 101 ) )
                     |> Expect.equal ( ( Just (), Nothing ), ( Just (), Nothing ) )
         ]
+
+
+{-| Each read with a limit, against cases of limit, JSON text and whether it
+reads: every array and object is a level, an empty one too; a limit below 0
+reads nothing and one above 100 no more than the read without one; a
+`Struct` or `ListValue` read takes only its own kind.
+-}
+limitedReads : Test
+limitedReads =
+    let
+        expectReads read cases =
+            cases
+                |> List.filter (\( levels, text, reads ) -> (read levels (parsed text) /= Nothing) /= reads)
+                |> List.map (\( levels, text, _ ) -> ( levels, String.left 40 text ))
+                |> Expect.equal []
+
+        objectHolding inner =
+            "{\"a\":" ++ inner ++ "}"
+    in
+    describe "the reads with a limit"
+        [ test "fromJsonToDepth" <|
+            \_ ->
+                expectReads Proto.Value.fromJsonToDepth
+                    [ ( -1000000, "\"x\"", False )
+                    , ( -1, "\"x\"", False )
+                    , ( -1, "null", False )
+                    , ( 0, "\"x\"", True )
+                    , ( 0, "null", True )
+                    , ( 0, "[]", False )
+                    , ( 0, "{}", False )
+                    , ( 1, "[]", True )
+                    , ( 1, "{}", True )
+                    , ( 1, "[1,\"a\",true,null]", True )
+                    , ( 1, "[[]]", False )
+                    , ( 1, objectHolding "{}", False )
+                    , ( 2, "[[1]]", True )
+                    , ( 99, nestedArrays 99, True )
+                    , ( 99, nestedArrays 100, False )
+                    , ( 100, nestedArrays 100, True )
+                    , ( 100, nestedObjects 100, True )
+                    , ( 100, nestedArrays 101, False )
+                    , ( 100, nestedObjects 101, False )
+                    , ( 101, nestedArrays 100, True )
+                    , ( 101, nestedArrays 101, False )
+                    , ( 1000000, nestedObjects 100, True )
+                    , ( 1000000, nestedObjects 101, False )
+                    ]
+        , test "structFromJsonToDepth" <|
+            \_ ->
+                expectReads Proto.Value.structFromJsonToDepth
+                    [ ( -1, "{}", False )
+                    , ( 0, "{}", False )
+                    , ( 1, "{}", True )
+                    , ( 1, objectHolding "1", True )
+                    , ( 1, objectHolding "[]", False )
+                    , ( 2, objectHolding "[]", True )
+                    , ( 99, nestedObjects 99, True )
+                    , ( 99, nestedObjects 100, False )
+                    , ( 100, nestedObjects 100, True )
+                    , ( 100, nestedObjects 101, False )
+                    , ( 100, objectHolding (nestedArrays 99), True )
+                    , ( 100, objectHolding (nestedArrays 100), False )
+                    , ( 101, nestedObjects 100, True )
+                    , ( 1000000, nestedObjects 101, False )
+                    , ( 100, "[]", False )
+                    , ( 100, "[1]", False )
+                    , ( 100, "\"x\"", False )
+                    , ( 100, "null", False )
+                    ]
+        , test "listFromJsonToDepth" <|
+            \_ ->
+                expectReads Proto.Value.listFromJsonToDepth
+                    [ ( -1, "[]", False )
+                    , ( 0, "[]", False )
+                    , ( 1, "[]", True )
+                    , ( 1, "[1,\"a\",true,null]", True )
+                    , ( 1, "[[]]", False )
+                    , ( 2, "[{}]", True )
+                    , ( 99, nestedArrays 99, True )
+                    , ( 99, nestedArrays 100, False )
+                    , ( 100, nestedArrays 100, True )
+                    , ( 100, nestedArrays 101, False )
+                    , ( 100, "[" ++ nestedObjects 99 ++ "]", True )
+                    , ( 100, "[" ++ nestedObjects 100 ++ "]", False )
+                    , ( 101, nestedArrays 100, True )
+                    , ( 1000000, nestedArrays 101, False )
+                    , ( 100, "{}", False )
+                    , ( 100, objectHolding "1", False )
+                    , ( 100, "\"x\"", False )
+                    , ( 100, "null", False )
+                    ]
+        , test "the reads without a limit are the reads with 100" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> expectReads (\_ -> Proto.Value.fromJson) [ ( 0, nestedArrays 100, True ), ( 0, nestedArrays 101, False ), ( 0, "\"x\"", True ) ]
+                    , \_ -> expectReads (\_ -> Proto.Value.structFromJson) [ ( 0, nestedObjects 100, True ), ( 0, nestedObjects 101, False ), ( 0, "[1]", False ), ( 0, "null", False ) ]
+                    , \_ -> expectReads (\_ -> Proto.Value.listFromJson) [ ( 0, nestedArrays 100, True ), ( 0, nestedArrays 101, False ), ( 0, "{}", False ), ( 0, "null", False ) ]
+                    , \_ ->
+                        Proto.Value.structFromJson (parsed """{"a":[1,{"b":null}],"c":"x"}""")
+                            |> Expect.equal (Just (Dict.fromList [ ( "a", ValueList [ ValueNumber 1, struct [ ( "b", ValueNull ) ] ] ), ( "c", ValueString "x" ) ]))
+                    , \_ ->
+                        Proto.Value.listFromJson (parsed """[1,"x",[true],{}]""")
+                            |> Expect.equal (Just [ ValueNumber 1, ValueString "x", ValueList [ ValueBool True ], struct [] ])
+                    ]
+                    ()
+        ]
+
+
+{-| `Proto.Value`'s reads and `Proto.Json.Decode`'s decoders take the same
+values and refuse the same ones, at the top and with a limit, the decoders
+at the depth that leaves the same levels.
+-}
+readsAgree : Test
+readsAgree =
+    let
+        decoded decoder json =
+            Json.Decode.decodeValue decoder json |> Result.toMaybe
+
+        atDepth decoder levels json =
+            if levels < 0 then
+                Nothing
+
+            else
+                decoded (decoder (100 - min levels 100)) json
+    in
+    describe "the reads agree with Proto.Json.Decode"
+        [ fuzz anyJson "fromJson and value" <|
+            \json -> Proto.Value.fromJson json |> Expect.equal (decoded Proto.Json.Decode.value json)
+        , fuzz anyJson "structFromJson and struct" <|
+            \json -> Proto.Value.structFromJson json |> Expect.equal (decoded Proto.Json.Decode.struct json)
+        , fuzz anyJson "listFromJson and listValue" <|
+            \json -> Proto.Value.listFromJson json |> Expect.equal (decoded Proto.Json.Decode.listValue json)
+        , fuzz2 (Fuzz.intRange -2 102) anyJson "fromJsonToDepth n and nestedValue (100 - n)" <|
+            \levels json -> Proto.Value.fromJsonToDepth levels json |> Expect.equal (atDepth Proto.Json.Decode.nestedValue levels json)
+        , fuzz2 (Fuzz.intRange -2 102) anyJson "structFromJsonToDepth n and nestedStruct (100 - n)" <|
+            \levels json -> Proto.Value.structFromJsonToDepth levels json |> Expect.equal (atDepth Proto.Json.Decode.nestedStruct levels json)
+        , fuzz2 (Fuzz.intRange -2 102) anyJson "listFromJsonToDepth n and nestedListValue (100 - n)" <|
+            \levels json -> Proto.Value.listFromJsonToDepth levels json |> Expect.equal (atDepth Proto.Json.Decode.nestedListValue levels json)
+        ]
+
+
+{-| Any JSON: a small value, one at the top of an array or object, or one
+nested 0 to 101 deep in arrays or objects, about the limit.
+-}
+anyJson : Fuzzer Json.Decode.Value
+anyJson =
+    let
+        wrap asArray inner =
+            if asArray then
+                Json.Encode.list identity [ inner ]
+
+            else
+                Json.Encode.object [ ( "a", inner ) ]
+
+        nest levels asArray inner =
+            List.foldl (\_ json -> wrap asArray json) inner (List.range 1 levels)
+    in
+    Fuzz.oneOf
+        [ Fuzzers.json 3
+        , Fuzz.map (wrap True) (Fuzzers.json 2)
+        , Fuzz.map (wrap False) (Fuzzers.json 2)
+        , Fuzz.map3 nest (Fuzz.intRange 0 101) Fuzz.bool (Fuzzers.json 1)
+        ]
+
+
+{-| Wide and deep input returns, and throws nothing: 100,000 members read,
+100,000 levels are refused.
+-}
+farReads : Test
+farReads =
+    let
+        wideArray =
+            parsed ("[" ++ String.join "," (List.map String.fromInt (List.range 1 100000)) ++ "]")
+
+        wideObject =
+            parsed ("{" ++ String.join "," (List.map (\i -> "\"k" ++ String.fromInt i ++ "\":" ++ String.fromInt i) (List.range 1 100000)) ++ "}")
+
+        wideNested =
+            parsed ("[" ++ String.join "," (List.repeat 100000 "[{}]") ++ "]")
+
+        deepArrays =
+            parsed (nestedArrays 100000)
+
+        deepObjects =
+            parsed (nestedObjects 100000)
+
+        size value =
+            case value of
+                Just (ValueList items) ->
+                    List.length items
+
+                Just (ValueStruct members) ->
+                    Dict.size members
+
+                _ ->
+                    -1
+    in
+    describe "100,000 members read and 100,000 levels are refused, throwing nothing"
+        [ test "fromJson and fromJsonToDepth" <|
+            \_ ->
+                [ size (Proto.Value.fromJson wideArray)
+                , size (Proto.Value.fromJson wideObject)
+                , size (Proto.Value.fromJson wideNested)
+                , size (Proto.Value.fromJsonToDepth 50 wideObject)
+                , size (Proto.Value.fromJson deepArrays)
+                , size (Proto.Value.fromJson deepObjects)
+                , size (Proto.Value.fromJsonToDepth 1000000 deepArrays)
+                ]
+                    |> Expect.equal [ 100000, 100000, 100000, 100000, -1, -1, -1 ]
+        , test "structFromJson and structFromJsonToDepth" <|
+            \_ ->
+                [ Proto.Value.structFromJson wideObject |> Maybe.map Dict.size
+                , Proto.Value.structFromJsonToDepth 1 wideObject |> Maybe.map Dict.size
+                , Proto.Value.structFromJson deepObjects |> Maybe.map Dict.size
+                , Proto.Value.structFromJsonToDepth 1000000 deepObjects |> Maybe.map Dict.size
+                ]
+                    |> Expect.equal [ Just 100000, Just 100000, Nothing, Nothing ]
+        , test "listFromJson and listFromJsonToDepth" <|
+            \_ ->
+                [ Proto.Value.listFromJson wideArray |> Maybe.map List.length
+                , Proto.Value.listFromJsonToDepth 1 wideArray |> Maybe.map List.length
+                , Proto.Value.listFromJson wideNested |> Maybe.map List.length
+                , Proto.Value.listFromJson deepArrays |> Maybe.map List.length
+                , Proto.Value.listFromJsonToDepth 1000000 deepArrays |> Maybe.map List.length
+                ]
+                    |> Expect.equal [ Just 100000, Just 100000, Just 100000, Nothing, Nothing ]
+        ]
+
+
+parsed : String -> Json.Decode.Value
+parsed text =
+    Json.Decode.decodeString Json.Decode.value text |> Result.withDefault (Json.Encode.string "not JSON")
+
+
+{-| `levels` arrays nested.
+-}
+nestedArrays : Int -> String
+nestedArrays levels =
+    String.repeat levels "[" ++ String.repeat levels "]"
+
+
+{-| `levels` objects nested, each the member `"a"` of the one around it.
+-}
+nestedObjects : Int -> String
+nestedObjects levels =
+    String.repeat (levels - 1) "{\"a\":" ++ "{}" ++ String.repeat (levels - 1) "}"
 
 
 {-| Any value nested up to `depth` levels, now and then holding one proto3

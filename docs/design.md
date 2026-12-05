@@ -1361,8 +1361,12 @@ In detail:
   a value that is not valid (`Proto.Value.isValid`: a number that is not
   finite or a `ValueKindNotSet`, at any depth), and `fromJson` gives
   `Nothing` for what is not JSON and for nesting past the read limit.
-  `fromJson` is a plain recursive function that takes each node apart
-  with a shallow decoder. `Proto.Json.Decode.value` is the decoder to
+  `structFromJson` and `listFromJson` read a `Struct`'s members or a
+  `ListValue`'s elements the same way, starting at the object or array
+  and trying no other kind. Each of the three has a `…ToDepth` form,
+  given how many levels of arrays and objects may nest, the container
+  itself counting: below 0 nothing reads, and above 100 no deeper than
+  100. `Proto.Json.Decode.value` is the decoder to
   compose into the application's own decoders, with the reason a read
   failed: conversions live with the type, and the codecs generated code
   calls live in `Proto.Json.Decode` and `Proto.Json.Encode`. Generated
@@ -1393,23 +1397,33 @@ In detail:
   when it refuses. A `Dict` writes an object's keys sorted,
   and of duplicate keys in JSON the last wins. A `__proto__` key is
   kept, written as text and parsed rather than assigned.
-- The JSON read tries the six kinds in a `oneOf` at each level, in one
-  pass. A `oneOf` that fails keeps every way it failed, so a value
-  refused at the limit would carry six failures at each level above it;
-  each read from outside a value (a field, member, list or map element,
-  `Proto.Json.Decode.value`, `struct`, `listValue` and
-  their `nested` forms) runs the levels with `Json.Decode.decodeValue`
-  and, when they fail, fails afresh with a short error. A `Value` fails
+- The JSON read is `Proto.Value`'s, one reader for all three types. A
+  scalar is read with one `oneOf` of the four scalar kinds. An array or
+  object is read in one elm/json run that takes each scalar member as
+  its value and each other member as raw JSON, and only those are read
+  again, a level down, by a recursion as deep as the JSON and at most the
+  limit; the loops over a container's members call themselves only in
+  tail position, which the compiler turns into loops, so width takes no
+  stack. `Proto.Json.Decode.value`, `struct`, `listValue` and
+  their `nested` forms (and so every field, member, list or map element
+  of these types) call `Proto.Value.fromJsonToDepth`,
+  `structFromJsonToDepth` or `listFromJsonToDepth` with the levels left
+  below their depth, and when the read gives `Nothing` fail afresh with
+  a short error; the reader builds no failure of its own, so nothing of
+  the levels above a refusal reaches an error. Below depth 0, which only
+  a caller of a `nested` form can ask for, the decoder takes a `Struct`
+  or `ListValue` apart itself, its members a level down, so every depth
+  reads as it always has. A `Value` fails
   only past the limit, with "Expecting messages nested at most 100
   deep" at the field holding it; where inside the value the limit was
   passed is not said, since it is the deep part itself. A `Struct` or
   `ListValue` given JSON of another kind fails as elm/json does
   (`Expecting an OBJECT`, `Expecting a LIST`), however deep that JSON
-  is; the kind is looked at only after the levels failed. (decisions.md:
-  "A union for `google.protobuf.Value`, one depth budget".)
-  This table of levels, built once, is the only one: `Proto.Value.fromJson`
-  recurses instead (decisions.md: "A kind not set, a checked `toJson`,
-  a recursive `fromJson`").
+  is; a `Struct` or `ListValue` read starts with its own kind, so JSON of
+  another kind is refused at once. No table of decoders is built for
+  these types. (decisions.md: "A union for `google.protobuf.Value`, one
+  depth budget"; "One reader for `Value`, `Struct` and `ListValue`, a
+  read per kind".)
 - `Struct` and `ListValue` are messages, so presence is kept: a
   singular field of either is a `Maybe` like any message field, and an
   absent or `null` field (`Nothing`) is distinct from an empty object

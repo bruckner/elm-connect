@@ -536,7 +536,8 @@ extraJson note =
 ```
 
 matches on the kinds and builds them with the constructors, and goes
-through `Proto.Value.toJson` (and `fromJson`, the other way) to hand one
+through `Proto.Value.toJson` (and `fromJson`, or `structFromJson` and
+`listFromJson` for a `Struct` or `ListValue`, the other way) to hand one
 to a port or to its own decoders, or reads one in its own decoders with
 `Proto.Json.Decode.value`. `toJson` gives `Nothing` for a value JSON has
 no form for, a number that is NaN or infinite or a `ValueKindNotSet`,
