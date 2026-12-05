@@ -1363,7 +1363,10 @@ In detail:
   `Nothing` for what is not JSON and for nesting past the read limit.
   `structFromJson` and `listFromJson` read a `Struct`'s members or a
   `ListValue`'s elements the same way, starting at the object or array
-  and trying no other kind. Each of the three has a `…ToDepth` form,
+  and trying no other kind; a `ListValue` read first tries the array as
+  scalars alone, in one run with nothing to unwrap, and reads it member
+  by member only when an element is an array or object. Each of the
+  three has a `…ToDepth` form,
   given how many levels of arrays and objects may nest, the container
   itself counting: below 0 nothing reads, and above 100 no deeper than
   100. `Proto.Json.Decode.value` is the decoder to
