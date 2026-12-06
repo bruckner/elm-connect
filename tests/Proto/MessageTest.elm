@@ -5,6 +5,8 @@ import Expect
 import Generated.Codec.Both.Codec.V1 as V1
 import Json.Encode
 import Proto.Any
+import Proto.Binary
+import Proto.Bytes
 import Proto.Duration
 import Proto.Enum as Enum
 import Proto.EnumValue as EnumValue
@@ -224,4 +226,21 @@ writing =
                                 Expect.fail ("expected a BadValue, got " ++ Debug.toString expected)
                     ]
                     ()
+        , test "encodeBinary writes what the generated encoder writes, for both" <|
+            \_ ->
+                ( Message.encodeBinary V1.messageScalars scalars |> Proto.Bytes.toBase64
+                , Message.encodeBinary V1.messageWellKnown (wellKnown Nothing) |> Proto.Bytes.toBase64
+                )
+                    |> Expect.equal
+                        ( Proto.Binary.encode V1.encodeScalarsBinary scalars |> Proto.Bytes.toBase64
+                        , Proto.Binary.encode V1.encodeWellKnownBinary (wellKnown Nothing) |> Proto.Bytes.toBase64
+                        )
+        , test "decodeBinary reads back what encodeBinary writes" <|
+            \_ ->
+                ( Message.encodeBinary V1.messageScalars scalars
+                    |> Message.decodeBinary V1.messageScalars
+                , Message.encodeBinary V1.messageWellKnown (wellKnown Nothing)
+                    |> Message.decodeBinary V1.messageWellKnown
+                )
+                    |> Expect.equal ( Ok scalars, Ok (wellKnown Nothing) )
         ]

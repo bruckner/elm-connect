@@ -1,6 +1,6 @@
 module Proto.Message exposing
     ( Message, init, initWith, typeName
-    , decodeJson, decodeBinary, encodeJson
+    , decodeJson, decodeBinary, encodeJson, encodeBinary
     , Descriptor, descriptor
     , fullName, typeUrl, fields, fieldNumbered, fieldNamed, oneofs
     )
@@ -18,7 +18,7 @@ gives one per well-known type.
 
 # Reading and writing a message
 
-@docs decodeJson, decodeBinary, encodeJson
+@docs decodeJson, decodeBinary, encodeJson, encodeBinary
 
 
 # Descriptors
@@ -186,6 +186,23 @@ It fails as `encodeWith` does, with a [`Proto.Error.Error`](Proto-Error#Error):
 encodeJson : Registry -> Message a -> a -> Result Proto.Error.Error Json.Encode.Value
 encodeJson registry (Internal.Message _ codecs) value =
     codecs.encodeJson registry value
+
+
+{-| A message written as protobuf binary: the bytes its encoder (a generated
+message's `encodeNoteBinary`) writes, run with
+[`Proto.Binary.encode`](Proto-Binary#encode).
+
+    Proto.Message.encodeBinary Notes.V1.messageNote note
+
+It needs no registry and cannot fail: an `Any` the message holds is written
+as the binary it holds. An `Any` held as JSON alone, which only a
+[lenient](Proto-Registry#lenient) registry reads, has no binary, so it is
+written as its type URL alone, its message lost.
+
+-}
+encodeBinary : Message a -> a -> Bytes
+encodeBinary (Internal.Message _ codecs) value =
+    Bytes.Encode.encode (codecs.encodeBinary value)
 
 
 {-| A message type's descriptor: its full name, its fields, and the names of
