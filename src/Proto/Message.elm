@@ -172,7 +172,8 @@ It fails as `encodeWith` does, with a [`Proto.Error.Error`](Proto-Error#Error):
     `Duration` that is not valid ([`Proto.Timestamp.isValid`](Proto-Timestamp#isValid),
     [`Proto.Duration.isValid`](Proto-Duration#isValid)), such as a time
     outside years 1 to 9999, a `FieldMask` path with no proto3 JSON form, a
-    number in a `Struct`, `ListValue` or `Value` that is NaN or infinite;
+    number in a `Struct`, `ListValue` or `Value` that is NaN or infinite, a
+    `Value` whose kind is not set;
   - `UnregisteredType`, with its type URL, for an `Any` of a type the
     registry has no entry for (a [lenient](Proto-Registry#lenient) registry
     writes an `Any` it read as JSON alone as that JSON instead);
