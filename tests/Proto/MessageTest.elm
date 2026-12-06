@@ -2,15 +2,20 @@ module Proto.MessageTest exposing (suite)
 
 import Bytes.Encode
 import Expect
+import Generated.Codec.Both.Codec.V1 as V1
 import Json.Encode
 import Proto.Any
+import Proto.Binary
+import Proto.Bytes
 import Proto.Duration
 import Proto.Enum as Enum
 import Proto.EnumValue as EnumValue
 import Proto.Error exposing (Error(..), Reason(..))
 import Proto.Field as Field exposing (Behavior(..), Cardinality(..), Kind(..), Scalar(..))
+import Proto.Json.Encode
 import Proto.Message as Message
 import Proto.Registry
+import Proto.Value
 import Proto.WellKnown
 import Test exposing (Test, describe, test)
 
@@ -57,6 +62,7 @@ suite =
                         , ( ( "create_time", "createTime", 5 ), ( CardinalitySingular, KindMessage "google.protobuf.Timestamp" ), ( [ BehaviorOutputOnly, BehaviorImmutable ], True ) )
                         ]
         , reading
+        , writing
         ]
 
 
@@ -123,4 +129,118 @@ reading =
             \_ ->
                 Message.decodeBinary Proto.WellKnown.stringValue (Bytes.Encode.encode (bytesOf [ 0x0A, 0x05, 0x68 ]))
                     |> Expect.equal (Err { typeName = "google.protobuf.StringValue", reason = Truncated, path = [ ( "google.protobuf.StringValue", 1 ) ], offset = 1 })
+        ]
+
+
+{-| A message built by `init`, holding no `Any`.
+-}
+scalars : V1.Scalars
+scalars =
+    let
+        base =
+            V1.defaultScalars
+    in
+    { base | double = 1.5, int64 = "-7", string = "hi", kind = V1.KindText }
+
+
+{-| A message built by `initWith`, holding an `Any` of a `Leaf` and, beside
+it, the value given.
+-}
+wellKnown : Maybe Proto.Value.Value -> V1.WellKnown
+wellKnown held =
+    let
+        base =
+            V1.defaultWellKnown
+    in
+    { base | any = Just (Proto.Any.pack V1.messageLeaf { name = "leaf", count = 3 }), value = held }
+
+
+{-| What `encodeJson` gives and what the generated encoder run with
+`encodeWith` gives, the JSON as text so that results compare by `==`.
+-}
+bothWrites : (a -> Proto.Json.Encode.Encoder Proto.Error.Error) -> Proto.Registry.Registry -> Message.Message a -> a -> ( Result Proto.Error.Error String, Result Proto.Error.Error String )
+bothWrites encoder registry message value =
+    ( Message.encodeJson registry message value |> Result.map (Json.Encode.encode 0)
+    , Proto.Json.Encode.encodeWith registry (encoder value) |> Result.map (Json.Encode.encode 0)
+    )
+
+
+writing : Test
+writing =
+    describe "writing a message"
+        [ test "encodeJson writes what the generated encoder writes, for a message built by init" <|
+            \_ ->
+                let
+                    ( written, expected ) =
+                        bothWrites V1.encodeScalars V1.registry V1.messageScalars scalars
+                in
+                Expect.all
+                    [ \_ -> written |> Expect.equal expected
+                    , \_ -> expected |> Expect.equal (Ok """{"double":1.5,"int64":"-7","string":"hi","kind":"KIND_TEXT"}""")
+                    ]
+                    ()
+        , test "encodeJson writes what the generated encoder writes, for a message built by initWith" <|
+            \_ ->
+                let
+                    ( written, expected ) =
+                        bothWrites V1.encodeWellKnown V1.registry V1.messageWellKnown (wellKnown Nothing)
+                in
+                Expect.all
+                    [ \_ -> written |> Expect.equal expected
+                    , \_ -> expected |> Expect.equal (Ok """{"any":{"@type":"type.googleapis.com/codec.v1.Leaf","name":"leaf","count":3}}""")
+                    ]
+                    ()
+        , test "decodeJson reads back what encodeJson writes" <|
+            \_ ->
+                ( Message.encodeJson V1.registry V1.messageScalars scalars
+                    |> Result.andThen (Message.decodeJson V1.registry V1.messageScalars)
+                , Message.encodeJson V1.registry V1.messageWellKnown (wellKnown Nothing)
+                    |> Result.andThen (Message.decodeJson V1.registry V1.messageWellKnown)
+                )
+                    |> Expect.equal ( Ok scalars, Ok (wellKnown Nothing) )
+        , test "encodeJson refuses an Any of a type a strict registry lacks as encodeWith does" <|
+            \_ ->
+                let
+                    ( written, expected ) =
+                        bothWrites V1.encodeWellKnown Proto.WellKnown.registry V1.messageWellKnown (wellKnown Nothing)
+                in
+                Expect.all
+                    [ \_ -> written |> Expect.equal expected
+                    , \_ -> expected |> Expect.equal (Err (UnregisteredType "type.googleapis.com/codec.v1.Leaf"))
+                    ]
+                    ()
+        , test "encodeJson refuses a number JSON has no form for as encodeWith does" <|
+            \_ ->
+                let
+                    ( written, expected ) =
+                        bothWrites V1.encodeWellKnown V1.registry V1.messageWellKnown (wellKnown (Just (Proto.Value.ValueNumber (0 / 0))))
+                in
+                Expect.all
+                    [ \_ -> written |> Expect.equal expected
+                    , \_ ->
+                        case expected of
+                            Err (BadValue refusal) ->
+                                ( refusal.typeName, refusal.path ) |> Expect.equal ( "google.protobuf.Value", [ "value" ] )
+
+                            _ ->
+                                Expect.fail ("expected a BadValue, got " ++ Debug.toString expected)
+                    ]
+                    ()
+        , test "encodeBinary writes what the generated encoder writes, for both" <|
+            \_ ->
+                ( Message.encodeBinary V1.messageScalars scalars |> Proto.Bytes.toBase64
+                , Message.encodeBinary V1.messageWellKnown (wellKnown Nothing) |> Proto.Bytes.toBase64
+                )
+                    |> Expect.equal
+                        ( Proto.Binary.encode V1.encodeScalarsBinary scalars |> Proto.Bytes.toBase64
+                        , Proto.Binary.encode V1.encodeWellKnownBinary (wellKnown Nothing) |> Proto.Bytes.toBase64
+                        )
+        , test "decodeBinary reads back what encodeBinary writes" <|
+            \_ ->
+                ( Message.encodeBinary V1.messageScalars scalars
+                    |> Message.decodeBinary V1.messageScalars
+                , Message.encodeBinary V1.messageWellKnown (wellKnown Nothing)
+                    |> Message.decodeBinary V1.messageWellKnown
+                )
+                    |> Expect.equal ( Ok scalars, Ok (wellKnown Nothing) )
         ]

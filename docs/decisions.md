@@ -2972,6 +2972,21 @@ Connect JSON client under `wire=json`, +278 B under the default. It
 keeps the internal reader until a JSON-only way to name `Any`'s message
 exists.
 
+2026-12-05: the public JSON write exists too, `Proto.Message.encodeJson :
+Registry -> Message a -> a -> Result Proto.Error.Error Value`, the
+message's held encoder run with the registry, so it gives what
+`Proto.Json.Encode.encodeWith` gives with the generated encoder (operator).
+It was missing by oversight: the package's own callers of the held
+encoder, `Proto.Any` and `Proto.Registry`, reach it inside the package,
+so nothing needed it public, while code generic over `Message a` outside
+it had no way to write the message.
+Its binary twin, `Proto.Message.encodeBinary : Message a -> a -> Bytes`,
+is the held binary encoder run: no registry and no `Result`. It writes an
+`Any` held as JSON alone as its type URL alone, as every binary write
+does: that loss is the cost of a lenient registry, accepted by the
+program that chooses one, not something each binary write checks for
+(operator).
+
 
 ### JSON fast paths
 

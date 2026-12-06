@@ -124,7 +124,12 @@ a sentence in elm/json's error, and anything else that is not the message
 is `BadJson`. `Proto.Message.decodeBinary Notes.V1.messageNote bytes` is
 its binary twin, which needs no registry; it can fail only one way, so it
 gives the binary report, `Proto.Error.Binary`, as `Proto.Binary.decode`
-does.
+does. To write one, `Proto.Message.encodeJson registry
+Notes.V1.messageNote note` gives what `Proto.Json.Encode.encodeWith
+registry (Notes.V1.encodeNote note)` gives, and
+`Proto.Message.encodeBinary Notes.V1.messageNote note` what
+`Proto.Binary.encode Notes.V1.encodeNoteBinary note` gives, for code that
+holds the typed value rather than the encoder.
 
 A program that passes `Any`s along without registering every type it
 may meet makes its registry lenient, `Proto.Registry.lenient
