@@ -80,7 +80,7 @@ suite =
         , test "Value, and Any inside Any" <|
             \_ ->
                 ( Message.typeName WellKnown.value
-                , Any.unpack WellKnown.value (Any.pack WellKnown.value Proto.Value.ValueNull) |> Maybe.map (Proto.Value.toJson >> Json.Encode.encode 0)
+                , Any.unpack WellKnown.value (Any.pack WellKnown.value Proto.Value.ValueNull) |> Maybe.andThen (Proto.Value.toJson >> Maybe.map (Json.Encode.encode 0))
                 , Any.pack WellKnown.any (Any.pack WellKnown.boolValue True)
                     |> Any.unpack WellKnown.any
                     |> Maybe.andThen (Any.unpack WellKnown.boolValue)

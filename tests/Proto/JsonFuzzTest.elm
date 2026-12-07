@@ -851,12 +851,12 @@ writes encoder =
     Proto.Json.Encode.encode encoder |> Result.withDefault Json.Encode.null
 
 
-encodeStruct : Dict.Dict String Proto.Value.Value -> Json.Encode.Value
+encodeStruct : Proto.Value.Struct -> Json.Encode.Value
 encodeStruct =
     writes << Proto.Json.Encode.struct
 
 
-encodeListValue : List Proto.Value.Value -> Json.Encode.Value
+encodeListValue : Proto.Value.ListValue -> Json.Encode.Value
 encodeListValue =
     writes << Proto.Json.Encode.listValue
 

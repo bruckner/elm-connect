@@ -218,6 +218,24 @@ suite =
                 \_ ->
                     refusals Service.setValue { name = "values/1", value = Just (Proto.Value.ValueList [ Proto.Value.ValueNumber 1, Proto.Value.ValueNumber (0 / 0) ]) }
                         |> Expect.equal [ Just (Rpc.Error.badValue { typeName = "google.protobuf.Value", path = [ "value" ], message = "a number is NaN or infinite" }) ]
+            , test "in a Value body whose kind is not set, over transcoding and over Connect's JSON" <|
+                \_ ->
+                    let
+                        unset =
+                            Service.setValue { name = "values/1", value = Just (Proto.Value.ValueStruct (Dict.singleton "a" Proto.Value.ValueKindNotSet)) }
+
+                        refused =
+                            Just (Rpc.Error.badValue { typeName = "google.protobuf.Value", path = [ "value" ], message = "a value's kind is not set" })
+                    in
+                    ( refusals Service.setValue { name = "values/1", value = Just Proto.Value.ValueKindNotSet }
+                    , refusalOf withTypes (interpreted Service.descriptorSetValue unset)
+                    , refusalOf (Rpc.client Rpc.Protocol.connect "https://api.example.com") unset
+                    )
+                        |> Expect.equal
+                            ( [ refused ]
+                            , refused
+                            , refused
+                            )
             , test "the interpreter's route of the same binding is refused the same" <|
                 \_ ->
                     [ refusalOf withTypes (interpreted Service.descriptorGetMoment (Service.getMoment { name = "moments/1", at = Just tooLate }))

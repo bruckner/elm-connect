@@ -152,11 +152,17 @@ suite =
                 , checked [ ( "items", Proto.Json.Encode.checkedRepeated Proto.Json.Encode.value [ ValueNumber 1, ValueNumber (0 / 0) ] ) ]
                 , checked [ ( "data", holding (Proto.Json.Encode.struct (Dict.singleton "x" (ValueNumber (1 / 0)))) ) ]
                 , checked [ ( "list", holding (Proto.Json.Encode.listValue [ ValueList [ ValueNumber (-1 / 0) ] ]) ) ]
+                , checked [ ( "items", Proto.Json.Encode.checkedRepeated Proto.Json.Encode.value [ ValueNumber 1, ValueKindNotSet ] ) ]
+                , checked [ ( "data", holding (Proto.Json.Encode.struct (Dict.singleton "x" (ValueList [ ValueKindNotSet ]))) ) ]
+                , checked [ ( "list", holding (Proto.Json.Encode.listValue [ ValueKindNotSet ]) ) ]
                 ]
                     |> List.map refusal
                     |> Expect.equal
                         [ Just ( "google.protobuf.Timestamp", [ "when" ] )
                         , Just ( "google.protobuf.FieldMask", [ "mask" ] )
+                        , Just ( "google.protobuf.Value", [ "items", "1" ] )
+                        , Just ( "google.protobuf.Struct", [ "data" ] )
+                        , Just ( "google.protobuf.ListValue", [ "list" ] )
                         , Just ( "google.protobuf.Value", [ "items", "1" ] )
                         , Just ( "google.protobuf.Struct", [ "data" ] )
                         , Just ( "google.protobuf.ListValue", [ "list" ] )
@@ -176,6 +182,11 @@ suite =
                 , Proto.Json.Encode.value (ValueNumber (0 / 0))
                 , Proto.Json.Encode.struct (Dict.singleton "secret" (ValueStruct (Dict.singleton "x" (ValueNumber (1 / 0)))))
                 , Proto.Json.Encode.listValue [ ValueNumber (-1 / 0) ]
+                , Proto.Json.Encode.value ValueKindNotSet
+                , Proto.Json.Encode.struct (Dict.singleton "secret" (ValueStruct (Dict.singleton "x" ValueKindNotSet)))
+                , Proto.Json.Encode.listValue [ ValueNull, ValueList [ ValueKindNotSet ] ]
+                , Proto.Json.Encode.listValue [ ValueNumber 1, ValueKindNotSet, ValueNumber (0 / 0) ]
+                , Proto.Json.Encode.struct (Dict.fromList [ ( "a", ValueList [ ValueNumber (1 / 0) ] ), ( "b", ValueKindNotSet ) ])
                 ]
                     |> List.map refusalMessage
                     |> Expect.equal
@@ -191,6 +202,11 @@ suite =
                         , Just "a path is empty or holds a comma"
                         , Just "a number is NaN or infinite"
                         , Just "a number is NaN or infinite"
+                        , Just "a number is NaN or infinite"
+                        , Just "a value's kind is not set"
+                        , Just "a value's kind is not set"
+                        , Just "a value's kind is not set"
+                        , Just "a value's kind is not set"
                         , Just "a number is NaN or infinite"
                         ]
         , test "a refusal says what and where" <|

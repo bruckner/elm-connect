@@ -135,11 +135,11 @@ pub(super) enum Present<'p> {
     Duration,
     /// `google.protobuf.FieldMask`: the runtime's `FieldMask`, its paths.
     FieldMask,
-    /// `google.protobuf.Struct`: a JSON object, a
+    /// `google.protobuf.Struct`: a JSON object, the runtime's `Struct`, a
     /// `Dict String Proto.Value.Value`.
     Struct,
-    /// `google.protobuf.ListValue`: a JSON array, a
-    /// `List Proto.Value.Value`.
+    /// `google.protobuf.ListValue`: a JSON array, the runtime's
+    /// `ListValue`, a `List Proto.Value.Value`.
     ListValue,
     /// `google.protobuf.Any`: the runtime's `Proto.Any.Any`, holding JSON
     /// under `codec=json` and binary otherwise.
@@ -455,14 +455,9 @@ impl Emitter {
             ValueShape::Present(Present::FieldMask) => {
                 self.library_type(PROTO_FIELD_MASK, "FieldMask", [])
             }
-            ValueShape::Present(Present::Struct) => {
-                let value = self.library_type(PROTO_VALUE, "Value", []);
-                let key = ty(self.core("String"), []);
-                self.dict(key, value)
-            }
+            ValueShape::Present(Present::Struct) => self.library_type(PROTO_VALUE, "Struct", []),
             ValueShape::Present(Present::ListValue) => {
-                let value = self.library_type(PROTO_VALUE, "Value", []);
-                ty(self.core("List"), [value])
+                self.library_type(PROTO_VALUE, "ListValue", [])
             }
             ValueShape::Present(Present::Any) => self.library_type(PROTO_ANY, "Any", []),
             ValueShape::Present(Present::Empty) | ValueShape::Zeroed(Zeroed::Null) => Type::Unit,

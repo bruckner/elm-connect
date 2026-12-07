@@ -8,7 +8,6 @@ module Clock.V1.Clock exposing (..)
 -}
 
 import Clock.V1
-import Dict exposing (Dict)
 import Json.Decode
 import Json.Encode
 import Proto.Binary
@@ -80,7 +79,7 @@ Transcode: no HTTP rule, follows the Connect path.
 Codecs: JSON and protobuf binary. Described by [`descriptorMask`](#descriptorMask).
 
 -}
-mask : Proto.FieldMask.FieldMask -> Rpc.Call codec Proto.FieldMask.FieldMask (Dict String Proto.Value.Value)
+mask : Proto.FieldMask.FieldMask -> Rpc.Call codec Proto.FieldMask.FieldMask Proto.Value.Struct
 mask =
     Rpc.call
         (Proto.Method.init "clock.v1.Clock"
@@ -99,7 +98,7 @@ Transcode: no HTTP rule, follows the Connect path.
 Codecs: JSON and protobuf binary. Described by [`descriptorEcho`](#descriptorEcho).
 
 -}
-echo : Proto.Value.Value -> Rpc.Call codec Proto.Value.Value (List Proto.Value.Value)
+echo : Proto.Value.Value -> Rpc.Call codec Proto.Value.Value Proto.Value.ListValue
 echo =
     Rpc.call
         (Proto.Method.init "clock.v1.Clock"

@@ -48,7 +48,6 @@ their descriptors.
 
 -}
 
-import Dict exposing (Dict)
 import Json.Decode
 import Json.Encode
 import Proto.Any exposing (Any)
@@ -63,7 +62,7 @@ import Proto.Json.Encode
 import Proto.Message exposing (Message, init, initWith)
 import Proto.Registry
 import Proto.Timestamp exposing (Timestamp)
-import Proto.Value
+import Proto.Value exposing (ListValue, Struct)
 
 
 {-| `google.protobuf.Empty`: `()`, written `{}`.
@@ -101,9 +100,10 @@ any =
     initWith "google.protobuf.Any" Proto.Json.Encode.any Proto.Json.Decode.any (Proto.Binary.messageEncoder Proto.Binary.any) (Proto.Binary.messageDecoder Proto.Binary.any)
 
 
-{-| `google.protobuf.Struct`: a JSON object.
+{-| `google.protobuf.Struct`: a JSON object, a
+[`Proto.Value.Struct`](Proto-Value#Struct).
 -}
-struct : Message (Dict String Proto.Value.Value)
+struct : Message Struct
 struct =
     init "google.protobuf.Struct" Proto.Json.Encode.struct Proto.Json.Decode.struct (Proto.Binary.messageEncoder Proto.Binary.struct) (Proto.Binary.messageDecoder Proto.Binary.struct)
 
@@ -115,9 +115,10 @@ value =
     init "google.protobuf.Value" Proto.Json.Encode.value Proto.Json.Decode.value (Proto.Binary.messageEncoder Proto.Binary.value) (Proto.Binary.messageDecoder Proto.Binary.value)
 
 
-{-| `google.protobuf.ListValue`: a JSON array.
+{-| `google.protobuf.ListValue`: a JSON array, a
+[`Proto.Value.ListValue`](Proto-Value#ListValue).
 -}
-listValue : Message (List Proto.Value.Value)
+listValue : Message ListValue
 listValue =
     init "google.protobuf.ListValue" Proto.Json.Encode.listValue Proto.Json.Decode.listValue (Proto.Binary.messageEncoder Proto.Binary.listValue) (Proto.Binary.messageDecoder Proto.Binary.listValue)
 

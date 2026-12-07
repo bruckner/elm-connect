@@ -1022,7 +1022,9 @@ value proto3 JSON has no form for: a `Timestamp` outside years 1 to
 9999 or with nanoseconds out of form, a `Duration` that is not valid, a
 `FieldMask` path with no proto3 JSON form (`Proto.FieldMask.toString`
 gives `Nothing`), or a number in a
-`Value`, `Struct` or `ListValue` that is NaN or infinite. `path` leads
+`Value`, `Struct` or `ListValue` that is NaN or infinite (`"a number is
+NaN or infinite"`), or a `Value` there whose kind is not set,
+`Proto.Value.ValueKindNotSet` (`"a value's kind is not set"`). `path` leads
 from the message to the value by JSON field names, list indexes and map
 keys (`[ "events", "3", "createTime" ]`); `message` says which of these
 is wrong (`"the time is outside years 1 to 9999"`), and never quotes the

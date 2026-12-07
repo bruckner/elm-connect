@@ -282,7 +282,7 @@ type alias Checked =
 checkedOnce : Decoder Checked
 checkedOnce =
     Proto.Json.Decode.message
-        (Json.Decode.succeed (\title displayName constructor length value -> Checked title displayName constructor length (Maybe.map (Proto.Value.toJson >> Json.Encode.encode 0) value))
+        (Json.Decode.succeed (\title displayName constructor length value -> Checked title displayName constructor length (Maybe.map (Proto.Value.toJson >> Maybe.map (Json.Encode.encode 0) >> Maybe.withDefault "not valid") value))
             |> Proto.Json.Decode.field "title" "" Json.Decode.string
             |> Proto.Json.Decode.fieldEither "displayName" "display_name" "" Json.Decode.string
             |> Proto.Json.Decode.field "constructor" "" Json.Decode.string
@@ -1514,7 +1514,7 @@ wellKnownTests =
         [ test "struct reads an object" <|
             \_ ->
                 Json.Decode.decodeString Proto.Json.Decode.struct """{"a":1,"b":null}"""
-                    |> Result.map (Dict.map (\_ value -> Json.Encode.encode 0 (Proto.Value.toJson value)) >> Dict.toList)
+                    |> Result.map (Dict.map (\_ -> Proto.Value.toJson >> Maybe.map (Json.Encode.encode 0) >> Maybe.withDefault "not valid") >> Dict.toList)
                     |> Expect.equal (Ok [ ( "a", "1" ), ( "b", "null" ) ])
         , test "struct fails on an array" <|
             \_ -> fails Proto.Json.Decode.struct "[1]"
@@ -1528,7 +1528,7 @@ wellKnownTests =
         , test "listValue reads an array" <|
             \_ ->
                 Json.Decode.decodeString Proto.Json.Decode.listValue """[1,"x",null]"""
-                    |> Result.map (List.map (Proto.Value.toJson >> Json.Encode.encode 0))
+                    |> Result.map (List.map (Proto.Value.toJson >> Maybe.map (Json.Encode.encode 0) >> Maybe.withDefault "not valid"))
                     |> Expect.equal (Ok [ "1", "\"x\"", "null" ])
         , test "listValue fails on an object" <|
             \_ -> fails Proto.Json.Decode.listValue """{"a":1}"""
@@ -1703,12 +1703,12 @@ writes encoder =
     Proto.Json.Encode.encode encoder |> Result.withDefault Json.Encode.null
 
 
-encodeStruct : Dict.Dict String Proto.Value.Value -> Json.Encode.Value
+encodeStruct : Proto.Value.Struct -> Json.Encode.Value
 encodeStruct =
     writes << Proto.Json.Encode.struct
 
 
-encodeListValue : List Proto.Value.Value -> Json.Encode.Value
+encodeListValue : Proto.Value.ListValue -> Json.Encode.Value
 encodeListValue =
     writes << Proto.Json.Encode.listValue
 
