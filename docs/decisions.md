@@ -283,7 +283,8 @@ cycle still counts from 1, as one inside an `Any` does: its decoder
 takes no registry to carry the depth, and what it adds is bounded at 100
 levels, so a read takes at most 200. Giving it the depth would take a
 depth-taking decoder for every such message reached from a cycle, a
-change to the plumbing left for later.
+change to the plumbing left for later. (Inside an `Any`, see
+`Proto.Message.initNested`, one budget through an `Any`, 2026-12-07.)
 
 *2026-11-24:* that change is made, as one rule that is a property of each
 message alone: every message that nests counts, from the outermost. A
@@ -298,6 +299,10 @@ held started again. Now every codec that takes the depth reads each
 message it holds that nests one level deeper, and a message that nests
 gets codecs at a depth, its plain codecs being them at 1. A message that
 does not nest holds nothing a read could count and generates what it did.
+Inside an `Any` read from JSON, a message that nests and holds no `Any`
+still counted from 1, its typed value being built from its plain
+decoder; since 2026-12-07 it counts on from the `Any`
+(`Proto.Message.initNested`, one budget through an `Any`).
 
 Ancestors count because the alternative needed two things not worth
 keeping. Counting only from the first message on a cycle down (carriers
@@ -381,6 +386,65 @@ five members, 1.08× for 1,000, 2.2× for a list of 300 small ones, 0.86 to
 161 µs for a 1,111-value tree that was passed through unvisited. So is the JSON write of large values,
 converted back: 1.29× for 1,000 members, 12.4 to 70 µs for the tree. Where: design §3.2, §3.5, §5.4, §5.5; the calling guide,
 "Nesting depth"; docs/migrating.md.
+
+### `Proto.Message.initNested`, one budget through an `Any`
+
+*2026-12-07.*
+
+A message that nests and holds no `google.protobuf.Any`, read from JSON
+inside an `Any`, counted its levels from 1. Its typed value was built by
+`Proto.Message.init` from its plain decoder, `decodeNestedTree 1`, so the
+depth the registry carries, which a message built by `initWith` starts
+from, never reached it: an `Any` at level 100 holding a deep `Tree`,
+`Struct`, `Value` or `ListValue` read about 200 levels. Nothing overflowed,
+each side being bounded at 100, but it was the one exception to one budget
+of 100 in a JSON read (the note of 2026-11-23 above left it for later).
+
+`Proto.Message.initNested` is a third constructor, additive: `init`'s
+arguments, its JSON decoder taking the depth. Its stored decoder starts the
+message at `Proto.Json.Decode.registryDepth` of the registry it is given,
+the rule a generated `decodeTreeWith` starts from, and keeps the decoder at
+depth 1, built once, for a read outside an `Any`. It holds no `Any`, so
+`Proto.Any.pack` keeps writing its binary straight away. The generator
+builds every message that nests and reaches no `Any` with it, and
+`Proto.WellKnown.value`, `struct` and `listValue` use it with the `nested`
+decoders, given one level less, since those take the depth of what holds
+the value. A JSON read is now one budget through every `Any`: `m` messages
+around an `Any`, the `Any` among them, leave `100 - m` levels inside it,
+refused where a message that holds an `Any` is refused in its place.
+
+Changing `init`'s JSON decoder to take the depth was the alternative: one
+constructor fewer, but every typed value written by hand, and every
+well-known one that does not nest, would change, a breaking change for a
+depth only messages that nest use. With `initNested`, a typed value written
+by hand with `init` compiles and reads as it did, counting from 1 inside an
+`Any`.
+
+What stays outside the budget is binary: an `Any` read from binary holds
+its message's bytes, and writing it as JSON, or unpacking it, reads them
+with the binary decoder from 1 (design §5.5), so such a write takes about
+200 levels, as before.
+
+Measured against the base (Elm 0.19.3, `elm make --optimize`, terser
+5.36.0, `gzip -9 -n`; node 24.21.0, one build per process):
+
+| program | minified | gzip | definitions |
+|---|---|---|---|
+| the JSON-only client, Eliza | the same bytes | the same | the same |
+| the notes example (none of its messages moves; it links `Proto.WellKnown`'s three) | 133,285 → 133,503 | 41,466 → 41,524 (+58) | 1,258 → 1,256 |
+| one recursive message registered, an `Any` of it read | 43,725 → 43,799 | 13,827 → 13,862 (+35) | 383 → 383 |
+| `Proto.WellKnown.registry`, an `Any` read | 64,392 → 64,665 | 20,058 → 20,089 (+31) | 624 → 623 |
+| `depth_cycles`' registry, 15 of whose messages move | 86,654 → 86,710 (+56) | 24,829 → 24,757 (−72) | 806 → 792 |
+
+Each message that moves costs about 4 bytes minified and saves about 5
+gzipped: its plain decoder (`decodeTree = decodeNestedTree 1`) is no
+longer linked, and `initNested` builds that decoder in its place. Start-up
+(the first evaluation in a fresh process, 15 each) was within the A/A
+control's 1.5 % for both programs measured; reading a message holding an
+`Any` of a five-member `Struct` or of a three-level recursive message, through
+a registry, was within 2 % (A/A within 0.8 %). Where: design §3.2,
+§5.5; the calling guide, "Nesting depth"; docs/generator.md;
+docs/migrating.md.
 
 ### A kind not set, a checked `toJson`, a recursive `fromJson`
 

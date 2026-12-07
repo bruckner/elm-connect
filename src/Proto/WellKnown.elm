@@ -59,7 +59,7 @@ import Proto.FieldMask exposing (FieldMask)
 import Proto.Internal.WellKnown as Descriptors
 import Proto.Json.Decode
 import Proto.Json.Encode
-import Proto.Message exposing (Message, init, initWith)
+import Proto.Message exposing (Message, init, initNested, initWith)
 import Proto.Registry
 import Proto.Timestamp exposing (Timestamp)
 import Proto.Value exposing (ListValue, Struct)
@@ -105,14 +105,18 @@ any =
 -}
 struct : Message Struct
 struct =
-    init "google.protobuf.Struct" Proto.Json.Encode.struct Proto.Json.Decode.struct (Proto.Binary.messageEncoder Proto.Binary.struct) (Proto.Binary.messageDecoder Proto.Binary.struct)
+    -- Its object is at the depth the message is read at; the
+    -- decoder is given the depth of what holds it.
+    initNested "google.protobuf.Struct" Proto.Json.Encode.struct (\depth -> Proto.Json.Decode.nestedStruct (depth - 1)) (Proto.Binary.messageEncoder Proto.Binary.struct) (Proto.Binary.messageDecoder Proto.Binary.struct)
 
 
 {-| `google.protobuf.Value`: any JSON.
 -}
 value : Message Proto.Value.Value
 value =
-    init "google.protobuf.Value" Proto.Json.Encode.value Proto.Json.Decode.value (Proto.Binary.messageEncoder Proto.Binary.value) (Proto.Binary.messageDecoder Proto.Binary.value)
+    -- Its outermost array or object is at the depth the message is read at; the
+    -- decoder is given the depth of what holds it.
+    initNested "google.protobuf.Value" Proto.Json.Encode.value (\depth -> Proto.Json.Decode.nestedValue (depth - 1)) (Proto.Binary.messageEncoder Proto.Binary.value) (Proto.Binary.messageDecoder Proto.Binary.value)
 
 
 {-| `google.protobuf.ListValue`: a JSON array, a
@@ -120,7 +124,9 @@ value =
 -}
 listValue : Message ListValue
 listValue =
-    init "google.protobuf.ListValue" Proto.Json.Encode.listValue Proto.Json.Decode.listValue (Proto.Binary.messageEncoder Proto.Binary.listValue) (Proto.Binary.messageDecoder Proto.Binary.listValue)
+    -- Its array is at the depth the message is read at; the
+    -- decoder is given the depth of what holds it.
+    initNested "google.protobuf.ListValue" Proto.Json.Encode.listValue (\depth -> Proto.Json.Decode.nestedListValue (depth - 1)) (Proto.Binary.messageEncoder Proto.Binary.listValue) (Proto.Binary.messageDecoder Proto.Binary.listValue)
 
 
 {-| `google.protobuf.DoubleValue`.

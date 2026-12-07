@@ -27,7 +27,7 @@ use crate::ir::{
     Annotations, Cardinality, Doc, Enum, FieldBehavior, MapKey, ModuleName, Package, ScalarKind,
     TypeRef, WellKnown,
 };
-use crate::naming::{DESCRIPTOR_VALUE, DESCRIPTORS, REGISTRY, with_registry};
+use crate::naming::{DESCRIPTOR_VALUE, DESCRIPTORS, REGISTRY, nested, with_registry};
 
 /// One field or oneof member of a message, as its descriptor module
 /// declares it.
@@ -93,7 +93,11 @@ impl Emitter {
     /// `messageFoo : Proto.Message.Message Foo`, built by
     /// `Proto.Message.init` from the message's full name, its JSON codecs
     /// and its binary codecs; by `Proto.Message.initWith`, with the JSON
-    /// codecs taking the registry, for a message that reaches an `Any`.
+    /// codecs taking the registry, for a message that reaches an `Any`;
+    /// by `Proto.Message.initNested`, with the JSON decoder taking the
+    /// depth (`decodeNestedFoo`), for one that nests and reaches no `Any`,
+    /// so that read inside an `Any` it counts on from the `Any` as one
+    /// built by `initWith` does.
     pub(super) fn message_record(&mut self, _package: &ModuleName, shape: &MessageShape) -> Decl {
         let message = shape.message;
         let (builder, encoder, decoder) = if self.message_reaches(shape) {
@@ -101,6 +105,12 @@ impl Emitter {
                 "initWith",
                 message.encoder_name(),
                 with_registry(message.decoder_name()),
+            )
+        } else if self.counts(message) {
+            (
+                "initNested",
+                message.encoder_name(),
+                nested(message.decoder_name()),
             )
         } else {
             ("init", message.encoder_name(), message.decoder_name())

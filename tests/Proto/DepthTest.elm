@@ -1326,10 +1326,14 @@ letter =
 
 {-| An `Any` holding a type whose codecs take no registry: a recursive
 message that reaches no `Any` (`Chain`), and the well-known `Value`, `Struct`
-and `ListValue`, registered through `Proto.WellKnown`. The type is read with
-its own codecs, whose count starts at 1, so the levels inside the `Any` are
-limited apart from those around it: 100 levels outside, the `Any` among
-them, and 100 inside.
+and `ListValue`, registered through `Proto.WellKnown`. Read from JSON, the
+type counts on from the `Any`, as a message that reaches an `Any`
+(`Envelope`) does in its place, so the levels around the `Any` and inside it
+share one budget: `m` messages around it, the `Any` among them, leave
+`100 - m` inside. Read from binary, the `Any` holds the message's bytes
+unread; converted to JSON, they start their own count at 1, so the levels
+inside are limited apart from those around it: 100 levels outside, the
+`Any` among them, and 100 inside.
 -}
 anyOwnCount : Test
 anyOwnCount =
@@ -1343,6 +1347,18 @@ anyOwnCount =
         -- The `Any`'s JSON holding `levels` levels of each type.
         kinds =
             [ ( "a Chain", \levels -> "{" ++ url "cycles.v1.Chain" ++ String.repeat (levels - 1) ",\"next\":{\"label\":\"\"" ++ String.repeat levels "}" )
+            , ( "an Envelope, which reaches an Any"
+              , \levels ->
+                    "{"
+                        ++ url "cycles.v1.Envelope"
+                        ++ (if levels > 1 then
+                                ",\"replies\":[" ++ String.repeat (levels - 2) "{\"replies\":[" ++ "{}" ++ String.repeat (levels - 2) "]}" ++ "]"
+
+                            else
+                                ""
+                           )
+                        ++ "}"
+              )
             , ( "a Value", \levels -> "{" ++ url "google.protobuf.Value" ++ ",\"value\":" ++ nestedArrays levels ++ "}" )
             , ( "a Struct", \levels -> "{" ++ url "google.protobuf.Struct" ++ ",\"value\":" ++ nestedObjects levels ++ "}" )
             , ( "a ListValue", \levels -> "{" ++ url "google.protobuf.ListValue" ++ ",\"value\":" ++ nestedArrays levels ++ "}" )
@@ -1353,8 +1369,62 @@ anyOwnCount =
                 ++ ("{\"payload\":" ++ any ++ "}")
                 ++ String.repeat (messages - 1) "]}"
 
-        read =
-            Json.Decode.decodeString (Deep.decodeEnvelopeWith types) >> ok
+        -- Each way a program reads the `Any` from JSON, through a
+        -- registry: the levels around it as `Envelope`s.
+        readers registry =
+            [ ( "a generated decoder", Json.Decode.decodeString (Deep.decodeEnvelopeWith registry) >> ok )
+            , ( "Proto.Message.decodeJson"
+              , \text -> parsed text |> Result.andThen (Proto.Message.decodeJson registry Deep.messageEnvelope >> badJson)
+              )
+            , ( "Proto.Any.fromJson, the Envelopes in an Any"
+              , \text -> parsed ("{" ++ url "cycles.v1.Envelope" ++ "," ++ String.dropLeft 1 text) |> Result.andThen (Proto.Any.fromJson registry >> badJson)
+              )
+            , ( "an Rpc response", rpcResponse registry )
+            ]
+
+        parsed text =
+            Json.Decode.decodeString Json.Decode.value text
+                |> Result.mapError (\_ -> Json.Decode.Failure "JSON.parse refused it" Json.Encode.null)
+
+        badJson result =
+            case result of
+                Ok _ ->
+                    Ok ()
+
+                Err (Proto.Error.BadJson problem) ->
+                    Err problem
+
+                Err _ ->
+                    Err (Json.Decode.Failure "another error" Json.Encode.null)
+
+        rpcResponse registry text =
+            let
+                method =
+                    Proto.Method.init "cycles.v1.Envelopes" "Get" Deep.encodeEnvelope Deep.decodeEnvelopeWith Deep.encodeEnvelopeBinary Deep.decodeEnvelopeBinary
+
+                metadata =
+                    { url = "https://api.example.com/cycles.v1.Envelopes/Get", statusCode = 200, statusText = "OK", headers = Dict.fromList [ ( "content-type", "application/json" ) ] }
+            in
+            case Rpc.readStringResponse (Rpc.client Rpc.Protocol.connect "https://api.example.com" |> Rpc.Client.withRegistry registry) (Rpc.call method Deep.defaultEnvelope) (Http.GoodStatus_ metadata text) of
+                Ok _ ->
+                    Ok ()
+
+                Err error ->
+                    case Rpc.Error.protoError error of
+                        Just (Proto.Error.BadJson problem) ->
+                            Err problem
+
+                        _ ->
+                            Err (Json.Decode.Failure "another error" Json.Encode.null)
+
+        registries =
+            [ ( "strict", types ), ( "lenient", Proto.Registry.lenient types ) ]
+
+        -- `Chain` built by `Proto.Message.init`, as a hand-written typed
+        -- value may still be: its decoder takes no depth, so it counts
+        -- from 1 inside the `Any`.
+        withInit =
+            types |> Proto.Registry.register (Proto.Message.init "cycles.v1.Chain" Deep.encodeChain Deep.decodeChain Deep.encodeChainBinary Deep.decodeChainBinary)
 
         -- The same in binary: each level past the first as the layers
         -- around the one inside, and the innermost level's own bytes. A
@@ -1406,23 +1476,82 @@ anyOwnCount =
                                 "another error"
                     )
     in
-    describe "an Any of a type whose codecs take no registry counts its message from 1"
-        [ describe "read from JSON"
-            (List.map
-                (\( name, any ) ->
-                    test name <|
-                        \_ ->
-                            Expect.all
-                                [ \_ -> read (holding 1 (any 100)) |> Expect.equal (Ok ())
-                                , \_ -> read (holding 1 (any 101)) |> failsTooDeep
-                                , \_ -> read (holding 99 (any 100)) |> Expect.equal (Ok ())
-                                , \_ -> read (holding 99 (any 101)) |> failsTooDeep
-                                , \_ -> read (holding 100 (any 1)) |> failsTooDeep
-                                ]
-                                ()
+    describe "an Any of a type whose codecs take no registry"
+        [ describe "read from JSON, counts its message on from the Any"
+            (List.concatMap
+                (\( registryName, registry ) ->
+                    List.map
+                        (\( readerName, read ) ->
+                            describe (registryName ++ ", " ++ readerName)
+                                (List.map
+                                    (\( name, any ) ->
+                                        test name <|
+                                            \_ ->
+                                                Expect.all
+                                                    [ \_ -> read (holding 1 (any 99)) |> Expect.equal (Ok ())
+                                                    , \_ -> read (holding 1 (any 100)) |> failsTooDeep
+                                                    , \_ -> read (holding 50 (any 50)) |> Expect.equal (Ok ())
+                                                    , \_ -> read (holding 50 (any 51)) |> failsTooDeep
+                                                    , \_ -> read (holding 99 (any 1)) |> Expect.equal (Ok ())
+                                                    , \_ -> read (holding 99 (any 2)) |> failsTooDeep
+                                                    , \_ -> read (holding 100 (any 1)) |> failsTooDeep
+                                                    , \_ -> read (holding 1 (any 100000)) |> failsTooDeep
+                                                    ]
+                                                    ()
+                                    )
+                                    kinds
+                                )
+                        )
+                        (readers registry)
                 )
-                kinds
+                registries
             )
+        , test "read at the top, through Proto.Message.decodeJson or an Any, it reads 100 levels as before" <|
+            \_ ->
+                let
+                    top message text =
+                        Json.Decode.decodeString Json.Decode.value text
+                            |> Result.toMaybe
+                            |> Maybe.map (Proto.Message.decodeJson types message >> badJson)
+                            |> Maybe.withDefault (Err (Json.Decode.Failure "JSON.parse refused it" Json.Encode.null))
+
+                    inAny ( _, any ) levels =
+                        parsed (any levels) |> Result.andThen (Proto.Any.fromJson types >> badJson)
+                in
+                Expect.all
+                    ([ \_ -> top Proto.WellKnown.value (nestedArrays 100) |> Expect.equal (Ok ())
+                     , \_ -> top Proto.WellKnown.value (nestedArrays 101) |> failsTooDeep
+                     , \_ -> top Proto.WellKnown.struct (nestedObjects 100) |> Expect.equal (Ok ())
+                     , \_ -> top Proto.WellKnown.struct (nestedObjects 101) |> failsTooDeep
+                     , \_ -> top Proto.WellKnown.listValue (nestedArrays 100) |> Expect.equal (Ok ())
+                     , \_ -> top Proto.WellKnown.listValue (nestedArrays 101) |> failsTooDeep
+                     ]
+                        ++ List.concatMap
+                            (\kind ->
+                                [ \_ -> inAny kind 100 |> Expect.equal (Ok ())
+                                , \_ -> inAny kind 101 |> failsTooDeep
+                                ]
+                            )
+                            kinds
+                    )
+                    ()
+        , test "read from JSON, one built by Proto.Message.init counts its message from 1" <|
+            \_ ->
+                let
+                    read =
+                        Json.Decode.decodeString (Deep.decodeEnvelopeWith withInit) >> ok
+
+                    chain =
+                        List.head kinds |> Maybe.map Tuple.second |> Maybe.withDefault (\_ -> "")
+                in
+                Expect.all
+                    [ \_ -> read (holding 1 (chain 100)) |> Expect.equal (Ok ())
+                    , \_ -> read (holding 1 (chain 101)) |> failsTooDeep
+                    , \_ -> read (holding 99 (chain 100)) |> Expect.equal (Ok ())
+                    , \_ -> read (holding 99 (chain 101)) |> failsTooDeep
+                    , \_ -> read (holding 100 (chain 1)) |> failsTooDeep
+                    ]
+                    ()
         , describe "read from binary, which holds the message's bytes unread"
             (List.map
                 (\( name, typeName, levels ) ->

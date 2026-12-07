@@ -266,7 +266,7 @@ messageLabelBlobRequest =
 -}
 messageFolder : Proto.Message.Message Folder
 messageFolder =
-    Proto.Message.init "blobs.v1.Folder" encodeFolder decodeFolder encodeFolderBinary decodeFolderBinary
+    Proto.Message.initNested "blobs.v1.Folder" encodeFolder decodeNestedFolder encodeFolderBinary decodeFolderBinary
 
 
 {-| The typed value of [`Slots`](#Slots): its full name and codecs.
@@ -280,7 +280,7 @@ messageSlots =
 -}
 messageFree : Proto.Message.Message Free
 messageFree =
-    Proto.Message.init "blobs.v1.Free" encodeFree decodeFree encodeFreeBinary decodeFreeBinary
+    Proto.Message.initNested "blobs.v1.Free" encodeFree decodeNestedFree encodeFreeBinary decodeFreeBinary
 
 
 {-| The typed value of [`Moment`](#Moment): its full name and codecs.

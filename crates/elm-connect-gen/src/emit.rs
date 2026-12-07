@@ -1493,6 +1493,55 @@ mod tests {
     }
 
     #[test]
+    fn a_typed_value_is_built_by_what_the_message_reaches() {
+        let printed = |ty: TypeRef| {
+            let one = package(vec![message(
+                "A",
+                vec![field("x", Cardinality::Singular, ty)],
+            )]);
+            crate::elm::print::print_module(&emit(&one, &Options::default()).expect("emits"))
+        };
+        let builder = |printed: &str| {
+            printed
+                .lines()
+                .skip_while(|line| *line != "messageA =")
+                .nth(1)
+                .map(str::trim)
+                .map(str::to_owned)
+        };
+
+        // A message that does not nest: its plain decoder.
+        let plain = printed(TypeRef::Scalar(ScalarKind::Int32));
+        assert_eq!(
+            builder(&plain).as_deref(),
+            Some("Proto.Message.init \"t.v1.A\" encodeA decodeA encodeABinary decodeABinary"),
+            "{plain}"
+        );
+
+        // One that nests and reaches no `Any`: its decoder taking the depth.
+        let nests = printed(TypeRef::WellKnown(WellKnown::Struct));
+        assert_eq!(
+            builder(&nests).as_deref(),
+            Some(
+                "Proto.Message.initNested \"t.v1.A\" encodeA decodeNestedA encodeABinary \
+                 decodeABinary"
+            ),
+            "{nests}"
+        );
+
+        // One that reaches an `Any`: its decoder taking the registry.
+        let holds_any = printed(TypeRef::WellKnown(WellKnown::Any));
+        assert_eq!(
+            builder(&holds_any).as_deref(),
+            Some(
+                "Proto.Message.initWith \"t.v1.A\" encodeA decodeAWith encodeABinary \
+                 decodeABinary"
+            ),
+            "{holds_any}"
+        );
+    }
+
+    #[test]
     fn a_binding_the_emitter_cannot_type_is_reported() {
         // A path variable on a well-known request, which the route resolver
         // refuses, stands for any binding resolver and emitter disagree on.

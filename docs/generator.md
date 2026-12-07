@@ -172,9 +172,20 @@ messageLeaf =
     Proto.Message.init "codec.v1.Leaf" encodeLeaf decodeLeaf encodeLeafBinary decodeLeafBinary
 ```
 
-and one whose fields reach a `google.protobuf.Any` by
+one whose fields reach a `google.protobuf.Any` by
 `Proto.Message.initWith`, from `encodeNote` and `decodeNoteWith`, the
-JSON decoder that takes a registry (below). The `codec` option says
+JSON decoder that takes a registry (below), and one that nests and
+reaches no `Any` by `Proto.Message.initNested`, from its decoder at a
+nesting depth, so that read inside an `Any` it counts on from the `Any`
+(the `depth_cycles` corpus case):
+
+```elm conformance/cases/depth_cycles/expected/Cycles/V1.elm excerpt
+messageChain : Proto.Message.Message Chain
+messageChain =
+    Proto.Message.initNested "cycles.v1.Chain" encodeChain decodeNestedChain encodeChainBinary decodeChainBinary
+```
+
+The `codec` option says
 which codecs a method carries. Under `json` a method is built by
 `Proto.Method.initJson` from its service's full name, its name, its
 request's JSON encoder (`Notes.V1.encodeGetNoteRequest`, run with the

@@ -113,14 +113,14 @@ defaultTree =
 -}
 messageChain : Proto.Message.Message Chain
 messageChain =
-    Proto.Message.init "cycles.v1.Chain" encodeChain decodeChain encodeChainBinary decodeChainBinary
+    Proto.Message.initNested "cycles.v1.Chain" encodeChain decodeNestedChain encodeChainBinary decodeChainBinary
 
 
 {-| The typed value of [`Tree`](#Tree): its full name and codecs.
 -}
 messageTree : Proto.Message.Message Tree
 messageTree =
-    Proto.Message.init "cycles.v1.Tree" encodeTree decodeTree encodeTreeBinary decodeTreeBinary
+    Proto.Message.initNested "cycles.v1.Tree" encodeTree decodeNestedTree encodeTreeBinary decodeTreeBinary
 
 
 

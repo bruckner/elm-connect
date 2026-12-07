@@ -464,12 +464,20 @@ JSON.
 - A message's typed value holds its full name and both codecs:
   `Proto.Message.init "notes.v1.Note" encodeNote decodeNote
   encodeNoteBinary decodeNoteBinary` (`initWith` for one that reaches an
-  `Any`) replaces 0.1's `Proto.Message.message encode decoder default
+  `Any`, `initNested` for one that nests without reaching one) replaces 0.1's `Proto.Message.message encode decoder default
   descriptor`, and the readers `encode`, `decoder`, `default` and
   `toDescriptor` are gone: use the generated codecs, `defaultNote` and
   `Notes.V1.Note.descriptor`.
 - A generated message that reaches an `Any` has `decodeNoteWith`, which
   takes the registry, in place of `decodeNote`.
+- A typed value written by hand for a message that nests (one that
+  holds, at any depth, a message that contains itself, or a `Value`,
+  `Struct` or `ListValue`) and reaches no `Any` may be built by
+  `Proto.Message.initNested` from its decoder at a depth,
+  `decodeNestedNode`, as generated code now builds it: read inside an
+  `Any` from proto3 JSON, it then counts on from the `Any`, against the
+  one limit of 100 levels. Built by `init`, as before, it still compiles
+  and reads as it did, the levels inside the `Any` counted apart.
 - A generated encoder gives a `Proto.Json.Encode.Encoder`, not a
   `Json.Encode.Value`: `Proto.Json.Encode.encodeTotal (encodeNote note)` writes
   one that nothing it holds can refuse, as `encodeNote note` did, and

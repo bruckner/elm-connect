@@ -321,42 +321,42 @@ messageOuterInnerDeepest =
 -}
 messageNode : Proto.Message.Message Node
 messageNode =
-    Proto.Message.init "nesting.v1.Node" encodeNode decodeNode encodeNodeBinary decodeNodeBinary
+    Proto.Message.initNested "nesting.v1.Node" encodeNode decodeNestedNode encodeNodeBinary decodeNodeBinary
 
 
 {-| The typed value of [`Person`](#Person): its full name and codecs.
 -}
 messagePerson : Proto.Message.Message Person
 messagePerson =
-    Proto.Message.init "nesting.v1.Person" encodePerson decodePerson encodePersonBinary decodePersonBinary
+    Proto.Message.initNested "nesting.v1.Person" encodePerson decodeNestedPerson encodePersonBinary decodePersonBinary
 
 
 {-| The typed value of [`Company`](#Company): its full name and codecs.
 -}
 messageCompany : Proto.Message.Message Company
 messageCompany =
-    Proto.Message.init "nesting.v1.Company" encodeCompany decodeCompany encodeCompanyBinary decodeCompanyBinary
+    Proto.Message.initNested "nesting.v1.Company" encodeCompany decodeNestedCompany encodeCompanyBinary decodeCompanyBinary
 
 
 {-| The typed value of [`Forest`](#Forest): its full name and codecs.
 -}
 messageForest : Proto.Message.Message Forest
 messageForest =
-    Proto.Message.init "nesting.v1.Forest" encodeForest decodeForest encodeForestBinary decodeForestBinary
+    Proto.Message.initNested "nesting.v1.Forest" encodeForest decodeNestedForest encodeForestBinary decodeForestBinary
 
 
 {-| The typed value of [`Expr`](#Expr): its full name and codecs.
 -}
 messageExpr : Proto.Message.Message Expr
 messageExpr =
-    Proto.Message.init "nesting.v1.Expr" encodeExpr decodeExpr encodeExprBinary decodeExprBinary
+    Proto.Message.initNested "nesting.v1.Expr" encodeExpr decodeNestedExpr encodeExprBinary decodeExprBinary
 
 
 {-| The typed value of [`Sum`](#Sum): its full name and codecs.
 -}
 messageSum : Proto.Message.Message Sum
 messageSum =
-    Proto.Message.init "nesting.v1.Sum" encodeSum decodeSum encodeSumBinary decodeSumBinary
+    Proto.Message.initNested "nesting.v1.Sum" encodeSum decodeNestedSum encodeSumBinary decodeSumBinary
 
 
 

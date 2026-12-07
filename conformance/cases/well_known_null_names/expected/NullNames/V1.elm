@@ -82,7 +82,7 @@ defaultReading =
 -}
 messageReading : Proto.Message.Message Reading
 messageReading =
-    Proto.Message.init "null_names.v1.Reading" encodeReading decodeReading encodeReadingBinary decodeReadingBinary
+    Proto.Message.initNested "null_names.v1.Reading" encodeReading decodeNestedReading encodeReadingBinary decodeReadingBinary
 
 
 
