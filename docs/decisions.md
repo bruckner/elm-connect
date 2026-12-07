@@ -504,6 +504,32 @@ measurement). In bytes, a program reading a `Value` field grows by 392
 of these types (the JSON-only client, Eliza) links the same
 definitions as before. Where: design §3.5; docs/migrating.md.
 
+### `Struct` and `ListValue` named in `Proto.Value`
+
+*2026-12-07.*
+
+`Proto.Value` names the two container types, `type alias Struct = Dict
+String Value` and `type alias ListValue = List Value`, on a par with
+`Proto.FieldMask.FieldMask` (A field mask stays its paths). Generated
+records, oneof constructors and calls say `Proto.Value.Struct` and
+`Proto.Value.ListValue` (`extra : Maybe Proto.Value.Struct`), and so do
+the runtime's signatures for the two types: `Proto.Value`'s
+`structFromJson` and `listFromJson` and their `…ToDepth` forms,
+`Proto.WellKnown.struct` and `listValue`, and the `struct` and
+`listValue` codecs (and their `nested` forms) of `Proto.Binary`,
+`Proto.Json.Encode` and `Proto.Json.Decode`. They were spelled out,
+`Dict String Proto.Value.Value` and `List Proto.Value.Value`, which says
+the shape and not the protobuf type. An alias is transparent, so code
+that writes the spelled-out types still compiles and the compiled
+output is the same; a generated module that named `Dict` only for a
+`Struct` no longer imports it. The union's constructors stay spelled
+out, `ValueStruct (Dict String Value)` and `ValueList (List Value)`, so
+that the type's definition shows what a `Struct` and a `ListValue` are.
+Modules of their own, `Proto.Struct` and `Proto.ListValue`, were
+measured on 2026-12-05 and not taken (One reader for `Value`, `Struct`
+and `ListValue`, a read per kind); the aliases need none. Where: design
+§3.5; docs/generator.md.
+
 ### Unrecognised enum values: an option, never the default
 
 *2026-10-21.*

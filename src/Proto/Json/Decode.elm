@@ -1828,7 +1828,7 @@ most 100 deep", which does not say where inside it the limit was passed.
     -- Ok (Dict.fromList [ ( "a", ValueNumber 1 ) ])
 
 -}
-struct : Json.Decode.Decoder (Dict.Dict String Proto.Value.Value)
+struct : Json.Decode.Decoder Proto.Value.Struct
 struct =
     nestedStruct 0
 
@@ -1836,7 +1836,7 @@ struct =
 {-| [`struct`](#struct) read at a nesting depth, by a message that nests: the
 object is one level deeper.
 -}
-nestedStruct : Int -> Json.Decode.Decoder (Dict.Dict String Proto.Value.Value)
+nestedStruct : Int -> Json.Decode.Decoder Proto.Value.Struct
 nestedStruct depth =
     Json.Decode.value
         |> Json.Decode.andThen
@@ -1863,14 +1863,14 @@ notAnObjectOrTooDeep =
 other JSON, such as an object, fails with elm/json's `Expecting a LIST`, and
 an array nested more than 100 deep as [`struct`](#struct) says.
 -}
-listValue : Json.Decode.Decoder (List Proto.Value.Value)
+listValue : Json.Decode.Decoder Proto.Value.ListValue
 listValue =
     nestedListValue 0
 
 
 {-| [`listValue`](#listValue) read at a nesting depth.
 -}
-nestedListValue : Int -> Json.Decode.Decoder (List Proto.Value.Value)
+nestedListValue : Int -> Json.Decode.Decoder Proto.Value.ListValue
 nestedListValue depth =
     Json.Decode.value
         |> Json.Decode.andThen
@@ -1945,7 +1945,7 @@ depth 0 the array is taken apart here, since `listFromJsonToDepth` reads no
 deeper than the limit: at -1 each element reads at depth 0, and below that
 only an empty array reads, as `valueAt` refuses every member below 0.
 -}
-valueList : Int -> Json.Decode.Value -> Maybe (List Proto.Value.Value)
+valueList : Int -> Json.Decode.Value -> Maybe Proto.Value.ListValue
 valueList depth json =
     if depth < 0 then
         Json.Decode.decodeValue (Json.Decode.list (nestedValue (depth + 1))) json |> Result.toMaybe
@@ -1956,7 +1956,7 @@ valueList depth json =
 
 {-| An object at `depth`, as `valueList` reads an array.
 -}
-valueObject : Int -> Json.Decode.Value -> Maybe (Dict.Dict String Proto.Value.Value)
+valueObject : Int -> Json.Decode.Value -> Maybe Proto.Value.Struct
 valueObject depth json =
     if depth < 0 then
         Json.Decode.decodeValue (Json.Decode.keyValuePairs (nestedValue (depth + 1))) json |> Result.toMaybe |> Maybe.map Dict.fromList

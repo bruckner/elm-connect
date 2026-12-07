@@ -150,8 +150,9 @@
 //!   `Proto.FieldMask.FieldMask` (the paths, a `List String`), `()`
 //!   (`Empty`), `Proto.Any.Any`, holding
 //!   its message's binary,
-//!   `Dict String Proto.Value.Value` (`Struct`), `List Proto.Value.Value`
-//!   (`ListValue`), `Proto.Value.Value` (`Value`), every runtime type
+//!   `Proto.Value.Struct` (a `Dict String Proto.Value.Value`),
+//!   `Proto.Value.ListValue` (a `List Proto.Value.Value`),
+//!   `Proto.Value.Value` (`Value`), every runtime type
 //!   written qualified so that none reserves a name, and the wrappers'
 //!   scalars (design §3.5).
 //!   A singular field of any of them is held with presence, a `Value`'s

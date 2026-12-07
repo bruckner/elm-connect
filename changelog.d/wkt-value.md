@@ -27,3 +27,10 @@
 - A proto3 JSON write that refuses a `Value`, `Struct` or `ListValue`
   says which cause it met: "a number is NaN or infinite" or "a value's
   kind is not set".
+- `Proto.Value.Struct` and `Proto.Value.ListValue` name
+  `google.protobuf.Struct` and `ListValue`: aliases of
+  `Dict String Proto.Value.Value` and `List Proto.Value.Value`, as
+  `Proto.FieldMask.FieldMask` is of `List String`. Generated code
+  writes them for those fields (`Maybe Proto.Value.Struct`), and the
+  runtime's signatures for the two types use them; code that spells
+  the types out still compiles.

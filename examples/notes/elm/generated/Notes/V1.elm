@@ -98,7 +98,7 @@ type alias Note =
     , updateTime : Maybe Proto.Timestamp.Timestamp
     , ttl : Maybe Proto.Duration.Duration
     , metadata : Dict String String
-    , extra : Maybe (Dict String Proto.Value.Value)
+    , extra : Maybe Proto.Value.Struct
     , kind : NoteKind
     , attachment : Maybe Proto.Any.Any
     , revision : Maybe String

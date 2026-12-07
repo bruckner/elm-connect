@@ -423,12 +423,12 @@ values alike.
 type alias Envelope =
     { payload : Maybe Proto.Any.Any
     , replies : List Envelope_
-    , data : Maybe (Dict String Proto.Value.Value)
+    , data : Maybe Proto.Value.Struct
     , value : Maybe Proto.Value.Value
-    , list : Maybe (List Proto.Value.Value)
+    , list : Maybe Proto.Value.ListValue
     , values : Dict String Proto.Value.Value
-    , structs : Dict String (Dict String Proto.Value.Value)
-    , lists : Dict String (List Proto.Value.Value)
+    , structs : Dict String Proto.Value.Struct
+    , lists : Dict String Proto.Value.ListValue
     , sealed : Maybe Sealed
     , aside : EnvelopeAside
     }
@@ -506,7 +506,7 @@ type alias Card =
 
 -}
 type alias Meta =
-    { data : Maybe (Dict String Proto.Value.Value)
+    { data : Maybe Proto.Value.Struct
     }
 
 

@@ -110,7 +110,7 @@ import Proto.Internal.Timestamp as InternalTimestamp
 import Proto.Internal.Unknown as InternalUnknown
 import Proto.Timestamp exposing (Timestamp)
 import Proto.Unknown
-import Proto.Value exposing (Value(..))
+import Proto.Value exposing (ListValue, Struct, Value(..))
 
 
 
@@ -1510,7 +1510,7 @@ empty =
 members to the earlier one's, a member of the same name replacing the
 earlier.
 -}
-struct : Codec (Dict String Value)
+struct : Codec Struct
 struct =
     structCodec ()
 
@@ -1518,7 +1518,7 @@ struct =
 {-| `google.protobuf.ListValue` as its elements. One that arrives twice adds
 its elements after the earlier one's.
 -}
-listValue : Codec (List Value)
+listValue : Codec ListValue
 listValue =
     listCodec ()
 
@@ -1540,12 +1540,12 @@ value =
 Elm's values cannot refer to themselves. A `Struct` or a `ListValue` is one
 level of nesting, as an object or an array is in JSON; a `Value` is none.
 -}
-structCodec : () -> Codec (Dict String Value)
+structCodec : () -> Codec Struct
 structCodec () =
     embedded writeStruct (structInto 1) Dict.empty
 
 
-listCodec : () -> Codec (List Value)
+listCodec : () -> Codec ListValue
 listCodec () =
     embedded writeList (listInto 1) []
 
@@ -1559,14 +1559,14 @@ valueCodec () =
 `depth`, as a message that nests reads one: the object or array is one level
 deeper.
 -}
-nestedStruct : Int -> Codec (Dict String Value)
+nestedStruct : Int -> Codec Struct
 nestedStruct depth =
     recursive depth writeStruct structInto Dict.empty
 
 
 {-| [`nestedStruct`](#nestedStruct) for a `ListValue`.
 -}
-nestedListValue : Int -> Codec (List Value)
+nestedListValue : Int -> Codec ListValue
 nestedListValue depth =
     recursive depth writeList listInto []
 
@@ -1578,7 +1578,7 @@ nestedValue depth =
     embedded writeValue (valueInto depth) ValueKindNotSet
 
 
-structInto : Int -> Dict String Value -> Decoder (Dict String Value)
+structInto : Int -> Struct -> Decoder Struct
 structInto depth =
     merge "google.protobuf.Struct"
         (\number wire members ->
@@ -1591,12 +1591,12 @@ structInto depth =
         identity
 
 
-writeStruct : Dict String Value -> Encoder
+writeStruct : Struct -> Encoder
 writeStruct members =
     dict string (valueCodec ()) 1 members
 
 
-listInto : Int -> List Value -> Decoder (List Value)
+listInto : Int -> ListValue -> Decoder ListValue
 listInto depth =
     merge "google.protobuf.ListValue"
         (\number wire items ->
@@ -1609,7 +1609,7 @@ listInto depth =
         List.reverse
 
 
-writeList : List Value -> Encoder
+writeList : ListValue -> Encoder
 writeList items =
     list (valueCodec ()) 1 items
 

@@ -1,13 +1,13 @@
 module Proto.Value exposing
-    ( Value(..)
+    ( Value(..), Struct, ListValue
     , toJson, fromJson, fromJsonToDepth, isValid
     , structFromJson, structFromJsonToDepth, listFromJson, listFromJsonToDepth
     )
 
 {-| `google.protobuf.Value`, `Struct` and `ListValue` as Elm data. A
-`Struct` field holds a `Dict String Value`, a `ListValue` field a
-`List Value`, and a `Value` field a `Maybe Value`, `Nothing` when it is
-absent:
+`Value` field holds a `Maybe Value`, `Nothing` when it is absent, a `Struct`
+field a [`Struct`](#Struct), and a `ListValue` field a
+[`ListValue`](#ListValue). A struct is a `Dict`:
 
     Dict.fromList
         [ ( "name", ValueString "Ada" )
@@ -17,7 +17,7 @@ absent:
 `==` compares two values by what they hold: an object's key order never
 matters, `1` and `1.0` are equal, and so are `-0` and `0`.
 
-@docs Value
+@docs Value, Struct, ListValue
 
 
 # JSON
@@ -31,8 +31,8 @@ trust.
 
 # A `Struct` or `ListValue` alone
 
-A message's `Struct` field holds a `Dict String Value` and a `ListValue` field
-a `List Value`. These read one straight from JSON, trying no other kind first.
+These read a [`Struct`](#Struct) or a [`ListValue`](#ListValue) straight from
+JSON, trying no other kind first.
 
 @docs structFromJson, structFromJsonToDepth, listFromJson, listFromJsonToDepth
 
@@ -67,6 +67,21 @@ type Value
     | ValueString String
     | ValueStruct (Dict String Value)
     | ValueList (List Value)
+
+
+{-| `google.protobuf.Struct`: a JSON object, its members by key. It is a plain
+`Dict`, so a struct is written as one and every `Dict` function works on one.
+-}
+type alias Struct =
+    Dict String Value
+
+
+{-| `google.protobuf.ListValue`: a JSON array, its elements in order. It is a
+plain list, so a list value is written as a list and every `List` function
+works on one.
+-}
+type alias ListValue =
+    List Value
 
 
 {-| The value as elm/json's JSON, for a port or a decoder of the application's
@@ -223,7 +238,7 @@ It gives `Just members` exactly when `fromJson` gives
 [`Proto.Json.Decode.struct`](Proto-Json-Decode#struct).
 
 -}
-structFromJson : Json.Decode.Value -> Maybe (Dict String Value)
+structFromJson : Json.Decode.Value -> Maybe Struct
 structFromJson =
     objectAt 0
 
@@ -241,7 +256,7 @@ and a limit above 100 reads no deeper than `structFromJson`.
     -- Nothing
 
 -}
-structFromJsonToDepth : Int -> Json.Decode.Value -> Maybe (Dict String Value)
+structFromJsonToDepth : Int -> Json.Decode.Value -> Maybe Struct
 structFromJsonToDepth levels json =
     if levels < 0 then
         Nothing
@@ -266,7 +281,7 @@ It gives `Just elements` exactly when `fromJson` gives
 [`Proto.Json.Decode.listValue`](Proto-Json-Decode#listValue).
 
 -}
-listFromJson : Json.Decode.Value -> Maybe (List Value)
+listFromJson : Json.Decode.Value -> Maybe ListValue
 listFromJson =
     arrayAt 0
 
@@ -280,7 +295,7 @@ array is a level, so a limit of 0 or below reads nothing, and a limit above
     -- Nothing
 
 -}
-listFromJsonToDepth : Int -> Json.Decode.Value -> Maybe (List Value)
+listFromJsonToDepth : Int -> Json.Decode.Value -> Maybe ListValue
 listFromJsonToDepth levels json =
     if levels < 0 then
         Nothing
@@ -337,7 +352,7 @@ containerAt depth json =
 
 {-| An object at `depth`, as `containerAt` reads one, its members unwrapped.
 -}
-objectAt : Int -> Json.Decode.Value -> Maybe (Dict String Value)
+objectAt : Int -> Json.Decode.Value -> Maybe Struct
 objectAt depth json =
     if depth < Depth.limit then
         case Json.Decode.decodeValue pairsOf json of
@@ -362,7 +377,7 @@ run fails at the top (`Failure`) for JSON that is not an array, which is then
 refused, and at an element (`Index`) for an array holding a container, which
 is then read member by member.
 -}
-arrayAt : Int -> Json.Decode.Value -> Maybe (List Value)
+arrayAt : Int -> Json.Decode.Value -> Maybe ListValue
 arrayAt depth json =
     if depth < Depth.limit then
         case Json.Decode.decodeValue scalars json of

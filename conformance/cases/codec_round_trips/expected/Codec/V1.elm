@@ -412,8 +412,8 @@ type TreeLink
 -}
 type alias WellKnown =
     { any : Maybe Proto.Any.Any
-    , struct : Maybe (Dict String Proto.Value.Value)
-    , list : Maybe (List Proto.Value.Value)
+    , struct : Maybe Proto.Value.Struct
+    , list : Maybe Proto.Value.ListValue
     , value : Maybe Proto.Value.Value
     , timestamp : Maybe Proto.Timestamp.Timestamp
     , duration : Maybe Proto.Duration.Duration
@@ -425,7 +425,7 @@ type alias WellKnown =
     , timestamps : List Proto.Timestamp.Timestamp
     , durations : List Proto.Duration.Duration
     , empties : List ()
-    , structs : Dict Int (Dict String Proto.Value.Value)
+    , structs : Dict Int Proto.Value.Struct
     , nullValue : ()
     , nullValues : List ()
     , nullMap : Dict String ()

@@ -509,8 +509,9 @@ JSON.
 A `google.protobuf.Value` is a `Proto.Value.Value`, a union of JSON's six
 kinds and `ValueKindNotSet`, a `Value` with no kind set that only protobuf
 binary carries, where 0.1 held elm/json's `Json.Encode.Value`. A `Struct` field is
-`Maybe (Dict String Proto.Value.Value)` and a `ListValue` field `Maybe
-(List Proto.Value.Value)`. elm/json's `==` walked only the left value's
+`Maybe Proto.Value.Struct`, an alias of `Dict String Proto.Value.Value`,
+and a `ListValue` field `Maybe Proto.Value.ListValue`, an alias of
+`List Proto.Value.Value`, so code may write either form. elm/json's `==` walked only the left value's
 keys, so `{"a":1}` was equal to `{"a":1,"b":2}`, and so was any message
 holding them; the union's `==` compares content. Its reads are bounded
 by the depth limit ([calling.md](calling.md#nesting-depth)).

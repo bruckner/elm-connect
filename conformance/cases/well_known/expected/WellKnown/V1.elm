@@ -88,9 +88,9 @@ type alias Event =
     , timeout : Maybe Proto.Duration.Duration
     , updateMask : Maybe Proto.FieldMask.FieldMask
     , marker : Maybe ()
-    , metadata : Maybe (Dict String Proto.Value.Value)
+    , metadata : Maybe Proto.Value.Struct
     , payload : Maybe Proto.Value.Value
-    , items : Maybe (List Proto.Value.Value)
+    , items : Maybe Proto.Value.ListValue
     , ratio : Maybe Float
     , weight : Maybe Float
     , bigCount : Maybe String
@@ -107,8 +107,8 @@ type alias Event =
     , acked : Maybe ()
     , pings : List ()
     , seen : Dict String ()
-    , records : List (Dict String Proto.Value.Value)
-    , columns : Dict String (List Proto.Value.Value)
+    , records : List Proto.Value.Struct
+    , columns : Dict String Proto.Value.ListValue
     , lastValue : Maybe Proto.Value.Value
     , settings : Dict String Proto.Value.Value
     , nothing : ()
@@ -135,8 +135,8 @@ type EventWhen
     | EventWhenAt Proto.Timestamp.Timestamp
     | EventWhenAfter Proto.Duration.Duration
     | EventWhenWhenever Proto.Value.Value
-    | EventWhenSchedule (Dict String Proto.Value.Value)
-    | EventWhenDates (List Proto.Value.Value)
+    | EventWhenSchedule Proto.Value.Struct
+    | EventWhenDates Proto.Value.ListValue
     | EventWhenNever
 
 

@@ -17,7 +17,7 @@ import Json.Encode
 import Proto.Binary
 import Proto.Error
 import Proto.Json.Decode
-import Proto.Value exposing (Value(..))
+import Proto.Value exposing (ListValue, Struct, Value(..))
 import Test exposing (Test, describe, fuzz, fuzz2, test)
 
 
@@ -25,6 +25,7 @@ suite : Test
 suite =
     describe "Proto.Value"
         [ equality
+        , aliases
         , roundTrips
         , conversions
         , limitedReads
@@ -126,6 +127,55 @@ samples =
     , """{"a":[1,{"b":null},"c",false],"d":{}}"""
     , """[[[]],{"__proto__":1}]"""
     ]
+
+
+{-| A `Struct` is a `Dict String Value` and a `ListValue` a `List Value`:
+each annotation below gives a value of one where the other is expected,
+so the module compiles only if they are the same types.
+-}
+aliases : Test
+aliases =
+    let
+        members : Struct
+        members =
+            Dict.fromList [ ( "a", ValueNumber 1 ) ]
+
+        sameMembers : Dict.Dict String Value
+        sameMembers =
+            members
+
+        elements : ListValue
+        elements =
+            [ ValueString "x" ]
+
+        sameElements : List Value
+        sameElements =
+            elements
+
+        read : Maybe (Dict.Dict String Value)
+        read =
+            Proto.Value.structFromJson (Json.Encode.object [ ( "a", Json.Encode.int 1 ) ])
+
+        readList : Maybe (List Value)
+        readList =
+            Proto.Value.listFromJson (Json.Encode.list Json.Encode.string [ "x" ])
+    in
+    describe "Struct and ListValue"
+        [ test "a Struct is a Dict String Value, either way round" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> Dict.get "a" sameMembers |> Expect.equal (Just (ValueNumber 1))
+                    , \_ -> read |> Expect.equal (Just members)
+                    ]
+                    ()
+        , test "a ListValue is a List Value, either way round" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> List.head sameElements |> Expect.equal (Just (ValueString "x"))
+                    , \_ -> readList |> Expect.equal (Just elements)
+                    ]
+                    ()
+        ]
 
 
 roundTrips : Test

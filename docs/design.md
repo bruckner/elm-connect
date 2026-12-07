@@ -1209,8 +1209,8 @@ The runtime provides the Elm types.
 | `google.protobuf.Duration` | `Proto.Duration.Duration` (opaque: seconds and nanoseconds) | Elm has no duration type; `"1.5s"` on the wire |
 | `google.protobuf.FieldMask` | `Proto.FieldMask.FieldMask`, an alias of `List String`: the paths | comma-separated lowerCamelCase on the wire; `Proto.FieldMask` converts |
 | `google.protobuf.Empty` | `()`; a singular field `Maybe ()` | see below |
-| `google.protobuf.Struct` | `Dict String Proto.Value.Value` | a JSON object; see below |
-| `google.protobuf.ListValue` | `List Proto.Value.Value` | a JSON array; see below |
+| `google.protobuf.Struct` | `Proto.Value.Struct`, an alias of `Dict String Proto.Value.Value` | a JSON object; see below |
+| `google.protobuf.ListValue` | `Proto.Value.ListValue`, an alias of `List Proto.Value.Value` | a JSON array; see below |
 | `google.protobuf.Value` | `Proto.Value.Value`, a union of JSON's six kinds; a singular field `Maybe Proto.Value.Value` | any JSON; see below |
 | `google.protobuf.*Value` wrappers | `Maybe` of the scalar | null or the value on the wire |
 | `google.protobuf.Any` | `Proto.Any.Any` (opaque: type URL and the message's protobuf binary) | the message's JSON plus `"@type"` on the wire |
@@ -1347,15 +1347,20 @@ In detail:
   (§3.1, rule 3), the case that is not set first, as in a generated
   oneof (§3.6). `ValueKindNotSet` is a `Value` message whose `kind` oneof is
   not set, which only protobuf binary carries (the empty message) or the
-  application builds. `Struct` is
-  `Dict String Proto.Value.Value` and `ListValue` is
-  `List Proto.Value.Value`. Both codecs convert at the read and the
+  application builds. `Struct` is `Proto.Value.Struct`, an alias of
+  `Dict String Value`, and `ListValue` is `Proto.Value.ListValue`, an
+  alias of `List Value`, as `Proto.FieldMask.FieldMask` names a
+  `List String`: generated code and the runtime's signatures name the
+  protobuf type, and every `Dict` or `List` function works on one. The
+  constructors spell the two types out, so the union's definition shows
+  what each holds. Both codecs convert at the read and the
   write, so `==` compares content: an object's key order never matters
   (a `Dict`), `1` equals `1.0` and `-0` equals `0`, and only NaN equals
   nothing, as anywhere in Elm. elm/json's `Json.Encode.Value`, which
   these were held as before, has a `==` that walks only the left
-  value's keys. Generated code writes the type qualified,
-  `Proto.Value.Value`, so it reserves no name in a user's module.
+  value's keys. Generated code writes the types qualified,
+  `Proto.Value.Value`, `Proto.Value.Struct` and `Proto.Value.ListValue`,
+  so they reserve no name in a user's module.
   `Proto.Value.toJson` and `fromJson` convert to and from elm/json for
   a port or the application's own decoders: `toJson` gives `Nothing` for
   a value that is not valid (`Proto.Value.isValid`: a number that is not

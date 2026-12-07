@@ -655,14 +655,14 @@ fieldMask paths =
 ([`Proto.Value.isValid`](Proto-Value#isValid)): when it holds a number that is
 NaN or infinite, or a `Value` whose kind is not set (`ValueKindNotSet`).
 -}
-struct : Dict.Dict String Proto.Value.Value -> Encoder Error
+struct : Proto.Value.Struct -> Encoder Error
 struct members =
     checkedValue "google.protobuf.Struct" (Proto.Value.ValueStruct members)
 
 
 {-| A `google.protobuf.ListValue`, refused as [`struct`](#struct) is.
 -}
-listValue : List Proto.Value.Value -> Encoder Error
+listValue : Proto.Value.ListValue -> Encoder Error
 listValue items =
     checkedValue "google.protobuf.ListValue" (Proto.Value.ValueList items)
 
