@@ -29,6 +29,7 @@ type alias Codecs a =
     , decodeBinary : Proto.Internal.Binary.Decoder a
 
     -- False for a message built by `Proto.Message.init`, which holds no
-    -- `Any` and whose JSON encoder cannot fail.
+    -- `Any`: its JSON codecs ignore the registry, and `Proto.Any.pack`
+    -- writes its binary without looking for an `Any` held as JSON alone.
     , holdsAny : Bool
     }

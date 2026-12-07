@@ -4960,7 +4960,7 @@ Envoy's release, keyed on `conformance/live/envoy/envoy-version`, and
 runs `just live`, which builds the example.
 
 grpc-gateway: the example server mounts grpc-gateway
-v2.33.0 under `/gateway` beside Vanguard, in front of the same service,
+v2.34.0 under `/gateway` beside Vanguard, in front of the same service,
 and `just live` runs the transcode cases of `cases/notes.json` (`run.mjs
 --protocol transcode`; they make the notes they delete, so they run
 alone), `cases/transcode.json` and the route fixtures against it
