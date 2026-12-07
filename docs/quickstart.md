@@ -210,7 +210,7 @@ error`. [calling.md](calling.md#errors) has the layers in full.
 
 ## 6. Try it in `elm repl`
 
-`Rpc.request` gives the HTTP request a call stands for, without sending
+`Rpc.toRequest` gives the HTTP request a call stands for, without sending
 it, or the error sending it would fail with. From the application's
 directory, `elm repl` shows what each protocol sends:
 
@@ -218,10 +218,10 @@ directory, `elm repl` shows what each protocol sends:
 > import Notes.V1.NotesService as Notes
 > import Rpc
 > import Rpc.Protocol
-> Rpc.request (Rpc.client Rpc.Protocol.connect "https://api.example.com") (Notes.getNote { name = "notes/42" })
+> Rpc.toRequest (Rpc.client Rpc.Protocol.connect "https://api.example.com") (Notes.getNote { name = "notes/42" })
 Ok { body = Text "{\"name\":\"notes/42\"}", headers = [("Connect-Protocol-Version","1")], method = "POST", timeout = Nothing, url = "https://api.example.com/notes.v1.NotesService/GetNote", withCredentials = False }
     : Result Rpc.Error Rpc.Request
-> Rpc.request (Rpc.client Rpc.Protocol.transcode "https://api.example.com") (Notes.getNote { name = "notes/42" })
+> Rpc.toRequest (Rpc.client Rpc.Protocol.transcode "https://api.example.com") (Notes.getNote { name = "notes/42" })
 Ok { body = None, headers = [], method = "GET", timeout = Nothing, url = "https://api.example.com/v1/notes/42", withCredentials = False }
     : Result Rpc.Error Rpc.Request
 ```
@@ -244,7 +244,7 @@ A client holds functions, which the repl prints as `<function>`.
 
 ## 7. Test without a server
 
-`Rpc.response` is the other half: it reads an `Http.Response String` as
+`Rpc.readStringResponse` is the other half: it reads an `Http.Response String` as
 the call's answer. Together the two check a client in elm-test, with no
 server and no HTTP. Set up the tests once, from the application's
 directory, with [elm-test-rs](https://github.com/mpizenberg/elm-test-rs)
@@ -294,19 +294,19 @@ suite =
     describe "GetNote"
         [ test "is a POST to its Connect path" <|
             \_ ->
-                Rpc.request client (Notes.getNote { name = "notes/42" })
+                Rpc.toRequest client (Notes.getNote { name = "notes/42" })
                     |> Result.map .url
                     |> Expect.equal (Ok "https://api.example.com/notes.v1.NotesService/GetNote")
         , test "reads a note" <|
             \_ ->
                 answer 200 """{"name": "notes/42", "title": "groceries"}"""
-                    |> Rpc.response client (Notes.getNote { name = "notes/42" })
+                    |> Rpc.readStringResponse client (Notes.getNote { name = "notes/42" })
                     |> Result.map .title
                     |> Expect.equal (Ok "groceries")
         , test "reads a Connect error" <|
             \_ ->
                 answer 404 """{"code": "not_found", "message": "no such note"}"""
-                    |> Rpc.response client (Notes.getNote { name = "notes/42" })
+                    |> Rpc.readStringResponse client (Notes.getNote { name = "notes/42" })
                     |> Result.mapError Rpc.Error.code
                     |> Expect.equal (Err Rpc.Code.NotFound)
         ]

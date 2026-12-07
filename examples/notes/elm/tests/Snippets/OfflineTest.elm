@@ -40,19 +40,19 @@ suite =
     describe "GetNote"
         [ test "is a POST to its Connect path" <|
             \_ ->
-                Rpc.request client (Notes.getNote { name = "notes/42" })
+                Rpc.toRequest client (Notes.getNote { name = "notes/42" })
                     |> Result.map .url
                     |> Expect.equal (Ok "https://api.example.com/notes.v1.NotesService/GetNote")
         , test "reads a note" <|
             \_ ->
                 answer 200 """{"name": "notes/42", "title": "groceries"}"""
-                    |> Rpc.response client (Notes.getNote { name = "notes/42" })
+                    |> Rpc.readStringResponse client (Notes.getNote { name = "notes/42" })
                     |> Result.map .title
                     |> Expect.equal (Ok "groceries")
         , test "reads a Connect error" <|
             \_ ->
                 answer 404 """{"code": "not_found", "message": "no such note"}"""
-                    |> Rpc.response client (Notes.getNote { name = "notes/42" })
+                    |> Rpc.readStringResponse client (Notes.getNote { name = "notes/42" })
                     |> Result.mapError Rpc.Error.code
                     |> Expect.equal (Err Rpc.Code.NotFound)
         ]

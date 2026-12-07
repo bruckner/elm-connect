@@ -161,18 +161,20 @@ use, a function's argument is not.
 
 ## The pure halves
 
-`Rpc.request` and `Rpc.taskFromRequest` take the client where they took
-the config. `Rpc.request` gives a `Result Rpc.Error Rpc.Request`: the
-error for a call sending would refuse (a base URL with a query, a path
-value its template cannot match, a header a request cannot carry, a
-request over the write limit, a request value with no proto3 JSON),
+`Rpc.request` is renamed `Rpc.toRequest`, and `Rpc.response`
+`Rpc.readStringResponse`; the compiler names every use.
+`Rpc.toRequest` and `Rpc.taskFromRequest` take the client where they
+took the config. `Rpc.toRequest` gives a `Result Rpc.Error Rpc.Request`:
+the error for a call sending would refuse (a base URL with a query, a
+path value its template cannot match, a header a request cannot carry,
+a request over the write limit, a request value with no proto3 JSON),
 where 0.1 built a request for any call. Code that rewrites a request
 becomes a `case`, `Ok request -> … |> Rpc.taskFromRequest client call`
 and `Err error -> Task.fail error`, and a test of a request reads it
-with `Result.map`. `Rpc.response` takes an `Rpc.Client Rpc.Json` and a JSON
-call, as before. An answer to a binary call, read by elm/http as bytes,
-goes to `Rpc.responseBytes` with an `Rpc.Client Rpc.Binary`
-([calling.md](calling.md#the-pure-halves)).
+with `Result.map`. `Rpc.readStringResponse` takes an `Rpc.Client
+Rpc.Json` and a JSON call, as `Rpc.response` did. An answer to a binary
+call, read by elm/http as bytes, goes to `Rpc.readBytesResponse` with an
+`Rpc.Client Rpc.Binary` ([calling.md](calling.md#the-pure-halves)).
 
 ## Traces
 
@@ -944,7 +946,9 @@ that changed again before the release:
 | `Proto.Value.decoder` | `Proto.Json.Decode.value` |
 | a `case` on `Proto.Value.Value` with six branches | a seventh, `ValueKindNotSet`: a `Value` with no kind set, which binary read as `ValueNull` |
 | `Proto.Message.init name f …`, `Proto.Method.initJson s m (\_ -> Ok << f) …` with `f : a -> Json.Encode.Value` | `Proto.Message.init name (Proto.Json.Encode.succeed << f) …`, `Proto.Method.initJson s m (Proto.Json.Encode.succeed << f) …`, or the generated `encodeNote` |
-| `Rpc.request client call : Rpc.Request` | `Rpc.request client call : Result Rpc.Error Rpc.Request` |
+| `Rpc.request client call`, giving `Rpc.Request` (later `Result Rpc.Error Rpc.Request`) | `Rpc.toRequest client call : Result Rpc.Error Rpc.Request` |
+| `Rpc.response client call answer` | `Rpc.readStringResponse client call answer`, renamed only |
+| `Rpc.responseBytes client call answer` | `Rpc.readBytesResponse client call answer`, renamed only |
 | a request value with no JSON form, written wrongly and sent | refused before sending: `Rpc.Error.badValue { typeName, path, message }` (`InvalidArgument`) |
 | a route function of a `Value` body, `Free -> Proto.Route.Route` | `Free -> Json.Encode.Value -> Proto.Route.Route`, given to `Proto.Method.withJsonRoutes` (regenerate) |
 

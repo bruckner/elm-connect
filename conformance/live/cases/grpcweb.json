@@ -516,7 +516,7 @@
   },
   {
     "name": "grpc-web halves",
-    "note": "Over Connect: Rpc.request, elm/http with expectBytesResponse, Rpc.responseBytes.",
+    "note": "Over Connect: Rpc.toRequest, elm/http with expectBytesResponse, Rpc.readBytesResponse.",
     "call": {
       "service": "notes.v1.NotesService",
       "method": "GetNote",

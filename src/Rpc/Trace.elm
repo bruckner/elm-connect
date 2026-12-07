@@ -162,7 +162,7 @@ duration (Internal.Trace t) =
 
 
 {-| How many times the call was sent, retries included: `0` when it was not
-sent at all, for any refusal [`Rpc.request`](Rpc#request) gives: a bad
+sent at all, for any refusal [`Rpc.toRequest`](Rpc#toRequest) gives: a bad
 `baseUrl`, a request with no proto3 JSON, a path value its template cannot
 match, a header a request cannot carry or a request over the protocol's
 [`withWriteMaxBytes`](Rpc-Protocol#withWriteMaxBytes).

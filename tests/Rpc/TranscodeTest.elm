@@ -342,7 +342,7 @@ pathValues =
                     }
                     """{"id":"1","theNote":{"name":"notes/a/b"}}"""
                     |> Expect.equal (Just { field = "theNote.name", template = "notes/*" })
-        , test "Rpc.request refuses it, though its URL can be printed" <|
+        , test "Rpc.toRequest refuses it, though its URL can be printed" <|
             \_ ->
                 ( url (named notes) """{"name":"notes/a/b"}"""
                 , refusalOf transcoding (bound (named notes) """{"name":"notes/a/b"}""") |> Maybe.map Rpc.Error.code
@@ -518,7 +518,7 @@ routes =
                     |> Expect.equal ( "POST", "https://api.example.com/t.v1.T/M", [ ( "Connect-Protocol-Version", "1" ) ] )
         , test "the implicit route reads any 2xx, an empty body as {}" <|
             \_ ->
-                Rpc.response transcoding unbound (Http.GoodStatus_ (metadata 201 "Created" []) """{"title":"hi"}""")
+                Rpc.readStringResponse transcoding unbound (Http.GoodStatus_ (metadata 201 "Created" []) """{"title":"hi"}""")
                     |> Expect.equal (Ok "hi")
         , test "there is no binding past the end, and none for a method without a rule" <|
             \_ ->
@@ -539,7 +539,7 @@ metadata status text headers =
 
 respond : Rule -> Http.Response String -> Result Error String
 respond r =
-    Rpc.response transcoding (bound r "{}")
+    Rpc.readStringResponse transcoding (bound r "{}")
 
 
 responses : Test
@@ -551,7 +551,7 @@ responses =
                     |> Expect.equal (Ok "hi")
         , test "an empty body reads as {}" <|
             \_ ->
-                Rpc.response transcoding
+                Rpc.readStringResponse transcoding
                     (Rpc.call
                         (Proto.Method.initJson "t" "m" (Proto.Json.Encode.succeed << identity) (\_ -> Json.Decode.succeed ())
                             |> Proto.Internal.Binding.withBindings [ Proto.Http.binding rule ]
@@ -566,7 +566,7 @@ responses =
                     |> Expect.equal (Ok "hi")
         , test "reading an answer builds no route: the response field is the method's" <|
             \_ ->
-                Rpc.response transcoding
+                Rpc.readStringResponse transcoding
                     (Rpc.call
                         (Proto.Method.initJson "t" "m" (Proto.Json.Encode.succeed << identity) (\_ -> Json.Decode.field "title" Json.Decode.string)
                             |> Proto.Method.withRoutes [ \_ -> Debug.todo "reading an answer built the route" ]
@@ -578,7 +578,7 @@ responses =
                     |> Expect.equal (Ok "hi")
         , test "reading an answer builds no route of the request and its JSON either" <|
             \_ ->
-                Rpc.response transcoding
+                Rpc.readStringResponse transcoding
                     (Rpc.call
                         (Proto.Method.initJson "t" "m" (Proto.Json.Encode.succeed << identity) (\_ -> Json.Decode.field "title" Json.Decode.string)
                             |> Proto.Method.withJsonRoutes [ \_ _ -> Debug.todo "reading an answer built the route" ]
@@ -590,7 +590,7 @@ responses =
                     |> Expect.equal (Ok "hi")
         , test "a response field for a binding the method has no route of changes nothing" <|
             \_ ->
-                Rpc.response transcoding
+                Rpc.readStringResponse transcoding
                     (Rpc.call
                         (Proto.Method.initJson "t" "m" (Proto.Json.Encode.succeed << identity) (\_ -> Json.Decode.field "title" Json.Decode.string)
                             |> Proto.Internal.Binding.withBindings [ Proto.Http.binding rule ]
@@ -716,7 +716,7 @@ errors =
                 [ """{"code":5}""", "" ]
                     |> List.map
                         (\answer ->
-                            Rpc.response (Rpc.client Rpc.Protocol.connect "https://api.example.com")
+                            Rpc.readStringResponse (Rpc.client Rpc.Protocol.connect "https://api.example.com")
                                 (Rpc.call (raw []) Json.Encode.null)
                                 (Http.BadStatus_ (metadata 503 "" [ ( "grpc-status", "14" ) ]) answer)
                         )

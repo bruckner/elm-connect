@@ -5,7 +5,7 @@ module Rpc exposing
     , task, send, cancel
     , taskTraced, sendTraced
     , Error, Response
-    , Request, request, response, responseBytes, taskFromRequest, splitTrailers
+    , Request, toRequest, readStringResponse, readBytesResponse, taskFromRequest, splitTrailers
     )
 
 {-| Call RPCs: unary, over the
@@ -86,13 +86,16 @@ A traced send gives an [`Rpc.Trace`](Rpc-Trace) beside the result.
 
 # Requests and responses
 
-[`task`](#task) and [`send`](#send) are [`request`](#request) and
-[`response`](#response) over elm/http. Both halves are pure, so what a call
+[`task`](#task) and [`send`](#send) are [`toRequest`](#toRequest) and a reader
+over elm/http: [`readStringResponse`](#readStringResponse), which
+`Http.expectStringResponse` takes, for a client speaking JSON, or
+[`readBytesResponse`](#readBytesResponse), which `Http.expectBytesResponse`
+takes, for one speaking protobuf binary. Both halves are pure, so what a call
 sends and how it reads the answer can be checked without a server, and an
 application can rewrite a request before sending it with
 [`taskFromRequest`](#taskFromRequest).
 
-@docs Request, request, response, responseBytes, taskFromRequest, splitTrailers
+@docs Request, toRequest, readStringResponse, readBytesResponse, taskFromRequest, splitTrailers
 
 -}
 
@@ -298,7 +301,7 @@ a result that comes after.
 
 Only `send` without a [`Retry`](Rpc-Retry#Retry) policy in effect puts the
 tracker on its request, as does an application sending a request from
-[`request`](#request) itself with the tracker on its `Http.request`. A call
+[`toRequest`](#toRequest) itself with the tracker on its `Http.request`. A call
 under a client with a policy is sent so with
 [`Rpc.Call.withoutRetry`](Rpc-Call#withoutRetry). A call sent with a retry
 policy has no tracker and cannot be cancelled: it runs on and reports its
@@ -404,7 +407,7 @@ request cannot carry, a request over the protocol's
 request with no proto3 JSON: a value with no JSON form, or an `Any` the
 client's registry cannot write. Each is a [`BadCall`](Rpc-Error#Cause).
 
-    case Rpc.request client (Notes.V1.NotesService.getNote { name = "notes/42" }) of
+    case Rpc.toRequest client (Notes.V1.NotesService.getNote { name = "notes/42" }) of
         Ok sent ->
             sent.url == "https://api.example.com/notes.v1.NotesService/GetNote"
 
@@ -412,16 +415,23 @@ client's registry cannot write. Each is a [`BadCall`](Rpc-Error#Cause).
             False
 
 -}
-request : Client codec -> Call codec req res -> Result Error Request
-request ((Client.Client cl _ _ _) as client_) c =
+toRequest : Client codec -> Call codec req res -> Result Error Request
+toRequest ((Client.Client cl _ _ _) as client_) c =
     Plan.checked cl.baseUrl (Plan.toSend client_ c)
 
 
 {-| What an answer read as text means, for a client speaking JSON: the decoded
 response, or the error.
+
+    Http.request
+        { …
+        , expect = Http.expectStringResponse GotNote (Rpc.readStringResponse client call)
+        , …
+        }
+
 -}
-response : Client Json -> Call Json req res -> Http.Response String -> Result Error res
-response cl c answer =
+readStringResponse : Client Json -> Call Json req res -> Http.Response String -> Result Error res
+readStringResponse cl c answer =
     case (Plan.plan cl c).reader of
         TextReader read ->
             read answer
@@ -436,20 +446,21 @@ response cl c answer =
 
     Http.request
         { …
-        , expect = Http.expectBytesResponse GotNote (Rpc.responseBytes client call)
+        , expect = Http.expectBytesResponse GotNote (Rpc.readBytesResponse client call)
         , …
         }
 
 -}
-responseBytes : Client Binary -> Call Binary req res -> Http.Response Bytes -> Result Error res
-responseBytes cl c answer =
+readBytesResponse : Client Binary -> Call Binary req res -> Http.Response Bytes -> Result Error res
+readBytesResponse cl c answer =
     case (Plan.plan cl c).reader of
         BytesReader read ->
             Tuple.second (read answer)
 
         TextReader _ ->
             -- Not reached: a protocol speaking protobuf binary holds `Bytes`
-            -- functions. Read as the failure it would be, as `response` does.
+            -- functions. Read as the failure it would be, as
+            -- `readStringResponse` does.
             Err (Rpc.Internal.Status.bytesFailure answer)
 
 
@@ -469,12 +480,13 @@ have the prefix removed:
            }
 
 [`Trace`](Rpc-Trace#Trace) splits its answer's headers so; this is for the
-`Http.Metadata` of an answer read through [`request`](#request) and
-[`response`](#response). elm/http gives a header the server sent more than once
-as one value, the values joined with `", "` in the order they came; were two
-names to differ only in case, their values are joined the same way, in the
-order of the names as given. A header named `trailer-` and nothing more names
-no trailer, and stays a header.
+`Http.Metadata` of an answer read through [`toRequest`](#toRequest) and
+[`readStringResponse`](#readStringResponse) or
+[`readBytesResponse`](#readBytesResponse). elm/http gives a header the server
+sent more than once as one value, the values joined with `", "` in the order
+they came; were two names to differ only in case, their values are joined the
+same way, in the order of the names as given. A header named `trailer-` and
+nothing more names no trailer, and stays a header.
 
 The trace applies the rule whatever the protocol. Transcoding servers do not
 name headers so: grpc-gateway, for one, sends a gRPC trailer as a header
@@ -489,9 +501,9 @@ splitTrailers =
 {-| Send a request in place of the one a call would send, and read the answer
 as the call's. The retry policy in effect applies, and the call's tracker is
 ignored, as with [`task`](#task). The request is usually one
-[`request`](#request) gave, rewritten:
+[`toRequest`](#toRequest) gave, rewritten:
 
-    case Rpc.request client call of
+    case Rpc.toRequest client call of
         Ok sent ->
             { sent | headers = sent.headers ++ [ ( "x-signature", sign sent ) ] }
                 |> Rpc.taskFromRequest client call

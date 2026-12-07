@@ -104,7 +104,7 @@ Nothing checks a client before its calls: whatever is wrong with one
 fails the call, where the error reaches the code that handles every
 other. A base URL holding `?` or `#` makes every call fail unsent, its
 `Rpc.Error.cause` `BadCall`, and a URL the browser refuses comes back as
-a `BadCall` too; so does a call with a header a request cannot carry. `Rpc.request` gives the same error without sending
+a `BadCall` too; so does a call with a header a request cannot carry. `Rpc.toRequest` gives the same error without sending
 anything. Whether a base URL reaches the right server only a request can
 show.
 
@@ -331,7 +331,7 @@ end, is the application's own:
 | What the application does | Overflows past about (node, Chromium / Firefox / WebKit) |
 |---|---|
 | `Proto.Json.Encode.encode` of a message it built (generated encoder): a recursive message, a `Struct` | 600 to 800, 400 to 600 / 800 to 1,000, 600 to 800 / 3,000 to 5,000, 10,000 to 20,000 levels |
-| binary encoding of a value it built (`Proto.Binary.encode`, `Proto.Any.pack`, `Rpc.request` of a binary call) | 480 / 610 / 5,500 levels |
+| binary encoding of a value it built (`Proto.Binary.encode`, `Proto.Any.pack`, `Rpc.toRequest` of a binary call) | 480 / 610 / 5,500 levels |
 | `Json.Encode.encode` of a `Json.Encode.Value` it built | 5,000 to 6,000 / 3,700 / 40,000 levels |
 | `Json.Decode.errorToString` of an error from its own `Json.Decode.decodeString` or `decodeValue` with a generated decoder, which the runtime never sees to scrub | 2,600 to 3,100 / 2,050 / 11,700 input levels |
 | `Debug.toString` of a deep value (development builds) | 1,250 / 3,000 / 7,000 levels |
@@ -939,23 +939,24 @@ notes.v1.NotesService/GetNote over connect: ok, HTTP 200, 1 attempt, 12 ms
 ## The pure halves
 
 ```elm src/Rpc.elm excerpt
-request : Client codec -> Call codec req res -> Result Error Request
-response : Client Json -> Call Json req res -> Http.Response String -> Result Error res
-responseBytes : Client Binary -> Call Binary req res -> Http.Response Bytes -> Result Error res
+toRequest : Client codec -> Call codec req res -> Result Error Request
+readStringResponse : Client Json -> Call Json req res -> Http.Response String -> Result Error res
+readBytesResponse : Client Binary -> Call Binary req res -> Http.Response Bytes -> Result Error res
 taskFromRequest : Client codec -> Call codec req res -> Request -> Task Error res
 ```
 
-`Rpc.task` and `Rpc.send` are `Rpc.request` and `Rpc.response` over
-elm/http. `Rpc.request` gives the HTTP request a call stands for, as an
-`Rpc.Request` record (`method`, `url`, `headers`, `body`, `timeout`,
-`withCredentials`), and `Rpc.response` reads an `Http.Response String`
-as the call's answer. Both are pure, so a test can check what a call
+`Rpc.task` and `Rpc.send` are `Rpc.toRequest` and a reader over
+elm/http. `Rpc.toRequest` gives the HTTP request a call stands for, as
+an `Rpc.Request` record (`method`, `url`, `headers`, `body`, `timeout`,
+`withCredentials`), and `Rpc.readStringResponse` reads an
+`Http.Response String` as the call's answer (`Rpc.readBytesResponse`
+an `Http.Response Bytes`, below). Both are pure, so a test can check what a call
 sends and how it reads an answer without a server
 ([quickstart.md](quickstart.md#7-test-without-a-server)), and
 `Rpc.taskFromRequest` sends a request in place of the call's own and
 reads the answer as the call's, with the client's retry policy.
 
-`Rpc.request` gives `Err` with the error sending would fail with, for
+`Rpc.toRequest` gives `Err` with the error sending would fail with, for
 every call sending refuses: a base URL holding `?` or `#`, a request
 with no proto3 JSON ([Writing JSON yourself](#writing-json-yourself)), a
 path value its template cannot match, a header a request cannot carry,
@@ -966,8 +967,8 @@ to show: each refusal is a `BadCall` naming what is wrong.
 Under the binary codec a successful answer is binary, which text cannot
 hold (the browser has replaced what is not UTF-8 by then), so a call
 sent by hand over a `Client Rpc.Binary` reads its answer as bytes, with
-`Http.expectBytesResponse` and `Rpc.responseBytes`. Over a
-`Client Rpc.Json`, `Rpc.response` reads it as text, paired with
+`Http.expectBytesResponse` and `Rpc.readBytesResponse`. Over a
+`Client Rpc.Json`, `Rpc.readStringResponse` reads it as text, paired with
 `Http.expectStringResponse`: the browser decodes the text natively, and
 a program that reads nothing as bytes carries no elm/bytes. The client's
 type says which one applies. A request's
@@ -979,12 +980,12 @@ that go out: sending a request with a body adds its `Content-Type`
 (`application/json`, or `application/proto` under the binary codec, or
 `application/grpc-web+proto` over gRPC-Web), which
 elm/http sets from the body, and
-the browser adds its own, so a test of `Rpc.request` sees neither.
+the browser adds its own, so a test of `Rpc.toRequest` sees neither.
 
 `Rpc.splitTrailers` splits an answer's headers as a Connect unary answer
 carries its metadata, the `trailer-` ones apart, for an application that
 reads answers through the halves. A gRPC-Web answer's trailers are in
-its body: `Rpc.responseBytes` reads the status from them, and only a
+its body: `Rpc.readBytesResponse` reads the status from them, and only a
 traced send gives them as trailers.
 
 ## Writing JSON yourself
@@ -1102,14 +1103,14 @@ codes such as `Unavailable`, the client's retry policy
 
 ## Rewriting a request
 
-Anything a client cannot say is a function between `Rpc.request` and
-`Rpc.taskFromRequest`. A call `Rpc.request` refuses has no request to
+Anything a client cannot say is a function between `Rpc.toRequest` and
+`Rpc.taskFromRequest`. A call `Rpc.toRequest` refuses has no request to
 rewrite, so its error is the task's:
 
 ```elm examples/notes/elm/src/Snippets/Signed.elm#signed
 signed : Rpc.Client codec -> Rpc.Call codec req res -> Task Rpc.Error res
 signed client call =
-    case Rpc.request client call of
+    case Rpc.toRequest client call of
         Ok request ->
             { request | headers = ( "X-Signature", sign request ) :: request.headers }
                 |> Rpc.taskFromRequest client call

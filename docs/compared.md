@@ -81,5 +81,5 @@ protos said:
 5. A CLI that compiles protos itself, with no protoc, beside a
    conventional plugin for protoc and buf. The Elm generators above all
    need protoc.
-6. Pure halves, `Rpc.request` and `Rpc.response`, so a client is tested
+6. Pure halves, `Rpc.toRequest` and `Rpc.readStringResponse`, so a client is tested
    without a server ([quickstart.md](quickstart.md#7-test-without-a-server)).

@@ -1,6 +1,6 @@
 module RpcFuzzTest exposing (suite)
 
-{-| Structural laws of `Rpc.request` over the Transcode protocol, fuzzed over
+{-| Structural laws of `Rpc.toRequest` over the Transcode protocol, fuzzed over
 requests to methods of the generated `Routes.V1.Routes`: a path variable's
 segment percent-decodes to its value, a field bound in the path is in neither
 the query nor a `*` body, a field in the body is not in the query, and the URL
@@ -25,7 +25,7 @@ import Test exposing (Test, describe, fuzz)
 
 suite : Test
 suite =
-    describe "Rpc.request over Transcode, fuzzed"
+    describe "Rpc.toRequest over Transcode, fuzzed"
         [ singleSegment
         , multiSegment
         , boundFields

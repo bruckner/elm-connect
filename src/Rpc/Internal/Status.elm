@@ -4,8 +4,9 @@ module Rpc.Internal.Status exposing (answerOf, bodyProblem, bytesFailure, canoni
 `google.rpc.Status` body, or gRPC status headers and trailers, whatever the
 protocol. Not exposed. Every protocol module (`Rpc.Internal.Connect`,
 `Rpc.Internal.Transcode`, `Rpc.Internal.GrpcWeb`) reaches it for an answer
-that is not its success, and `Rpc.response` and `Rpc.responseBytes` reach
-`otherFailure` and `bytesFailure` for the arm a call's codec rules out.
+that is not its success, and `Rpc.readStringResponse` and
+`Rpc.readBytesResponse` reach `otherFailure` and `bytesFailure` for the arm a
+call's codec rules out.
 -}
 
 import Bytes exposing (Bytes)

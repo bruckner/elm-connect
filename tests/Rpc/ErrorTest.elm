@@ -73,7 +73,7 @@ stringDecoder =
 
 read : Int -> List ( String, String ) -> String -> Result Error String
 read status headers body =
-    Rpc.response connect
+    Rpc.readStringResponse connect
         call
         ((if status >= 200 && status < 300 then
             Http.GoodStatus_

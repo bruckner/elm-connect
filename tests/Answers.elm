@@ -1,8 +1,8 @@
 module Answers exposing (heldAnswer, metadata)
 
 {-| An answer for the tests that read one: what `elm/http` reports of an
-answer to [`Notes`](Notes)' `GetNote`, to hand to `Rpc.response` or
-`Rpc.responseBytes`, and the answer an error holds.
+answer to [`Notes`](Notes)' `GetNote`, to hand to `Rpc.readStringResponse` or
+`Rpc.readBytesResponse`, and the answer an error holds.
 -}
 
 import Dict

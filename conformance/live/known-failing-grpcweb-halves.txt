@@ -1,5 +1,5 @@
 # Further test cases of the gRPC-Web run (known-failing-grpcweb.txt) that fail
-# through the pure halves (Rpc.request, elm/http, Rpc.responseBytes) only. A
+# through the pure halves (Rpc.toRequest, elm/http, Rpc.readBytesResponse) only. A
 # gRPC-Web answer's trailers are in its body, so an application reading the
 # elm/http response itself has only its headers; Rpc.sendTraced finds the
 # body's trailers and gives them in the Rpc.Trace, and passes these. The
