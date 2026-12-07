@@ -1,5 +1,5 @@
 module Proto.Message exposing
-    ( Message, init, initWith, typeName
+    ( Message, init, initNested, initWith, typeName
     , decodeJson, decodeBinary, encodeJson, encodeBinary
     , Descriptor, descriptor
     , fullName, typeUrl, fields, fieldNumbered, fieldNamed, oneofs
@@ -13,7 +13,15 @@ message's own, beside one value per field (`Notes.V1.Note.descriptor :
 Descriptor`, `Notes.V1.Note.title`); and [`Proto.WellKnown`](Proto-WellKnown)
 gives one per well-known type.
 
-@docs Message, init, initWith, typeName
+A typed value is built by one of three functions, by what the message holds:
+[`init`](#init) for a message that holds no `google.protobuf.Any` and does not
+nest, [`initNested`](#initNested) for one that nests (holds a message that can
+contain itself, or a `Value`, `Struct` or `ListValue`) and holds no `Any`, and
+[`initWith`](#initWith) for one that holds an `Any`. They differ in what their
+proto3 JSON decoder is given: nothing, the depth to read the message at, or
+the registry, which carries that depth.
+
+@docs Message, init, initNested, initWith, typeName
 
 
 # Reading and writing a message
@@ -43,6 +51,7 @@ import Proto.Internal.Binary
 import Proto.Internal.JsonError as JsonError
 import Proto.Internal.Message as Internal
 import Proto.Internal.Registry as Registry exposing (Registry)
+import Proto.Json.Decode
 import Proto.Json.Encode
 
 
@@ -57,7 +66,8 @@ type alias Message a =
 
 {-| A message type from its full name, its proto3 JSON encoder and decoder,
 and its protobuf binary encoder and decoder, as generated code writes it for
-a message that holds no `google.protobuf.Any`:
+a message that holds no `google.protobuf.Any` and does not nest (see
+[`initNested`](#initNested)):
 
     messageNote : Proto.Message.Message Note
     messageNote =
@@ -98,6 +108,51 @@ initWith name jsonEncoder jsonDecoder binaryEncoder binaryDecoder =
         , encodeBinary = binaryEncoder
         , decodeBinary = binaryDecoder
         , holdsAny = True
+        }
+
+
+{-| [`init`](#init) for a message that nests, holding no
+`google.protobuf.Any`: one that holds, at any depth, a message that can
+contain itself, or a `google.protobuf.Value`, `Struct` or `ListValue`. Its proto3
+JSON decoder takes the depth it reads the message at, the outermost message
+at 1, as generated code writes it for such a message:
+
+    messageTree =
+        Proto.Message.initNested "t.Tree" encodeTree decodeNestedTree encodeTreeBinary decodeTreeBinary
+
+What it changes is where an `Any` holding the message counts it from. Read
+from proto3 JSON through a registry, the message counts on from the depth
+the `Any` is read at, as one built by [`initWith`](#initWith) does, so the
+`Any`, the messages around it and the levels inside it share one limit of
+100 levels. One built by `init` counts the levels inside the `Any` from 1,
+apart from those around it. Read on its own, at the top, it reads as one
+built by `init` with its decoder at depth 1.
+
+Like `init`, it is taken at its word that it holds no `Any`, so
+[`Proto.Any.pack`](Proto-Any#pack) writes its binary straight away.
+
+-}
+initNested : String -> (a -> Proto.Json.Encode.Encoder Proto.Error.Error) -> (Int -> Json.Decode.Decoder a) -> (a -> Bytes.Encode.Encoder) -> Proto.Binary.Decoder a -> Message a
+initNested name jsonEncoder jsonDecoder binaryEncoder binaryDecoder =
+    let
+        -- Built once, as `init`'s decoder is, for every read outside an `Any`.
+        outermost =
+            jsonDecoder 1
+    in
+    Internal.Message name
+        { encodeJson = \registry value -> Proto.Json.Encode.encodeWith registry (jsonEncoder value)
+        , decodeJson =
+            \registry ->
+                -- The depth an `initWith` message's decoder starts from.
+                case Proto.Json.Decode.registryDepth registry of
+                    1 ->
+                        outermost
+
+                    depth ->
+                        jsonDecoder depth
+        , encodeBinary = binaryEncoder
+        , decodeBinary = binaryDecoder
+        , holdsAny = False
         }
 
 
