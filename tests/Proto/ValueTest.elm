@@ -234,6 +234,49 @@ conversions =
                     , \_ -> Proto.Value.isValid (struct [ ( "a", ValueNull ), ( "b", ValueList [ ValueNumber 1 ] ) ]) |> Expect.equal True
                     ]
                     ()
+        , test "a part with no JSON first, last or deep inside leaves the whole without JSON" <|
+            \_ ->
+                let
+                    shapes bad =
+                        [ ValueList [ bad, ValueNumber 1, ValueString "x" ]
+                        , ValueList [ ValueNumber 1, ValueString "x", bad ]
+                        , struct [ ( "a", bad ), ( "m", ValueNumber 1 ), ( "z", ValueNull ) ]
+                        , struct [ ( "a", ValueNumber 1 ), ( "m", ValueNull ), ( "z", bad ) ]
+                        , ValueList [ ValueNumber 1, struct [ ( "a", ValueList [ ValueBool True, bad ] ) ], ValueNumber 2 ]
+                        , struct [ ( "a", ValueList [ struct [ ( "b", bad ) ] ] ), ( "c", ValueNumber 3 ) ]
+                        ]
+
+                    held =
+                        List.concatMap shapes [ ValueNumber (0 / 0), ValueNumber (1 / 0), ValueNumber (-1 / 0), ValueKindNotSet ]
+                in
+                List.map (\value -> ( Proto.Value.toJson value, Proto.Value.isValid value )) held
+                    |> Expect.equal (List.map (\_ -> ( Nothing, False )) held)
+        , test "300,000 members or elements write, and are refused when the first or last has no JSON, throwing nothing" <|
+            \_ ->
+                let
+                    items =
+                        List.map (\i -> ValueNumber (toFloat i)) (List.range 1 300000)
+
+                    members =
+                        Dict.fromList (List.map (\i -> ( String.fromInt i, ValueString "x" )) (List.range 1 300000))
+
+                    size json =
+                        Json.Decode.decodeValue
+                            (Json.Decode.oneOf
+                                [ Json.Decode.map List.length (Json.Decode.list (Json.Decode.succeed ()))
+                                , Json.Decode.map List.length (Json.Decode.keyValuePairs (Json.Decode.succeed ()))
+                                ]
+                            )
+                            json
+                            |> Result.withDefault -1
+                in
+                [ Proto.Value.toJson (ValueList items) |> Maybe.map size
+                , Proto.Value.toJson (ValueStruct members) |> Maybe.map size
+                , Proto.Value.toJson (ValueList (items ++ [ ValueKindNotSet ])) |> Maybe.map size
+                , Proto.Value.toJson (ValueStruct (Dict.insert "999999" (ValueNumber (0 / 0)) members)) |> Maybe.map size
+                , Proto.Value.toJson (ValueStruct (Dict.insert "0" ValueKindNotSet members)) |> Maybe.map size
+                ]
+                    |> Expect.equal [ Just 300000, Just 300000, Nothing, Nothing, Nothing ]
         , fuzz (values 3) "isValid holds exactly when toJson gives JSON" <|
             \value ->
                 Proto.Value.isValid value |> Expect.equal (Proto.Value.toJson value /= Nothing)

@@ -409,7 +409,8 @@ could come out other than it was; `Proto.Duration.toString` and
 valid. `Proto.Json.Encode.value`, `struct` and `listValue` are a `case`
 on it, and their refusal names the first of the two causes it meets, in
 key and element order; the reason is worked out only on that path, so a
-write still walks the value twice, the check and the build. Whether a
+write still walks the value twice, the check and the build (since
+2026-12-07 one walk: One walk for `Proto.Value.toJson`). Whether a
 read should refuse a number that is not finite, left open on 2026-11-22,
 is settled: binary holds it as read, JSON text cannot hold one, and the
 JSON write refuses it.
@@ -529,6 +530,58 @@ Modules of their own, `Proto.Struct` and `Proto.ListValue`, were
 measured on 2026-12-05 and not taken (One reader for `Value`, `Struct`
 and `ListValue`, a read per kind); the aliases need none. Where: design
 §3.5; docs/generator.md.
+
+### One walk for `Proto.Value.toJson`
+
+*2026-12-07.*
+
+`Proto.Value.toJson` checks and builds in one walk: each part gives its
+JSON or `Nothing`, a list's elements are built by a loop that stops at
+the first element with none, and a struct's members by a `Dict.foldr`
+whose result turns to `Nothing` at the first member with none and builds
+nothing more. It was two walks, `isValid` and then the build (A kind not
+set, a checked `toJson`, a recursive `fromJson`). Its answers are the
+same: the same `Maybe`, the same JSON and the same refusal reasons from
+the codec, compared with the two walks on 4,242 generated values (749
+of them invalid, among them each invalid kind at every leaf of six
+templates) and on 300,000-member structs and lists, which still return.
+`isValid` stays as it was. The list loop writes a number itself rather
+than through `toJson`, which would wrap it in a `Just` for the loop to
+unwrap; without that, 300 numbers took 1.05 of the two walks' time.
+
+Measured in node (one build per process, an A/A control first, noise
+bound 4 %; below 1 is faster): `toJson` 0.54 to 0.62 on structs (five
+members, 300 scalars, 300 small objects, 49 levels), 0.90 on 300
+numbers, the same on a lone scalar; the codec write of the same structs
+0.46 to 0.60, and a generated message holding a `Struct` 0.58 (300
+members) and 0.78 (five). A refusal costs what is built before it.
+The fold visits keys from the last, so a struct whose first member in
+key order is invalid builds the other 299 first: 2.0 to 2.2 of the two
+walks' time (1.6 to 1.8 µs more), 1.44 through the codec (2.2 µs
+more). Invalid last, or 49 levels down, it is 0.6 to 1.0. A deep value
+takes less stack than before: more than 2,000 levels fit node's default
+stack, against fewer than 1,000. In bytes, the notes example grows by
+160 / 66 minified / gzip, a program converting a `Value` field changes
+by +1 to −28 B gzip, and the JSON-only client and Eliza are the same
+byte for byte.
+
+Measured and not taken:
+
+- The members by a loop over `Dict.toList` and a reverse: 0.59 to 0.77
+  on structs, 1.05 on 300 numbers, and 1.9 and 2.9 on a struct invalid
+  first and last.
+- `Dict.foldl` and a reverse, which moves the refusal's cost from the
+  first key to the last (3.1 on a struct invalid last) and gains less
+  on nesting (0.66 and 0.71 on 49 levels and 300 small objects, against
+  0.54 and 0.62).
+- Every scalar kind written inline: in the list loop alone no faster
+  than the number alone; in both loops a few hundredths faster on
+  scalar members (0.55 to 0.60); 113 and 161 B gzip more in the notes
+  example.
+- The list's elements passed through `identity` rather than a lambda of
+  their own: 1.10 on 300 numbers.
+
+Where: design §3.5.
 
 ### Unrecognised enum values: an option, never the default
 
