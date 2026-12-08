@@ -8,8 +8,10 @@ use super::{
     Emitter, FAILS, JSON_DECODE, JSON_ENCODE, OneofShape, PROTO_ERROR, PROTO_JSON_DECODE,
     PROTO_JSON_ENCODE, docs,
 };
-use crate::elm::ast::{Decl, Expr, Pattern, Type, Variant};
-use crate::elm::build::{apply, case, lambda, list, pctor, pvar, string, ty, ty_fn, var};
+use crate::elm::ast::{BinOp, Decl, Expr, Pattern, Type, Variant};
+use crate::elm::build::{
+    apply, binop, case, lambda, list, pctor, pvar, qualified, string, ty, ty_fn, var,
+};
 use crate::ir::{Message, ModuleName};
 use crate::naming::{ENCODER_ARGUMENT, ONEOF_MEMBER, REGISTRY_ARGUMENT, with_registry};
 
@@ -168,7 +170,12 @@ impl Emitter {
     /// `google.protobuf.NullValue` is a `nullMember` step mapping
     /// `Proto.Json.Decode.nullValue`, for which `null` is set likewise. A oneof
     /// with a member that reaches an `Any` gets
-    /// `decodeFooKindWith`, taking the registry.
+    /// `decodeFooKindWith`, taking the registry. A oneof with an enum
+    /// member is `Proto.Json.Decode.membersMaybe` instead, every member's
+    /// value in a `Maybe` (`Json.Decode.map (FooKindBar >> Just)`) and the
+    /// enum's read by its `maybeColor` decoder
+    /// (`Json.Decode.map (Maybe.map FooKindColor) maybeColor`), so that a
+    /// value the enum drops leaves the member not present.
     /// For a oneof of a message whose codecs take the depth (`counts`)
     /// with a member that counts on from it ([`Self::oneof_counts`]), the
     /// decoders take the depth as the message's do, and a message member is
@@ -182,12 +189,33 @@ impl Emitter {
             }
         });
         self.deep = deep;
+        // A oneof with an enum member reads every member's value as a
+        // `Maybe`, so that the enum's can be dropped (`membersMaybe`).
+        let dropping = shape
+            .variants
+            .iter()
+            .any(|&(_, value)| matches!(value, ValueShape::Zeroed(Zeroed::Enum(..))));
         let steps: Vec<Expr> = shape
             .variants
             .iter()
             .map(|&(variant, value)| {
-                let ctor = var(variant.elm_ctor.clone());
+                let ctor = if dropping && !matches!(value, ValueShape::Zeroed(Zeroed::Enum(..))) {
+                    let just = var(self.core("Just"));
+                    if is_empty(value) {
+                        apply(just, [var(variant.elm_ctor.clone())])
+                    } else {
+                        binop(BinOp::ComposeR, var(variant.elm_ctor.clone()), just)
+                    }
+                } else {
+                    var(variant.elm_ctor.clone())
+                };
                 let (helper, arg) = match value {
+                    ValueShape::Zeroed(Zeroed::Enum(name, _)) => {
+                        let map = self.reference((JSON_DECODE, "map"));
+                        let maybe_map = qualified("Maybe", "map");
+                        let maybe = self.enum_maybe(name);
+                        ("member", apply(map, [apply(maybe_map, [ctor]), maybe]))
+                    }
                     ValueShape::Present(Present::Empty) => {
                         let map = self.reference((JSON_DECODE, "map"));
                         let empty = self.reference((PROTO_JSON_DECODE, "empty"));
@@ -235,7 +263,10 @@ impl Emitter {
             })
             .collect();
         self.deep = None;
-        let members = self.reference((PROTO_JSON_DECODE, "members"));
+        let members = self.reference((
+            PROTO_JSON_DECODE,
+            if dropping { "membersMaybe" } else { "members" },
+        ));
         let body = apply(
             members,
             [

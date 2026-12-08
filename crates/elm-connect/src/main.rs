@@ -117,14 +117,16 @@ struct GenArgs {
     /// warning; the rest is generated.
     #[arg(long, value_name = "error|skip", default_value = "error")]
     streaming: Streaming,
-    /// What an unknown enum value name decodes as: `fail` or `zero`.
+    /// What an unknown enum value name decodes as: `fail` or `drop`.
     ///
-    /// `fail`: the decode fails. `zero`: the name reads as the zero value,
-    /// as an unknown number always does. It applies to every enum the
+    /// `fail`: the decode fails. `drop`: the name is dropped, as an unknown
+    /// number always is: read as if the field, list element, map entry or
+    /// oneof member holding it had not been sent, which a field without
+    /// presence reads as the zero value. It applies to every enum the
     /// invocation generates. Packages that refer to none of each other's
     /// types can take different values in separate invocations, each with
     /// its own `--out`.
-    #[arg(long, value_name = "fail|zero", default_value = "fail")]
+    #[arg(long, value_name = "fail|drop", default_value = "fail")]
     enum_unknown: EnumUnknown,
     /// The codec a method's generated calls are typed at: `both`, `json`
     /// or `binary`. It does not decide which codecs exist: every message
@@ -377,7 +379,7 @@ mod tests {
             "--streaming",
             "skip",
             "--enum-unknown",
-            "zero",
+            "drop",
             "--rename",
             "notes.v1.Note:Memo",
             "--module-prefix",
@@ -398,7 +400,7 @@ mod tests {
         assert_eq!(options.bytes, Bytes::Bytes);
         assert_eq!(options.unbound_methods, UnboundMethods::Error);
         assert_eq!(options.streaming, Streaming::Skip);
-        assert_eq!(options.enum_unknown, EnumUnknown::Zero);
+        assert_eq!(options.enum_unknown, EnumUnknown::Drop);
         assert_eq!(options.spelling, Spelling::Flags);
         assert!(args.include_imports);
         assert!(Cli::try_parse_from(["elm-connect", "check", "a.proto"]).is_err());
@@ -444,12 +446,13 @@ mod tests {
     }
 
     #[test]
-    fn enum_unknown_defaults_to_fail_and_takes_zero() {
+    fn enum_unknown_defaults_to_fail_and_takes_drop() {
         assert_eq!(enum_unknown(&[]).expect("parses"), EnumUnknown::Fail);
         assert_eq!(
-            enum_unknown(&["--enum-unknown", "zero"]).expect("parses"),
-            EnumUnknown::Zero
+            enum_unknown(&["--enum-unknown", "drop"]).expect("parses"),
+            EnumUnknown::Drop
         );
+        assert!(enum_unknown(&["--enum-unknown", "zero"]).is_err());
         assert!(enum_unknown(&["--enum-unknown", "variant"]).is_err());
     }
 

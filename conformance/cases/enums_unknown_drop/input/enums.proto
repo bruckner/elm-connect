@@ -1,0 +1,39 @@
+// An enum in every placement under enum_unknown=drop. A value the client
+// does not know, by name or by number, is read as if the field, list
+// element, map entry or oneof member holding it had not been sent: the
+// field without presence reads it as the zero value through
+// Proto.Json.Decode.enumOrZero; the others read Status with maybeStatus
+// (Proto.Json.Decode.enumOrNothing) and leave the value out. Priority sits
+// in a field without presence alone, so it gets no maybePriority.
+syntax = "proto3";
+
+package enums.v1;
+
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+  STATUS_ACTIVE = 1;
+  STATUS_ARCHIVED = 2;
+}
+
+enum Priority {
+  PRIORITY_UNSPECIFIED = 0;
+  PRIORITY_HIGH = 1;
+}
+
+message Owner {
+  string name = 1;
+}
+
+message Task {
+  Status status = 1;
+  optional Status previous = 2;
+  repeated Status history = 3;
+  map<string, Status> by_owner = 4;
+  map<bool, Status> by_flag = 5;
+  oneof state {
+    Status settled = 6;
+    string note = 7;
+    Owner owner = 8;
+  }
+  Priority priority = 9;
+}

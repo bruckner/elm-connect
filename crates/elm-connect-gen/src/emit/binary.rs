@@ -18,7 +18,10 @@
 //! number skipped by its wire type) and a finishing function that reverses
 //! the lists the step built front-first. A singular message field, and a
 //! oneof's message member, is read into the message read before it
-//! (`Proto.Binary.fieldInto`). Every value's codec is a
+//! (`Proto.Binary.fieldInto`). An enum's `optional` field, repeated field,
+//! map values and oneof member are read by `Proto.Binary.enumField`,
+//! `enumRepeated` and `enumMapEntry` from its number conversions, which
+//! drop a number the enum does not declare. Every value's codec is a
 //! `Proto.Binary.Codec`: the runtime's for a scalar or well-known type,
 //! `Proto.Binary.enum` of an enum's conversions (for
 //! `google.protobuf.NullValue`, conversions to and from `()`),
@@ -39,8 +42,8 @@ use crate::elm::build::{
     string, ty, var,
 };
 use crate::ir::{
-    Cardinality, Enum, Field, MapKey, Message, OneofVariant, ScalarKind, TypeRef, WellKnown,
-    Wrapper,
+    Cardinality, Enum, Field, MapKey, Message, OneofVariant, ScalarKind, TypeName, TypeRef,
+    WellKnown, Wrapper,
 };
 use crate::naming::{self, ENCODER_ARGUMENT, ONEOF_MEMBER, UNKNOWN_FIELDS, default_name, nested};
 use crate::options::Int64;
@@ -324,8 +327,7 @@ impl Emitter {
             }
             (TypeRef::Scalar(kind), _) => self.binary(scalar_codec(*kind, holding)),
             (TypeRef::Enum { name, .. }, _) => {
-                let encode = self.generated_value(&name.module, binary_name(name.encoder_name()));
-                let decode = self.generated_value(&name.module, binary_name(name.decoder_name()));
+                let (encode, decode) = self.enum_numbers(name);
                 let codec = self.binary("enum");
                 apply(codec, [encode, decode])
             }
@@ -358,6 +360,14 @@ impl Emitter {
             }
             (TypeRef::WellKnown(known), _) => self.binary(well_known_codec(*known, holding)),
         }
+    }
+
+    /// The number conversions of the enum `name`, `encodeStatusBinary`
+    /// and `decodeStatusBinary`.
+    fn enum_numbers(&mut self, name: &TypeName) -> (Expr, Expr) {
+        let encode = self.generated_value(&name.module, binary_name(name.encoder_name()));
+        let decode = self.generated_value(&name.module, binary_name(name.decoder_name()));
+        (encode, decode)
     }
 
     /// The codec of a field's values; `deep` when its message's merge
@@ -545,12 +555,58 @@ impl Emitter {
             let name = field.elm_name.as_str();
             let current = access(var(ENCODER_ARGUMENT), name);
             let codec = self.field_codec(field, field_shape, deep);
-            let step = match field_shape {
-                FieldShape::Plain(_) => {
+            let enum_numbers = match &field.ty {
+                TypeRef::Enum { name, .. } => Some(self.enum_numbers(name)),
+                _ => None,
+            };
+            let step = match (field_shape, enum_numbers) {
+                // A number the enum does not declare leaves the field,
+                // list or map as it was (`enum_unknown`, design §3.3).
+                (FieldShape::Maybe(_), Some((encode, decode))) => {
+                    let just = apply(var(self.core("Just")), [var(ITEM)]);
+                    let set = lambda([pvar(ITEM)], update(name, just));
+                    apply(
+                        self.binary("enumField"),
+                        [encode, decode, set, wire(), record()],
+                    )
+                }
+                (FieldShape::List(_), Some((encode, decode))) => {
+                    reversed.push(name.to_owned());
+                    let set = lambda([pvar(ITEM)], update(name, var(ITEM)));
+                    apply(
+                        self.binary("enumRepeated"),
+                        [encode, decode, set, current, wire(), record()],
+                    )
+                }
+                (FieldShape::Dict(..), Some((encode, decode))) => {
+                    let Cardinality::Map(key) = field.cardinality else {
+                        unreachable!("a Dict field is a map")
+                    };
+                    let key = self.binary(key_codec(key));
+                    let insert = self.reference((super::CORE_DICT, "insert"));
+                    let inserted = apply(insert, [var(KEY), var(ITEM), current]);
+                    let set = lambda([pvar(KEY), pvar(ITEM)], update(name, inserted));
+                    apply(
+                        self.binary("enumMapEntry"),
+                        [key, encode, decode, set, wire(), record()],
+                    )
+                }
+                (FieldShape::BoolMap(_), Some((encode, decode))) => {
+                    reversed.push(name.to_owned());
+                    let key = self.binary("bool");
+                    let insert = self.binary("insertBool");
+                    let inserted = apply(insert, [var(KEY), var(ITEM), current]);
+                    let set = lambda([pvar(KEY), pvar(ITEM)], update(name, inserted));
+                    apply(
+                        self.binary("enumMapEntry"),
+                        [key, encode, decode, set, wire(), record()],
+                    )
+                }
+                (FieldShape::Plain(_), _) => {
                     let set = lambda([pvar(ITEM)], update(name, var(ITEM)));
                     apply(self.binary("field"), [codec, set, wire(), record()])
                 }
-                FieldShape::Maybe(_) if matches!(field.ty, TypeRef::Message(_)) => {
+                (FieldShape::Maybe(_), _) if matches!(field.ty, TypeRef::Message(_)) => {
                     let just = apply(var(self.core("Just")), [var(ITEM)]);
                     let set = lambda([pvar(ITEM)], update(name, just));
                     apply(
@@ -558,12 +614,12 @@ impl Emitter {
                         [codec, current, set, wire(), record()],
                     )
                 }
-                FieldShape::Maybe(_) | FieldShape::Json => {
+                (FieldShape::Maybe(_) | FieldShape::Json, _) => {
                     let just = apply(var(self.core("Just")), [var(ITEM)]);
                     let set = lambda([pvar(ITEM)], update(name, just));
                     apply(self.binary("field"), [codec, set, wire(), record()])
                 }
-                FieldShape::List(_) => {
+                (FieldShape::List(_), _) => {
                     reversed.push(name.to_owned());
                     let set = lambda([pvar(ITEM)], update(name, var(ITEM)));
                     apply(
@@ -571,7 +627,7 @@ impl Emitter {
                         [codec, set, current, wire(), record()],
                     )
                 }
-                FieldShape::Dict(..) => {
+                (FieldShape::Dict(..), _) => {
                     let Cardinality::Map(key) = field.cardinality else {
                         unreachable!("a Dict field is a map")
                     };
@@ -581,7 +637,7 @@ impl Emitter {
                     let set = lambda([pvar(KEY), pvar(ITEM)], update(name, inserted));
                     apply(self.binary("mapEntry"), [key, codec, set, wire(), record()])
                 }
-                FieldShape::BoolMap(_) => {
+                (FieldShape::BoolMap(_), _) => {
                     reversed.push(name.to_owned());
                     let key = self.binary("bool");
                     let insert = self.binary("insertBool");
@@ -622,6 +678,14 @@ impl Emitter {
                     apply(
                         self.binary("fieldInto"),
                         [codec, existing, set, wire(), record()],
+                    )
+                } else if let TypeRef::Enum { name, .. } = &variant.ty {
+                    // A number the enum does not declare leaves the
+                    // member read before it set.
+                    let (encode, decode) = self.enum_numbers(name);
+                    apply(
+                        self.binary("enumField"),
+                        [encode, decode, set, wire(), record()],
                     )
                 } else {
                     apply(self.binary("field"), [codec, set, wire(), record()])

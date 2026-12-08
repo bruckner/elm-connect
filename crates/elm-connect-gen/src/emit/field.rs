@@ -392,6 +392,22 @@ impl Emitter {
         let decoder = match shape {
             FieldShape::Json => return None,
             FieldShape::Plain(zeroed) => self.value_decoder(ValueShape::Zeroed(zeroed)),
+            FieldShape::Maybe(ValueShape::Zeroed(Zeroed::Enum(name, _))) => self.enum_maybe(name),
+            FieldShape::List(ValueShape::Zeroed(Zeroed::Enum(name, _))) => {
+                let maybe = self.enum_maybe(name);
+                apply(self.reference((PROTO_JSON_DECODE, "listMaybe")), [maybe])
+            }
+            FieldShape::Dict(key, ValueShape::Zeroed(Zeroed::Enum(name, _))) => {
+                let maybe = self.enum_maybe(name);
+                let dict = self.dict_decoder(key);
+                let read = apply(dict, [maybe]);
+                apply(self.reference((PROTO_JSON_DECODE, "dictMaybe")), [read])
+            }
+            FieldShape::BoolMap(ValueShape::Zeroed(Zeroed::Enum(name, _))) => {
+                let maybe = self.enum_maybe(name);
+                let read = apply(self.reference((PROTO_JSON_DECODE, "boolMap")), [maybe]);
+                apply(self.reference((PROTO_JSON_DECODE, "boolMapMaybe")), [read])
+            }
             FieldShape::Maybe(value) => {
                 let value = self.value_decoder(value);
                 let map = self.reference((JSON_DECODE, "map"));
@@ -403,13 +419,7 @@ impl Emitter {
             }
             FieldShape::Dict(key, value) => {
                 let value = self.value_decoder(value);
-                let dict = match key {
-                    KeyShape::String => self.reference((PROTO_JSON_DECODE, "stringDict")),
-                    KeyShape::Int32 => self.reference((PROTO_JSON_DECODE, "int32Dict")),
-                    KeyShape::UInt32 => self.reference((PROTO_JSON_DECODE, "uint32Dict")),
-                    KeyShape::Int64 => self.reference((PROTO_JSON_DECODE, "int64Dict")),
-                    KeyShape::UInt64 => self.reference((PROTO_JSON_DECODE, "uint64Dict")),
-                };
+                let dict = self.dict_decoder(key);
                 apply(dict, [value])
             }
             FieldShape::BoolMap(value) => {
@@ -418,6 +428,24 @@ impl Emitter {
             }
         };
         Some((decoder, self.field_default(shape)))
+    }
+
+    /// The JSON decoder of a map with keys of this kind, given its values'.
+    fn dict_decoder(&mut self, key: KeyShape) -> Expr {
+        match key {
+            KeyShape::String => self.reference((PROTO_JSON_DECODE, "stringDict")),
+            KeyShape::Int32 => self.reference((PROTO_JSON_DECODE, "int32Dict")),
+            KeyShape::UInt32 => self.reference((PROTO_JSON_DECODE, "uint32Dict")),
+            KeyShape::Int64 => self.reference((PROTO_JSON_DECODE, "int64Dict")),
+            KeyShape::UInt64 => self.reference((PROTO_JSON_DECODE, "uint64Dict")),
+        }
+    }
+
+    /// The decoder of the enum `name` that gives `Nothing` for a value it
+    /// drops (`maybeStatus`), which every placement but a field without
+    /// presence reads it with.
+    pub(super) fn enum_maybe(&mut self, name: &TypeName) -> Expr {
+        self.generated_value(&name.module, name.maybe_decoder_name())
     }
 
     /// A field's proto3 default: the value it reads as when absent or

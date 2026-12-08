@@ -2,6 +2,7 @@ module Proto.Binary exposing
     ( decode, encode, Decoder, map
     , Codec
     , merge, Field, field, fieldInto, repeated, mapEntry, insertBool, skip
+    , enumField, enumRepeated, enumMapEntry
     , implicit, optional, present, list, listUnpacked, dict, boolMap
     , mergeKeep, unknown
     , double, float
@@ -53,6 +54,17 @@ outside ±(2^53 − 1).
 # Decoding a message
 
 @docs merge, Field, field, fieldInto, repeated, mapEntry, insertBool, skip
+
+
+# Decoding an enum that can be dropped
+
+A number an enum does not declare, such as one the server's proto added after
+this client was generated, is read as if the value holding it had not been
+sent. A field without presence reads it as the zero value, through
+[`field`](#field) and [`enum`](#enum); the field builders here serve the other
+placements, which leave the value as it was before the number arrived.
+
+@docs enumField, enumRepeated, enumMapEntry
 
 
 # Encoding a message
@@ -736,6 +748,164 @@ skip wire unchanged =
 
 
 
+-- DECODING AN ENUM THAT CAN BE DROPPED
+
+
+{-| Read an `optional` enum field, or a oneof's enum member, from the enum's
+generated number conversions, and set it with the function given. A number
+the enum does not declare leaves `current` as it is, as if the field had not
+been sent: an `optional` field read so stays `Nothing`, and a oneof keeps the
+member read before it.
+
+    2 ->
+        Proto.Binary.enumField encodePriorityBinary decodePriorityBinary (\v -> { value | priority = Just v }) wire value
+
+-}
+enumField : (a -> Int) -> (Int -> a) -> (a -> r) -> Int -> r -> Field r
+enumField toNumber fromNumber set wire current =
+    field (declared toNumber fromNumber) (setDeclared set current) wire current
+
+
+{-| Read an element of a repeated enum field, or all of a packed run of them,
+onto the front of the elements read so far (`existing`), as
+[`repeated`](#repeated) does. An element whose number the enum does not
+declare is skipped; the others keep their order.
+-}
+enumRepeated : (a -> Int) -> (Int -> a) -> (List a -> r) -> List a -> Int -> r -> Field r
+enumRepeated toNumber fromNumber set existing wire current =
+    if wire == 0 then
+        enumField toNumber fromNumber (\v -> set (v :: existing)) wire current
+
+    else if wire == 2 then
+        Field
+            { fast =
+                Wire.fastVarint32
+                    |> D.andThen
+                        (\( lengthWidth, length ) ->
+                            D.loop ( length, existing ) (fastPackedEnumStep toNumber fromNumber)
+                                |> D.map (\vs -> ( lengthWidth + length, set vs ))
+                        )
+            , located =
+                \bound ->
+                    let
+                        (Codec c) =
+                            declared toNumber fromNumber
+                    in
+                    packed c.read (\read -> set (prependDeclared read existing)) [] bound
+            }
+
+    else
+        skip wire current
+
+
+{-| Read one entry of a map field whose values are an enum, as
+[`mapEntry`](#mapEntry) does. An entry whose value's number the enum does not
+declare is skipped, leaving `current` as it is; a value left out of the entry
+is the zero value, which the enum declares.
+-}
+enumMapEntry : Codec k -> (a -> Int) -> (Int -> a) -> (k -> a -> r) -> Int -> r -> Field r
+enumMapEntry key_ toNumber fromNumber insert wire current =
+    mapEntry key_
+        (declared toNumber fromNumber)
+        (\k read ->
+            case read of
+                Just v ->
+                    insert k v
+
+                Nothing ->
+                    current
+        )
+        wire
+        current
+
+
+{-| An enum's codec for reading alone: `Just` the value of a number the enum
+declares, `Nothing` for any other. A number is declared when the value it
+reads as is written as that number again, since a number the enum does not
+declare reads as the zero value, which is written as 0.
+-}
+declared : (a -> Int) -> (Int -> a) -> Codec (Maybe a)
+declared toNumber fromNumber =
+    let
+        recognise n =
+            let
+                number =
+                    Wire.signed32 n
+
+                v =
+                    fromNumber number
+            in
+            if toNumber v == number then
+                Just v
+
+            else
+                Nothing
+    in
+    scalar 0
+        10
+        (D.map (\( width, n ) -> ( width, recognise n )) Wire.fastVarint32)
+        (Wire.fromVarint32 recognise Nothing)
+        (\_ -> nothing)
+        (\_ -> False)
+        (Just (fromNumber 0))
+
+
+setDeclared : (a -> r) -> r -> Maybe a -> r
+setDeclared set current read =
+    case read of
+        Just v ->
+            set v
+
+        Nothing ->
+            current
+
+
+{-| The values read from a packed run, newest first, that are declared, put
+in front of `existing`, newest first too.
+-}
+prependDeclared : List (Maybe a) -> List a -> List a
+prependDeclared read existing =
+    List.foldl
+        (\maybe acc ->
+            case maybe of
+                Just v ->
+                    v :: acc
+
+                Nothing ->
+                    acc
+        )
+        existing
+        (List.reverse read)
+
+
+fastPackedEnumStep : (a -> Int) -> (Int -> a) -> ( Int, List a ) -> D.Decoder (Step ( Int, List a ) (List a))
+fastPackedEnumStep toNumber fromNumber ( remaining, acc ) =
+    if remaining == 0 then
+        D.succeed (Done acc)
+
+    else if remaining < 0 then
+        D.fail
+
+    else
+        D.map
+            (\( width, n ) ->
+                let
+                    number =
+                        Wire.signed32 n
+
+                    v =
+                        fromNumber number
+                in
+                if toNumber v == number then
+                    Loop ( remaining - width, v :: acc )
+
+                else
+                    Loop ( remaining - width, acc )
+            )
+            Wire.fastVarint32
+
+
+
 -- KEEPING UNKNOWN FIELDS
 --
 -- This section builds on `merge`, `field`, `skip`, `present` and `scalar`
@@ -1217,7 +1387,9 @@ bytesAsBytes =
 
 
 {-| An enum, from its generated number conversions: a number it does not
-know reads as its zero value.
+know reads as its zero value, as a field without presence reads it when the
+value is dropped. [`enumField`](#enumField) and the builders beside it read
+the other placements.
 -}
 enum : (a -> Int) -> (Int -> a) -> Codec a
 enum toNumber fromNumber =

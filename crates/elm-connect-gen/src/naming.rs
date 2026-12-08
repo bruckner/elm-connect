@@ -404,6 +404,7 @@ pub fn decoder_name(type_elm_name: &str) -> String {
 ///
 /// The top-level values of a generated module share one namespace, and
 /// each is a prefix (`encode`, `decode`, `default`, `message`, `enum`,
+/// `maybe` for an enum's decoder of a value that can be dropped,
 /// `queryOf` for a query encoder, and `merge` for a binary merge) followed
 /// by a type name. Type names are
 /// unique within a module and start with an uppercase letter, and no
@@ -444,6 +445,18 @@ pub fn enum_value_name(type_elm_name: &str) -> String {
 
 /// The prefix of [`enum_value_name`].
 const ENUM_PREFIX: &str = "enum";
+
+/// The JSON decoder of an enum that gives `Nothing` for a value the
+/// client does not know, which an `optional`, repeated, map or oneof
+/// placement reads it with: `maybe` followed by the enum's Elm name
+/// (`Status` becomes `maybeStatus`). Like [`default_name`], a prefix and
+/// a type name.
+pub fn maybe_decoder_name(type_elm_name: &str) -> String {
+    format!("{MAYBE_PREFIX}{type_elm_name}")
+}
+
+/// The prefix of [`maybe_decoder_name`].
+const MAYBE_PREFIX: &str = "maybe";
 
 /// The module of a message's or an enum's descriptor: its package's
 /// module followed by its Elm type name (`Note` in `Notes.V1` becomes
@@ -868,6 +881,7 @@ mod tests {
             DEFAULT_PREFIX,
             MESSAGE_PREFIX,
             ENUM_PREFIX,
+            MAYBE_PREFIX,
             DESCRIPTOR_PREFIX,
         ];
         for local in [ENCODER_ARGUMENT, ONEOF_MEMBER] {

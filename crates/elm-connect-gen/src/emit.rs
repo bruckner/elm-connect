@@ -133,9 +133,22 @@
 //! - An enum is a custom type, its zero value first, with an encoder that
 //!   writes each constructor's proto name and a `Proto.Json.Decode.enum`
 //!   decoder that reads a name or a number, an unknown number as the zero
-//!   value and an unknown name as a failure; under [`EnumUnknown::Zero`]
+//!   value and an unknown name as a failure; under [`EnumUnknown::Drop`]
 //!   the decoder is `Proto.Json.Decode.enumOrZero`, which reads an unknown name
-//!   as the zero value too (design §3.3).
+//!   as the zero value too (design §3.3). A field without presence reads
+//!   the enum with that decoder, since dropping its value leaves the zero
+//!   value. An enum that a field of the build holds in an `optional`,
+//!   repeated, map or oneof placement also gets `maybeFoo`, a
+//!   `Proto.Json.Decode.enumMaybe` decoder (`enumOrNothing` under
+//!   [`EnumUnknown::Drop`]) giving `Nothing` for what it drops, and those
+//!   placements leave it out: an `optional` field reads as `Nothing`
+//!   (`maybeFoo` itself), a list skips the element
+//!   (`Proto.Json.Decode.listMaybe`), a map the entry (`dictMaybe`,
+//!   `boolMapMaybe`), and a oneof does not count the member as present
+//!   (`Proto.Json.Decode.membersMaybe`, every member's value in a
+//!   `Maybe`). Their binary reads do the same for a number the enum does
+//!   not declare (`Proto.Binary.enumField`, `enumRepeated`,
+//!   `enumMapEntry`).
 //! - A oneof is a custom type whose first constructor is the unset case,
 //!   held in one record field where its first member was declared. Its
 //!   encoder gives the set member's key and value for the message's
@@ -218,8 +231,8 @@ use crate::diagnostics::{Problem, Site};
 use crate::elm::ast::{Decl, Exposed, Exposing, Expr, Import, Module, ModuleName, Type};
 use crate::elm::build::{apply, qualified, ty, ty_qualified, var};
 use crate::ir::{
-    AnyReach, Counted, Element, Field, Message, Method, ModuleName as IrModule, Oneof,
-    OneofVariant, Package, Service, TypeName,
+    AnyReach, Cardinality, Counted, Element, Field, Message, Method, ModuleName as IrModule, Oneof,
+    OneofVariant, Package, Service, TypeName, TypeRef,
 };
 use crate::naming::VERSION_VALUE;
 use crate::options::{Codec, EnumUnknown, Options, UnknownFields};
@@ -354,6 +367,7 @@ pub fn emit_with_queries(
     emitter.reach = AnyReach::of(packages.iter().chain(std::iter::once(package)));
     emitter.counted = Counted::of(packages.iter().chain(std::iter::once(package)));
     emitter.write_reach = AnyReach::refusable(packages.iter().chain(std::iter::once(package)));
+    emitter.dropped = dropped_enums(packages.iter().chain(std::iter::once(package)));
     let mut decls = emitter.package(package);
     let mut encoders = Vec::new();
     // Route functions take JSON, which `codec=binary` does not generate,
@@ -457,6 +471,32 @@ pub fn emit_descriptor_modules(package: &Package, options: &Options) -> Vec<Modu
     modules
 }
 
+/// The full names of the enums that a field of `packages` holds in an
+/// `optional`, repeated or map placement, or that a oneof member holds:
+/// the placements that drop a value the enum does not know rather than
+/// read it as the zero value.
+fn dropped_enums<'p>(packages: impl Iterator<Item = &'p Package>) -> BTreeSet<String> {
+    let mut dropped = BTreeSet::new();
+    for message in packages.flat_map(|package| &package.messages) {
+        let fields = message
+            .fields
+            .iter()
+            .filter(|field| field.cardinality != Cardinality::Singular)
+            .map(|field| &field.ty);
+        let members = message
+            .oneofs
+            .iter()
+            .flat_map(|oneof| &oneof.variants)
+            .map(|variant| &variant.ty);
+        for ty in fields.chain(members) {
+            if let TypeRef::Enum { name, .. } = ty {
+                dropped.insert(name.proto_full_name.clone());
+            }
+        }
+    }
+    dropped
+}
+
 /// Every message of `package` by its Elm name, for the wrappers of cyclic
 /// fields.
 fn messages_by_name(package: &Package) -> HashMap<&str, &Message> {
@@ -507,6 +547,7 @@ pub fn emit_service(
     emitter.reach = AnyReach::of(packages.iter().chain(std::iter::once(package)));
     emitter.counted = Counted::of(packages.iter().chain(std::iter::once(package)));
     emitter.write_reach = AnyReach::refusable(packages.iter().chain(std::iter::once(package)));
+    emitter.dropped = dropped_enums(packages.iter().chain(std::iter::once(package)));
     let mut decls = Vec::new();
     if !service.methods.is_empty() {
         let mut calls = Vec::new();
@@ -659,6 +700,10 @@ struct Emitter {
     holding: Holding,
     /// What an unknown enum value name reads as.
     enum_unknown: EnumUnknown,
+    /// The enums of the build that a field holds in an `optional`,
+    /// repeated, map or oneof placement, by full name: each gets a decoder
+    /// that gives `Nothing` for a value it drops ([`Self::enum_maybe_decoder`]).
+    dropped: BTreeSet<String>,
     /// Whether messages keep the unknown fields binary carries.
     unknown_fields: UnknownFields,
     /// The codec the `codec` option types methods' calls at, and so which
@@ -711,6 +756,7 @@ impl Emitter {
             unqualified: BTreeMap::new(),
             holding: Holding::of(options),
             enum_unknown: options.enum_unknown,
+            dropped: BTreeSet::new(),
             unknown_fields: options.unknown_fields,
             codec: options.codec,
             reach: AnyReach::default(),
@@ -794,6 +840,9 @@ impl Emitter {
             values.push(self.enum_record(&package.module, enumeration));
             encoders.push(self.enum_encoder(enumeration));
             decoders.push(self.enum_decoder(enumeration));
+            if self.dropped.contains(&enumeration.proto_full_name) {
+                decoders.push(self.enum_maybe_decoder(enumeration));
+            }
             binary_encoders.push(self.enum_encoder_binary(enumeration));
             binary_decoders.push(self.enum_decoder_binary(enumeration));
         }
@@ -1121,6 +1170,225 @@ mod tests {
             module.decls.as_slice(),
             [Decl::Value { name, .. }] if name == VERSION_VALUE
         ));
+    }
+
+    /// A package of the enum `Status` and the message `Task`, which holds
+    /// it in `fields` and in a oneof `state` with a `string` member.
+    fn status_package(fields: Vec<Field>, oneof: bool) -> Package {
+        let status = TypeName {
+            module: IrModule::new(vec!["T".into(), "V1".into()]).expect("valid"),
+            name: "Status".into(),
+            proto_full_name: "t.v1.Status".into(),
+        };
+        let value = |proto: &str, number, ctor: &str| crate::ir::EnumValue {
+            proto_name: proto.into(),
+            number,
+            elm_ctor: ctor.into(),
+            aliases: Vec::new(),
+        };
+        let enumeration = crate::ir::Enum::new(
+            "t.v1.Status".into(),
+            "Status".into(),
+            "Status".into(),
+            value("STATUS_UNSPECIFIED", 0, "StatusUnspecified"),
+            vec![value("STATUS_ACTIVE", 1, "StatusActive")],
+        )
+        .expect("zero first");
+        let mut task = message("Task", fields);
+        if oneof {
+            let variant = |name: &str, number, ctor: &str, ty| OneofVariant {
+                proto_name: name.into(),
+                json_name: name.into(),
+                number,
+                elm_ctor: ctor.into(),
+                elm_name: name.into(),
+                ty,
+                cyclic: false,
+                jstype: crate::ir::JsType::Normal,
+                annotations: crate::ir::Annotations::default(),
+                doc: crate::ir::Doc::default(),
+            };
+            task.oneofs.push(Oneof {
+                proto_name: "state".into(),
+                elm_field_name: "state".into(),
+                elm_type_name: "TaskState".into(),
+                unset_ctor: "TaskStateNotSet".into(),
+                position: task.fields.len(),
+                variants: vec![
+                    variant(
+                        "settled",
+                        6,
+                        "TaskStateSettled",
+                        TypeRef::Enum {
+                            name: status,
+                            zero_ctor: "StatusUnspecified".into(),
+                        },
+                    ),
+                    variant(
+                        "note",
+                        7,
+                        "TaskStateNote",
+                        TypeRef::Scalar(ScalarKind::String),
+                    ),
+                ],
+                doc: crate::ir::Doc::default(),
+            });
+        }
+        let mut package = package(vec![task]);
+        package.enums.push(enumeration);
+        package
+    }
+
+    fn status_field(name: &str, cardinality: Cardinality) -> Field {
+        field(
+            name,
+            cardinality,
+            TypeRef::Enum {
+                name: TypeName {
+                    module: IrModule::new(vec!["T".into(), "V1".into()]).expect("valid"),
+                    name: "Status".into(),
+                    proto_full_name: "t.v1.Status".into(),
+                },
+                zero_ctor: "StatusUnspecified".into(),
+            },
+        )
+    }
+
+    fn printed(package: &Package, parameter: &str) -> String {
+        let options = Options::from_parameter(parameter).expect("valid");
+        crate::elm::print::print_module(&emit(package, &options).expect("emits"))
+    }
+
+    #[test]
+    fn an_enum_without_presence_reads_as_it_did_and_gets_no_maybe_decoder() {
+        let one = status_package(vec![status_field("status", Cardinality::Singular)], false);
+        for (parameter, decoder) in [("", "enum"), ("enum_unknown=drop", "enumOrZero")] {
+            let printed = printed(&one, parameter);
+            assert!(
+                printed.contains(&format!(
+                    "decodeStatus =\n    Proto.Json.Decode.{decoder} \"Status\""
+                )),
+                "{printed}"
+            );
+            assert!(
+                printed
+                    .contains(r#"Proto.Json.Decode.field "status" StatusUnspecified decodeStatus"#),
+                "{printed}"
+            );
+            assert!(
+                printed.contains("(Proto.Binary.enum encodeStatusBinary decodeStatusBinary)"),
+                "{printed}"
+            );
+            assert!(!printed.contains("maybeStatus"), "{printed}");
+            assert!(!printed.contains("Proto.Binary.enumField"), "{printed}");
+        }
+    }
+
+    #[test]
+    fn an_optional_enum_reads_an_unknown_value_as_absent() {
+        let one = status_package(vec![status_field("previous", Cardinality::Optional)], false);
+        for (parameter, decoder) in [("", "enumMaybe"), ("enum_unknown=drop", "enumOrNothing")] {
+            let printed = printed(&one, parameter);
+            assert!(
+                printed.contains(&format!(
+                    "maybeStatus : Json.Decode.Decoder (Maybe Status)\nmaybeStatus =\n    \
+                     Proto.Json.Decode.{decoder} \"Status\"\n"
+                )),
+                "{printed}"
+            );
+            assert!(
+                printed.contains(r#"Proto.Json.Decode.field "previous" Nothing maybeStatus"#),
+                "{printed}"
+            );
+            assert!(
+                printed.contains(
+                    "Proto.Binary.enumField\n                        encodeStatusBinary\n                        decodeStatusBinary"
+                ),
+                "{printed}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_repeated_enum_skips_an_unknown_element() {
+        let one = status_package(vec![status_field("history", Cardinality::Repeated)], false);
+        let printed = printed(&one, "");
+        assert!(
+            printed.contains(
+                r#"Proto.Json.Decode.field "history" [] (Proto.Json.Decode.listMaybe maybeStatus)"#
+            ),
+            "{printed}"
+        );
+        assert!(
+            printed.contains(
+                "Proto.Binary.enumRepeated\n                        encodeStatusBinary\n                        decodeStatusBinary"
+            ),
+            "{printed}"
+        );
+        assert!(
+            printed.contains("history = List.reverse value.history"),
+            "{printed}"
+        );
+    }
+
+    #[test]
+    fn a_map_of_enums_skips_an_entry_with_an_unknown_value() {
+        let one = status_package(
+            vec![
+                status_field("owners", Cardinality::Map(crate::ir::MapKey::String)),
+                status_field("flags", Cardinality::Map(crate::ir::MapKey::Bool)),
+            ],
+            false,
+        );
+        let printed = printed(&one, "enum_unknown=drop");
+        assert!(
+            printed.contains(
+                "(Proto.Json.Decode.dictMaybe (Proto.Json.Decode.stringDict maybeStatus))"
+            ),
+            "{printed}"
+        );
+        assert!(
+            printed.contains(
+                "(Proto.Json.Decode.boolMapMaybe (Proto.Json.Decode.boolMap maybeStatus))"
+            ),
+            "{printed}"
+        );
+        assert_eq!(
+            printed
+                .matches("Proto.Binary.enumMapEntry\n                        Proto.Binary.")
+                .count(),
+            2,
+            "{printed}"
+        );
+    }
+
+    #[test]
+    fn a_oneof_with_an_enum_member_reads_every_member_as_a_maybe() {
+        let one = status_package(Vec::new(), true);
+        let printed = printed(&one, "");
+        assert!(
+            printed.contains("Proto.Json.Decode.membersMaybe \"state\""),
+            "{printed}"
+        );
+        assert!(
+            printed.contains(
+                r#"Proto.Json.Decode.member "settled" (Json.Decode.map (Maybe.map TaskStateSettled) maybeStatus)"#
+            ),
+            "{printed}"
+        );
+        assert!(
+            printed.contains(
+                r#"Proto.Json.Decode.member "note" (Json.Decode.map (TaskStateNote >> Just) Proto.Json.Decode.string)"#
+            ),
+            "{printed}"
+        );
+        assert!(
+            printed.contains(
+                "Proto.Binary.enumField\n                        encodeStatusBinary\n                        decodeStatusBinary"
+            ),
+            "{printed}"
+        );
+        assert!(!printed.contains("import Maybe"), "{printed}");
     }
 
     #[test]

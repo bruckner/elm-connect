@@ -889,25 +889,34 @@ rpc shared call =
   `naming::constructor_collision`, with `rename` the escape.
 - Encoding uses the proto name string. Decoding accepts the name and
   also the integer form, as the JSON spec allows.
-- **Unknown values.** An unknown **number**
-  decodes to the zero-value constructor: forward-tolerant, so a stale
-  client survives a server that added a value, and lossy, since
-  re-encoding sends the zero value's name back (§3.8). An unknown
-  **name** fails the decode, as protobuf-go's protojson does:
-  `Expecting a value of enum "Priority"`, the enum
-  named as declared within its package (`Outer.Inner.Kind` when
-  nested). A name is matched exactly.
-- **`enum_unknown=fail|zero`.** The
-  default, `fail`, is the behaviour above. `zero` reads an unknown
-  **name** as the zero value too, so nothing a JSON string or integer
-  holds fails an enum's decode (`Proto.Json.Decode.enumOrZero`, same arguments
-  as `Proto.Json.Decode.enum`; `enums_unknown_zero` case). It is for an
-  application whose clients outlive server deploys, where a value the
-  server adds reaches an old client as a name and must not fail the
-  whole message; proto3's convention that the zero value means
-  "unspecified" is what makes reading it there sound. `fail` stays the
-  default because strict is the default and escapes are options, and a
-  silently zeroed value is a dropped distinction (§3.8).
+- **Unknown values.** A value the client does not know is **dropped**:
+  read as if the field, list element, map entry or oneof member holding
+  it had not been sent. A field without presence reads as its zero
+  value, as absence does; an `optional` field is `Nothing`; a list skips
+  the element, the others keeping their order; a map skips the entry; a
+  oneof member does not set the oneof (from binary, a member read
+  before it on the wire stays set; in JSON, it does not count as
+  present, neither setting the oneof nor counting as a second member).
+  An enum decoded on its own, with `decodeStatus` or
+  `Proto.Enum.decoder`, reads as the zero value, since there is nothing
+  to drop it from. An unknown **number**, from binary or JSON, is
+  dropped so under either option value: forward-tolerant, so a stale
+  client survives a server that added a value, and lossy, since the
+  value is not kept to be written back (§3.8). An unknown **name**
+  fails the decode by default, as protobuf-go's protojson does:
+  `Expecting a value of enum "Priority"`, the enum named as declared
+  within its package (`Outer.Inner.Kind` when nested). A name is
+  matched exactly, so a known name in another case is unknown.
+- **`enum_unknown=fail|drop`.** The default, `fail`, is the behaviour
+  above. `drop` drops an unknown **name** as an unknown number is
+  dropped, so nothing a JSON string or integer holds fails an enum's
+  decode (`enums_unknown_drop` case), as protobuf-go and protobuf-es
+  read one when told to ignore unknown input, which connect-go and
+  connect-es do by default. It is for an application whose clients
+  outlive server deploys, where a value the server adds reaches an old
+  client as a name and must not fail the whole message. `fail` stays
+  the default for now: whether `drop` becomes it is open
+  ([decisions.md](decisions.md), "Unknown enum values are dropped").
   `Proto.Enum.fromName` and `fromNumber` are lookups, not decodes, and
   give `Nothing` for an undeclared name or number under either value.
   An `<Enum>Unrecognized Int` constructor, faithful and re-encoding
@@ -917,12 +926,24 @@ rpc shared call =
 - Generated shape: the encoder is a `case` with one
   `Json.Encode.string "NAME"` branch per constructor, so the compiler
   checks it is total. The decoder is one call to the runtime's
-  `Proto.Json.Decode.enum` (`Proto.Json.Decode.enumOrZero` under `enum_unknown=zero`),
+  `Proto.Json.Decode.enum` (`Proto.Json.Decode.enumOrZero` under `enum_unknown=drop`),
   given the enum's proto name, the zero
   constructor and a `( "NAME", number, Constructor )` row per value
   name. Inlined, the decoder would need two `case` expressions (one over
   names, one over numbers) with a fallback branch each, about three
-  times the lines per value and nothing a reader learns from them.
+  times the lines per value and nothing a reader learns from them. A
+  field without presence reads the enum with it, so a program whose
+  enums sit only in such fields carries nothing more. An enum that a
+  field of the build holds in an `optional`, repeated, map or oneof
+  placement also gets `maybeStatus : Json.Decode.Decoder (Maybe
+  Status)`, the same rows given to `Proto.Json.Decode.enumMaybe`
+  (`enumOrNothing` under `drop`), `Nothing` for a value it drops; those
+  placements read it with `Proto.Json.Decode.listMaybe`, `dictMaybe`,
+  `boolMapMaybe` and `membersMaybe`, which leave `Nothing` out. From
+  binary they read with `Proto.Binary.enumField`, `enumRepeated` and
+  `enumMapEntry`, given the enum's number conversions: a number is
+  declared when the value it reads as is written as that number again,
+  so they need no more generated code.
 - Aliases (`allow_alias`) collapse. The values
   sharing a number are one constructor, named for the first declared
   value with that number, which the encoder writes. The decoder accepts
@@ -1912,12 +1933,14 @@ below each say their escape, or "no escape yet".
 
 Dropped distinctions:
 
-- **Unknown enum numbers** read as the zero value (§3.3), so a value
-  the client does not know is indistinguishable from the zero value,
-  and re-encoding sends the zero value's name. `enum_unknown=zero`
-  widens the drop to unknown names, which the default, `fail`, refuses
-  instead: an option that loses more, chosen for clients that must
-  survive values added after them, not an escape.
+- **Unknown enum numbers** are dropped (§3.3): read as if the value
+  holding them had not been sent, so a field without presence cannot
+  tell one from the zero value, and none is written back, not even
+  under `unknown_fields=keep`, where protobuf would keep a closed enum's
+  in the unknown fields. `enum_unknown=drop` widens the drop to unknown
+  names, which the default, `fail`, refuses instead: an option that
+  loses more, chosen for clients that must survive values added after
+  them, not an escape.
 
 It is not a diagnostic, and has no escape yet: that would be an option
 choosing an Elm form that keeps the distinction.
@@ -4495,7 +4518,7 @@ value as two halves with its decimal text.
   holds the output to `elm-format --validate` and `elm make`.
 - Options (`--elm-connect_opt=` or CLI flags): `int64=string|int`,
   `bytes=string|bytes`, `unbound_methods=implicit|error`, `streaming=error|skip`,
-  `enum_unknown=fail|zero`, `codec=both|json|binary`,
+  `enum_unknown=fail|drop`, `codec=both|json|binary`,
   `unknown_fields=drop|keep`,
   `rename=<proto full name>:<Elm name>` (repeatable) and
   `module_prefix=`; an option for unrecognised enum values (§3.3) is on
@@ -4507,8 +4530,8 @@ value as two halves with its decimal text.
   `--elm-connect_opt=unbound_methods=error`, or `elm-connect gen
   --unbound-methods error`), `streaming` (§3.8;
   `--elm-connect_opt=streaming=skip`, or `elm-connect gen --streaming
-  skip`), `enum_unknown` (§3.3; `--elm-connect_opt=enum_unknown=zero`,
-  or `elm-connect gen --enum-unknown zero`), `codec` (§3.10;
+  skip`), `enum_unknown` (§3.3; `--elm-connect_opt=enum_unknown=drop`,
+  or `elm-connect gen --enum-unknown drop`), `codec` (§3.10;
   `--elm-connect_opt=codec=json`, or `elm-connect gen --codec json`),
   `unknown_fields` (§3.2, §5.5;
   `--elm-connect_opt=unknown_fields=keep`, or `elm-connect gen
@@ -4679,7 +4702,7 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
   allows: a float without presence received as `-0` is written as `0`
   (§3.4); an `Any`'s packed message comes back as it arrived. The test writes
   them, with the modules generated from the protos under the default
-  options, `int64=int`, `enum_unknown=zero` and `bytes=bytes`, into
+  options, `int64=int`, `codec=both,enum_unknown=drop` and `bytes=bytes`, into
   `tests/Generated/` on every run (`just tests-gen`); none of it is
   committed, since the corpus already shows a change to the generator's
   output in review and the fixed seed makes the samples the same each
@@ -4731,7 +4754,7 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
   cases; JSPB, text, proto2 and editions are answered skipped. The cases
   it fails are `conformance/protobuf/failure_list.txt`, each group a
   design choice the suite disagrees with (unknown enum
-  numbers read as the zero value and unknown names failing; a key
+  numbers dropped rather than kept, and unknown names failing; a key
   written twice read as its last value, §3.4); no fix candidate (an
   input the JSON decoders accept and the specification refuses) has
   remained since 2026-10-25.

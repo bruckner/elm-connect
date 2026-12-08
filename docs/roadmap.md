@@ -65,9 +65,11 @@ proto uses them.
 
 ## Unrecognised enum values, as an option
 
-Today an unknown enum number decodes to the zero value, and an unknown
-name fails or, under `enum_unknown=zero`, decodes to the zero value
-too. An option would give each enum a constructor holding the number
+Today an enum value the client does not know is dropped, read as if
+the field, list element, map entry or oneof member holding it had not
+been sent (a field without presence reads it as the zero value): an
+unknown number always, and an unknown name under `enum_unknown=drop`,
+which fails it by default. An option would give each enum a constructor holding the number
 it did not recognise, `<Enum>Unrecognized Int`, which re-encodes what
 was received. It is an option and never the default: as the default it
 would add a branch to every `case` on every enum in every application.

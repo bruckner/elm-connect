@@ -171,7 +171,7 @@ decodeNote =
             |> Proto.Json.Decode.field "author" Nothing (Json.Decode.map Just Users.V1.decodeUser)
             |> Proto.Json.Decode.fieldEither "requiredRole" "required_role" Users.V1.RoleUnspecified Users.V1.decodeRole
             |> Proto.Json.Decode.field "readers" [] (Json.Decode.list Users.V1.decodeUser)
-            |> Proto.Json.Decode.field "roles" Dict.empty (Proto.Json.Decode.stringDict Users.V1.decodeRole)
+            |> Proto.Json.Decode.field "roles" Dict.empty (Proto.Json.Decode.dictMaybe (Proto.Json.Decode.stringDict Users.V1.maybeRole))
             |> Proto.Json.Decode.oneof decodeNoteOwner
         )
 
@@ -295,9 +295,10 @@ mergeNoteBinary =
                         value
 
                 5 ->
-                    Proto.Binary.mapEntry
+                    Proto.Binary.enumMapEntry
                         Proto.Binary.string
-                        (Proto.Binary.enum Users.V1.encodeRoleBinary Users.V1.decodeRoleBinary)
+                        Users.V1.encodeRoleBinary
+                        Users.V1.decodeRoleBinary
                         (\k v ->
                             { title = value.title
                             , author = value.author
