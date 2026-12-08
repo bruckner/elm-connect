@@ -64,7 +64,7 @@ call); over gRPC-Web
 ([`conformance-grpcweb.yaml`](conformance/live/conformance-grpcweb.yaml))
 it passes 83 of 85 cases, the rest listed with their reasons. A live
 suite runs every method over Connect against connect-go v2.0.2, over
-transcoding against Vanguard v0.5.0 and grpc-gateway v2.33.0, with the
+transcoding against Vanguard v0.5.0 and grpc-gateway v2.34.0, with the
 route fixtures under both transcoders, and over gRPC-Web against
 connect-go and Envoy's gRPC-Web filter.
 

@@ -10,8 +10,8 @@ listed in [specs.md](specs.md).
 
 What the live suite checks, it says so; the rest comes from the
 transcoders' documentation and source, cited by option name so it can be
-looked up. The live suite runs connect-go v2.0.1 behind Vanguard v0.5.0
-and grpc-gateway v2.32.0, both with their default options, and behind
+looked up. The live suite runs connect-go v2.0.2 behind Vanguard v0.5.0
+and grpc-gateway v2.34.0, both with their default options, and behind
 Envoy 1.40.0's gRPC-JSON transcoder with the config
 [envoy.md](envoy.md) walks through
 ([`conformance/README.md`](../conformance/README.md)).
@@ -268,18 +268,19 @@ The live suite runs every route fixture against Vanguard, grpc-gateway
 and Envoy in front of the same service. Where a transcoder answered
 other than `google/api/http.proto` and proto3 JSON say:
 
-- grpc-gateway v2.32.0 forwards a `google.protobuf.FieldMask` query
+- grpc-gateway v2.34.0 forwards a `google.protobuf.FieldMask` query
   value's paths as written, so a mask sent in the query in its JSON form
   (`mask=displayName`) reaches the service as a path no field has, and
   the call fails. A mask in the body arrives whole, since grpc-gateway
   reads a body with protojson, which turns `displayName` into
-  `display_name` (checked by hand, not by the live suite): for a
+  `display_name` (checked by hand against v2.32.0, not by the live
+  suite): for a
   grpc-gateway server, give a method with a mask a rule that sends it
   in the body, `body: "*"`, or keep the mask out of a request sent with
   a body field or no body. A `GET` has no body, so a mask on a `GET`
   reaches grpc-gateway intact only as a path that is the same in both
   forms (`name`, not `display_name`).
-- grpc-gateway v2.32.0, under its default unescaping mode, answers 404
+- grpc-gateway v2.34.0, under its default unescaping mode, answers 404
   for a single-segment path variable holding `%2F` (above).
 - Vanguard v0.5.0 rejects an empty `google.protobuf.StringValue` sent as
   `label=` with 400 `INVALID_ARGUMENT`, and the empty
