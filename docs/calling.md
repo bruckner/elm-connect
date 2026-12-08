@@ -294,13 +294,17 @@ below another message takes about 12 % longer in JSON
 has the measurements). A program whose messages do not nest compiles to
 what it did.
 
-A message inside an `Any` that cannot itself hold an `Any` (a `Value`,
-`Struct` or `ListValue`, or a message whose fields reach no `Any`) is
-read by its own decoder, which counts from 1 instead. Its levels are
-limited to 100 apart from those outside the `Any`, so the deepest such
-read is 200 levels: 99 messages, the `Any`, and 100 levels inside it.
-An `Any` read from binary holds the message's bytes unread; unpacking
-it, or writing it as JSON, reads them with the same count from 1.
+A message inside an `Any` read from proto3 JSON counts on from the
+`Any`, whatever it holds, so the messages around the `Any`, the `Any`
+and the levels inside it share the one budget of 100. (A typed value
+written by hand with `Proto.Message.init` for a message that nests is
+the exception: its decoder takes no depth, so it counts from 1 inside
+the `Any`; generated code and `Proto.WellKnown` build such a message
+with `Proto.Message.initNested`.) An `Any` read from binary holds the
+message's bytes unread; unpacking it, or writing it as JSON, reads them
+with a count of their own from 1, so a binary read written as JSON
+takes at most 200 levels: 99 messages, the `Any`, and 100 levels inside
+it.
 The limit bounds the depth of nested `Any`s, not the work of converting
 them: each conversion re-reads the payload inside it, so a large payload
 held many `Any`s deep takes seconds to minutes even when it is accepted

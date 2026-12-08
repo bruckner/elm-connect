@@ -14,7 +14,12 @@ Each message and enum has a typed value: `Notes.V1.messageNote :
 Proto.Message.Message Note` holds the message's full name and both its
 codecs, proto3 JSON and protobuf binary, whatever the `codec` option
 says; `Notes.V1.enumVisibility : Proto.Enum.Enum Visibility` holds an
-enum's codecs, zero value and descriptor. `Proto.Message.typeName`
+enum's codecs, zero value and descriptor. Generated code builds a message's with
+`Proto.Message.init`, with `Proto.Message.initNested` for a message that
+nests and holds no `Any` (its JSON decoder takes the nesting depth, so
+read inside an `Any` it counts on from there), or with
+`Proto.Message.initWith` for one that holds an `Any`
+([generator.md](generator.md#binary-codecs)). `Proto.Message.typeName`
 reads a message's; `Proto.Enum` reads an enum's with `encode`,
 `decoder`, `default`, `toDescriptor`, `toName`, `fromName`, `toNumber`
 and `fromNumber`. A function that takes a typed value works for every

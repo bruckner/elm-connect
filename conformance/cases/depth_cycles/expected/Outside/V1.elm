@@ -66,7 +66,7 @@ defaultHolder =
 -}
 messageHolder : Proto.Message.Message Holder
 messageHolder =
-    Proto.Message.init "outside.v1.Holder" encodeHolder decodeHolder encodeHolderBinary decodeHolderBinary
+    Proto.Message.initNested "outside.v1.Holder" encodeHolder decodeNestedHolder encodeHolderBinary decodeHolderBinary
 
 
 

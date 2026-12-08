@@ -191,7 +191,7 @@ defaultEvent =
 -}
 messageEvent : Proto.Message.Message Event
 messageEvent =
-    Proto.Message.init "well_known.v1.Event" encodeEvent decodeEvent encodeEventBinary decodeEventBinary
+    Proto.Message.initNested "well_known.v1.Event" encodeEvent decodeNestedEvent encodeEventBinary decodeEventBinary
 
 
 

@@ -848,13 +848,17 @@ rpc shared call =
     nests and reaches an `Any` one level deeper
     (`Proto.Json.Encode.deeper`, once per field), and an `Any` counting on
     from its message's depth (`Proto.Json.Encode.any`), so an `Any` is
-    refused where a read refuses it. A type whose decoders take no registry (a message
-    that reaches no `Any`, and the well-known `Struct`, `Value` and
-    `ListValue`) is read inside an `Any` by its plain decoder and counts
-    from 1 there; it holds no `Any`, so what it adds is its own 100
-    levels, and a read takes at most 200: 99 messages, the `Any` and 100
-    inside (§5.5 bounds a binary read written as JSON
-    alike). Past 100 the
+    refused where a read refuses it. A message that nests and reaches no
+    `Any`, and the well-known `Struct`, `Value` and `ListValue`, has a
+    typed value built by `Proto.Message.initNested` from its decoder at a
+    depth (`decodeNestedNode`): read inside an `Any` it starts at the
+    depth the registry carries, or 1, by the same
+    `Proto.Json.Decode.registryDepth`, so it counts on from the `Any` and
+    is refused exactly where a message that reaches an `Any` would be in
+    its place. A message that does not nest holds nothing a read could
+    count, so it keeps `Proto.Message.init` and its plain decoder. A JSON read is so one budget of 100
+    levels through every `Any` (§5.5 bounds a binary read written as JSON
+    apart, at about 200). Past 100 the
     read fails with "Expecting messages nested at most 100 deep". The
     `Nested` after the verb, like the `Bytes` and `With` suffixes,
     breaks the prefix rule of §3.7's names: the codecs of a type
@@ -4441,7 +4445,11 @@ value as two halves with its decimal text.
   through any messages is counted where the read counts it. Each `Any`
   is a level, and an `Any` past 100 fails with
   `TooDeep`, named `google.protobuf.Any`, exactly where a JSON read of
-  the same message refuses it. The binary read of the `Any`'s message
+  the same message refuses it. A JSON read counts the message inside an
+  `Any` on from the `Any` (§3.2: a typed value built by
+  `Proto.Message.initWith` or `initNested` starts its decoder at the
+  registry's depth), so JSON is read against one budget of 100 through
+  every `Any`. The binary read of the `Any`'s message
   starts its own count of messages at 1, since a binary read cannot be
   told a depth without a field in every decoder, and the write counts
   only `Any`s, so the messages inside an `Any` read from binary are

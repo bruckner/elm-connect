@@ -805,7 +805,7 @@ messageMaps =
 -}
 messageChoice : Proto.Message.Message Choice
 messageChoice =
-    Proto.Message.init "codec.v1.Choice" encodeChoice decodeChoice encodeChoiceBinary decodeChoiceBinary
+    Proto.Message.initNested "codec.v1.Choice" encodeChoice decodeNestedChoice encodeChoiceBinary decodeChoiceBinary
 
 
 {-| The typed value of [`Names`](#Names): its full name and codecs.
@@ -833,7 +833,7 @@ messageOuterInner =
 -}
 messageTree : Proto.Message.Message Tree
 messageTree =
-    Proto.Message.init "codec.v1.Tree" encodeTree decodeTree encodeTreeBinary decodeTreeBinary
+    Proto.Message.initNested "codec.v1.Tree" encodeTree decodeNestedTree encodeTreeBinary decodeTreeBinary
 
 
 {-| The typed value of [`WellKnown`](#WellKnown): its full name and codecs.

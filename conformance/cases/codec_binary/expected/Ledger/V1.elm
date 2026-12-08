@@ -134,7 +134,7 @@ enumKind =
 -}
 messageEntry : Proto.Message.Message Entry
 messageEntry =
-    Proto.Message.init "ledger.v1.Entry" encodeEntry decodeEntry encodeEntryBinary decodeEntryBinary
+    Proto.Message.initNested "ledger.v1.Entry" encodeEntry decodeNestedEntry encodeEntryBinary decodeEntryBinary
 
 
 {-| The typed value of [`GetEntryRequest`](#GetEntryRequest): its full name and codecs.

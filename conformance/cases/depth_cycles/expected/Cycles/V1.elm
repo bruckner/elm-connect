@@ -799,77 +799,77 @@ defaultPlain =
 -}
 messageChain : Proto.Message.Message Chain
 messageChain =
-    Proto.Message.init "cycles.v1.Chain" encodeChain decodeChain encodeChainBinary decodeChainBinary
+    Proto.Message.initNested "cycles.v1.Chain" encodeChain decodeNestedChain encodeChainBinary decodeChainBinary
 
 
 {-| The typed value of [`Tree`](#Tree): its full name and codecs.
 -}
 messageTree : Proto.Message.Message Tree
 messageTree =
-    Proto.Message.init "cycles.v1.Tree" encodeTree decodeTree encodeTreeBinary decodeTreeBinary
+    Proto.Message.initNested "cycles.v1.Tree" encodeTree decodeNestedTree encodeTreeBinary decodeTreeBinary
 
 
 {-| The typed value of [`Dir`](#Dir): its full name and codecs.
 -}
 messageDir : Proto.Message.Message Dir
 messageDir =
-    Proto.Message.init "cycles.v1.Dir" encodeDir decodeDir encodeDirBinary decodeDirBinary
+    Proto.Message.initNested "cycles.v1.Dir" encodeDir decodeNestedDir encodeDirBinary decodeDirBinary
 
 
 {-| The typed value of [`Expr`](#Expr): its full name and codecs.
 -}
 messageExpr : Proto.Message.Message Expr
 messageExpr =
-    Proto.Message.init "cycles.v1.Expr" encodeExpr decodeExpr encodeExprBinary decodeExprBinary
+    Proto.Message.initNested "cycles.v1.Expr" encodeExpr decodeNestedExpr encodeExprBinary decodeExprBinary
 
 
 {-| The typed value of [`Person`](#Person): its full name and codecs.
 -}
 messagePerson : Proto.Message.Message Person
 messagePerson =
-    Proto.Message.init "cycles.v1.Person" encodePerson decodePerson encodePersonBinary decodePersonBinary
+    Proto.Message.initNested "cycles.v1.Person" encodePerson decodeNestedPerson encodePersonBinary decodePersonBinary
 
 
 {-| The typed value of [`Team`](#Team): its full name and codecs.
 -}
 messageTeam : Proto.Message.Message Team
 messageTeam =
-    Proto.Message.init "cycles.v1.Team" encodeTeam decodeTeam encodeTeamBinary decodeTeamBinary
+    Proto.Message.initNested "cycles.v1.Team" encodeTeam decodeNestedTeam encodeTeamBinary decodeTeamBinary
 
 
 {-| The typed value of [`First`](#First): its full name and codecs.
 -}
 messageFirst : Proto.Message.Message First
 messageFirst =
-    Proto.Message.init "cycles.v1.First" encodeFirst decodeFirst encodeFirstBinary decodeFirstBinary
+    Proto.Message.initNested "cycles.v1.First" encodeFirst decodeNestedFirst encodeFirstBinary decodeFirstBinary
 
 
 {-| The typed value of [`Second`](#Second): its full name and codecs.
 -}
 messageSecond : Proto.Message.Message Second
 messageSecond =
-    Proto.Message.init "cycles.v1.Second" encodeSecond decodeSecond encodeSecondBinary decodeSecondBinary
+    Proto.Message.initNested "cycles.v1.Second" encodeSecond decodeNestedSecond encodeSecondBinary decodeSecondBinary
 
 
 {-| The typed value of [`Third`](#Third): its full name and codecs.
 -}
 messageThird : Proto.Message.Message Third
 messageThird =
-    Proto.Message.init "cycles.v1.Third" encodeThird decodeThird encodeThirdBinary decodeThirdBinary
+    Proto.Message.initNested "cycles.v1.Third" encodeThird decodeNestedThird encodeThirdBinary decodeThirdBinary
 
 
 {-| The typed value of [`Forest`](#Forest): its full name and codecs.
 -}
 messageForest : Proto.Message.Message Forest
 messageForest =
-    Proto.Message.init "cycles.v1.Forest" encodeForest decodeForest encodeForestBinary decodeForestBinary
+    Proto.Message.initNested "cycles.v1.Forest" encodeForest decodeNestedForest encodeForestBinary decodeForestBinary
 
 
 {-| The typed value of [`Wide`](#Wide): its full name and codecs.
 -}
 messageWide : Proto.Message.Message Wide
 messageWide =
-    Proto.Message.init "cycles.v1.Wide" encodeWide decodeWide encodeWideBinary decodeWideBinary
+    Proto.Message.initNested "cycles.v1.Wide" encodeWide decodeNestedWide encodeWideBinary decodeWideBinary
 
 
 {-| The typed value of [`Envelope`](#Envelope): its full name and codecs.
@@ -890,28 +890,28 @@ messageSealed =
 -}
 messageDoc : Proto.Message.Message Doc
 messageDoc =
-    Proto.Message.init "cycles.v1.Doc" encodeDoc decodeDoc encodeDocBinary decodeDocBinary
+    Proto.Message.initNested "cycles.v1.Doc" encodeDoc decodeNestedDoc encodeDocBinary decodeDocBinary
 
 
 {-| The typed value of [`Library`](#Library): its full name and codecs.
 -}
 messageLibrary : Proto.Message.Message Library
 messageLibrary =
-    Proto.Message.init "cycles.v1.Library" encodeLibrary decodeLibrary encodeLibraryBinary decodeLibraryBinary
+    Proto.Message.initNested "cycles.v1.Library" encodeLibrary decodeNestedLibrary encodeLibraryBinary decodeLibraryBinary
 
 
 {-| The typed value of [`Card`](#Card): its full name and codecs.
 -}
 messageCard : Proto.Message.Message Card
 messageCard =
-    Proto.Message.init "cycles.v1.Card" encodeCard decodeCard encodeCardBinary decodeCardBinary
+    Proto.Message.initNested "cycles.v1.Card" encodeCard decodeNestedCard encodeCardBinary decodeCardBinary
 
 
 {-| The typed value of [`Meta`](#Meta): its full name and codecs.
 -}
 messageMeta : Proto.Message.Message Meta
 messageMeta =
-    Proto.Message.init "cycles.v1.Meta" encodeMeta decodeMeta encodeMetaBinary decodeMetaBinary
+    Proto.Message.initNested "cycles.v1.Meta" encodeMeta decodeNestedMeta encodeMetaBinary decodeMetaBinary
 
 
 {-| The typed value of [`Letter`](#Letter): its full name and codecs.
