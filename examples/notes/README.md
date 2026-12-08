@@ -157,9 +157,9 @@ list model =
     )
 ```
 
-`record` keeps what `Rpc.request (Api.client shared) call` gives, the
+`record` keeps what `Rpc.toRequest (Api.client shared) call` gives, the
 HTTP request the call becomes, built without sending anything; the page
-lists the last few under "Sent". A call `Rpc.request` refuses, such as
+lists the last few under "Sent". A call `Rpc.toRequest` refuses, such as
 one whose note holds a time past the year 9999, sends nothing and keeps
 nothing: `Api.rpc` fails with the same error.
 

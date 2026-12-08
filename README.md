@@ -41,7 +41,7 @@ What elm-connect adds:
   transcoders' differences published
 - A retry policy gated on each method's idempotency
 - A CLI that needs no protoc, beside a plugin for protoc and buf
-- Pure halves, `Rpc.request` and `Rpc.response`, for tests without a
+- Pure halves, `Rpc.toRequest` and `Rpc.readStringResponse`, for tests without a
   server
 
 [docs/compared.md](docs/compared.md) has the details, and a guide for

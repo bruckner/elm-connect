@@ -13,8 +13,8 @@
 // and one over gRPC-Web with `protocol: "grpcweb"` as well; the runner's
 // bindings, generated with the default `codec=both`, carry binary codecs.
 // MODE is how the runner sends each call (an envelope's `send`): `halves`,
-// the default, through the runtime's pure halves (Rpc.request, elm/http,
-// Rpc.response), which give an application the answer's status and headers;
+// the default, through the runtime's pure halves (Rpc.toRequest, elm/http,
+// Rpc.readStringResponse), which give an application the answer's status and headers;
 // `sendTraced`, which gives them in the Rpc.Trace, its headers and trailers
 // already split; or `send` or `task`, which give the response or the error
 // only. What is reported is what the mode gives an application: the decoded

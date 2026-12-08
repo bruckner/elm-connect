@@ -15,7 +15,7 @@ import Task exposing (Task)
 
 signed : Rpc.Client codec -> Rpc.Call codec req res -> Task Rpc.Error res
 signed client call =
-    case Rpc.request client call of
+    case Rpc.toRequest client call of
         Ok request ->
             { request | headers = ( "X-Signature", sign request ) :: request.headers }
                 |> Rpc.taskFromRequest client call

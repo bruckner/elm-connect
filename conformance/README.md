@@ -143,7 +143,7 @@ so a server-side implementation can check itself against the same file.
   (`Generated.Routes.Fixtures`) are written into `tests/Generated/Routes/`
   at test time, as the codec round trips' are (below), and
   `tests/RouteFixturesTest.elm` replays each fixture through the request
-  a call's plan builds, which is `Rpc.request`'s before it refuses a path
+  a call's plan builds, which is `Rpc.toRequest`'s before it refuses a path
   value its template cannot match, with a client of `Rpc.Protocol.transcode`, applying the generated function of the
   fixture's method and choosing its binding with `Rpc.Call.viaBinding`; a
   fixture naming a binding the method lacks fails.
@@ -165,7 +165,7 @@ body), generated again under `module_prefix=Generated.Shapes` into
 corpus.
 `tests/RouteShapesTest.elm` holds each of its methods' typed routes to
 the interpreter (`Proto.Internal.Binding.withBindings` over the
-method's descriptor) through `Rpc.request`, every binding over a spread of
+method's descriptor) through `Rpc.toRequest`, every binding over a spread of
 requests, pins the three places they differ on purpose, and checks that a
 value a JSON write refuses is refused in each shape before a route is
 built.
@@ -203,7 +203,7 @@ are not run against the live server.
 The runtime's own laws, independent of the reference, are Elm fuzz
 tests: `tests/Proto/JsonFuzzTest.elm` (the proto3 JSON codecs, and the
 generated codecs of `routes.proto` leaving out defaults) and
-`tests/RpcFuzzTest.elm` (the request `Rpc.request` builds over `transcode`), with their
+`tests/RpcFuzzTest.elm` (the request `Rpc.toRequest` builds over `transcode`), with their
 fuzzers in `tests/Fuzzers.elm`; `just check` runs them with the other
 Elm tests.
 
@@ -492,9 +492,9 @@ the rest are the
 `maxBackoff` (default the runtime's), `idempotentOnly` (default false) and
 `jitter` (default false, so a case's waits are the bounds it states).
 `halves` sends through the pure halves, as an application
-that needs the answer's headers does: `Rpc.request`, `Http.request` with the
-answer kept whole, and `Rpc.response`. `taskFromRequest` builds the request
-with `Rpc.request`, puts each `[name, value]` of `rewrite` in place of the
+that needs the answer's headers does: `Rpc.toRequest`, `Http.request` with the
+answer kept whole, and `Rpc.readStringResponse`. `taskFromRequest` builds the request
+with `Rpc.toRequest`, puts each `[name, value]` of `rewrite` in place of the
 header of that name (in any case), or after the headers when there is none,
 and sends it with `Rpc.taskFromRequest`, the client's retry policy applying,
 as an application that refreshes a token does; its `trace` is `null`, and

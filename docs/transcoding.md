@@ -33,7 +33,7 @@ defines it, and one that cannot, an empty one or `notes/a/b` for
 `{name=notes/*}`, is not sent; nor is one holding a surrogate without
 its pair, which no URL can carry: the call fails with
 a `BadCall` whose message names the field and the template, and
-`Rpc.request` gives the same error.
+`Rpc.toRequest` gives the same error.
 
 Before any of that, the request is written as proto3 JSON, as a call
 over Connect writes it, and a request with no JSON is not sent: one
@@ -60,7 +60,7 @@ field's value whole, a field the path holds included: `UpdateNote`,
 `patch: "/v1/{note.name=notes/*}"` with `body: "note"`, sends
 `{"name":"notes/n1","title":"x"}` to `/v1/notes/n1`, as
 [AIP-134](https://google.aip.dev/134)'s update sends its resource.
-`Rpc.request` shows either ([calling.md](calling.md#the-pure-halves)).
+`Rpc.toRequest` shows either ([calling.md](calling.md#the-pure-halves)).
 
 A query parameter is named by the field's proto name, and a nested
 field by the dotted path of proto names, as `google/api/http.proto`

@@ -127,7 +127,7 @@ An addition beside `Rpc.send` and `Rpc.task`: a minor.
 ## A fake protocol for tests
 
 Today a program's calls are tested through the pure halves:
-`Rpc.request` shows what a call would send and `Rpc.response` reads an
+`Rpc.toRequest` shows what a call would send and `Rpc.readStringResponse` reads an
 answer, with no server. A protocol that answers from data the test
 supplies would let `Rpc.task` and `Rpc.send` themselves run in a test.
 The protocol's shape is the seam: it already holds the functions that

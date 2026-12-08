@@ -162,11 +162,11 @@ methods =
                         ( Ok "{\"name\":\"x\"}"
                         , Ok "{\"service\":\"notes.v1.Notes\",\"method\":\"GetNote\",\"procedure\":\"/notes.v1.Notes/GetNote\",\"request\":{\"name\":\"x\"}}"
                         )
-        , test "a binary-only call over Connect binary sends the method's binary and reads the answer by responseBytes" <|
+        , test "a binary-only call over Connect binary sends the method's binary and reads the answer by readBytesResponse" <|
             \_ ->
                 ( requestOf binary (binaryOnly { name = "x" })
                     |> (\r -> ( r.method, Rpc.Body.contentType r.body, Maybe.map Proto.Bytes.toBase64 (Rpc.Body.toBytes r.body) ))
-                , Rpc.responseBytes binary (binaryOnly { name = "x" }) (Http.GoodStatus_ (metadata 200 [ ( "content-type", "application/proto" ) ]) titleHi)
+                , Rpc.readBytesResponse binary (binaryOnly { name = "x" }) (Http.GoodStatus_ (metadata 200 [ ( "content-type", "application/proto" ) ]) titleHi)
                 )
                     |> Expect.equal
                         ( ( "POST", Just "application/proto", Just (Proto.Bytes.toBase64 (Bytes.Encode.encode (encodeGetNoteBinary { name = "x" }))) )
@@ -184,10 +184,10 @@ answers : Test
 answers =
     let
         readBytes client answer =
-            Rpc.responseBytes client (both { name = "x" }) answer
+            Rpc.readBytesResponse client (both { name = "x" }) answer
 
         readText answer =
-            Rpc.response base (both { name = "x" }) answer
+            Rpc.readStringResponse base (both { name = "x" }) answer
     in
     describe "answers"
         [ test "a 200 of application/proto, or of no content type, decodes as binary" <|
@@ -290,7 +290,7 @@ limits =
                 [ 4, 3 ]
                     |> List.map
                         (\limit ->
-                            Rpc.responseBytes (over (Rpc.Protocol.withReadMaxBytes limit Rpc.Protocol.connectBinary)) (both { name = "x" }) (Http.GoodStatus_ (metadata 200 []) titleHi)
+                            Rpc.readBytesResponse (over (Rpc.Protocol.withReadMaxBytes limit Rpc.Protocol.connectBinary)) (both { name = "x" }) (Http.GoodStatus_ (metadata 200 []) titleHi)
                         )
                     |> Expect.equal
                         [ Ok "hi"

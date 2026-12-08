@@ -1334,7 +1334,7 @@ A generated method, applied to a request, gives an `Rpc.Call`: the
 method's codecs, its identity and a route for every HTTP binding (as
 data until 2026-10-27, as generated functions since: Routes are
 generated functions, below); a config, also data, says where and how; `Rpc` sends one with the other.
-`Rpc.request` and `Rpc.response` are the pure halves, building the
+`Rpc.toRequest` and `Rpc.readStringResponse` are the pure halves, building the
 HTTP request a call stands for and reading an answer without sending
 anything. The first shape was a `Connect.Method` per method and a
 `Transcode.Call` per binding, chosen by a `transports=` option, which
@@ -1348,16 +1348,16 @@ call carrying every binding has nothing to fuse,
 method without a rule takes the implicit route. The same shape is
 connect-es's in its second version. Where: design §2, §4, §5.2.
 
-2026-11-24: `Rpc.request` gives `Result Rpc.Error Rpc.Request`. It was
+2026-11-24: `Rpc.toRequest` gives `Result Rpc.Error Rpc.Request`. It was
 kept total on purpose, building a request whatever the call held (a bad
 base URL, a header a request cannot carry, a path value its template
 cannot match) and leaving the refusing to sending, so that any call
 could be shown (A path value that cannot match is not sent, below).
 Once a JSON write can refuse the request itself, a refused request has
-nothing truthful to build: the total `Rpc.request` carried `null` in the
+nothing truthful to build: the total `Rpc.toRequest` carried `null` in the
 message's place. And the pure-halves pattern sends what it is given
-(`Rpc.request`, a rewrite, `Rpc.taskFromRequest`; elm/http directly), so
-what `Rpc.request` gives must be what sending would send. It gives the
+(`Rpc.toRequest`, a rewrite, `Rpc.taskFromRequest`; elm/http directly), so
+what `Rpc.toRequest` gives must be what sending would send. It gives the
 error of every refusal `send` and `task` make, not only the unbuildable
 request, so that `Ok` means exactly that; rejected: an error for the
 unbuildable request alone, which would leave an `Ok` request that
@@ -1365,6 +1365,26 @@ sending refuses. The cost: a refused request can no longer be inspected,
 and a test of a path value its template cannot match reads the error,
 not the URL (the runtime's own replay of the route fixtures reads the
 request the internal plan builds, which still prints it).
+
+### The pure halves named for elm/http
+
+*2026-12-07.*
+
+`Rpc.request` is renamed `Rpc.toRequest`, `Rpc.response`
+`Rpc.readStringResponse` and `Rpc.responseBytes` `Rpc.readBytesResponse`;
+their types, arguments and behaviour are unchanged, and no old name is
+kept as an alias. `request` read like elm/http's `Http.request`, which
+sends; this one only builds the request, and `toRequest` pairs with
+`Rpc.taskFromRequest`. `request` gave a `Request`, but `response` did
+not give a `Response` (that type is the answer as it arrived, kept in an
+error); it gives the decoded message. And one reader was marked and the
+other was not, the mark (`Bytes`) being the body type while the codecs
+are called `Json` and `Binary`. Both readers are now named for the
+elm/http function they plug into and the `Http.Response` they take:
+`Http.expectStringResponse toMsg (Rpc.readStringResponse client call)`
+and `Http.expectBytesResponse toMsg (Rpc.readBytesResponse client call)`.
+The types `Rpc.Request` and `Rpc.Response`, `Rpc.taskFromRequest` and
+`Rpc.Trace.request` keep their names. Where: design §5.2.
 
 ### A module per service
 
@@ -1440,7 +1460,7 @@ in the config. Each use maps onto something else: onto data (headers,
 timeout, credentials, retry), onto update-time handling (logging from
 the `Rpc.Trace`, refreshing a token in the application's shell before
 it builds the config), or onto the pure halves (rewriting a request
-between `Rpc.request` and `Rpc.taskFromRequest`). If hooks are wanted
+between `Rpc.toRequest` and `Rpc.taskFromRequest`). If hooks are wanted
 after all, an opaque `Rpc.Client` can be added beside `Rpc.task`
 without breaking it. Where: design §5.1; the pattern in
 [calling.md](calling.md).
@@ -1593,7 +1613,7 @@ codec the transport sends is `NoAnswer (MissingCodec { method, codec
 })`, reserved in `Rpc.Error.Reason` before 1.0 freezes it; falling back
 to the other codec was rejected, since a call would then change what
 the server sees without saying so. The answer of a call read by hand
-is `Rpc.responseBytes` beside `Rpc.response`, so that text answers stay
+is `Rpc.readBytesResponse` beside `Rpc.readStringResponse`, so that text answers stay
 decoded by the browser and elm/bytes stays out of JSON-only programs.
 Where: design §5.2, §5.3, §5.4.
 
@@ -2009,7 +2029,7 @@ well-formed. A constructor of its own was added while `Reason` can
 still grow (the package is before 1.0), and its code is
 `InvalidArgument`, the code a server checking the value gives, so code
 that handles the server's refusal handles this one too. The check lives
-where sending checks headers: `Rpc.request` stays pure and builds the
+where sending checks headers: `Rpc.toRequest` stays pure and builds the
 URL, and `Rpc.checkConfig` is unchanged, since the value is the call's,
 not the config's. Where: design §5.1.
 
@@ -2037,7 +2057,7 @@ Connect path, and `Rpc.Call.descriptor` is gone.
 
 Measured in two spikes against 0.1 (`elm make --optimize`, terser,
 gzip -9): the first cut made transcoded requests 48 % faster (5.6 to
-2.9 us each over `Rpc.request`) and bundles 3.2 to 4.8 % smaller
+2.9 us each over `Rpc.toRequest`) and bundles 3.2 to 4.8 % smaller
 gzipped, the saving all in the fixed cost (the interpreter,
 `Proto.Http`, the field descriptors only the bindings reached), while
 each method with a wide query grew by about 1.1 KB unminified. The
@@ -2103,7 +2123,7 @@ Measured and left as a follow-up: one route type over the registry,
 more and builds an `Any`-body request 28 % faster (2.21 to 1.59 us),
 but two questions want a design first: reading an answer would then
 build the route, which encodes the body (encode on read), and an
-unencodable call's `Rpc.request` needs a route it cannot build.
+unencodable call's `Rpc.toRequest` needs a route it cannot build.
 `withBindings` and the interpreter stay for methods written by hand:
 dropping them saves a generated program nothing, since dead-code
 elimination already drops them, and would cost a major and the
@@ -2184,7 +2204,7 @@ has one and `withBindings` reads from each binding's data;
 `Proto.Route.Route` no longer holds it. Why: reading a transcoded
 answer needs only the response field, but with the field in the route,
 the plan built the request's route to find it. A typed route was built
-eagerly for every plan, `Rpc.response` included, encoding a `body: "*"`
+eagerly for every plan, `Rpc.readStringResponse` included, encoding a `body: "*"`
 request whole; a route from JSON was built over `null`, on read and on
 every send. Measured against main (`elm make --optimize` on 0.19.3,
 terser 5.36.0, gzip -9; Node 24, medians of 21 alternated rounds, three
@@ -2204,7 +2224,7 @@ the previous entry left as a follow-up. A spike built it whole
 (generator, runtime, corpus, docs; `just check` and `just live`
 passed). It needed this response-field modifier anyway, since reading
 an answer would otherwise build the route and encode its body; an
-internal stand-in registry mode, so that `Rpc.request` could still show
+internal stand-in registry mode, so that `Rpc.toRequest` could still show
 a call whose route fails on an `Any` the registry cannot write; and a
 `Result` and an `Ok` in every route function, `Any` or not. It built a
 request whose method reaches an `Any` 25 to 28 % faster, but every
@@ -2498,7 +2518,7 @@ codec: the content types (`application/proto`,
 `"proto"` that `Rpc.Protocol.codec` and `Rpc.Trace.codec` report and
 the `"codec"` key of their `toJson` renderings, whose docs now say it is
 Connect's name, and the Connect conformance suite's codec setting in the
-live suite. "Bytes" is kept for an elm/bytes value (`Rpc.responseBytes`,
+live suite. "Bytes" is kept for an elm/bytes value (`Rpc.readBytesResponse`,
 `Rpc.Body.bytes`, `Proto.Any.bytes`, `Proto.Bytes`, the scalar codecs
 `bytes` and `bytesAsBytes`, the `bytes=` option, and the limits
 `withReadMaxBytes` and `withWriteMaxBytes`, which count bytes). "Wire"

@@ -1,10 +1,10 @@
 module Requests exposing (builtOf, refusalOf, requestOf)
 
-{-| A call's request for the tests that read one: [`Rpc.request`](Rpc#request)
-of a call it does not refuse, or the error it refuses the call with; or the
-request the call's plan builds before the checks that refuse a call, for the
-tests of how a path value its template cannot match, or a header a request
-cannot carry, is printed.
+{-| A call's request for the tests that read one:
+[`Rpc.toRequest`](Rpc#toRequest) of a call it does not refuse, or the error it
+refuses the call with; or the request the call's plan builds before the checks
+that refuse a call, for the tests of how a path value its template cannot match,
+or a header a request cannot carry, is printed.
 -}
 
 import Rpc
@@ -13,13 +13,13 @@ import Rpc.Error
 import Rpc.Internal.Plan
 
 
-{-| The request `Rpc.request` gives, or for a refused call a request whose
+{-| The request `Rpc.toRequest` gives, or for a refused call a request whose
 method names the error, so that an expectation on the request fails saying
 why.
 -}
 requestOf : Rpc.Client codec -> Rpc.Call codec req res -> Rpc.Request
 requestOf client call =
-    case Rpc.request client call of
+    case Rpc.toRequest client call of
         Ok sent ->
             sent
 
@@ -52,11 +52,11 @@ refused why =
     }
 
 
-{-| The error `Rpc.request` refuses a call with, or `Nothing`.
+{-| The error `Rpc.toRequest` refuses a call with, or `Nothing`.
 -}
 refusalOf : Rpc.Client codec -> Rpc.Call codec req res -> Maybe Rpc.Error
 refusalOf client call =
-    case Rpc.request client call of
+    case Rpc.toRequest client call of
         Ok _ ->
             Nothing
 

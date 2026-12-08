@@ -59,12 +59,13 @@ type alias Envelope =
     }
 
 
-{-| Which of the runtime's ways of sending a call to use. `Halves` sends
-through the pure halves, as an application that needs the whole answer does:
-`Rpc.request`, `Http.request` with the answer kept whole, and `Rpc.response`.
-`Traced` gives the answer's status, headers and trailers in the trace.
-`FromRequest` builds the request with `Rpc.request`, rewrites it and sends
-it with `Rpc.taskFromRequest`, as an application refreshing a token does.
+{-| Which of the runtime's ways of sending a call to use. `Halves` sends through
+the pure halves, as an application that needs the whole answer does:
+`Rpc.toRequest`, `Http.request` with the answer kept whole, and
+`Rpc.readStringResponse` or `Rpc.readBytesResponse`. `Traced` gives the answer's
+status, headers and trailers in the trace. `FromRequest` builds the request with
+`Rpc.toRequest`, rewrites it and sends it with `Rpc.taskFromRequest`, as an
+application refreshing a token does.
 -}
 type Sending
     = Traced
@@ -156,7 +157,7 @@ entryWith calls requestDecoder respond envelope toMsg =
                             prepare (viaBinding envelope) envelope (toCall request)
                                 |> Result.andThen
                                     (sendWith client
-                                        (\c deliver -> Http.expectStringResponse deliver (\answer -> Ok ( encodeAnswer answer, Rpc.response client c answer )))
+                                        (\c deliver -> Http.expectStringResponse deliver (\answer -> Ok ( encodeAnswer answer, Rpc.readStringResponse client c answer )))
                                         envelope
                                         respond
                                         toMsg
@@ -171,7 +172,7 @@ entryWith calls requestDecoder respond envelope toMsg =
                             prepare (\_ _ -> Err "a binding is chosen on a call over JSON") envelope (toCall request)
                                 |> Result.andThen
                                     (sendWith client
-                                        (\c deliver -> Http.expectBytesResponse deliver (\answer -> Ok ( encodeAnswer answer, Rpc.responseBytes client c answer )))
+                                        (\c deliver -> Http.expectBytesResponse deliver (\answer -> Ok ( encodeAnswer answer, Rpc.readBytesResponse client c answer )))
                                         envelope
                                         respond
                                         toMsg
@@ -216,8 +217,8 @@ viaBinding envelope index call =
 
 
 {-| How the pure halves read an answer for a client: as text through
-`Rpc.response`, or as bytes through `Rpc.responseBytes`, keeping the answer's
-status and headers.
+`Rpc.readStringResponse`, or as bytes through `Rpc.readBytesResponse`,
+keeping the answer's status and headers.
 -}
 type alias Reading codec req res msg =
     Rpc.Call codec req res -> (Result Never ( Value, Result Rpc.Error res ) -> msg) -> Http.Expect msg
@@ -318,7 +319,7 @@ sendWith client reading envelope respond toMsg c =
             uncancellable "taskFromRequest"
                 |> Result.map
                     (Sent
-                        ((case Rpc.request client tracked of
+                        ((case Rpc.toRequest client tracked of
                             Ok sent ->
                                 rewriteHeaders envelope.rewrite sent
                                     |> Rpc.taskFromRequest client tracked
@@ -355,14 +356,14 @@ rewriteHeaders rewrites sent =
     { sent | headers = List.foldl rewriteOne sent.headers rewrites }
 
 
-{-| Send a call as `Rpc.request` describes it, with elm/http directly, and read
-the answer with `Rpc.response` or `Rpc.responseBytes`, keeping the answer's
-status and headers; a call `Rpc.request` refuses is not sent, and gives its
-error with no answer.
+{-| Send a call as `Rpc.toRequest` describes it, with elm/http directly, and
+read the answer with `Rpc.readStringResponse` or `Rpc.readBytesResponse`,
+keeping the answer's status and headers; a call `Rpc.toRequest` refuses is not
+sent, and gives its error with no answer.
 -}
 sendHalves : Rpc.Client codec -> Reading codec req res msg -> Rpc.Call codec req res -> Maybe String -> (( Value, Result Rpc.Error res ) -> msg) -> Cmd msg
 sendHalves client reading c tracker toMsg =
-    case Rpc.request client c of
+    case Rpc.toRequest client c of
         Ok sent ->
             sendRequest reading c sent tracker toMsg
 

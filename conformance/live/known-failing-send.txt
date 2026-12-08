@@ -1,6 +1,6 @@
 # Further test cases of the Connect conformance suite that fail when calls are
 # sent with `Rpc.sendTraced` (conformance.mjs --send sendTraced) but pass
-# through the pure halves (`Rpc.request`, elm/http, `Rpc.response`), each
+# through the pure halves (`Rpc.toRequest`, elm/http, `Rpc.readStringResponse`), each
 # with the reason above it and the ways of sending it holds for. Format as
 # in known-failing.txt, which applies too.
 

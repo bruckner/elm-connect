@@ -1,14 +1,18 @@
 module Rpc.Request exposing (Request)
 
-{-| An HTTP request as data. [`Rpc.request`](Rpc#request) builds the one a
+{-| An HTTP request as data. [`Rpc.toRequest`](Rpc#toRequest) builds the one a
 call stands for, without sending anything, so you can check what a call
 sends or change it; [`Rpc.taskFromRequest`](Rpc#taskFromRequest) sends one
 and reads the answer as the call's.
 [`Rpc.Trace.request`](Rpc-Trace#request) gives the request a traced send sent.
 
-    Rpc.request client call
-        |> (\req -> { req | headers = ( "x-debug", "1" ) :: req.headers })
-        |> Rpc.taskFromRequest client call
+    case Rpc.toRequest client call of
+        Ok req ->
+            { req | headers = ( "x-debug", "1" ) :: req.headers }
+                |> Rpc.taskFromRequest client call
+
+        Err error ->
+            Task.fail error
 
 @docs Request
 

@@ -5,7 +5,7 @@ interpreter (the corpus case `routes_typed_shapes`, written under
 `tests/Generated/Shapes` by `crates/elm-connect-gen/tests/routes.rs` at test
 time): each method's typed routes against the interpreter over the same
 bindings as data (`Proto.Internal.Binding.withBindings`), through
-`Rpc.request` over transcoding, for every binding and a spread of requests. The two agree but
+`Rpc.toRequest` over transcoding, for every binding and a spread of requests. The two agree but
 where the typed route is deliberately different, which the last tests pin.
 -}
 
@@ -168,7 +168,7 @@ tooLate =
         |> Result.withDefault (Proto.Timestamp.fromPosix (Time.millisToPosix 0))
 
 
-{-| The error `Rpc.request` refuses a call over each of its bindings with:
+{-| The error `Rpc.toRequest` refuses a call over each of its bindings with:
 nothing is sent.
 -}
 refusals : (req -> Rpc.Call Rpc.Json req res) -> req -> List (Maybe Rpc.Error)
@@ -247,7 +247,7 @@ suite =
                             ]
             , test "over a binary protocol, which writes any value, it is sent" <|
                 \_ ->
-                    Rpc.request (Rpc.client Rpc.Protocol.connectBinary "https://api.example.com") (Service.getMoment { name = "moments/1", at = Just tooLate })
+                    Rpc.toRequest (Rpc.client Rpc.Protocol.connectBinary "https://api.example.com") (Service.getMoment { name = "moments/1", at = Just tooLate })
                         |> Result.map .method
                         |> Expect.equal (Ok "POST")
             ]

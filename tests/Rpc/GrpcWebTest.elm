@@ -70,7 +70,7 @@ body =
 
 answerOver : Rpc.Client Rpc.Binary -> Int -> List ( String, String ) -> List E.Encoder -> Result Error String
 answerOver client status headers frames =
-    Rpc.responseBytes client (getNote { name = "hi" }) (Http.GoodStatus_ (metadata status headers) (body frames))
+    Rpc.readBytesResponse client (getNote { name = "hi" }) (Http.GoodStatus_ (metadata status headers) (body frames))
 
 
 answer : Int -> List ( String, String ) -> List E.Encoder -> Result Error String
@@ -384,7 +384,7 @@ answers =
                         ]
         , test "a 200 that is not gRPC-Web's is read as a failure: code Unknown, when it states no status" <|
             \_ ->
-                Rpc.responseBytes grpcWeb (getNote { name = "" }) (Http.GoodStatus_ (metadata 200 [ ( "content-type", "text/html" ) ]) (E.encode (E.string "<html></html>")))
+                Rpc.readBytesResponse grpcWeb (getNote { name = "" }) (Http.GoodStatus_ (metadata 200 [ ( "content-type", "text/html" ) ]) (E.encode (E.string "<html></html>")))
                     |> Expect.equal
                         (Err
                             (Rpc.Error.fromResponse
@@ -399,25 +399,25 @@ answers =
         , test "a 200 that is not gRPC-Web's is read as a failure: its grpc-status headers or Connect body are the error" <|
             \_ ->
                 [ answer 200 [ ( "content-type", "text/plain" ), ( "grpc-status", "14" ), ( "grpc-message", "down" ) ] []
-                , Rpc.responseBytes grpcWeb (getNote { name = "" }) (Http.GoodStatus_ (metadata 200 [ ( "content-type", "image/jpeg" ) ]) (E.encode (E.string "{\"code\":\"unavailable\",\"message\":\"down\"}")))
+                , Rpc.readBytesResponse grpcWeb (getNote { name = "" }) (Http.GoodStatus_ (metadata 200 [ ( "content-type", "image/jpeg" ) ]) (E.encode (E.string "{\"code\":\"unavailable\",\"message\":\"down\"}")))
                 ]
                     |> List.map statusOf
                     |> Expect.equal [ Just ( Unavailable, "down", GrpcHeaders ), Just ( Unavailable, "down", ConnectBody ) ]
         , test "another HTTP status with grpc-status headers is read from them" <|
             \_ ->
-                Rpc.responseBytes grpcWeb (getNote { name = "" }) (Http.BadStatus_ (metadata 503 [ ( "grpc-status", "14" ) ]) (body []))
+                Rpc.readBytesResponse grpcWeb (getNote { name = "" }) (Http.BadStatus_ (metadata 503 [ ( "grpc-status", "14" ) ]) (body []))
                     |> statusOf
                     |> Maybe.map (\( code, _, source ) -> ( code, source ))
                     |> Expect.equal (Just ( Unavailable, GrpcHeaders ))
         , test "another HTTP status without them states no status" <|
             \_ ->
-                Rpc.responseBytes grpcWeb (getNote { name = "" }) (Http.BadStatus_ (metadata 404 []) (body []))
+                Rpc.readBytesResponse grpcWeb (getNote { name = "" }) (Http.BadStatus_ (metadata 404 []) (body []))
                     |> Result.mapError (\error -> ( Rpc.Error.source error, Rpc.Error.httpStatus error ))
                     |> Expect.equal (Err ( Nothing, Just 404 ))
         , test "no answer is the error it is" <|
             \_ ->
                 [ Http.Timeout_, Http.NetworkError_, Http.BadUrl_ "x" ]
-                    |> List.map (Rpc.responseBytes grpcWeb (getNote { name = "" }))
+                    |> List.map (Rpc.readBytesResponse grpcWeb (getNote { name = "" }))
                     |> Expect.equal
                         [ Err Rpc.Error.timeout
                         , Err Rpc.Error.networkError

@@ -484,9 +484,9 @@ farPast =
 
                     Err _ ->
                         Expect.fail "JSON.parse refused 10,000 levels"
-        , test "Rpc.response" <|
+        , test "Rpc.readStringResponse" <|
             \_ ->
-                case Rpc.response (Rpc.client Rpc.Protocol.connect "https://api.example.com") (Rpc.call method Deep.defaultTree) answer of
+                case Rpc.readStringResponse (Rpc.client Rpc.Protocol.connect "https://api.example.com") (Rpc.call method Deep.defaultTree) answer of
                     Err error ->
                         case Rpc.Error.protoError error of
                             Just (Proto.Error.BadJson problem) ->
@@ -1028,7 +1028,7 @@ offCycle =
                                         _ ->
                                             Expect.fail "not BadJson"
                                 , \_ ->
-                                    case Rpc.response (Rpc.client Rpc.Protocol.connect "https://api.example.com" |> Rpc.Client.withRegistry Deep.registry) (Rpc.call method Deep.defaultEnvelope) (answer text) of
+                                    case Rpc.readStringResponse (Rpc.client Rpc.Protocol.connect "https://api.example.com" |> Rpc.Client.withRegistry Deep.registry) (Rpc.call method Deep.defaultEnvelope) (answer text) of
                                         Err error ->
                                             case Rpc.Error.protoError error of
                                                 Just (Proto.Error.BadJson problem) ->
@@ -1503,7 +1503,7 @@ mixedFarPast =
                                                 ( metadata, body ) =
                                                     answer "application/json" text
                                             in
-                                            case Rpc.response (Rpc.client Rpc.Protocol.connect "https://api.example.com" |> Rpc.Client.withRegistry Deep.registry) (Rpc.call method Deep.defaultEnvelope) (Http.GoodStatus_ metadata body) of
+                                            case Rpc.readStringResponse (Rpc.client Rpc.Protocol.connect "https://api.example.com" |> Rpc.Client.withRegistry Deep.registry) (Rpc.call method Deep.defaultEnvelope) (Http.GoodStatus_ metadata body) of
                                                 Err error ->
                                                     case Rpc.Error.protoError error of
                                                         Just (Proto.Error.BadJson problem) ->
@@ -1534,7 +1534,7 @@ mixedFarPast =
                                         ( metadata, _ ) =
                                             answer "application/proto" ""
                                     in
-                                    case Rpc.responseBytes (Rpc.client Rpc.Protocol.connectBinary "https://api.example.com") (Rpc.call method Deep.defaultEnvelope) (Http.GoodStatus_ metadata bytes) of
+                                    case Rpc.readBytesResponse (Rpc.client Rpc.Protocol.connectBinary "https://api.example.com") (Rpc.call method Deep.defaultEnvelope) (Http.GoodStatus_ metadata bytes) of
                                         Err error ->
                                             case Rpc.Error.protoError error of
                                                 Just (Proto.Error.BadBinary problem) ->
@@ -1637,7 +1637,7 @@ scrubbed =
                     answer =
                         Http.BadStatus_ { url = "https://api.example.com/cycles.v1.Trees/Get", statusCode = 500, statusText = "Internal Server Error", headers = Dict.fromList [ ( "content-type", "application/json" ) ] } body
                 in
-                case Rpc.response (Rpc.client Rpc.Protocol.connect "https://api.example.com") (Rpc.call method Deep.defaultTree) answer of
+                case Rpc.readStringResponse (Rpc.client Rpc.Protocol.connect "https://api.example.com") (Rpc.call method Deep.defaultTree) answer of
                     Err error ->
                         case Rpc.Error.details error of
                             [ detail ] ->
@@ -1830,7 +1830,7 @@ valueErrorsShort =
 
         answered text =
             Http.GoodStatus_ { url = "https://api.example.com/cycles.v1.Envelopes/Get", statusCode = 200, statusText = "OK", headers = Dict.fromList [ ( "content-type", "application/json" ) ] } text
-                |> Rpc.response (Rpc.client Rpc.Protocol.connect "https://api.example.com" |> Rpc.Client.withRegistry Deep.registry) (Rpc.call method Deep.defaultEnvelope)
+                |> Rpc.readStringResponse (Rpc.client Rpc.Protocol.connect "https://api.example.com" |> Rpc.Client.withRegistry Deep.registry) (Rpc.call method Deep.defaultEnvelope)
                 |> Result.mapError (Rpc.Error.protoError >> Maybe.withDefault (Proto.Error.BadJson (Json.Decode.Failure "not a protobuf error" Json.Encode.null)))
 
         decodeValueMessage =

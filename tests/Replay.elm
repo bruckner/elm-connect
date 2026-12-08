@@ -2,7 +2,7 @@ module Replay exposing (Expected, Fixture, fixture, replay)
 
 {-| Replaying the route fixtures (`conformance/routes`) and the route
 properties through the request a call's plan builds over the Transcode
-protocol, which is `Rpc.request`'s before the checks that refuse a call, so
+protocol, which is `Rpc.toRequest`'s before the checks that refuse a call, so
 that a path value its template cannot match is printed as the reference
 prints it:
 `Generated.Routes.Fixtures` and `Generated.Routes.Properties` are written

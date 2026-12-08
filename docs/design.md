@@ -381,8 +381,8 @@ rpc shared call =
   on lives in a leaf module that imports nothing above it, so that none
   of them imports the facade: `Rpc.Request` and `Rpc.Response`. The
   functions that make them stay in `Rpc`, because they take a `Client`
-  and a `Call`: `Rpc.request` builds a `Request` (or the error sending
-  it would fail with), and `Rpc.response`
+  and a `Call`: `Rpc.toRequest` builds a `Request` (or the error sending
+  it would fail with), and `Rpc.readStringResponse`
   reads an answer into the errors that keep a `Response`. The codec
   tags are such a leaf too, `Proto.Codec`: `Proto.Method` indexes a
   method by them and `Rpc.Protocol` and `Rpc` alias them, so they sit
@@ -2700,7 +2700,7 @@ binding whose rule names a `response_body`:
   percent-encoded without a leading slash, the query pairs, the body as
   JSON, and `invalid`, the first path value its variable's template
   cannot match: the route is built whatever the request holds, and
-  sending, and `Rpc.request` with it, refuses an invalid one (a
+  sending, and `Rpc.toRequest` with it, refuses an invalid one (a
   `BadCall`, §5.1). The response field a binding's answer is read
   from is not in its route: it is fixed per binding, so the method holds
   it as data (`withResponseBody n "field"`, `n` counting bindings as
@@ -3055,8 +3055,8 @@ something else:
   traced send returns, and refreshing a token is the application
   shell's job, single-flight, before it builds the client;
 - onto the pure halves: arbitrary rewriting of a request is
-  `Rpc.request`, then any change, then `Rpc.taskFromRequest`; a call
-  `Rpc.request` refuses has no request to rewrite.
+  `Rpc.toRequest`, then any change, then `Rpc.taskFromRequest`; a call
+  `Rpc.toRequest` refuses has no request to rewrite.
 
 [calling.md](calling.md) shows the wrapper pattern this asks of an
 application: one function, `rpc shared call = Rpc.task (client shared)
@@ -3128,7 +3128,7 @@ appears, each a field of the opaque record and a minor (roadmap).
   sent: every way of sending fails it as a `BadCall` whose message,
   `bad URL: the base URL holds a query or a fragment`, prints no URL
   (one can hold credentials, and over Connect's GET the request), and it
-  is never retried. `Rpc.request` gives the same error. A URL the browser refuses comes back from
+  is never retried. `Rpc.toRequest` gives the same error. A URL the browser refuses comes back from
   elm/http as `BadUrl_`, a `BadCall` too, `bad URL: the browser could
   not read it`. Nothing checks a
   client where it is built: the check is syntactic alone, and whether
@@ -3148,7 +3148,7 @@ appears, each a field of the opaque record and a minor (roadmap).
   as a `BadCall` naming the header, nothing sent and never retried
   (the trace's `attempts` is `0`, as for a bad `baseUrl`). A header is
   never altered to fit: a changed credential would fail later and less
-  clearly. `Rpc.request` gives the same error.
+  clearly. `Rpc.toRequest` gives the same error.
 - A transcoded call whose path value its variable's template cannot
   match is never handed to elm/http either: every way of sending checks
   the call's path values, and one that cannot match fails with
@@ -3165,7 +3165,7 @@ appears, each a field of the opaque record and a minor (roadmap).
   can never reach the method: `GET /v1/` or `/v1/notes/a/b` for
   `{name=notes/*}` meets no route, or another method's, and the 404
   reads as `Unimplemented`. The value is never altered to fit, as a
-  header is not, and `Rpc.request` gives the same error.
+  header is not, and `Rpc.toRequest` gives the same error.
   Connect, and the implicit route, have no path variables.
 - A retry policy is `Rpc.Retry.on codes`: the codes are always the
   caller's, and the rest has defaults. It applies to any error whose
@@ -3244,7 +3244,7 @@ value (a route built once for a send, by the method's route function,
 §4), the binding's `response_body`, which the method holds as data, the
 check that its request has proto3 JSON,
 the write-limit check and the answer's reader, monomorphic from there
-on. Over JSON a send's plan (`toSend`, which `Rpc.request` and every way
+on. Over JSON a send's plan (`toSend`, which `Rpc.toRequest` and every way
 of sending make) encodes the request exactly once, as it is made and
 before any route is built, and hands that one value to each part that
 reads it: the check, the route (a route read from the JSON by
@@ -3256,7 +3256,7 @@ send makes in order, turns into the call's `BadCall`. The check runs on
 every call over JSON, whatever its route, since a method's encoder does
 not say whether its type can refuse and a path and a query print values
 in their JSON forms; a `GET` over a typed route pays one encode it did
-not need before. A plan made only to read an answer (`Rpc.response`)
+not need before. A plan made only to read an answer (`Rpc.readStringResponse`)
 encodes nothing and builds no route: the response field is the method's
 data, not the route's.
 The functions a protocol is built of are one module per protocol, each
@@ -3354,9 +3354,9 @@ cancel : String -> Cmd msg                   -- Http.cancel by tracker; reports 
 -- pure halves
 type alias Request = Rpc.Request.Request
 type alias Response = Rpc.Response.Response
-request : Client codec -> Call codec req res -> Result Error Request   -- Err: what sending would refuse
-response : Client Json -> Call Json req res -> Http.Response String -> Result Error res
-responseBytes : Client Binary -> Call Binary req res -> Http.Response Bytes -> Result Error res
+toRequest : Client codec -> Call codec req res -> Result Error Request   -- Err: what sending would refuse
+readStringResponse : Client Json -> Call Json req res -> Http.Response String -> Result Error res
+readBytesResponse : Client Binary -> Call Binary req res -> Http.Response Bytes -> Result Error res
 taskFromRequest : Client codec -> Call codec req res -> Request -> Task Error res
 
 splitTrailers : Dict String String -> { headers : Dict String String, trailers : Dict String String }
@@ -3397,9 +3397,9 @@ splitTrailers : Dict String String -> { headers : Dict String String, trailers :
   Fillers, not optional halves). A pairing the phantom rules out cannot
   be built through the builders; were one built, its answer would fail
   to decode as an ordinary bad response, as "the body is not the
-  response of svc/Method in protobuf binary". `Rpc.response` and
-  `responseBytes` take only the client of their codec; the text or
-  bytes branch each cannot reach reads the answer as the failure it
+  response of svc/Method in protobuf binary". `Rpc.readStringResponse`
+  and `readBytesResponse` take only the client of their codec; the text
+  or bytes branch each cannot reach reads the answer as the failure it
   would be, adding no reader.
 - A call's modifiers and readers live in `Rpc.Call`, the module its
   type is named in, as each opaque type has its own; `Rpc.call`, the
@@ -3431,15 +3431,16 @@ splitTrailers : Dict String String -> { headers : Dict String String, trailers :
   read as text, so a body's kind is never guessed. The body is opaque so
   that the kinds streaming envelopes and compression need can arrive as
   more constructors, a minor, rather than as fields (roadmap).
-- `response` reads an answer elm/http read as text, `responseBytes` one
-  read as bytes (`Http.expectBytesResponse`): under the binary codec a
+- `readStringResponse` reads an answer elm/http read as text
+  (`Http.expectStringResponse`), `readBytesResponse` one read as bytes
+  (`Http.expectBytesResponse`): under the binary codec a
   successful answer is protobuf binary, which text cannot hold, since
   the browser has replaced what is not UTF-8 by then. Two functions
   rather than one reading bytes: a JSON answer read as text is decoded
   by the browser, natively, and a program that reads none as bytes
   carries no elm/bytes. `send`, `task` and `taskTraced` take the one
   the protocol's functions installed.
-- `task` is `taskFromRequest` of `request`; the retry loop lives in
+- `task` is `taskFromRequest` of `toRequest`; the retry loop lives in
   `taskFromRequest`, between attempts `Process.sleep`, so a rewritten
   request is retried too.
 - `send` and `sendTraced` take the message before the call, as
@@ -3468,7 +3469,7 @@ splitTrailers : Dict String String -> { headers : Dict String String, trailers :
   delivered, so the application ignores, by its tracker or a request id
   of its own, a result for a call it withdrew. It is for `send`
   without a retry policy in effect, and for a request the application sends
-  itself from `request` with the tracker on its `Http.request`: a call
+  itself from `toRequest` with the tracker on its `Http.request`: a call
   sent with a retry policy has no tracker and cannot be cancelled, and
   the tasks (`task`, and `taskTraced` under `sendTraced`) ignore the
   tracker; one killed with `Process.kill` reports nothing and has no
@@ -3521,9 +3522,9 @@ splitTrailers : Dict String String -> { headers : Dict String String, trailers :
   `UNAVAILABLE` and its idempotent-only gate, timeouts,
   `withCredentials` reaching the request, a tracker's progress, and
   each field of the `Trace`. The Connect conformance suite (§7) runs
-  `Rpc.request` and `Rpc.response` with elm/http between them, and
+  `Rpc.toRequest` and `Rpc.readStringResponse` with elm/http between them, and
   `sendTraced`. The live suite also runs `taskFromRequest` with a
-  request rewritten after `Rpc.request`, the rewritten header seen on
+  request rewritten after `Rpc.toRequest`, the rewritten header seen on
   the wire, on a retry too. `cancel` is run by both: the suite's
   cancellation test cancels calls sent through the halves (the tracker on `Http.request`), and a
   smoke case one sent with `send`; each is aborted, and the runner
@@ -4608,7 +4609,7 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
   prost-reflect's proto3 JSON parser and field presence, independent of
   the JSON walk the runtime does, and in Elm by replaying each fixture
   through the request a call's plan builds with a transcode client
-  (`Rpc.request`'s, before it refuses a path value its template cannot
+  (`Rpc.toRequest`'s, before it refuses a path value its template cannot
   match, which the fixtures print too), the call built by the
   generated service module and its binding chosen with
   `Rpc.Call.viaBinding` (a fixture naming a binding the method lacks fails
@@ -4817,7 +4818,7 @@ body, `grpc-status` headers, a bare status) with `ErrorInfo` and
 Connect GET (with the client's and the call's headers) and `maxGetUrl`,
 percent-encoded path values, `viaBinding`
 in and out of range, and `sendTraced`, `send`, `task` and
-`taskFromRequest` (a header rewritten between `Rpc.request` and it,
+`taskFromRequest` (a header rewritten between `Rpc.toRequest` and it,
 seen on the wire on every retry).
 
 The Connect conformance suite: `connectconformance`
@@ -4836,8 +4837,8 @@ status, error metadata, duplicate metadata, Unicode messages, deadline
 propagation, a timeout, Connect GET and cancellation. The proto-codec
 suites (unexpected and empty answers, error end-streams) do not apply.
 
-- Calls go through the pure halves (`Rpc.request`, elm/http,
-  `Rpc.response`), which give an application the answer's headers, and
+- Calls go through the pure halves (`Rpc.toRequest`, elm/http,
+  `Rpc.readStringResponse`), which give an application the answer's headers, and
   are run again through `Rpc.sendTraced`, whose `Trace` gives them
   split into headers and trailers. 40 of 40 pass through the halves, 39
   through `sendTraced`; `known-failing.txt`, for what fails whichever

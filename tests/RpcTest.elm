@@ -146,7 +146,7 @@ metadata status text =
 
 failed : Int -> String -> String -> Result Error String
 failed status text body =
-    Rpc.response base (getNote { name = "x" }) (Http.BadStatus_ (metadata status text) body)
+    Rpc.readStringResponse base (getNote { name = "x" }) (Http.BadStatus_ (metadata status text) body)
 
 
 blank : Rpc.Response
@@ -592,7 +592,7 @@ responses =
     describe "response"
         [ test "200 decodes the response" <|
             \_ ->
-                Rpc.response base (getNote { name = "x" }) (Http.GoodStatus_ (metadata 200 "OK") "{\"title\":\"hi\"}")
+                Rpc.readStringResponse base (getNote { name = "x" }) (Http.GoodStatus_ (metadata 200 "OK") "{\"title\":\"hi\"}")
                     |> Expect.equal (Ok "hi")
         , test "a 100,000-character grpc-message is decoded without exhausting the stack" <|
             \_ ->
@@ -600,7 +600,7 @@ responses =
                     long =
                         String.repeat 50000 "%C3%A9" ++ String.repeat 50000 "x"
                 in
-                Rpc.response base
+                Rpc.readStringResponse base
                     (getNote { name = "x" })
                     (Http.BadStatus_ { url = "", statusCode = 503, statusText = "", headers = Dict.fromList [ ( "grpc-status", "14" ), ( "grpc-message", long ) ] } "")
                     |> Result.mapError Rpc.Error.message
@@ -611,12 +611,12 @@ responses =
                     body =
                         "[\"secret\"]"
                 in
-                Rpc.response base (getNote { name = "x" }) (Http.GoodStatus_ (metadata 200 "OK") body)
+                Rpc.readStringResponse base (getNote { name = "x" }) (Http.GoodStatus_ (metadata 200 "OK") body)
                     |> Result.mapError (\error -> ( Rpc.Error.message error, Rpc.Error.protoError error |> Maybe.map Proto.Error.toString |> Maybe.map (String.contains "secret") ))
                     |> Expect.equal (Err ( "bad response body", Just True ))
         , test "200 with a body that does not decode is a bad response, the answer kept" <|
             \_ ->
-                Rpc.response base (getNote { name = "x" }) (Http.GoodStatus_ (metadata 200 "OK") "{}")
+                Rpc.readStringResponse base (getNote { name = "x" }) (Http.GoodStatus_ (metadata 200 "OK") "{}")
                     |> Expect.equal (Err (Rpc.Error.badBody (decodeProblem "{}") (answerOf 200 "OK" "{}")))
         , test "a JSON response holding an Any of a type the registry lacks is a bad body naming it" <|
             \_ ->
@@ -627,9 +627,9 @@ responses =
                     answer =
                         Http.GoodStatus_ (metadata 200 "OK") """{"@type":"type.googleapis.com/notes.v1.Note","title":"hi"}"""
                 in
-                ( Rpc.response base getAny answer
+                ( Rpc.readStringResponse base getAny answer
                     |> Result.map Proto.Any.typeName
-                , Rpc.response (Rpc.Client.withRegistry noteRegistry base) getAny answer |> Result.map Proto.Any.typeName
+                , Rpc.readStringResponse (Rpc.Client.withRegistry noteRegistry base) getAny answer |> Result.map Proto.Any.typeName
                 )
                     |> Expect.equal
                         ( Err
@@ -641,7 +641,7 @@ responses =
                         )
         , test "another 2xx is an error inferred from its status" <|
             \_ ->
-                Rpc.response base (getNote { name = "x" }) (Http.GoodStatus_ (metadata 204 "No Content") "")
+                Rpc.readStringResponse base (getNote { name = "x" }) (Http.GoodStatus_ (metadata 204 "No Content") "")
                     |> Result.mapError (\error -> ( error, Rpc.Error.code error, Rpc.Error.message error ))
                     |> Expect.equal (Err ( Rpc.Error.fromResponse (answerOf 204 "No Content" ""), Unknown, "No Content" ))
         , test "a Connect error body gives code, message and details, as their binary" <|
@@ -706,7 +706,7 @@ responses =
                         """{"code":5,"message":"no note","details":[{"@type":"type.googleapis.com/notes.v1.Note","title":"hi"},{"@type":"type.googleapis.com/google.protobuf.Duration","value":"2s"},{"no":"type"}]}"""
 
                     read client =
-                        Rpc.response client (getNote { name = "x" }) (Http.BadStatus_ (metadata 404 "Not Found") body)
+                        Rpc.readStringResponse client (getNote { name = "x" }) (Http.BadStatus_ (metadata 404 "Not Found") body)
                             |> Result.mapError
                                 (\error ->
                                     ( detailsOf title error
@@ -742,7 +742,7 @@ responses =
                         """{"code":5,"message":"no note","details":[{"@type":"type.googleapis.com/notes.v1.Note","title":"hi"},{"@type":"type.googleapis.com/google.protobuf.Duration","value":"2s"},{"no":"type"},{"@type":"type.googleapis.com/notes.v1.Note","title":7}]}"""
 
                     read registry =
-                        Rpc.response (Rpc.Client.withRegistry registry base) (getNote { name = "x" }) (Http.BadStatus_ (metadata 404 "Not Found") body)
+                        Rpc.readStringResponse (Rpc.Client.withRegistry registry base) (getNote { name = "x" }) (Http.BadStatus_ (metadata 404 "Not Found") body)
                             |> Result.mapError
                                 (\error ->
                                     ( ( detailsOf title error
@@ -762,7 +762,7 @@ responses =
                         )
         , test "a Status body's detail of a registered type that is not its message is its BadJson, failing where its message does" <|
             \_ ->
-                Rpc.response (Rpc.Client.withRegistry noteRegistry base)
+                Rpc.readStringResponse (Rpc.Client.withRegistry noteRegistry base)
                     (getNote { name = "x" })
                     (Http.BadStatus_ (metadata 404 "Not Found") """{"code":5,"details":[{"@type":"type.googleapis.com/notes.v1.Note","title":7}]}""")
                     |> Result.mapError
@@ -823,7 +823,7 @@ responses =
                 in
                 ( refusalOf transcoding (update [ "address_line_1" ])
                 , refusalOf transcoding (update [ "a,b" ])
-                , ( Result.map .url (Rpc.request transcoding (update [ "display_name", "labels" ]))
+                , ( Result.map .url (Rpc.toRequest transcoding (update [ "display_name", "labels" ]))
                   , refusalOf (Rpc.client Rpc.Protocol.connectBinary "https://api.example.com") (update [ "address_line_1" ])
                   )
                 )
@@ -840,8 +840,8 @@ responses =
                     update mask =
                         Routes.updateResource { resource = Just { defaultResource | name = "resources/r" }, updateMask = mask }
                 in
-                ( Result.map .url (Rpc.request (over Rpc.Protocol.transcode) (update (Just [])))
-                , Result.map .url (Rpc.request (over Rpc.Protocol.transcode) (update Nothing))
+                ( Result.map .url (Rpc.toRequest (over Rpc.Protocol.transcode) (update (Just [])))
+                , Result.map .url (Rpc.toRequest (over Rpc.Protocol.transcode) (update Nothing))
                 )
                     |> Expect.equal
                         ( Ok "https://api.example.com/v1/resources/r?update_mask="
@@ -905,7 +905,7 @@ responses =
         , test "no answer is a timeout, a network failure, or a call that could not be made" <|
             \_ ->
                 [ Http.Timeout_, Http.NetworkError_, Http.BadUrl_ "::" ]
-                    |> List.map (Rpc.response base (getNote { name = "x" }))
+                    |> List.map (Rpc.readStringResponse base (getNote { name = "x" }))
                     |> Expect.equal
                         [ Err Rpc.Error.timeout
                         , Err Rpc.Error.networkError
@@ -922,11 +922,11 @@ responses =
                 in
                 [ Rpc.Error.timeout
                 , Rpc.Error.networkError
-                , Rpc.response base call (Http.BadUrl_ "::") |> errorOf
+                , Rpc.readStringResponse base call (Http.BadUrl_ "::") |> errorOf
                 , refusalOf writeLimited call
                     |> Maybe.withDefault (Rpc.Error.badCall Unknown "sent")
                 , readAs (limited Rpc.Protocol.connect 10) "{\"title\":\"é\"}" |> errorOf
-                , Rpc.response base call (Http.GoodStatus_ { url = "", statusCode = 200, statusText = "", headers = Dict.fromList [ ( "content-type", "application/proto" ) ] } "") |> errorOf
+                , Rpc.readStringResponse base call (Http.GoodStatus_ { url = "", statusCode = 200, statusText = "", headers = Dict.fromList [ ( "content-type", "application/proto" ) ] } "") |> errorOf
                 ]
                     |> Expect.equal
                         [ Rpc.Error.timeout
@@ -941,7 +941,7 @@ responses =
                 [ "https://user:secret@api.example.com/base/notes.v1.Notes/GetNote?connect=v1&message=%7B%7D"
                 , "/api/notes.v1.Notes/GetNote"
                 ]
-                    |> List.map (\url -> Rpc.response base (getNote { name = "x" }) (Http.BadUrl_ url) |> errorOf |> Rpc.Error.message)
+                    |> List.map (\url -> Rpc.readStringResponse base (getNote { name = "x" }) (Http.BadUrl_ url) |> errorOf |> Rpc.Error.message)
                     |> Expect.equal [ "bad URL: the browser could not read it", "bad URL: the browser could not read it" ]
         , test "toString is the code and the message" <|
             \_ ->
@@ -978,7 +978,7 @@ keptResponses : Test
 keptResponses =
     let
         answer code headers body =
-            Rpc.response base
+            Rpc.readStringResponse base
                 (getNote { name = "x" })
                 (Http.BadStatus_ { url = "https://api.example.com/notes.v1.Notes/GetNote", statusCode = code, statusText = "", headers = Dict.fromList headers } body)
                 |> Result.mapError
@@ -1018,7 +1018,7 @@ keptResponses =
                     |> Expect.equal (Err (Just ( Nothing, ( 404, Just "r4", legacy ) )))
         , test "a 2xx that is not a Connect success keeps its answer too" <|
             \_ ->
-                Rpc.response base (getNote { name = "x" }) (Http.GoodStatus_ (metadata 204 "No Content") "")
+                Rpc.readStringResponse base (getNote { name = "x" }) (Http.GoodStatus_ (metadata 204 "No Content") "")
                     |> Result.mapError
                         (\error ->
                             heldAnswer error
@@ -1027,7 +1027,7 @@ keptResponses =
                     |> Expect.equal (Err (Just ( 204, "No Content", "" )))
         , test "the URL the answer came from, after any redirect" <|
             \_ ->
-                Rpc.response base
+                Rpc.readStringResponse base
                     (getNote { name = "x" })
                     (Http.BadStatus_ { url = "https://api.example.com/moved", statusCode = 404, statusText = "", headers = Dict.empty } "")
                     |> Result.mapError (\error -> heldAnswer error |> Maybe.map .url)
@@ -1531,7 +1531,7 @@ limited protocol limit =
 -}
 readAs : Rpc.Client Rpc.Json -> String -> Result Error String
 readAs client body =
-    Rpc.response client (getNote { name = "x" }) (Http.GoodStatus_ (metadata 200 "OK") body)
+    Rpc.readStringResponse client (getNote { name = "x" }) (Http.GoodStatus_ (metadata 200 "OK") body)
 
 
 receiveLimits : Test
@@ -1576,7 +1576,7 @@ receiveLimits =
                     |> Expect.equal [ Ok 100000, Ok 100000, Ok 100000 ]
         , test "an error answer is read whatever its size" <|
             \_ ->
-                Rpc.response (limited Rpc.Protocol.connect 1) (getNote { name = "x" }) (Http.BadStatus_ (metadata 404 "Not Found") "{\"code\":\"not_found\",\"message\":\"no note\"}")
+                Rpc.readStringResponse (limited Rpc.Protocol.connect 1) (getNote { name = "x" }) (Http.BadStatus_ (metadata 404 "Not Found") "{\"code\":\"not_found\",\"message\":\"no note\"}")
                     |> Result.mapError (\error -> ( Rpc.Error.code error, Rpc.Error.message error ))
                     |> Expect.equal (Err ( NotFound, "no note" ))
         , test "a limit below 1 is no limit, and removes one set before" <|
@@ -1696,7 +1696,7 @@ encodings =
                 )
 
         read client c body =
-            Rpc.response client (c { name = "x" }) (Http.GoodStatus_ (metadata 200 "OK") body)
+            Rpc.readStringResponse client (c { name = "x" }) (Http.GoodStatus_ (metadata 200 "OK") body)
 
         -- A request whose JSON says which registry wrote it, in the field
         -- its path binds and the field its body holds alike. No public
@@ -1747,7 +1747,7 @@ encodings =
                 sent =
                     requestOf client update
             in
-            ( ( sent.method, sent.url, Rpc.Body.toText sent.body ), Ok sent == Rpc.request client update )
+            ( ( sent.method, sent.url, Rpc.Body.toText sent.body ), Ok sent == Rpc.toRequest client update )
     in
     describe "a request's JSON"
         [ test "an answer is read without encoding the request" <|
@@ -1821,9 +1821,9 @@ headerRules =
                 [ [ ( "A", "1" ), ( "B", "名" ), ( "C d", "3" ) ], [ ( "A", "1" ) ], [] ]
                     |> List.map Rpc.Internal.Http.invalidHeader
                     |> Expect.equal [ Just "B", Nothing, Nothing ]
-        , test "Rpc.request refuses an invalid header, as sending does" <|
+        , test "Rpc.toRequest refuses an invalid header, as sending does" <|
             \_ ->
-                Rpc.request base (getNote { name = "x" } |> Rpc.Call.withHeaders [ ( "X-User", "名" ) ])
+                Rpc.toRequest base (getNote { name = "x" } |> Rpc.Call.withHeaders [ ( "X-User", "名" ) ])
                     |> Result.map .headers
                     |> Expect.equal (Err (Rpc.Error.badCall Internal "invalid header \"X-User\""))
         , test "an invalid header is Internal, named in the message without its value" <|
