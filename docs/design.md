@@ -1400,9 +1400,10 @@ In detail:
   bytes, while `ValueNull` writes an explicit `null_value`; a JSON read
   never gives it; a JSON write refuses it ("a value's kind is not set"),
   as protobuf-go and protobuf-es do. A refusal names the first of the
-  two causes it meets, in key and element order. A JSON write walks the
-  value twice, the check and the build, and works out the reason only
-  when it refuses. A `Dict` writes an object's keys sorted,
+  two causes it meets, in key and element order. `Proto.Value.toJson`
+  checks and builds in one walk, which builds nothing past the first
+  part with no JSON, and a JSON write works out the reason only when it refuses. A
+  `Dict` writes an object's keys sorted,
   and of duplicate keys in JSON the last wins. A `__proto__` key is
   kept, written as text and parsed rather than assigned.
 - The JSON read is `Proto.Value`'s, one reader for all three types. A

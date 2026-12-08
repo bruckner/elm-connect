@@ -102,11 +102,36 @@ application. To learn what is wrong with it, write it with
 -}
 toJson : Value -> Maybe Json.Encode.Value
 toJson value =
-    if isValid value then
-        Just (write value)
+    case value of
+        ValueNull ->
+            Just Json.Encode.null
 
-    else
-        Nothing
+        ValueBool b ->
+            Just (Json.Encode.bool b)
+
+        ValueNumber n ->
+            if isNaN n || isInfinite n then
+                Nothing
+
+            else
+                Just (Json.Encode.float n)
+
+        ValueString s ->
+            Just (Json.Encode.string s)
+
+        ValueStruct members ->
+            case Dict.foldr memberJson (Just []) members of
+                Just pairs ->
+                    Just (objectOf (Dict.member "__proto__" members) pairs)
+
+                Nothing ->
+                    Nothing
+
+        ValueList items ->
+            itemsJson items []
+
+        ValueKindNotSet ->
+            Nothing
 
 
 {-| Whether proto3 JSON has a form for the value: every number it holds,
@@ -133,50 +158,75 @@ isValid value =
             True
 
 
-{-| The JSON of a value `isValid` holds valid, which holds no
-`ValueKindNotSet`.
+{-| A list's JSON, or `Nothing` from the first element that has none: one
+walk that checks each element as it builds it, so a valid list is not walked
+twice. A number is written here rather than through `toJson`, which would
+wrap it in a `Just` only for this loop to unwrap; without that, a list of
+numbers costs more than a check and a build did. The loop calls itself only
+in tail position, which the compiler turns into a loop, so a long list takes
+no stack.
 -}
-write : Value -> Json.Encode.Value
-write value =
-    case value of
-        ValueNull ->
-            Json.Encode.null
+itemsJson : List Value -> List Json.Encode.Value -> Maybe Json.Encode.Value
+itemsJson items done =
+    case items of
+        [] ->
+            Just (Json.Encode.list (\json -> json) (List.reverse done))
 
-        ValueBool b ->
-            Json.Encode.bool b
+        item :: rest ->
+            case item of
+                ValueNumber n ->
+                    if isNaN n || isInfinite n then
+                        Nothing
 
-        ValueNumber n ->
-            Json.Encode.float n
+                    else
+                        itemsJson rest (Json.Encode.float n :: done)
 
-        ValueString s ->
-            Json.Encode.string s
+                _ ->
+                    case toJson item of
+                        Just json ->
+                            itemsJson rest (json :: done)
 
-        ValueStruct members ->
-            objectOf (Dict.toList members)
-
-        ValueList items ->
-            Json.Encode.list write items
-
-        ValueKindNotSet ->
-            Json.Encode.null
+                        Nothing ->
+                            Nothing
 
 
-{-| A JSON object from its members. `Json.Encode.object` assigns each to a
-JavaScript object, and assigning `__proto__` sets its prototype instead, so an
-object with that key is built as text and parsed, which keeps it.
+{-| One step of the fold that builds a struct's members' JSON: the member's
+JSON added to those built so far, or `Nothing` from the first member that has
+none, which the rest of the fold passes on without building anything.
+`Dict.foldr` visits the keys from the last, so the pairs come out in key order
+with nothing to reverse.
 -}
-objectOf : List ( String, Value ) -> Json.Encode.Value
-objectOf pairs =
-    if List.any (\( key, _ ) -> key == "__proto__") pairs then
+memberJson : String -> Value -> Maybe (List ( String, Json.Encode.Value )) -> Maybe (List ( String, Json.Encode.Value ))
+memberJson key member acc =
+    case acc of
+        Just pairs ->
+            case toJson member of
+                Just json ->
+                    Just (( key, json ) :: pairs)
+
+                Nothing ->
+                    Nothing
+
+        Nothing ->
+            Nothing
+
+
+{-| A JSON object from its members' JSON. `Json.Encode.object` assigns each to
+a JavaScript object, and assigning `__proto__` sets its prototype instead, so
+an object with that key is built as text and parsed, which keeps it.
+-}
+objectOf : Bool -> List ( String, Json.Encode.Value ) -> Json.Encode.Value
+objectOf hasProto pairs =
+    if hasProto then
         pairs
-            |> List.map (\( key, value ) -> Json.Encode.encode 0 (Json.Encode.string key) ++ ":" ++ Json.Encode.encode 0 (write value))
+            |> List.map (\( key, json ) -> Json.Encode.encode 0 (Json.Encode.string key) ++ ":" ++ Json.Encode.encode 0 json)
             |> String.join ","
             |> (\body -> "{" ++ body ++ "}")
             |> Json.Decode.decodeString Json.Decode.value
-            |> Result.withDefault (Json.Encode.object (List.map (Tuple.mapSecond write) pairs))
+            |> Result.withDefault (Json.Encode.object pairs)
 
     else
-        Json.Encode.object (List.map (Tuple.mapSecond write) pairs)
+        Json.Encode.object pairs
 
 
 {-| A value from elm/json's JSON, such as a port hands over. `Nothing` for
