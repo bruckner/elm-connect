@@ -68,12 +68,14 @@ proto uses them.
 Today an enum value the client does not know is dropped, read as if
 the field, list element, map entry or oneof member holding it had not
 been sent (a field without presence reads it as the zero value): an
-unknown number always, and an unknown name under `enum_unknown=drop`,
-which fails it by default. An option would give each enum a constructor holding the number
-it did not recognise, `<Enum>Unrecognized Int`, which re-encodes what
-was received. It is an option and never the default: as the default it
-would add a branch to every `case` on every enum in every application.
-A minor (a new option value); per enum through the proto options above.
+unknown number always, and an unknown name under the default
+`json_unknown=ignore`, which `json_unknown=reject` fails instead. An
+option would keep the number it did not recognise in the value, which
+re-encodes what was received, and bring back a choice for unknown enum
+values beside `json_unknown`; its name and form are not chosen. It is
+an option and never the default: as the default it would add a branch
+to every `case` on every enum in every application. A minor (a new
+option); per enum through the proto options above.
 
 ## Well-known `Google.*` modules
 

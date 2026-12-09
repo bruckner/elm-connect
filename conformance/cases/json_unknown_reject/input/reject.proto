@@ -5,10 +5,13 @@
 // too; a google.protobuf.Empty field, oneof member or response reads with
 // Proto.Json.Decode.emptyRejecting, and an Any field or response's decoder is
 // given to Proto.Json.Decode.anyRejecting. A message that nests or reaches an
-// Any keeps its depth and registry arguments around the same call.
+// Any keeps its depth and registry arguments around the same call. An enum
+// name the enum does not declare fails in every placement
+// (Proto.Json.Decode.enum, and enumMaybe through maybeKind); an unknown
+// number is still left out.
 syntax = "proto3";
 
-package strict.v1;
+package reject.v1;
 
 import "google/protobuf/any.proto";
 import "google/protobuf/empty.proto";
@@ -26,6 +29,19 @@ message Note {
   }
   google.protobuf.Empty marker = 9;
   Kind kind = 10;
+}
+
+message Kinds {
+  Kind kind = 1;
+  optional Kind previous = 2;
+  repeated Kind history = 3;
+  map<string, Kind> by_owner = 4;
+  map<bool, Kind> by_flag = 5;
+  oneof state {
+    Kind settled = 6;
+    string memo = 7;
+    Tag tag = 8;
+  }
 }
 
 message Tag {

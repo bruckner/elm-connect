@@ -561,7 +561,7 @@ impl Emitter {
             };
             let step = match (field_shape, enum_numbers) {
                 // A number the enum does not declare leaves the field,
-                // list or map as it was (`enum_unknown`, design §3.3).
+                // list or map as it was (design §3.3).
                 (FieldShape::Maybe(_), Some((encode, decode))) => {
                     let just = apply(var(self.core("Just")), [var(ITEM)]);
                     let set = lambda([pvar(ITEM)], update(name, just));

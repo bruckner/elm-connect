@@ -7,7 +7,7 @@ use crate::elm::ast::{Decl, Expr, Type, Variant};
 use crate::elm::build::{apply, case, int, list, pctor, pvar, string, ty, var};
 use crate::ir::{Enum, ModuleName};
 use crate::naming::ENCODER_ARGUMENT;
-use crate::options::EnumUnknown;
+use crate::options::JsonUnknown;
 
 impl Emitter {
     /// `type Status = StatusUnspecified | ...`, one constructor per number,
@@ -58,13 +58,14 @@ impl Emitter {
         }
     }
 
-    /// `decodeStatus : Json.Decode.Decoder Status`: `Proto.Json.Decode.enum`, or
-    /// `Proto.Json.Decode.enumOrZero` under `enum_unknown=drop`, with the enum's
-    /// proto name, the zero value and its [`rows`].
+    /// `decodeStatus : Json.Decode.Decoder Status`:
+    /// `Proto.Json.Decode.enumOrZero`, or `Proto.Json.Decode.enum` under
+    /// `json_unknown=reject`, with the enum's proto name, the zero value and
+    /// its [`rows`].
     pub(super) fn enum_decoder(&mut self, enumeration: &Enum) -> Decl {
-        let decoder = match self.enum_unknown {
-            EnumUnknown::Fail => "enum",
-            EnumUnknown::Drop => "enumOrZero",
+        let decoder = match self.json_unknown {
+            JsonUnknown::Ignore => "enumOrZero",
+            JsonUnknown::Reject => "enum",
         };
         let decode = self.reference((PROTO_JSON_DECODE, decoder));
         let body = apply(
@@ -93,14 +94,14 @@ impl Emitter {
     }
 
     /// `maybeStatus : Json.Decode.Decoder (Maybe Status)`:
-    /// `Proto.Json.Decode.enumMaybe`, or `Proto.Json.Decode.enumOrNothing`
-    /// under `enum_unknown=drop`, with the enum's proto name and its
+    /// `Proto.Json.Decode.enumOrNothing`, or `Proto.Json.Decode.enumMaybe`
+    /// under `json_unknown=reject`, with the enum's proto name and its
     /// [`rows`]: `Nothing` for a value the decoder drops, which the
     /// `optional`, repeated, map and oneof placements leave out.
     pub(super) fn enum_maybe_decoder(&mut self, enumeration: &Enum) -> Decl {
-        let (decoder, unknown) = match self.enum_unknown {
-            EnumUnknown::Fail => ("enumMaybe", "number"),
-            EnumUnknown::Drop => ("enumOrNothing", "name or number"),
+        let (decoder, unknown) = match self.json_unknown {
+            JsonUnknown::Ignore => ("enumOrNothing", "name or number"),
+            JsonUnknown::Reject => ("enumMaybe", "number"),
         };
         let decode = self.reference((PROTO_JSON_DECODE, decoder));
         let body = apply(

@@ -226,7 +226,7 @@ encodeShelf value =
 -}
 decodeShelfBytes : Json.Decode.Decoder ShelfBytes
 decodeShelfBytes =
-    Proto.Json.Decode.enum "ShelfBytes"
+    Proto.Json.Decode.enumOrZero "ShelfBytes"
         ShelfBytesUnspecified
         [ ( "SHELF_BYTES_UNSPECIFIED", 0, ShelfBytesUnspecified )
         , ( "SHELF_BYTES_RAW", 1, ShelfBytesRaw )

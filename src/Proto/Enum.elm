@@ -129,7 +129,7 @@ toName (Enum e) value =
 {-| The value a proto name stands for, aliases included, or `Nothing` for a
 name the descriptor does not declare. Names are matched exactly. This is a
 lookup, not a decode: it gives `Nothing` for an unknown name even when the JSON
-decoder reads one as the zero value (`enum_unknown=drop`).
+decoder reads one as the zero value (`json_unknown=ignore`, the default).
 -}
 fromName : Enum a -> String -> Maybe a
 fromName enum_ name =

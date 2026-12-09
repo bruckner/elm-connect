@@ -248,7 +248,7 @@ encodeGetTaskRequest value =
 -}
 decodeState : Json.Decode.Decoder State
 decodeState =
-    Proto.Json.Decode.enum "State"
+    Proto.Json.Decode.enumOrZero "State"
         StateUnspecified
         [ ( "STATE_UNSPECIFIED", 0, StateUnspecified )
         , ( "STATE_OPEN", 1, StateOpen )

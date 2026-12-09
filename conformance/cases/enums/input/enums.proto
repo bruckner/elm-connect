@@ -1,6 +1,6 @@
 // Enums: a custom type per enum, the zero value first; encoded by name,
-// decoded by name or number. An unknown number reads as the zero value;
-// an unknown name fails.
+// decoded by name or number. An unknown number or name reads as the zero
+// value in a field without presence and is left out of the others.
 syntax = "proto3";
 
 package enums.v1;

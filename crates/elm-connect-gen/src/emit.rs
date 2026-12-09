@@ -132,15 +132,15 @@
 //!   `Proto.Json.Encode.boolMap`; absent or `null` decodes as `[]`.
 //! - An enum is a custom type, its zero value first, with an encoder that
 //!   writes each constructor's proto name and a `Proto.Json.Decode.enum`
-//!   decoder that reads a name or a number, an unknown number as the zero
-//!   value and an unknown name as a failure; under [`EnumUnknown::Drop`]
-//!   the decoder is `Proto.Json.Decode.enumOrZero`, which reads an unknown name
-//!   as the zero value too (design §3.3). A field without presence reads
+//!   decoder that reads a name or a number: `Proto.Json.Decode.enumOrZero`,
+//!   which reads an unknown name or number as the zero value, or under
+//!   [`JsonUnknown::Reject`] `Proto.Json.Decode.enum`, which fails on an
+//!   unknown name (design §3.3). A field without presence reads
 //!   the enum with that decoder, since dropping its value leaves the zero
 //!   value. An enum that a field of the build holds in an `optional`,
 //!   repeated, map or oneof placement also gets `maybeFoo`, a
-//!   `Proto.Json.Decode.enumMaybe` decoder (`enumOrNothing` under
-//!   [`EnumUnknown::Drop`]) giving `Nothing` for what it drops, and those
+//!   `Proto.Json.Decode.enumOrNothing` decoder (`enumMaybe` under
+//!   [`JsonUnknown::Reject`]) giving `Nothing` for what it drops, and those
 //!   placements leave it out: an `optional` field reads as `Nothing`
 //!   (`maybeFoo` itself), a list skips the element
 //!   (`Proto.Json.Decode.listMaybe`), a map the entry (`dictMaybe`,
@@ -235,7 +235,7 @@ use crate::ir::{
     OneofVariant, Package, Service, TypeName, TypeRef,
 };
 use crate::naming::VERSION_VALUE;
-use crate::options::{Codec, EnumUnknown, JsonUnknown, Options, UnknownFields};
+use crate::options::{Codec, JsonUnknown, Options, UnknownFields};
 use crate::{DEFAULT_OPTIONS, HEADER_PREFIX, OPTIONS_PREFIX, SENTINEL, VERSION};
 
 use self::field::{FieldShape, ValueShape};
@@ -698,15 +698,14 @@ struct Emitter {
     /// How the scalars the options govern are held where a field does not
     /// say.
     holding: Holding,
-    /// What an unknown enum value name reads as.
-    enum_unknown: EnumUnknown,
     /// The enums of the build that a field holds in an `optional`,
     /// repeated, map or oneof placement, by full name: each gets a decoder
     /// that gives `Nothing` for a value it drops ([`Self::enum_maybe_decoder`]).
     dropped: BTreeSet<String>,
     /// Whether messages keep the unknown fields binary carries.
     unknown_fields: UnknownFields,
-    /// Whether message decoders fail on an object key naming no field.
+    /// Whether JSON decoders fail on an object key naming no field and an
+    /// enum value name the enum does not declare.
     json_unknown: JsonUnknown,
     /// The codec the `codec` option types methods' calls at, and so which
     /// codecs they carry; package modules emit both whatever it says.
@@ -757,7 +756,6 @@ impl Emitter {
             imports: BTreeMap::new(),
             unqualified: BTreeMap::new(),
             holding: Holding::of(options),
-            enum_unknown: options.enum_unknown,
             dropped: BTreeSet::new(),
             unknown_fields: options.unknown_fields,
             json_unknown: options.json_unknown,
@@ -1265,7 +1263,7 @@ mod tests {
     #[test]
     fn an_enum_without_presence_reads_as_it_did_and_gets_no_maybe_decoder() {
         let one = status_package(vec![status_field("status", Cardinality::Singular)], false);
-        for (parameter, decoder) in [("", "enum"), ("enum_unknown=drop", "enumOrZero")] {
+        for (parameter, decoder) in [("", "enumOrZero"), ("json_unknown=reject", "enum")] {
             let printed = printed(&one, parameter);
             assert!(
                 printed.contains(&format!(
@@ -1290,7 +1288,7 @@ mod tests {
     #[test]
     fn an_optional_enum_reads_an_unknown_value_as_absent() {
         let one = status_package(vec![status_field("previous", Cardinality::Optional)], false);
-        for (parameter, decoder) in [("", "enumMaybe"), ("enum_unknown=drop", "enumOrNothing")] {
+        for (parameter, decoder) in [("", "enumOrNothing"), ("json_unknown=reject", "enumMaybe")] {
             let printed = printed(&one, parameter);
             assert!(
                 printed.contains(&format!(
@@ -1343,7 +1341,7 @@ mod tests {
             ],
             false,
         );
-        let printed = printed(&one, "enum_unknown=drop");
+        let printed = printed(&one, "json_unknown=reject");
         assert!(
             printed.contains(
                 "(Proto.Json.Decode.dictMaybe (Proto.Json.Decode.stringDict maybeStatus))"

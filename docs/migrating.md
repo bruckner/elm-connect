@@ -898,6 +898,18 @@ Every name `Proto.Json` has had, in 0.1.0 or on `main` before 0.2
   whether the peer sent it compares with `Just ()`. A oneof member, a
   list, a map value and a method's request or response keep their
   forms.
+- An enum value name the client does not know no longer fails the
+  decode by default: it is dropped, read as if the field, list element,
+  map entry or oneof member holding it had not been sent (a field
+  without presence reads it as the zero value), as an unknown number
+  is. 0.1's `enum_unknown` option is gone, and `enum_unknown=zero` (CLI
+  `--enum-unknown zero`) is refused as an unknown option: delete it, and
+  the default reads what it read, leaving an unknown value out of a
+  list, map, `optional` field or oneof rather than reading it as the
+  zero value there. To keep 0.1's default, failing on an unknown name,
+  generate with `json_unknown=reject` (CLI `--json-unknown reject`),
+  which also fails on an object key the message has no field for
+  ([generator.md](generator.md#options)).
 - A oneof's unset constructor is named `…NotSet`, where 0.1 named it
   `…Unset`: `NoteKindUnset` is `NoteKindNotSet`. Replace each one; the
   compiler names every place. A oneof member named `not_set` now

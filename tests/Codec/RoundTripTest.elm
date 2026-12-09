@@ -16,8 +16,8 @@ import Generated.Codec.Codecs
 import Generated.Codec.Data
 import Generated.Codec.DataInt64Int
 import Generated.Codec.Default.Codec.V1 as Default
-import Generated.Codec.EnumDrop.Codec.V1 as EnumDrop
 import Generated.Codec.Int64Int.Codec.V1 as Int64Int
+import Generated.Codec.Reject.Codec.V1 as Reject
 import Json.Encode
 import Proto.Json.Encode
 import Test exposing (Test, describe, test)
@@ -28,7 +28,6 @@ suite =
     describe "the generated codecs against prost-reflect"
         [ Codec.RoundTrip.suite "default options" Generated.Codec.Codecs.default Generated.Codec.Data.samples
         , Codec.RoundTrip.suite "int64=int" Generated.Codec.Codecs.int64Int Generated.Codec.DataInt64Int.samples
-        , Codec.RoundTrip.suite "enum_unknown=drop" Generated.Codec.Codecs.enumDrop Generated.Codec.Data.samples
         , Codec.RoundTrip.suite "bytes=bytes" Generated.Codec.Codecs.bytesBytes Generated.Codec.Data.samples
         , Codec.RoundTrip.suite "unknown_fields=keep" Generated.Codec.Codecs.keep Generated.Codec.Data.samples
         , Codec.RoundTrip.rejectingSuite "json_unknown=reject" Generated.Codec.Codecs.reject Generated.Codec.Data.samples
@@ -36,11 +35,11 @@ suite =
         ]
 
 
-scalars : { default : Codec, int64Int : Codec, enumDrop : Codec, bytesBytes : Codec }
+scalars : { default : Codec, int64Int : Codec, reject : Codec, bytesBytes : Codec }
 scalars =
     { default = codec Default.decodeScalars (Proto.Json.Encode.encodeTotal << Default.encodeScalars)
     , int64Int = codec Int64Int.decodeScalars (Proto.Json.Encode.encodeTotal << Int64Int.encodeScalars)
-    , enumDrop = codec EnumDrop.decodeScalars (Proto.Json.Encode.encodeTotal << EnumDrop.encodeScalars)
+    , reject = codec Reject.decodeScalars (Proto.Json.Encode.encodeTotal << Reject.encodeScalars)
     , bytesBytes = codec BytesBytes.decodeScalars (Proto.Json.Encode.encodeTotal << BytesBytes.encodeScalars)
     }
 
@@ -58,28 +57,35 @@ fails run input =
 options : Test
 options =
     describe "what the options change"
-        [ describe "enum_unknown"
-            [ test "an unknown name fails by default" <|
-                \_ -> fails scalars.default """{"kind":"KIND_LATER"}"""
-            , test "drop reads an unknown name in a field without presence as the zero value" <|
-                \_ -> roundTrip scalars.enumDrop """{"kind":"KIND_LATER"}""" "{}"
-            , test "drop skips an unknown name in a list" <|
+        [ describe "json_unknown"
+            [ test "an unknown key is skipped by default, and fails under reject" <|
                 \_ ->
-                    roundTrip (codec EnumDrop.decodeRepeated (Proto.Json.Encode.encodeTotal << EnumDrop.encodeRepeated))
+                    Expect.all
+                        [ \_ -> roundTrip scalars.default """{"int32":1,"later":2}""" """{"int32":1}"""
+                        , \_ -> fails scalars.reject """{"int32":1,"later":2}"""
+                        ]
+                        ()
+            , test "an unknown name fails under reject" <|
+                \_ -> fails scalars.reject """{"kind":"KIND_LATER"}"""
+            , test "the default reads an unknown name in a field without presence as the zero value" <|
+                \_ -> roundTrip scalars.default """{"kind":"KIND_LATER"}""" "{}"
+            , test "the default skips an unknown name in a list" <|
+                \_ ->
+                    roundTrip (codec Default.decodeRepeated (Proto.Json.Encode.encodeTotal << Default.encodeRepeated))
                         """{"kinds":["KIND_TEXT","KIND_LATER"]}"""
                         """{"kinds":["KIND_TEXT"]}"""
             , test "an unknown number reads as the zero value in a field without presence under either" <|
                 \_ ->
                     Expect.all
                         [ \_ -> roundTrip scalars.default """{"kind":7}""" "{}"
-                        , \_ -> roundTrip scalars.enumDrop """{"kind":7}""" "{}"
+                        , \_ -> roundTrip scalars.reject """{"kind":7}""" "{}"
                         ]
                         ()
             , test "an unknown number in a list is skipped under either" <|
                 \_ ->
                     Expect.all
                         [ \_ -> roundTrip (codec Default.decodeRepeated (Proto.Json.Encode.encodeTotal << Default.encodeRepeated)) """{"kinds":[7,"KIND_TEXT"]}""" """{"kinds":["KIND_TEXT"]}"""
-                        , \_ -> roundTrip (codec EnumDrop.decodeRepeated (Proto.Json.Encode.encodeTotal << EnumDrop.encodeRepeated)) """{"kinds":[7,"KIND_TEXT"]}""" """{"kinds":["KIND_TEXT"]}"""
+                        , \_ -> roundTrip (codec Reject.decodeRepeated (Proto.Json.Encode.encodeTotal << Reject.encodeRepeated)) """{"kinds":[7,"KIND_TEXT"]}""" """{"kinds":["KIND_TEXT"]}"""
                         ]
                         ()
             ]

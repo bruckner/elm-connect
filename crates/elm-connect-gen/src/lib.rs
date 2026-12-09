@@ -36,8 +36,8 @@ use prost_reflect::DescriptorPool;
 pub use crate::diagnostics::{Code, Diagnostics, Problem};
 pub use crate::ir::ModuleName;
 pub use crate::options::{
-    Bytes, Codec, EnumUnknown, Int64, JsonUnknown, KEYS as OPTION_KEYS, Options, Spelling,
-    Streaming, UnboundMethods, UnknownFields, default_value as option_default, parse_module_prefix,
+    Bytes, Codec, Int64, JsonUnknown, KEYS as OPTION_KEYS, Options, Spelling, Streaming,
+    UnboundMethods, UnknownFields, default_value as option_default, parse_module_prefix,
     parse_rename,
 };
 

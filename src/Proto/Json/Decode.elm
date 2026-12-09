@@ -901,6 +901,7 @@ elm/json's failure; for a decoder that reads it as the zero value instead, see
 
 An alias (`allow_alias`) is a second row for the same constructor, so both
 names decode to it. When two rows share a name or a number, the first wins.
+An enum's decoder generated with `json_unknown=reject` calls this one.
 
 -}
 enum : String -> a -> List ( String, Int, a ) -> Json.Decode.Decoder a
@@ -916,7 +917,8 @@ that a name the rows do not hold decodes as the zero value too, as an unknown
 number does. Nothing a JSON string or integer holds fails; anything else (a
 fraction, a boolean, an object) still does, with elm/json's own error. No
 failure names the enum, so its name goes unused; it is taken so the two read
-alike. An enum's decoder generated with `enum_unknown=drop` calls this one.
+alike. An enum's decoder generated with the default, `json_unknown=ignore`,
+calls this one.
 
 The client cannot tell the value it does not know from the zero value, and
 re-encoding sends the zero value's name.
@@ -978,6 +980,9 @@ with `enum`'s failure.
     Json.Decode.decodeString maybeStatus "7"
     -- Ok Nothing
 
+Code generated with `json_unknown=reject` reads an enum in an `optional`,
+repeated, map or oneof field with this one.
+
 -}
 enumMaybe : String -> List ( String, Int, a ) -> Json.Decode.Decoder (Maybe a)
 enumMaybe enumName values =
@@ -995,6 +1000,9 @@ alike.
 
     Json.Decode.decodeString (enumOrNothing "Status" rows) "\"STATUS_LATER\""
     -- Ok Nothing
+
+Code generated with the default, `json_unknown=ignore`, reads an enum in an
+`optional`, repeated, map or oneof field with this one.
 
 -}
 enumOrNothing : String -> List ( String, Int, a ) -> Json.Decode.Decoder (Maybe a)

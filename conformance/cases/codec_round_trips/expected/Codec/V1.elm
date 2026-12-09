@@ -1337,7 +1337,7 @@ encodeEverything_ (Everything_ value) =
 -}
 decodeKind : Json.Decode.Decoder Kind
 decodeKind =
-    Proto.Json.Decode.enum "Kind"
+    Proto.Json.Decode.enumOrZero "Kind"
         KindUnspecified
         [ ( "KIND_UNSPECIFIED", 0, KindUnspecified )
         , ( "KIND_TEXT", 1, KindText )
@@ -1346,11 +1346,11 @@ decodeKind =
         ]
 
 
-{-| Decodes a [`Kind`](#Kind) from proto3 JSON, or `Nothing` for a number it does not know.
+{-| Decodes a [`Kind`](#Kind) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
 maybeKind : Json.Decode.Decoder (Maybe Kind)
 maybeKind =
-    Proto.Json.Decode.enumMaybe "Kind"
+    Proto.Json.Decode.enumOrNothing "Kind"
         [ ( "KIND_UNSPECIFIED", 0, KindUnspecified )
         , ( "KIND_TEXT", 1, KindText )
         , ( "KIND_IMAGE", 2, KindImage )
@@ -1362,7 +1362,7 @@ maybeKind =
 -}
 decodeOuterMode : Json.Decode.Decoder OuterMode
 decodeOuterMode =
-    Proto.Json.Decode.enum "Outer.Mode"
+    Proto.Json.Decode.enumOrZero "Outer.Mode"
         OuterModeUnspecified
         [ ( "MODE_UNSPECIFIED", 0, OuterModeUnspecified )
         , ( "MODE_ON", 1, OuterModeOn )
@@ -1370,11 +1370,11 @@ decodeOuterMode =
         ]
 
 
-{-| Decodes an [`OuterMode`](#OuterMode) from proto3 JSON, or `Nothing` for a number it does not know.
+{-| Decodes an [`OuterMode`](#OuterMode) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
 maybeOuterMode : Json.Decode.Decoder (Maybe OuterMode)
 maybeOuterMode =
-    Proto.Json.Decode.enumMaybe "Outer.Mode"
+    Proto.Json.Decode.enumOrNothing "Outer.Mode"
         [ ( "MODE_UNSPECIFIED", 0, OuterModeUnspecified )
         , ( "MODE_ON", 1, OuterModeOn )
         , ( "MODE_OFF", 2, OuterModeOff )

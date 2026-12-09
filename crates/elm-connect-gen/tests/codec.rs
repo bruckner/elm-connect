@@ -108,7 +108,7 @@ struct OptionSet {
     binary: bool,
 }
 
-const SETS: [OptionSet; 10] = [
+const SETS: [OptionSet; 9] = [
     OptionSet {
         prefix: "Default",
         parameter: "",
@@ -122,13 +122,6 @@ const SETS: [OptionSet; 10] = [
         table: "int64Int",
         json: true,
         binary: false,
-    },
-    OptionSet {
-        prefix: "EnumDrop",
-        parameter: "codec=both,enum_unknown=drop",
-        table: "enumDrop",
-        json: true,
-        binary: true,
     },
     OptionSet {
         prefix: "BytesBytes",
@@ -177,7 +170,7 @@ const SETS: [OptionSet; 10] = [
         parameter: "json_unknown=reject",
         table: "reject",
         json: true,
-        binary: false,
+        binary: true,
     },
 ];
 

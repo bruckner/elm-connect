@@ -655,7 +655,11 @@ Every error has a code, an `Rpc.Code.Code`, and a message.
   code and message are the server's, and so are the details: each an
   `Any`, or the problem that kept it from being read, which
   `Proto.Any.unpack` reads by type
-  ([descriptors.md](descriptors.md#error-details)). `source` says where
+  ([descriptors.md](descriptors.md#error-details)). The status itself
+  is read leniently whatever the generator options; a detail whose type
+  was generated with `json_unknown=reject` and that holds a key its
+  message lacks is an `Err` for that detail alone, and the error and its
+  other details still arrive. `source` says where
   the status was stated ([below](#where-a-status-comes-from)).
 - When the server answered with a failure and stated none, as a proxy's
   502 page does, `source` is `Nothing`, the code is inferred from the

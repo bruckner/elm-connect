@@ -11,10 +11,9 @@
   decoded on its own, with `decodeStatus` or `Proto.Enum.decoder`, still
   reads as the zero value.
 - Breaking: the generator option `enum_unknown=zero` (`--enum-unknown
-  zero`) is now `enum_unknown=drop` (`--enum-unknown drop`), which drops
-  an unknown name as an unknown number is dropped; `zero` is refused as
-  an unknown value. The default stays `fail`, an unknown name failing
-  the decode.
+  zero`) is removed; an unknown name is dropped as an unknown number is
+  dropped under the default `json_unknown=ignore`, and fails the decode
+  under `json_unknown=reject`.
 - An enum that an `optional`, repeated, map or oneof field holds gets
   one more generated decoder, `maybeStatus : Json.Decode.Decoder (Maybe
   Status)`, giving `Nothing` for a value it drops. The runtime has the

@@ -516,7 +516,7 @@ encodeCreateNoteRequest value =
 -}
 decodeVisibility : Json.Decode.Decoder Visibility
 decodeVisibility =
-    Proto.Json.Decode.enum "Visibility"
+    Proto.Json.Decode.enumOrZero "Visibility"
         VisibilityUnspecified
         [ ( "VISIBILITY_UNSPECIFIED", 0, VisibilityUnspecified )
         , ( "VISIBILITY_PRIVATE", 1, VisibilityPrivate )
@@ -529,7 +529,7 @@ decodeVisibility =
 -}
 decodeLegacy : Json.Decode.Decoder Legacy
 decodeLegacy =
-    Proto.Json.Decode.enum "Legacy"
+    Proto.Json.Decode.enumOrZero "Legacy"
         LegacyUnspecified
         [ ( "LEGACY_UNSPECIFIED", 0, LegacyUnspecified )
         ]
