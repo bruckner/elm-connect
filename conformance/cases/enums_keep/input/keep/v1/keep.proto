@@ -1,0 +1,74 @@
+// Generated with enum_unknown=keep (options.txt): every enum ends in a
+// constructor holding the number of a value the client does not know,
+// written back as that number (a JSON integer, a binary varint, decimal
+// digits in a URL). Status sits in every placement; every one keeps the
+// number, read through decodeStatusBinary, which Proto.Enum.orUnrecognized
+// builds. An unknown name, which carries no number, is json_unknown's to
+// decide, so the placements still read Status with maybeStatus. Priority
+// has aliases, which read as their one constructor; Task.Mode is nested;
+// shared.v1.Level comes from another package; a route takes an enum in its
+// path and in its query.
+syntax = "proto3";
+
+package keep.v1;
+
+import "google/api/annotations.proto";
+import "shared/v1/shared.proto";
+
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+  STATUS_ACTIVE = 1;
+  STATUS_ARCHIVED = 2;
+  STATUS_RETIRED = -1;
+}
+
+enum Priority {
+  option allow_alias = true;
+  PRIORITY_UNSPECIFIED = 0;
+  PRIORITY_HIGH = 1;
+  PRIORITY_URGENT = 1;
+}
+
+message Owner {
+  string name = 1;
+}
+
+message Task {
+  enum Mode {
+    MODE_UNSPECIFIED = 0;
+    MODE_QUIET = 1;
+  }
+  Status status = 1;
+  optional Status previous = 2;
+  repeated Status history = 3;
+  map<string, Status> by_owner = 4;
+  map<bool, Status> by_flag = 5;
+  oneof state {
+    Status settled = 6;
+    string note = 7;
+    Owner owner = 8;
+  }
+  Priority priority = 9;
+  Mode mode = 10;
+  shared.v1.Level level = 11;
+  repeated shared.v1.Level levels = 12;
+}
+
+message ListTasksRequest {
+  Status status = 1;
+  Priority priority = 2;
+  repeated Status any_of = 3;
+  optional Status previous = 4;
+}
+
+message ListTasksResponse {
+  repeated Task tasks = 1;
+}
+
+service Tasks {
+  rpc ListTasks(ListTasksRequest) returns (ListTasksResponse) {
+    option (google.api.http) = {
+      get: "/v1/tasks/{status}"
+    };
+  }
+}

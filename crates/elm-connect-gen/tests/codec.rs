@@ -108,7 +108,7 @@ struct OptionSet {
     binary: bool,
 }
 
-const SETS: [OptionSet; 9] = [
+const SETS: [OptionSet; 11] = [
     OptionSet {
         prefix: "Default",
         parameter: "",
@@ -169,6 +169,20 @@ const SETS: [OptionSet; 9] = [
         prefix: "Reject",
         parameter: "json_unknown=reject",
         table: "reject",
+        json: true,
+        binary: true,
+    },
+    OptionSet {
+        prefix: "EnumKeep",
+        parameter: "codec=both,enum_unknown=keep",
+        table: "enumKeep",
+        json: true,
+        binary: true,
+    },
+    OptionSet {
+        prefix: "EnumKeepReject",
+        parameter: "enum_unknown=keep,json_unknown=reject",
+        table: "enumKeepReject",
         json: true,
         binary: true,
     },

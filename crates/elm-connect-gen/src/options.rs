@@ -37,6 +37,9 @@ pub struct Options {
     /// does not have, an object key naming no field or an enum value name
     /// the enum does not declare (`json_unknown=`, design §3.3).
     pub json_unknown: JsonUnknown,
+    /// Whether an enum holds the number of a value its proto does not
+    /// declare, in a last constructor (`enum_unknown=`, design §3.3).
+    pub enum_unknown: EnumUnknown,
     /// The rename map (`rename=`, design §3.7): Elm names given by proto
     /// full name, each used in place of the name the naming rules would
     /// derive. [`Options::add_rename`] adds one; the IR builder checks
@@ -152,6 +155,9 @@ impl Options {
                 "json_unknown" => {
                     value_of(key, value, JsonUnknown::VALUES).map(|v| options.json_unknown = v)
                 }
+                "enum_unknown" => {
+                    value_of(key, value, EnumUnknown::VALUES).map(|v| options.enum_unknown = v)
+                }
                 "rename" => options.add_rename(value),
                 _ => parse_module_prefix(value).map(|v| options.module_prefix = Some(v)),
             };
@@ -214,6 +220,11 @@ impl Options {
             self.json_unknown.as_str(),
             JsonUnknown::VALUES,
         );
+        set(
+            "enum_unknown",
+            self.enum_unknown.as_str(),
+            EnumUnknown::VALUES,
+        );
         for (proto, elm) in &self.rename {
             pairs.push(format!("rename={proto}:{elm}"));
         }
@@ -236,13 +247,14 @@ pub fn default_value(key: &str) -> Option<&'static str> {
         "codec" => Codec::VALUES,
         "unknown_fields" => UnknownFields::VALUES,
         "json_unknown" => JsonUnknown::VALUES,
+        "enum_unknown" => EnumUnknown::VALUES,
         _ => return None,
     };
     values.first().copied()
 }
 
 /// The plugin parameter's keys.
-pub const KEYS: [&str; 9] = [
+pub const KEYS: [&str; 10] = [
     "int64",
     "bytes",
     "unbound_methods",
@@ -250,6 +262,7 @@ pub const KEYS: [&str; 9] = [
     "codec",
     "unknown_fields",
     "json_unknown",
+    "enum_unknown",
     "rename",
     "module_prefix",
 ];
@@ -578,6 +591,47 @@ impl std::str::FromStr for JsonUnknown {
     }
 }
 
+/// What an enum does with the number of a value its proto does not declare,
+/// read from protobuf binary or as a proto3 JSON integer (design §3.3). An
+/// unknown name, which carries no number, is `json_unknown`'s to decide.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum EnumUnknown {
+    /// Dropped: read as if the field, list element, map entry or oneof
+    /// member holding it had not been sent; a field without presence reads
+    /// it as the zero value.
+    #[default]
+    Drop,
+    /// Held: every enum gains a last constructor, `<Enum>Unrecognized`,
+    /// holding the number in a `Proto.Enum.Unrecognized`, which every
+    /// placement keeps and every codec writes back as the number.
+    Keep,
+}
+
+impl EnumUnknown {
+    /// The values the option takes, as written, the default first.
+    pub const VALUES: &'static [&'static str] = &["drop", "keep"];
+
+    /// The value as written.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            EnumUnknown::Drop => "drop",
+            EnumUnknown::Keep => "keep",
+        }
+    }
+}
+
+impl std::str::FromStr for EnumUnknown {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, String> {
+        match value {
+            "drop" => Ok(EnumUnknown::Drop),
+            "keep" => Ok(EnumUnknown::Keep),
+            _ => Err(format!("`enum_unknown` is `drop` or `keep`, not `{value}`")),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -642,9 +696,18 @@ mod tests {
         assert_eq!(streaming("streaming=error,int64=int"), Ok(Streaming::Error));
         assert!(error("streaming=drop").contains("`error` or `skip`"));
         assert!(error("streaming=skip,streaming=skip").contains("more than once"));
-        // `enum_unknown`, which an earlier release took, is no option now:
-        // `json_unknown` decides what an unknown enum name does.
-        assert!(error("enum_unknown=fail").contains("There is no option `enum_unknown`."));
+        let enum_unknown = |parameter| parse(parameter).map(|o| o.enum_unknown);
+        assert_eq!(enum_unknown(""), Ok(EnumUnknown::Drop));
+        assert_eq!(enum_unknown("enum_unknown=keep"), Ok(EnumUnknown::Keep));
+        assert_eq!(
+            enum_unknown("enum_unknown=drop,json_unknown=reject"),
+            Ok(EnumUnknown::Drop)
+        );
+        // An earlier release's values are not this option's.
+        assert!(error("enum_unknown=fail").contains("`drop` or `keep`"));
+        assert!(error("enum_unknown=zero").contains("`drop` or `keep`"));
+        assert_eq!(codes("enum_unknown=fail"), vec![Code::UnknownOption]);
+        assert!(error("enum_unknown=keep,enum_unknown=keep").contains("more than once"));
         let json_unknown = |parameter| parse(parameter).map(|o| o.json_unknown);
         assert_eq!(json_unknown(""), Ok(JsonUnknown::Ignore));
         assert_eq!(json_unknown("json_unknown=reject"), Ok(JsonUnknown::Reject));
@@ -672,13 +735,16 @@ mod tests {
         let recorded = |parameter| parse(parameter).map(|o| o.recorded());
         assert_eq!(recorded(""), Ok(Vec::new()));
         assert_eq!(
-            recorded("int64=string,bytes=string,streaming=error,json_unknown=ignore,codec=both"),
+            recorded(
+                "int64=string,bytes=string,streaming=error,json_unknown=ignore,codec=both,\
+                 enum_unknown=drop"
+            ),
             Ok(Vec::new())
         );
         assert_eq!(
             recorded(
-                "module_prefix=Api,rename=b.C:D,json_unknown=reject,codec=json,rename=a.B:C,\
-                 unbound_methods=error,streaming=skip,bytes=bytes,int64=int"
+                "module_prefix=Api,rename=b.C:D,enum_unknown=keep,json_unknown=reject,codec=json,\
+                 rename=a.B:C,unbound_methods=error,streaming=skip,bytes=bytes,int64=int"
             ),
             Ok([
                 "int64=int",
@@ -687,6 +753,7 @@ mod tests {
                 "streaming=skip",
                 "codec=json",
                 "json_unknown=reject",
+                "enum_unknown=keep",
                 "rename=a.B:C",
                 "rename=b.C:D",
                 "module_prefix=Api",
@@ -702,6 +769,7 @@ mod tests {
             "codec",
             "unknown_fields",
             "json_unknown",
+            "enum_unknown",
         ] {
             assert!(default_value(key).is_some(), "{key}");
         }

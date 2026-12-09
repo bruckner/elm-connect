@@ -662,7 +662,9 @@ reads as the zero value. Where: design §3.3; the roadmap. *2026-12-08:*
 an unknown value is now dropped rather than read as the zero value
 (Unknown enum values are dropped). *2026-12-09:* an unknown name is
 dropped by default too, and fails under `json_unknown=reject` (One
-switch for unknown JSON names: `json_unknown`).
+switch for unknown JSON names: `json_unknown`). *2026-12-09:* the
+option came as `enum_unknown=keep`, the number held in an opaque payload
+(Unknown enum numbers kept by option, in an opaque payload).
 
 ### Descriptors in a module per type
 
@@ -1251,7 +1253,9 @@ gone, an invalid value like any other.
   `unknown_fields=keep`, so it is not written back, as protobuf keeps a
   closed enum's; it is lost under either `unknown_fields` value, as it
   was. The `<Enum>Unrecognized Int` option keeping the number in the
-  value is still the roadmap's.
+  value is still the roadmap's. *2026-12-09:* it came as
+  `enum_unknown=keep` (Unknown enum numbers kept by option, in an opaque
+  payload).
 
 Where: design §3.3, §3.8; the roadmap.
 
@@ -1317,9 +1321,113 @@ other.
   for that detail alone; the error and its other details arrive.
 - **The number, kept.** An option holding the unknown number in the
   value, so that it is written back, is planned and will bring a choice
-  back to unknown enum values; its name is not chosen.
+  back to unknown enum values; its name is not chosen. *2026-12-09:*
+  `enum_unknown=drop|keep` (Unknown enum numbers kept by option, in an
+  opaque payload); `json_unknown` still decides names under both.
 
 Where: design §3.2, §3.3, §3.5, §3.8, §6; generator.md; the roadmap.
+
+### Unknown enum numbers kept by option, in an opaque payload
+
+*2026-12-09.*
+
+The generator option `enum_unknown` (CLI `--enum-unknown`) returns with
+the values `drop` (the default) and `keep`. Under `keep` every generated
+enum gains a last constructor, `StatusUnrecognized
+(Proto.Enum.Unrecognized Status)`, holding the number of a value the
+client does not know:
+
+| | `drop` (default) | `keep` |
+|---|---|---|
+| an unknown number, from binary or as a JSON integer, in any placement | dropped | held: the field holds it, a list keeps it in place, a map keeps the entry, an `optional` field is `Just` it, a oneof is set to that member |
+| an unknown name from JSON | as `json_unknown` says: dropped under `ignore`, fails under `reject` | the same |
+| written to binary | — | the number |
+| written to JSON | — | a bare JSON integer |
+| written into a URL path or query | — | the number in decimal digits |
+
+A JSON integer outside `int32` is no number an enum has, and reads as
+under `drop`.
+
+- **An option, never the default.** The reasons of 2026-10-21 hold
+  (Unrecognised enum values: an option, never the default): as the
+  default every `case` on every enum gains a branch, and adding the
+  constructor later would break each of them. And a JSON client meets
+  a value a newer server adds as a name, which nothing holds; the
+  number helps a binary client, or one that reads a JSON integer and
+  writes it back.
+- **A constructor in the enum, not a wrapper at the field.** The
+  survey's peers with closed sums put it in the enum: Swift's
+  `UNRECOGNIZED(Int)`, ScalaPB's `Unrecognized(value)`, proto-lens's
+  `Foo'Unrecognized`, protoc-gen-elm's `FooUnrecognized_ Int`. The Rust
+  peers wrap the field instead (rust-protobuf's `EnumOrUnknown`,
+  buffa's `EnumValue`, prost's open `OpenEnum` proposal), which keeps
+  the enum a clean sum wherever it is used apart from a field. A
+  wrapper costs every read and write of every field holding the enum,
+  in a record, a list, a map and a oneof; the constructor costs only
+  the `case` expressions, and the field types stay what they are.
+- **Opaque, not an `Int`.** `StatusUnrecognized 1` beside
+  `StatusActive` would give a declared number two spellings, which `==`
+  tells apart (ScalaPB's #1155); proto-lens hides its payload's
+  constructor for that reason, and prost's proposal makes its `Unknown`
+  opaque. Only `Proto.Enum.orUnrecognized` makes one, wrapping only a
+  number the enum's declared values do not hold, and 0, which proto3
+  always declares, is never held; `Proto.Enum.number` reads it. An
+  opaque payload can also grow later (a name, the enum's identity)
+  without changing a generated type. The limit is honest: Elm cannot
+  restrict a function to generated code, so a program that calls
+  `orUnrecognized` with a mapping that gives nothing can wrap a
+  declared number. It closes the door to accident, not to intent.
+- **The phantom parameter.** `Unrecognized Status` is not
+  `Unrecognized Priority`, so a payload taken out of one enum's
+  constructor cannot be put into another's, where its number might be
+  declared.
+- **The maker.** Generated code builds each enum's conversion from a
+  number as `Proto.Enum.orUnrecognized known StatusUnrecognized`, where
+  `known` is a `case` giving `Just` each declared number's constructor
+  (form A); the alternative was a direct `case` whose last branch calls
+  a raw `Int -> Unrecognized a` (form B), which a program could call
+  with a declared number as easily. Timed in one window (node 24, one
+  build per process, two builds of each), decoding 100 packed enums from
+  binary: form B 4 % faster with every number declared, 1 % with none,
+  against an A/A deviation of up to 7 % in that window; from JSON, and
+  the notes example's `Note`, the same within 2 %. With the plain
+  binary builders form B was 8 % faster, but the generated reads use
+  the dropping builders (below), and form A keeps the rule that a
+  declared number is never wrapped in the runtime rather than in every
+  generated `case`. Both read a number as an `int32`.
+- **Names are not held.** An unknown name carries no number; no peer
+  keeps the string, and the two that wrote one back for a held number
+  wrote strings no parser accepts. `keep` leaves names to
+  `json_unknown`.
+- **Lookups stay lookups.** `Proto.Enum.fromName` and `fromNumber` give
+  `Nothing` for what the descriptor does not declare, under every
+  option; the generated conversion, `decodeStatusBinary : Int ->
+  Status`, is the total one, and no second generated function was
+  added. `toNumber`, which derived a number from the value's name and
+  so gave 0 for a held value, now gives the number the encoder writes.
+- **Global now, per enum later.** Like every option it applies to the
+  whole invocation. A per-enum or per-field choice, through targeted
+  options or options in the proto, is the roadmap's.
+- **What it costs.** A program generated under `drop` links none of
+  it: the JSON-only client, the notes example and Eliza have the same
+  definitions and minified size as before (gzip within 5 B; record
+  fields re-lettered). Under `keep` the notes example is 245 B larger
+  minified, 114 B gzipped, with 6 more definitions; a program decoding
+  a message with an enum in every placement, both codecs, 127 B and
+  42 B, 5 definitions. Timed against `drop`: the `Note` within noise,
+  100 packed enums 5 % slower from binary and 4 % from JSON with every
+  number declared. The binary placements are read with the builders
+  `drop` uses (`enumField`, `enumRepeated`, `enumMapEntry`), which drop
+  nothing here since every number the conversion reads it writes back;
+  with the plain builders the packed list was 33 % slower.
+
+Peers and versions: the survey and probe of 2026-12-08 (swift-protobuf
+1.42.1, ScalaPB 0.11.21, proto-lens master, protoc-gen-elm 4.0.4,
+rust-protobuf 3.7.2, buffa `104716922c66`, prost 0.14.6 and its PR
+#1079; protobuf-go 1.36.12 and protobuf-es 2.17.0, which hold an
+unknown number in every placement and write it back as the number and
+a JSON integer). Where: design §3.3, §3.8, §3.9, §6; generator.md;
+transcoding.md; the roadmap.
 
 ### Unknown fields kept in the record, by option
 

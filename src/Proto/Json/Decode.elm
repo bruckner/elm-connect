@@ -5,6 +5,7 @@ module Proto.Json.Decode exposing
     , oneof, members, Member, member, memberEither, nullMember, nullMemberEither
     , enum, enumOrZero
     , enumMaybe, enumOrNothing, listMaybe, dictMaybe, boolMapMaybe, membersMaybe
+    , enumKeeping, enumOrZeroKeeping, enumMaybeKeeping, enumOrNothingKeeping
     , stringDict, int32Dict, uint32Dict, int64Dict, uint64Dict, boolMap
     , string
     , int32, uint32
@@ -105,6 +106,21 @@ without presence reads it as the zero value, with [`enum`](#enum) or
 `Nothing` for such a value, and the decoders below leave it out.
 
 @docs enumMaybe, enumOrNothing, listMaybe, dictMaybe, boolMapMaybe, membersMaybe
+
+
+# Enums that keep unknown numbers
+
+Code generated with `enum_unknown=keep` gives every enum a last constructor
+holding a number its proto does not declare
+([`Proto.Enum.Unrecognized`](Proto-Enum#Unrecognized)), and reads an enum with
+the decoders below, which take the enum's conversion from a number
+(`decodeStatusBinary : Int -> Status`) in place of the zero value. Each reads
+as the decoder its name starts with, except that a JSON integer within `int32`
+reads as that conversion gives it: a declared value, or the number held. A name
+the rows do not hold, and an integer outside `int32`, which no enum value has,
+read as before: the zero value or `Nothing`, or a failure for a name.
+
+@docs enumKeeping, enumOrZeroKeeping, enumMaybeKeeping, enumOrNothingKeeping
 
 
 # Maps
@@ -1030,6 +1046,136 @@ enumMaybeWith unknownName values =
                     Err int ->
                         Json.Decode.succeed (firstRow (\( _, number, _ ) -> number == int) values)
             )
+
+
+{-| Decode an enum as [`enum`](#enum) does, given its proto name, its
+conversion from a number and a row per value name, except that a number the
+rows do not hold is read by the conversion, which holds it:
+
+    decodeStatus : Json.Decode.Decoder Status
+    decodeStatus =
+        enumKeeping "Status"
+            decodeStatusBinary
+            [ ( "STATUS_UNSPECIFIED", 0, StatusUnspecified )
+            , ( "STATUS_ACTIVE", 1, StatusActive )
+            ]
+
+    Json.Decode.decodeString decodeStatus "7"
+    -- Ok (StatusUnrecognized held), Proto.Enum.number held == 7
+
+A name the rows do not hold fails, with `enum`'s failure; an integer outside
+`int32` reads as the zero value, the one the conversion gives for 0. An enum's
+decoder generated with `enum_unknown=keep,json_unknown=reject` calls this one.
+
+-}
+enumKeeping : String -> (Int -> a) -> List ( String, Int, a ) -> Json.Decode.Decoder a
+enumKeeping enumName fromNumber values =
+    enumKeepingWith
+        (Json.Decode.fail ("Expecting a value of enum " ++ quote enumName))
+        fromNumber
+        values
+
+
+{-| Decode an enum as [`enumKeeping`](#enumKeeping) does, with the same
+arguments, except that a name the rows do not hold reads as the zero value,
+as [`enumOrZero`](#enumOrZero) reads it. An enum's decoder generated with
+`enum_unknown=keep` and the default, `json_unknown=ignore`, calls this one.
+-}
+enumOrZeroKeeping : String -> (Int -> a) -> List ( String, Int, a ) -> Json.Decode.Decoder a
+enumOrZeroKeeping _ fromNumber values =
+    enumKeepingWith (Json.Decode.succeed (fromNumber 0)) fromNumber values
+
+
+enumKeepingWith : Json.Decode.Decoder a -> (Int -> a) -> List ( String, Int, a ) -> Json.Decode.Decoder a
+enumKeepingWith unknownName fromNumber values =
+    Json.Decode.oneOf
+        [ Json.Decode.map Ok Json.Decode.string
+        , Json.Decode.map Err Json.Decode.int
+        ]
+        |> Json.Decode.andThen
+            (\form ->
+                case form of
+                    Ok text ->
+                        case firstRow (\( name, _, _ ) -> name == text) values of
+                            Just constructor ->
+                                Json.Decode.succeed constructor
+
+                            Nothing ->
+                                unknownName
+
+                    Err int ->
+                        if isInt32 int then
+                            Json.Decode.succeed (fromNumber int)
+
+                        else
+                            Json.Decode.succeed (fromNumber 0)
+            )
+
+
+{-| Decode an enum as [`enumMaybe`](#enumMaybe) does, given its proto name,
+its conversion from a number and a row per value name, except that a number
+within `int32` the rows do not hold is `Just` what the conversion gives,
+which holds it. A name the rows do not hold fails, with `enum`'s failure; an
+integer outside `int32` gives `Nothing`. Code generated with
+`enum_unknown=keep,json_unknown=reject` reads an enum in an `optional`,
+repeated, map or oneof field with this one.
+-}
+enumMaybeKeeping : String -> (Int -> a) -> List ( String, Int, a ) -> Json.Decode.Decoder (Maybe a)
+enumMaybeKeeping enumName fromNumber values =
+    enumMaybeKeepingWith
+        (Json.Decode.fail ("Expecting a value of enum " ++ quote enumName))
+        fromNumber
+        values
+
+
+{-| Decode an enum as [`enumMaybeKeeping`](#enumMaybeKeeping) does, with the
+same arguments, except that a name the rows do not hold gives `Nothing`, as
+[`enumOrNothing`](#enumOrNothing) gives it. Code generated with
+`enum_unknown=keep` and the default, `json_unknown=ignore`, reads an enum in
+an `optional`, repeated, map or oneof field with this one.
+
+    Json.Decode.decodeString
+        (listMaybe (enumOrNothingKeeping "Status" decodeStatusBinary rows))
+        "[1, 7, \"STATUS_LATER\"]"
+    -- Ok [ StatusActive, StatusUnrecognized held ], Proto.Enum.number held == 7
+
+-}
+enumOrNothingKeeping : String -> (Int -> a) -> List ( String, Int, a ) -> Json.Decode.Decoder (Maybe a)
+enumOrNothingKeeping _ fromNumber values =
+    enumMaybeKeepingWith (Json.Decode.succeed Nothing) fromNumber values
+
+
+enumMaybeKeepingWith : Json.Decode.Decoder (Maybe a) -> (Int -> a) -> List ( String, Int, a ) -> Json.Decode.Decoder (Maybe a)
+enumMaybeKeepingWith unknownName fromNumber values =
+    Json.Decode.oneOf
+        [ Json.Decode.map Ok Json.Decode.string
+        , Json.Decode.map Err Json.Decode.int
+        ]
+        |> Json.Decode.andThen
+            (\form ->
+                case form of
+                    Ok text ->
+                        case firstRow (\( name, _, _ ) -> name == text) values of
+                            Nothing ->
+                                unknownName
+
+                            found ->
+                                Json.Decode.succeed found
+
+                    Err int ->
+                        if isInt32 int then
+                            Json.Decode.succeed (Just (fromNumber int))
+
+                        else
+                            Json.Decode.succeed Nothing
+            )
+
+
+{-| Whether an integer is within `int32`, as an enum's number is.
+-}
+isInt32 : Int -> Bool
+isInt32 n =
+    -2147483648 <= n && n <= 2147483647
 
 
 firstRow : (( String, Int, a ) -> Bool) -> List ( String, Int, a ) -> Maybe a

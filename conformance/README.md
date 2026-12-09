@@ -228,7 +228,8 @@ the generated proto3 JSON codecs handle and one that nests them all.
   `Generated.Codec.DataInt64Int` with 64-bit values within ±(2^53 − 1)
   for `int64=int`), the modules generated from the protos under the
   option sets `codec.rs` lists, the default options, `int64=int`,
-  `bytes=bytes`, `unknown_fields=keep` and `json_unknown=reject` among
+  `bytes=bytes`, `unknown_fields=keep`, `json_unknown=reject` and
+  `enum_unknown=keep` (alone and with `json_unknown=reject`) among
   them (module prefix `Generated.Codec.<Set>`), and a table of each set's
   codecs (`Generated.Codec.Codecs`), all under `tests/Generated/Codec/`.
 
@@ -827,8 +828,10 @@ just protobuf-conformance
 
 fetches the runner (v32.0-rc2, prebuilt by bufbuild/protobuf-conformance,
 checked against its SHA-256), generates `protobuf/generated/` (gitignored)
-with the CLI built from the checkout, twice (under the default options and
-under `json_unknown=reject`, read as each JSON case's category asks), checks that the committed proto is
+with the CLI built from the checkout, twice (both under
+`unknown_fields=keep` and `enum_unknown=keep`, the options that conform,
+once with the default `json_unknown` and once under `json_unknown=reject`,
+read as each JSON case's category asks), checks that the committed proto is
 the runner's, compiles the testee and runs the suite with
 `--enforce_recommended`. It must fail exactly the cases in
 `protobuf/failure_list.txt`: an unlisted failure fails the run, and so

@@ -148,7 +148,13 @@
 //!   (`Proto.Json.Decode.membersMaybe`, every member's value in a
 //!   `Maybe`). Their binary reads do the same for a number the enum does
 //!   not declare (`Proto.Binary.enumField`, `enumRepeated`,
-//!   `enumMapEntry`).
+//!   `enumMapEntry`). Under `enum_unknown=keep` the type ends in
+//!   `FooUnrecognized (Proto.Enum.Unrecognized Foo)`, `decodeFooBinary`
+//!   is `Proto.Enum.orUnrecognized` of the declared numbers and that
+//!   constructor, so it holds any other number, and the JSON decoders
+//!   (`Proto.Json.Decode.enumOrZeroKeeping` and the like) read a number
+//!   through it: nothing is dropped but an unknown name and a JSON integer
+//!   outside `int32`, and the encoders write a held number back.
 //! - A oneof is a custom type whose first constructor is the unset case,
 //!   held in one record field where its first member was declared. Its
 //!   encoder gives the set member's key and value for the message's
@@ -235,7 +241,7 @@ use crate::ir::{
     OneofVariant, Package, Service, TypeName, TypeRef,
 };
 use crate::naming::VERSION_VALUE;
-use crate::options::{Codec, JsonUnknown, Options, UnknownFields};
+use crate::options::{Codec, EnumUnknown, JsonUnknown, Options, UnknownFields};
 use crate::{DEFAULT_OPTIONS, HEADER_PREFIX, OPTIONS_PREFIX, SENTINEL, VERSION};
 
 use self::field::{FieldShape, ValueShape};
@@ -707,6 +713,9 @@ struct Emitter {
     /// Whether JSON decoders fail on an object key naming no field and an
     /// enum value name the enum does not declare.
     json_unknown: JsonUnknown,
+    /// Whether every enum holds a number it does not declare, in a last
+    /// constructor.
+    enum_unknown: EnumUnknown,
     /// The codec the `codec` option types methods' calls at, and so which
     /// codecs they carry; package modules emit both whatever it says.
     codec: Codec,
@@ -759,6 +768,7 @@ impl Emitter {
             dropped: BTreeSet::new(),
             unknown_fields: options.unknown_fields,
             json_unknown: options.json_unknown,
+            enum_unknown: options.enum_unknown,
             codec: options.codec,
             reach: AnyReach::default(),
             counted: Counted::default(),
@@ -1390,6 +1400,159 @@ mod tests {
             "{printed}"
         );
         assert!(!printed.contains("import Maybe"), "{printed}");
+    }
+
+    /// The keeping JSON decoders' names under `enum_unknown=keep`, by
+    /// `json_unknown` value: the field without presence's, the other
+    /// placements'.
+    const KEEPING: [(&str, &str, &str); 2] = [
+        (
+            "enum_unknown=keep",
+            "enumOrZeroKeeping",
+            "enumOrNothingKeeping",
+        ),
+        (
+            "enum_unknown=keep,json_unknown=reject",
+            "enumKeeping",
+            "enumMaybeKeeping",
+        ),
+    ];
+
+    #[test]
+    fn keep_gives_every_enum_a_constructor_holding_its_unknown_number() {
+        let one = status_package(vec![status_field("status", Cardinality::Singular)], false);
+        for (parameter, decoder, _) in KEEPING {
+            let printed = printed(&one, parameter);
+            assert!(
+                printed
+                    .lines()
+                    .any(|line| line.starts_with("-- Options: ")
+                        && line.ends_with("enum_unknown=keep")),
+                "{printed}"
+            );
+            assert!(
+                printed.contains("    | StatusUnrecognized (Proto.Enum.Unrecognized Status)\n"),
+                "{printed}"
+            );
+            // Written back as the number: a JSON integer, a binary varint.
+            assert!(
+                printed.contains(
+                    "        StatusUnrecognized unrecognized ->\n            \
+                     Json.Encode.int (Proto.Enum.number unrecognized)\n"
+                ),
+                "{printed}"
+            );
+            assert!(
+                printed.contains(
+                    "        StatusUnrecognized unrecognized ->\n            \
+                     Proto.Enum.number unrecognized\n"
+                ),
+                "{printed}"
+            );
+            // Read through the binary conversion, which holds the number.
+            assert!(
+                printed.contains(
+                    "decodeStatusBinary : Int -> Status\ndecodeStatusBinary =\n    \
+                     Proto.Enum.orUnrecognized\n        (\\number ->\n            \
+                     case number of\n                0 ->\n                    \
+                     Just StatusUnspecified\n"
+                ),
+                "{printed}"
+            );
+            assert!(
+                printed.contains("        StatusUnrecognized\n"),
+                "{printed}"
+            );
+            assert!(
+                printed.contains(&format!(
+                    "decodeStatus =\n    Proto.Json.Decode.{decoder} \"Status\"\n        \
+                     decodeStatusBinary\n"
+                )),
+                "{printed}"
+            );
+            assert!(!printed.contains("maybeStatus"), "{printed}");
+        }
+    }
+
+    #[test]
+    fn keep_reads_every_placement_without_dropping_a_number() {
+        let fields = vec![
+            status_field("previous", Cardinality::Optional),
+            status_field("history", Cardinality::Repeated),
+            status_field("owners", Cardinality::Map(crate::ir::MapKey::String)),
+            status_field("flags", Cardinality::Map(crate::ir::MapKey::Bool)),
+        ];
+        let one = status_package(fields, true);
+        for (parameter, _, decoder) in KEEPING {
+            let printed = printed(&one, parameter);
+            // An unknown name is still dropped (or fails), so the placements
+            // read the maybe decoder, now given the binary conversion.
+            assert!(
+                printed.contains(&format!(
+                    "maybeStatus =\n    Proto.Json.Decode.{decoder} \"Status\"\n        \
+                     decodeStatusBinary\n"
+                )),
+                "{printed}"
+            );
+            assert!(
+                printed.contains(r#"Proto.Json.Decode.field "previous" Nothing maybeStatus"#),
+                "{printed}"
+            );
+            assert!(
+                printed.contains("(Proto.Json.Decode.listMaybe maybeStatus)"),
+                "{printed}"
+            );
+            assert!(
+                printed.contains("Proto.Json.Decode.membersMaybe \"state\""),
+                "{printed}"
+            );
+            // From binary the dropping builders read it, given the
+            // conversion that holds every number, so none is dropped.
+            let numbers = "encodeStatusBinary\n                        decodeStatusBinary";
+            for builder in ["enumField", "enumRepeated"] {
+                assert!(
+                    printed.contains(&format!(
+                        "Proto.Binary.{builder}\n                        {numbers}"
+                    )),
+                    "{builder}: {printed}"
+                );
+            }
+            assert_eq!(
+                printed
+                    .matches("Proto.Binary.enumMapEntry\n                        Proto.Binary.")
+                    .count(),
+                2,
+                "{printed}"
+            );
+        }
+    }
+
+    #[test]
+    fn keep_tests_a_negative_number_in_the_conversion_fallback() {
+        let one = status_package(vec![status_field("status", Cardinality::Singular)], false);
+        let mut negative = one.clone();
+        let status = negative.enums.last_mut().expect("an enum");
+        *status = crate::ir::Enum::new(
+            status.proto_full_name.clone(),
+            status.proto_name.clone(),
+            status.elm_name.clone(),
+            status.zero().clone(),
+            vec![crate::ir::EnumValue {
+                proto_name: "STATUS_GONE".into(),
+                number: -1,
+                elm_ctor: "StatusGone".into(),
+                aliases: Vec::new(),
+            }],
+        )
+        .expect("zero first");
+        let printed = printed(&negative, "enum_unknown=keep");
+        assert!(
+            printed.contains(
+                "                _ ->\n                    if number == -1 then\n                        \
+                 Just StatusGone\n\n                    else\n                        Nothing\n"
+            ),
+            "{printed}"
+        );
     }
 
     #[test]

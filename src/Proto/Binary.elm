@@ -62,7 +62,10 @@ A number an enum does not declare, such as one the server's proto added after
 this client was generated, is read as if the value holding it had not been
 sent. A field without presence reads it as the zero value, through
 [`field`](#field) and [`enum`](#enum); the field builders here serve the other
-placements, which leave the value as it was before the number arrived.
+placements, which leave the value as it was before the number arrived. Code
+generated with `enum_unknown=keep` gives them a conversion from a number that
+holds every number ([`Proto.Enum.Unrecognized`](Proto-Enum#Unrecognized)), so
+they drop none.
 
 @docs enumField, enumRepeated, enumMapEntry
 
@@ -1387,9 +1390,12 @@ bytesAsBytes =
 
 
 {-| An enum, from its generated number conversions: a number it does not
-know reads as its zero value, as a field without presence reads it when the
-value is dropped. [`enumField`](#enumField) and the builders beside it read
-the other placements.
+know reads as the conversion gives it, the zero value, as a field without
+presence reads it when the value is dropped, or, in code generated with
+`enum_unknown=keep`, the number held
+([`Proto.Enum.Unrecognized`](Proto-Enum#Unrecognized)), which it writes back.
+[`enumField`](#enumField) and the builders beside it read the other
+placements.
 -}
 enum : (a -> Int) -> (Int -> a) -> Codec a
 enum toNumber fromNumber =

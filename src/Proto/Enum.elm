@@ -2,6 +2,7 @@ module Proto.Enum exposing
     ( Enum, enum
     , encode, decoder, default, toDescriptor
     , toName, fromName, toNumber, fromNumber
+    , Unrecognized, number, orUnrecognized
     , Descriptor, descriptor
     , fullName, values
     )
@@ -26,6 +27,23 @@ the descriptor in a module of the enum's own
 @docs toName, fromName, toNumber, fromNumber
 
 
+# Numbers the client does not know
+
+Code generated with `enum_unknown=keep` gives every enum a last constructor
+holding the number of a value its proto does not declare, such as one the
+server's proto added after this client was generated:
+
+    type Visibility
+        = VisibilityUnspecified
+        | VisibilityPrivate
+        | VisibilityPublic
+        | VisibilityUnrecognized (Proto.Enum.Unrecognized Visibility)
+
+A value read so is written back as its number.
+
+@docs Unrecognized, number, orUnrecognized
+
+
 # Descriptors
 
 @docs Descriptor, descriptor
@@ -37,6 +55,7 @@ the descriptor in a module of the enum's own
 
 -}
 
+import Bitwise
 import Json.Decode
 import Json.Encode
 import Proto.EnumValue as EnumValue
@@ -114,10 +133,8 @@ encoder writes, which for an aliased number is the first name declared for
 it.
 
 A value has a name only when its encoder writes a JSON string. One it writes
-otherwise, such as a number for a value the proto does not declare, gives
-`""`. A generated enum holds declared values only (a value the server adds
-decodes as the zero value or fails, see
-[`Proto.Json.Decode.enum`](Proto-Json-Decode#enum)), so its every value has a name.
+otherwise gives `""`: a value holding a number the proto does not declare
+([`Unrecognized`](#Unrecognized)), which is written as that number.
 
 -}
 toName : Enum a -> a -> String
@@ -141,30 +158,48 @@ fromName enum_ name =
         Nothing
 
 
-{-| The number of a value: the one declared for its name, or `0` for a name
-the descriptor does not declare, and so for a value with no name
-([`toName`](#toName) gives `""`), even one its encoder writes as another
-number.
+{-| The number of a value: the one declared for its name, or, for a value
+holding a number the proto does not declare ([`Unrecognized`](#Unrecognized)),
+that number, which its encoder writes.
+
+    toNumber Notes.V1.enumVisibility Notes.V1.VisibilityPublic
+    --> 2
+
 -}
 toNumber : Enum a -> a -> Int
-toNumber enum_ value =
-    let
-        name =
-            toName enum_ value
-    in
-    find (\( declaredName, _ ) -> declaredName == name) (declared enum_)
-        |> Maybe.map Tuple.second
-        |> Maybe.withDefault 0
+toNumber (Enum e) value =
+    case Json.Decode.decodeValue nameOrNumber (e.encode value) of
+        Ok (Ok name) ->
+            find (\( declaredName, _ ) -> declaredName == name) (declared (Enum e))
+                |> Maybe.map Tuple.second
+                |> Maybe.withDefault 0
+
+        Ok (Err written) ->
+            written
+
+        Err _ ->
+            0
+
+
+nameOrNumber : Json.Decode.Decoder (Result Int String)
+nameOrNumber =
+    Json.Decode.oneOf
+        [ Json.Decode.map Ok Json.Decode.string
+        , Json.Decode.map Err Json.Decode.int
+        ]
 
 
 {-| The value a number stands for, or `Nothing` for a number the descriptor
-does not declare. The JSON decoder reads an unknown number as the zero value
-instead; this lookup does not.
+does not declare. This is a lookup, not a conversion: the generated
+conversion from a number, such as `Notes.V1.decodeVisibilityBinary : Int ->
+Visibility`, gives a value for every number, the zero value or, under
+`enum_unknown=keep`, an [`Unrecognized`](#Unrecognized) one for a number the
+proto does not declare.
 -}
 fromNumber : Enum a -> Int -> Maybe a
-fromNumber enum_ number =
-    if List.any (\( _, declaredNumber ) -> declaredNumber == number) (declared enum_) then
-        Json.Decode.decodeValue (decoder enum_) (Json.Encode.int number)
+fromNumber enum_ wanted =
+    if List.any (\( _, declaredNumber ) -> declaredNumber == wanted) (declared enum_) then
+        Json.Decode.decodeValue (decoder enum_) (Json.Encode.int wanted)
             |> Result.toMaybe
 
     else
@@ -183,6 +218,72 @@ find matches list =
 
             else
                 find matches rest
+
+
+{-| The number of a value of the enum `enum` that the client does not know: one
+its proto does not declare. It is opaque, made only by
+[`orUnrecognized`](#orUnrecognized) for a number the enum's declared values do
+not hold, so a declared number has one spelling, its constructor; 0, which
+every proto3 enum declares, is never held. The type parameter keeps a value
+taken from one enum's constructor out of another's. `==` compares the numbers
+held.
+-}
+type Unrecognized enum
+    = Unrecognized Int
+
+
+{-| The number held.
+
+    case visibility of
+        Notes.V1.VisibilityUnrecognized held ->
+            "unknown visibility " ++ String.fromInt (Proto.Enum.number held)
+
+        _ ->
+            Proto.Enum.toName Notes.V1.enumVisibility visibility
+
+-}
+number : Unrecognized enum -> Int
+number (Unrecognized held) =
+    held
+
+
+{-| The value a number stands for, from the enum's declared values (`Nothing`
+for a number the proto does not declare) and its last constructor, which holds
+such a number. The number is read as an `int32`, as protobuf reads an enum's
+number. Generated code writes an enum's conversion from a number with it:
+
+    decodeVisibilityBinary : Int -> Visibility
+    decodeVisibilityBinary =
+        Proto.Enum.orUnrecognized
+            (\n ->
+                case n of
+                    0 ->
+                        Just VisibilityUnspecified
+
+                    1 ->
+                        Just VisibilityPrivate
+
+                    2 ->
+                        Just VisibilityPublic
+
+                    _ ->
+                        Nothing
+            )
+            VisibilityUnrecognized
+
+-}
+orUnrecognized : (Int -> Maybe enum) -> (Unrecognized enum -> enum) -> Int -> enum
+orUnrecognized known unrecognized n =
+    let
+        int32 =
+            Bitwise.or 0 n
+    in
+    case known int32 of
+        Just declaredValue ->
+            declaredValue
+
+        Nothing ->
+            unrecognized (Unrecognized int32)
 
 
 {-| An enum type's descriptor: its full name and its values. It is opaque,

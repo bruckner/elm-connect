@@ -369,6 +369,13 @@ pub fn oneof_variant_constructor(oneof_type_name: &str, field_name: &str) -> Str
     format!("{oneof_type_name}{}", pascal_case(field_name))
 }
 
+/// The constructor holding a number an enum does not declare, under
+/// `enum_unknown=keep`: the enum's type name followed by `Unrecognized`
+/// (`Status` becomes `StatusUnrecognized`).
+pub fn enum_unrecognized_constructor(enum_type_name: &str) -> String {
+    format!("{enum_type_name}Unrecognized")
+}
+
 /// The constructor for a oneof's unset case: the oneof's type name followed
 /// by `NotSet`.
 pub fn oneof_unset_constructor(oneof_type_name: &str) -> String {
@@ -633,6 +640,11 @@ pub const ENCODER_ARGUMENT: &str = "value";
 /// each branch of its `case`. Like [`ENCODER_ARGUMENT`], it must not be
 /// the name of a top-level value of a generated module.
 pub const ONEOF_MEMBER: &str = "member";
+
+/// The variable an enum's encoders bind the payload of its unrecognized
+/// constructor to, under `enum_unknown=keep`. Like [`ENCODER_ARGUMENT`], it
+/// must not be the name of a top-level value of a generated module.
+pub const UNRECOGNIZED_VALUE: &str = "unrecognized";
 
 /// The parameter of the function a message's encoder gives a map helper to
 /// write each value of a map of messages. Like [`ENCODER_ARGUMENT`], it
@@ -1202,6 +1214,10 @@ mod tests {
             "NoteEventKindTitleChanged"
         );
         assert_eq!(oneof_unset_constructor(&ty), "NoteEventKindNotSet");
+        assert_eq!(
+            enum_unrecognized_constructor("Visibility"),
+            "VisibilityUnrecognized"
+        );
     }
 
     #[test]

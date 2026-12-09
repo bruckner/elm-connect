@@ -29,7 +29,7 @@ use super::{
 use super::{Counted, declaration, nesting};
 use crate::diagnostics::{Diagnostics, LineColSpan, Problem, Referrer, Site, Spans, tag};
 use crate::naming::{self, NameError};
-use crate::options::{Options, Spelling, Streaming};
+use crate::options::{EnumUnknown, Options, Spelling, Streaming};
 
 /// What a rename's help names in place of the proto element's full name.
 const RENAME_PLACEHOLDER: &str = "<proto full name>";
@@ -101,6 +101,7 @@ pub fn build_with_imports(
     let mut builder = Builder {
         streaming: options.streaming,
         spelling: options.spelling,
+        enum_unknown: options.enum_unknown,
         ..Builder::default()
     };
 
@@ -492,6 +493,9 @@ struct Builder {
     references: Vec<Reference>,
     /// What a streaming method gets.
     streaming: Streaming,
+    /// Whether every enum gains a constructor holding a number it does not
+    /// declare, which claims its name.
+    enum_unknown: EnumUnknown,
     /// The rename map's entries that name a generated element and suit it:
     /// Elm names by proto full name (an enum value's under its enum's).
     renames: HashMap<String, String>,
@@ -1227,6 +1231,35 @@ impl Builder {
                 elm_ctor,
                 aliases: Vec::new(),
             });
+        }
+        if self.enum_unknown == EnumUnknown::Keep {
+            let unrecognized = naming::enum_unrecognized_constructor(&elm_name);
+            let origin = self.origin(
+                file,
+                enumeration.path(),
+                tag::ENUM_NAME,
+                format!(
+                    "the unrecognized constructor of enum `{}`",
+                    enumeration.full_name()
+                ),
+                None,
+            );
+            if let Some(Clash {
+                first,
+                second,
+                rename,
+                renamed,
+            }) = constructors.claim(&unrecognized, origin)
+            {
+                self.diagnostics.push(Problem::unrecognized_collision(
+                    package,
+                    &unrecognized,
+                    first,
+                    second,
+                    &self.rename_of(rename.as_deref()),
+                    self.renamed_by(renamed.as_ref()).as_deref(),
+                ));
+            }
         }
         let mut values = values.into_iter();
         // Proto3 compilers reject an enum whose first value is not 0.

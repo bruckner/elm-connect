@@ -902,14 +902,20 @@ Every name `Proto.Json` has had, in 0.1.0 or on `main` before 0.2
   decode by default: it is dropped, read as if the field, list element,
   map entry or oneof member holding it had not been sent (a field
   without presence reads it as the zero value), as an unknown number
-  is. 0.1's `enum_unknown` option is gone, and `enum_unknown=zero` (CLI
-  `--enum-unknown zero`) is refused as an unknown option: delete it, and
-  the default reads what it read, leaving an unknown value out of a
-  list, map, `optional` field or oneof rather than reading it as the
-  zero value there. To keep 0.1's default, failing on an unknown name,
-  generate with `json_unknown=reject` (CLI `--json-unknown reject`),
-  which also fails on an object key the message has no field for
-  ([generator.md](generator.md#options)).
+  is. 0.1's values of the `enum_unknown` option are gone:
+  `enum_unknown=zero` (CLI `--enum-unknown zero`) and
+  `enum_unknown=fail` are refused, since the option now takes `drop`,
+  the default, and `keep`. Delete it, and the default reads what `zero`
+  read, leaving an unknown value out of a list, map, `optional` field or
+  oneof rather than reading it as the zero value there. To keep 0.1's
+  default, failing on an unknown name, generate with
+  `json_unknown=reject` (CLI `--json-unknown reject`), which also fails
+  on an object key the message has no field for
+  ([generator.md](generator.md#options)). To keep the number of a value
+  the client does not know and write it back, generate with
+  `enum_unknown=keep`: every enum gains a last constructor,
+  `VisibilityUnrecognized (Proto.Enum.Unrecognized Visibility)`, which
+  every `case` on the enum then handles.
 - A oneof's unset constructor is named `…NotSet`, where 0.1 named it
   `…Unset`: `NoteKindUnset` is `NoteKindNotSet`. Replace each one; the
   compiler names every place. A oneof member named `not_set` now

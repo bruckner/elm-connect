@@ -56,26 +56,23 @@ library's rule matches protoc's, is a minor too.
 An `elm_connect/options.proto` of custom options, read from the
 descriptors like `google.api.http`: renames written beside the
 elements they rename, and the choice for unrecognised enum values (the
-next entry) set per enum. It needs extension numbers from protobuf's
+next entry) set per enum or per field. It needs extension numbers from protobuf's
 global registry. The option names and numbers freeze the day they
 ship, since users' protos cite them, and which of a proto option and a
 `rename` wins is decided then; `rename` keys stay full proto names so
 that the two can live together. A minor: output changes only where a
 proto uses them.
 
-## Unrecognised enum values, as an option
+## Unrecognised enum values, per enum
 
-Today an enum value the client does not know is dropped, read as if
-the field, list element, map entry or oneof member holding it had not
-been sent (a field without presence reads it as the zero value): an
-unknown number always, and an unknown name under the default
-`json_unknown=ignore`, which `json_unknown=reject` fails instead. An
-option would keep the number it did not recognise in the value, which
-re-encodes what was received, and bring back a choice for unknown enum
-values beside `json_unknown`; its name and form are not chosen. It is
-an option and never the default: as the default it would add a branch
-to every `case` on every enum in every application. A minor (a new
-option); per enum through the proto options above.
+`enum_unknown=keep` holds the number of an enum value the client does
+not know, in the enum's last constructor, and writes it back (design
+§3.3; decisions.md, "Unknown enum numbers kept by option, in an opaque
+payload"). It is global to an invocation, as every option is. What
+remains is the choice per enum or per field, through targeted options
+or the proto options above, so that an application keeps the number
+only where it reads the enum with a `case` that can answer it. A minor
+(output changes only where a proto or an option asks).
 
 ## Well-known `Google.*` modules
 
