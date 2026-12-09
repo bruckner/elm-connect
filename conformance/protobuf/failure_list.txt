@@ -12,18 +12,12 @@
 # back as binary beside those written back as JSON.
 
 # Design choice: an enum number the client does not know is dropped, read
-# as if the field holding it had not been sent, so it is not written back.
+# as if the field holding it had not been sent, so it is not written back,
+# under either json_unknown value; keeping it needs an option that holds
+# the number. (An unknown name, by contrast, is answered as each category
+# asks: the testee reads plain JSON tests with the messages generated under
+# json_unknown=reject and ignore-unknown tests with the default's.)
 Required.Proto3.JsonInput.EnumFieldUnknownValue.Validator
-
-# Design choice: an enum value name the client does not know is dropped
-# under the default json_unknown=ignore, as protobuf's parsers drop it when
-# told to ignore unknown input. These cases ask a parser in its default mode
-# to fail on it, which json_unknown=reject does; the testee does not read
-# the request's category, so it is generated with the default, which the
-# IgnoreUnknownEnumStringValue cases hold to dropping it.
-Recommended.Proto3.JsonInput.RejectUnknownEnumStringValueInMapValue
-Recommended.Proto3.JsonInput.RejectUnknownEnumStringValueInOptionalField
-Recommended.Proto3.JsonInput.RejectUnknownEnumStringValueInRepeatedField
 
 # Design choice: a key written twice in one object reads as its last value.
 # JavaScript's JSON parser keeps only the last, so only the response text

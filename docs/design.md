@@ -4786,7 +4786,12 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
   `conformance/protobuf/`, an Elm worker over the Elm generated under
   `codec=both` and `unknown_fields=keep` from the suite's
   `test_messages_proto3.proto`, with an
-  oracle independent of prost-reflect: protobuf's own parsers. Its
+  oracle independent of prost-reflect: protobuf's own parsers. The
+  messages are generated twice, under the default options and under
+  `json_unknown=reject`: a JSON case of the plain category is read with
+  the second, as it expects a parser's default, failing on an unknown
+  key or enum name, and one of the ignore-unknown category, and every
+  binary input, with the first. Each generation's
   registry is `Proto.Registry.unionAll [ Proto3.registry,
   Proto.WellKnown.registry ]`, set explicitly, since a generated
   registry holds its own package's messages alone (§3.10); an `Any` of
@@ -4796,8 +4801,7 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
   cases; JSPB, text, proto2 and editions are answered skipped. The cases
   it fails are `conformance/protobuf/failure_list.txt`, each group a
   design choice the suite disagrees with (unknown enum
-  numbers dropped rather than kept, and unknown names dropped where its
-  default category asks a parser to fail on them; a key
+  numbers dropped rather than kept; a key
   written twice read as its last value, §3.4); no fix candidate (an
   input the JSON decoders accept and the specification refuses) has
   remained since 2026-10-25.

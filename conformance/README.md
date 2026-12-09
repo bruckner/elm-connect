@@ -827,7 +827,8 @@ just protobuf-conformance
 
 fetches the runner (v32.0-rc2, prebuilt by bufbuild/protobuf-conformance,
 checked against its SHA-256), generates `protobuf/generated/` (gitignored)
-with the CLI built from the checkout, checks that the committed proto is
+with the CLI built from the checkout, twice (under the default options and
+under `json_unknown=reject`, read as each JSON case's category asks), checks that the committed proto is
 the runner's, compiles the testee and runs the suite with
 `--enforce_recommended`. It must fail exactly the cases in
 `protobuf/failure_list.txt`: an unlisted failure fails the run, and so

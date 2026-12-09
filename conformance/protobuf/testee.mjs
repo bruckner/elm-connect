@@ -19,6 +19,18 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 const FORMATS = { 0: "unspecified", 1: "protobuf", 2: "json", 3: "jspb", 4: "text" };
 
+// ConformanceRequest.test_category. The JSON categories differ in what an
+// unknown key or enum value name does: a plain JSON test expects a parser's
+// default, which fails on it, and an ignore-unknown one expects it skipped.
+const CATEGORIES = {
+  0: "unspecified",
+  1: "binary",
+  2: "json",
+  3: "jsonIgnoreUnknown",
+  4: "jspb",
+  5: "text",
+};
+
 function readVarint(buf, at) {
   let value = 0n;
   let shift = 0n;
@@ -33,7 +45,13 @@ function readVarint(buf, at) {
 // The fields of a ConformanceRequest the testee needs. A protobuf payload is
 // passed on as base64, as the Elm worker writes a protobuf answer.
 function parseRequest(buf) {
-  const request = { inputFormat: "none", payload: "", outputFormat: "unspecified", messageType: "" };
+  const request = {
+    inputFormat: "none",
+    payload: "",
+    outputFormat: "unspecified",
+    messageType: "",
+    category: "unspecified",
+  };
   let at = 0;
   while (at < buf.length) {
     let key;
@@ -44,6 +62,7 @@ function parseRequest(buf) {
       let v;
       [v, at] = readVarint(buf, at);
       if (number === 3) request.outputFormat = FORMATS[Number(v)] ?? `format ${v}`;
+      else if (number === 5) request.category = CATEGORIES[Number(v)] ?? `category ${v}`;
     } else if (wire === 2) {
       let length;
       [length, at] = readVarint(buf, at);
