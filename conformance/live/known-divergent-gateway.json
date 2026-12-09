@@ -134,6 +134,57 @@
         }
       },
       "reading": "Neither is wrong; see known-divergent-vanguard.json. grpc-gateway fills update_mask with the fields the body sets, in no fixed order."
+    },
+    {
+      "name": "an enum's declared number as digits in a path and a query",
+      "request": {
+        "method": "DELETE",
+        "path": "/v1/typed/3/true/1/9/4?kinds=2"
+      },
+      "observed": {
+        "status": 200,
+        "body": {
+          "kind": "KIND_TEXT",
+          "kinds": [
+            "KIND_IMAGE"
+          ]
+        }
+      },
+      "reading": "All three agree; see known-divergent-vanguard.json. grpc-gateway reads the digits of a declared number as its value."
+    },
+    {
+      "name": "an enum number the server does not declare, in a query",
+      "request": {
+        "method": "GET",
+        "path": "/v1/query?kind=7"
+      },
+      "observed": {
+        "status": 400,
+        "body": {
+          "code": 3,
+          "message": {
+            "$match": "parsing field \\\"kind\\\": \\\"7\\\" is not a valid value"
+          }
+        }
+      },
+      "reading": "Neither is wrong; see known-divergent-vanguard.json. grpc-gateway refuses a number the enum does not declare, as INVALID_ARGUMENT, in a query and in a path."
+    },
+    {
+      "name": "an enum number the server does not declare, in a path",
+      "request": {
+        "method": "DELETE",
+        "path": "/v1/typed/3/true/7/9/4"
+      },
+      "observed": {
+        "status": 400,
+        "body": {
+          "code": 3,
+          "message": {
+            "$match": "parameter: kind, error: 7 is not valid"
+          }
+        }
+      },
+      "reading": "Neither is wrong; see known-divergent-vanguard.json. grpc-gateway refuses a number the enum does not declare, as INVALID_ARGUMENT, in a query and in a path."
     }
   ]
 }

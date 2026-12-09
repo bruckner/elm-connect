@@ -766,7 +766,8 @@ disagrees: the request (`url`), the transcoder's `answer`, a `reading` of
 who is right, and `observed`, matched against the result as a case's
 `expect` is; and under `probes` requests the runtime does not make (an
 unknown query parameter, a verb without a route, `PATCH` without an
-update mask), sent with `fetch` as written (`request`: `method`, `path`
+update mask), or makes only under an option (an enum number as digits in
+a path or query, `enum_unknown=keep`), sent with `fetch` as written (`request`: `method`, `path`
 under the prefix, `body`), whose `observed` is matched against `{status,
 body}`, the body parsed as JSON. The probes are the same in every file and
 record where the transcoders answer differently. A listed fixture

@@ -24,7 +24,10 @@ is the binding's verb; the path filled from the request's fields; the
 query from the fields outside the path and the body; and the body as
 the binding says (`body: "*"`, one field, or none). Values are written
 as proto3 JSON writes them, unquoted: enums by name, 64-bit integers in
-decimal, timestamps in RFC 3339. The query holds only the fields that
+decimal, timestamps in RFC 3339. An enum value holding a number its proto
+does not declare, under `enum_unknown=keep`, is written as that number in
+decimal digits, as proto3 JSON writes it ([below](#where-the-transcoders-differ)
+says what each server makes of the digits). The query holds only the fields that
 are set: a field with presence when it is present, any other field when
 it differs from its default.
 
@@ -307,7 +310,22 @@ Where neither side is wrong, the transcoders still answer differently:
   default), Vanguard and Envoy pass the request as sent. The empty mask
   sent as `update_mask=` reaches the service as an empty mask under
   grpc-gateway v2.34.0, which fills only a mask that is not sent, and
-  under Envoy.
+  under Envoy;
+- an enum number in a path variable or a query parameter, as code
+  generated under `enum_unknown=keep` writes a held number: the digits of
+  a number the server's enum declares (`/v1/typed/3/true/1/9/4?kinds=2`,
+  where `KIND_TEXT = 1` and `KIND_IMAGE = 2`) are read as that value by
+  all three, Vanguard v0.5.0, grpc-gateway v2.34.0 and Envoy 1.40.0, so a
+  client older than its server can send back a number it holds and the
+  server knows. A number the server does not declare either (`kind=7`,
+  `kind=-5`) Vanguard holds, as protobuf-go holds an open enum's number,
+  and echoes back as the JSON integer; grpc-gateway refuses with 400
+  `INVALID_ARGUMENT` (`"7" is not a valid value`) and Envoy with 400 in
+  plain text (`invalid value "7"`), in a path and in a query alike. Such
+  a number reaches a server only from a client newer than it, and the
+  client writes the digits whatever the server does with them.
+  Measured 2026-12-09 with raw HTTP requests against the live suite's
+  servers.
 
 The full readings are in
 [`conformance/live/known-divergent-gateway.json`](../conformance/live/known-divergent-gateway.json),

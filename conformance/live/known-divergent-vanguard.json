@@ -107,6 +107,51 @@
         }
       },
       "reading": "Neither is wrong. Vanguard passes the request as sent, with no update_mask; grpc-gateway fills update_mask with the fields the body sets (its allow_patch_feature, on by default). AIP-134 has the service treat an omitted mask as the populated fields; the gateway does it for the service, which can then not tell an implied mask from a sent one."
+    },
+    {
+      "name": "an enum's declared number as digits in a path and a query",
+      "request": {
+        "method": "DELETE",
+        "path": "/v1/typed/3/true/1/9/4?kinds=2"
+      },
+      "observed": {
+        "status": 200,
+        "body": {
+          "kind": "KIND_TEXT",
+          "kinds": [
+            "KIND_IMAGE"
+          ]
+        }
+      },
+      "reading": "Neither is wrong, and all three agree. Code generated under enum_unknown=keep writes a held enum number as decimal digits in a URL; a client older than its server can hold a number the server declares, and Vanguard, grpc-gateway and Envoy all read the digits as that value, in a path and in a query."
+    },
+    {
+      "name": "an enum number the server does not declare, in a query",
+      "request": {
+        "method": "GET",
+        "path": "/v1/query?kind=7"
+      },
+      "observed": {
+        "status": 200,
+        "body": {
+          "kind": 7
+        }
+      },
+      "reading": "Neither is wrong. A number the server's enum does not declare reaches it only from a client newer than the server, holding a value the server lacks. Vanguard reads it as protobuf-go reads an open enum's number, and holds it; grpc-gateway and Envoy refuse it with 400. The runtime writes the digits under enum_unknown=keep whatever the transcoder does with them."
+    },
+    {
+      "name": "an enum number the server does not declare, in a path",
+      "request": {
+        "method": "DELETE",
+        "path": "/v1/typed/3/true/7/9/4"
+      },
+      "observed": {
+        "status": 200,
+        "body": {
+          "kind": 7
+        }
+      },
+      "reading": "Neither is wrong. A number the server's enum does not declare reaches it only from a client newer than the server, holding a value the server lacks. Vanguard reads it as protobuf-go reads an open enum's number, and holds it; grpc-gateway and Envoy refuse it with 400. The runtime writes the digits under enum_unknown=keep whatever the transcoder does with them."
     }
   ]
 }
