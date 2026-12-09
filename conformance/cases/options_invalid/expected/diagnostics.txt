@@ -3,8 +3,8 @@ options::unknown_option
   × There is no option `colour`.
   help: The plugin parameter is comma-separated `key=value` pairs, and its
         options are `int64`, `bytes`, `unbound_methods`, `streaming`,
-        `enum_unknown`, `codec`, `unknown_fields`, `rename` and
-        `module_prefix`.
+        `enum_unknown`, `codec`, `unknown_fields`, `json_unknown`, `rename`
+        and `module_prefix`.
 
 options::unknown_option
 
@@ -12,7 +12,7 @@ options::unknown_option
   help: Did you mean `int64`? The plugin parameter is comma-separated
         `key=value` pairs, and its options are `int64`, `bytes`,
         `unbound_methods`, `streaming`, `enum_unknown`, `codec`,
-        `unknown_fields`, `rename` and `module_prefix`.
+        `unknown_fields`, `json_unknown`, `rename` and `module_prefix`.
 
 options::unknown_option
 
@@ -24,8 +24,8 @@ options::unknown_option
   × The plugin parameter holds `streaming`, which is not a `key=value` pair.
   help: The plugin parameter is comma-separated `key=value` pairs, and its
         options are `int64`, `bytes`, `unbound_methods`, `streaming`,
-        `enum_unknown`, `codec`, `unknown_fields`, `rename` and
-        `module_prefix`.
+        `enum_unknown`, `codec`, `unknown_fields`, `json_unknown`, `rename`
+        and `module_prefix`.
 
 options::duplicate_option
 

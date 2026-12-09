@@ -218,7 +218,7 @@ impl Emitter {
                     }
                     ValueShape::Present(Present::Empty) => {
                         let map = self.reference((JSON_DECODE, "map"));
-                        let empty = self.reference((PROTO_JSON_DECODE, "empty"));
+                        let empty = self.empty_decoder();
                         ("member", apply(map, [lambda([Pattern::Unit], ctor), empty]))
                     }
                     ValueShape::Zeroed(Zeroed::Json) if deep.is_some() => {

@@ -251,7 +251,7 @@ A protoc plugin: protoc or buf runs it and sends it the protos on stdin.
 
 Options go in the plugin parameter, comma-separated `key=value` pairs:
 int64, bytes, unbound_methods, streaming, enum_unknown, codec,
-unknown_fields, rename (repeatable) and module_prefix. To generate without protoc, use the `elm-connect` CLI.
+unknown_fields, json_unknown, rename (repeatable) and module_prefix. To generate without protoc, use the `elm-connect` CLI.
 To work with the generated code, run `elm-connect guide` or read
 {REPOSITORY_FILES}docs/guide.md.
 

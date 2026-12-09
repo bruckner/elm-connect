@@ -235,7 +235,7 @@ use crate::ir::{
     OneofVariant, Package, Service, TypeName, TypeRef,
 };
 use crate::naming::VERSION_VALUE;
-use crate::options::{Codec, EnumUnknown, Options, UnknownFields};
+use crate::options::{Codec, EnumUnknown, JsonUnknown, Options, UnknownFields};
 use crate::{DEFAULT_OPTIONS, HEADER_PREFIX, OPTIONS_PREFIX, SENTINEL, VERSION};
 
 use self::field::{FieldShape, ValueShape};
@@ -706,6 +706,8 @@ struct Emitter {
     dropped: BTreeSet<String>,
     /// Whether messages keep the unknown fields binary carries.
     unknown_fields: UnknownFields,
+    /// Whether message decoders fail on an object key naming no field.
+    json_unknown: JsonUnknown,
     /// The codec the `codec` option types methods' calls at, and so which
     /// codecs they carry; package modules emit both whatever it says.
     codec: Codec,
@@ -758,6 +760,7 @@ impl Emitter {
             enum_unknown: options.enum_unknown,
             dropped: BTreeSet::new(),
             unknown_fields: options.unknown_fields,
+            json_unknown: options.json_unknown,
             codec: options.codec,
             reach: AnyReach::default(),
             counted: Counted::default(),

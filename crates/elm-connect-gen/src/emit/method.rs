@@ -277,7 +277,15 @@ impl Emitter {
                 TypeRef::Message(name) => {
                     self.generated_value(&name.module, with_registry(name.decoder_name()))
                 }
-                _ => self.reference((PROTO_JSON_DECODE, "any")),
+                _ => {
+                    let any = self.reference((PROTO_JSON_DECODE, "any"));
+                    if self.rejects_unknown() {
+                        let rejecting = self.reference((PROTO_JSON_DECODE, "anyRejecting"));
+                        binop(BinOp::ComposeL, rejecting, any)
+                    } else {
+                        any
+                    }
+                }
             };
         }
         let decoder = self.response_decoder(ty);

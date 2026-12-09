@@ -5,8 +5,8 @@ use clap::{Args, Parser, Subcommand};
 use elm_connect_gen::diagnostics::Diagnostics;
 use elm_connect_gen::naming::REPOSITORY_FILES;
 use elm_connect_gen::{
-    Bytes, Codec, EnumUnknown, Generated, Int64, ModuleName, Options, Spelling, Streaming,
-    UnboundMethods, UnknownFields,
+    Bytes, Codec, EnumUnknown, Generated, Int64, JsonUnknown, ModuleName, Options, Spelling,
+    Streaming, UnboundMethods, UnknownFields,
 };
 use miette::Report;
 
@@ -148,6 +148,13 @@ struct GenArgs {
     /// record field, written back after the known fields, seen by `==`.
     #[arg(long, value_name = "drop|keep", default_value = "drop")]
     unknown_fields: UnknownFields,
+    /// What a proto3 JSON object key naming no field of its message does:
+    /// `ignore` or `reject`.
+    ///
+    /// `ignore`: skipped. `reject`: the message's generated decoder fails
+    /// at that key.
+    #[arg(long, value_name = "ignore|reject", default_value = "ignore")]
+    json_unknown: JsonUnknown,
     /// An Elm name for a proto element, such as `notes.v1.Note:Memo`.
     ///
     /// The value is `<proto full name>:<Elm name>`, and the Elm name
@@ -186,6 +193,7 @@ impl GenArgs {
         options.enum_unknown = self.enum_unknown;
         options.codec = self.codec;
         options.unknown_fields = self.unknown_fields;
+        options.json_unknown = self.json_unknown;
         options.module_prefix = self.module_prefix.clone();
         options.spelling = Spelling::Flags;
         let mut problems = Diagnostics::new();
@@ -454,6 +462,20 @@ mod tests {
         );
         assert!(enum_unknown(&["--enum-unknown", "zero"]).is_err());
         assert!(enum_unknown(&["--enum-unknown", "variant"]).is_err());
+    }
+
+    fn json_unknown(args: &[&str]) -> Result<JsonUnknown, clap::Error> {
+        gen_args(args).map(|args| args.json_unknown)
+    }
+
+    #[test]
+    fn json_unknown_defaults_to_ignore_and_takes_reject() {
+        assert_eq!(json_unknown(&[]).expect("parses"), JsonUnknown::Ignore);
+        assert_eq!(
+            json_unknown(&["--json-unknown", "reject"]).expect("parses"),
+            JsonUnknown::Reject
+        );
+        assert!(json_unknown(&["--json-unknown", "fail"]).is_err());
     }
 
     fn rename(args: &[&str]) -> Result<Vec<String>, clap::Error> {

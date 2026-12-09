@@ -108,7 +108,7 @@ struct OptionSet {
     binary: bool,
 }
 
-const SETS: [OptionSet; 9] = [
+const SETS: [OptionSet; 10] = [
     OptionSet {
         prefix: "Default",
         parameter: "",
@@ -171,6 +171,13 @@ const SETS: [OptionSet; 9] = [
         table: "keep",
         json: true,
         binary: true,
+    },
+    OptionSet {
+        prefix: "Reject",
+        parameter: "json_unknown=reject",
+        table: "reject",
+        json: true,
+        binary: false,
     },
 ];
 
