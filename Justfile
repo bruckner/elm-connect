@@ -453,8 +453,9 @@ live-conformance-gen:
 # test_messages_proto3.proto, over the suite's proto3 cases
 # in protobuf binary and JSON; JSPB and text cases are answered skipped.
 # Before the run, the CLI built from this checkout generates that Elm into
-# conformance/protobuf/generated (gitignored) twice, under the default
-# options and under json_unknown=reject, so the testee can answer a
+# conformance/protobuf/generated (gitignored) twice, both under
+# unknown_fields=keep and enum_unknown=keep, once with the default
+# json_unknown and once under json_unknown=reject, so the testee can answer a
 # request's category with the reading it asks for, and the committed proto must
 # be the runner's copy. The run must pass but for failure_list.txt, and a
 # listed case that passes fails it too. Not part of
@@ -466,8 +467,8 @@ protobuf-conformance:
     cargo build -p elm-connect
     cd conformance/protobuf
     rm -rf generated
-    {{target}}/debug/elm-connect gen -I proto google/protobuf/test_messages_proto3.proto --unknown-fields keep --module-prefix Ignore --out generated/ignore
-    {{target}}/debug/elm-connect gen -I proto google/protobuf/test_messages_proto3.proto --unknown-fields keep --json-unknown reject --module-prefix Reject --out generated/reject
+    {{target}}/debug/elm-connect gen -I proto google/protobuf/test_messages_proto3.proto --unknown-fields keep --enum-unknown keep --module-prefix Ignore --out generated/ignore
+    {{target}}/debug/elm-connect gen -I proto google/protobuf/test_messages_proto3.proto --unknown-fields keep --enum-unknown keep --json-unknown reject --module-prefix Reject --out generated/reject
     runner="$(./fetch-runner.sh)"
     diff "$runner/include/google/protobuf/test_messages_proto3.proto" proto/google/protobuf/test_messages_proto3.proto
     elm make > /dev/null 2>&1 || true

@@ -34,7 +34,7 @@ format asked for with the generated encoder, or answers that the input
 failed to parse.
 
 The test messages are generated twice, under `generated/ignore` with the
-default options (module prefix `Ignore`) and under `generated/reject`
+default `json_unknown` (module prefix `Ignore`) and under `generated/reject`
 with `json_unknown=reject` (module prefix `Reject`), because the suite's
 JSON cases come in two categories that read a name the schema does not
 have, an object key or an enum value name, in two ways: a plain JSON test
@@ -97,17 +97,23 @@ as v32.0-rc2's, which the runner's archive carries in `include/`.
 
 `just protobuf-conformance` fails if it differs from the runner's copy.
 Before each run it generates `generated/` afresh with the CLI built from
-the checkout, with every option at its default but `unknown_fields`,
-which is `keep`:
+the checkout, both generations with `unknown_fields=keep` and
+`enum_unknown=keep`, the second also with `json_unknown=reject`:
 
 ```sh
-elm-connect gen -I proto google/protobuf/test_messages_proto3.proto --unknown-fields keep --out generated
+elm-connect gen -I proto google/protobuf/test_messages_proto3.proto --unknown-fields keep --enum-unknown keep --module-prefix Ignore --out generated/ignore
+elm-connect gen -I proto google/protobuf/test_messages_proto3.proto --unknown-fields keep --enum-unknown keep --json-unknown reject --module-prefix Reject --out generated/reject
 ```
 
-Under `keep` a message read from binary and written back keeps the fields
-its schema does not know, as the suite's `UnknownOrdering` and
-`UnknownVarint` cases ask; under the default they would fail. `Testee.elm`
-builds no record literal, so it compiles under either.
+Under `unknown_fields=keep` a message read from binary and written back
+keeps the fields its schema does not know, as the suite's
+`UnknownOrdering` and `UnknownVarint` cases ask; under the default they
+would fail. Under `enum_unknown=keep` an enum number the schema does not
+declare is held and written back, as `EnumFieldUnknownValue` asks (a JSON
+integer read, and written back as one); under the default it is dropped.
+These are the options that conform; the testee is generated with them.
+`Testee.elm` builds no record literal and matches no enum, so it
+compiles under any options.
 
 The proto is Copyright Google Inc. and licensed under the BSD 3-Clause
 License; protobuf's `LICENSE` is beside it (`THIRD_PARTY.md`).
@@ -118,8 +124,8 @@ License; protobuf's `LICENSE` is beside it (`THIRD_PARTY.md`).
 groups. A group's comment says why its cases fail and classifies them:
 
 - **Design choice**: elm-connect does something on purpose that the
-  suite disagrees with, and the documentation says so (an unknown enum
-  number dropped rather than kept, for one).
+  suite disagrees with, and the documentation says so (a key written
+  twice in one object read as its last value, for one).
 - **Fix candidate**: the runtime or the generator could do what the
   suite asks (most were inputs the JSON decoders accept and the
   specification refuses). None remain since 2026-10-25.

@@ -11,13 +11,12 @@
 # first, then those whose input is JSON, each listing the cases written
 # back as binary beside those written back as JSON.
 
-# Design choice: an enum number the client does not know is dropped, read
-# as if the field holding it had not been sent, so it is not written back,
-# under either json_unknown value; keeping it needs an option that holds
-# the number. (An unknown name, by contrast, is answered as each category
-# asks: the testee reads plain JSON tests with the messages generated under
-# json_unknown=reject and ignore-unknown tests with the default's.)
-Required.Proto3.JsonInput.EnumFieldUnknownValue.Validator
+# The testee is generated with unknown_fields=keep and enum_unknown=keep,
+# the options that conform, so an unknown field and an unknown enum number
+# are written back; an unknown JSON name is answered as each category asks,
+# plain JSON tests read with the messages generated under
+# json_unknown=reject and ignore-unknown tests with the default's
+# (README.md).
 
 # Design choice: a key written twice in one object reads as its last value.
 # JavaScript's JSON parser keeps only the last, so only the response text
