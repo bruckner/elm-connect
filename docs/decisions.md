@@ -1423,14 +1423,18 @@ under `drop`.
   whole invocation. A per-enum or per-field choice, through targeted
   options or options in the proto, is the roadmap's.
 - **What it costs.** A program generated under `drop` links none of
-  it: the JSON-only client, the notes example and Eliza have the same
-  definitions and minified size as before (gzip within 5 B; record
-  fields re-lettered). Under `keep` the notes example is 245 B larger
-  minified, 114 B gzipped, with 6 more definitions; a program decoding
-  a message with an enum in every placement, both codecs, 127 B and
-  42 B, 5 definitions. Timed against `drop`: the `Note` within noise,
-  100 packed enums 5 % slower from binary and 4 % from JSON with every
-  number declared. The binary placements are read with the builders
+  it. Under `keep` the notes example is 222 B larger minified, 82 B
+  gzipped, with 4 more definitions; a program decoding a message with
+  an enum in every placement, both codecs, 243 B and 88 B, 5
+  definitions. Timed against `drop`: the `Note` within noise; 100
+  packed enums 5 % slower from binary, and from JSON 3 % as declared
+  names and 11 % as declared numbers, where `maybeStatus` converts each
+  number back to compare it. Reading numbers through the conversions
+  made JSON enums under `drop` no slower: 100 numbers 2 % faster, 100
+  unknown ones 9 %, and a message of eight enum fields 26 % faster
+  than with numbered rows. A JSON program that reads an enum now links
+  its two conversions: the program above, read and written as JSON
+  alone, is 32 B larger minified and 47 B gzipped. The binary placements are read with the builders
   `drop` uses (`enumField`, `enumRepeated`, `enumMapEntry`), which drop
   nothing here since every number the conversion reads it writes back;
   with the plain builders the packed list was 33 % slower.
