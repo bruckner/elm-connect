@@ -131,16 +131,19 @@
 //!   `List ( Bool, v )` read and written by `Proto.Json.Decode.boolMap` and
 //!   `Proto.Json.Encode.boolMap`; absent or `null` decodes as `[]`.
 //! - An enum is a custom type, its zero value first, with an encoder that
-//!   writes each constructor's proto name and a `Proto.Json.Decode.enum`
-//!   decoder that reads a name or a number: `Proto.Json.Decode.enumOrZero`,
-//!   which reads an unknown name or number as the zero value, or under
-//!   [`JsonUnknown::Reject`] `Proto.Json.Decode.enum`, which fails on an
-//!   unknown name (design §3.3). A field without presence reads
+//!   writes each constructor's proto name and a decoder that reads a name
+//!   by its rows and a number through the enum's binary conversion from a
+//!   number, `decodeFooBinary`: `Proto.Json.Decode.enum`, which reads an
+//!   unknown name or number as the zero value, or under
+//!   [`JsonUnknown::Reject`] `Proto.Json.Decode.enumRejecting`, which fails
+//!   on an unknown name (design §3.3). A field without presence reads
 //!   the enum with that decoder, since dropping its value leaves the zero
 //!   value. An enum that a field of the build holds in an `optional`,
 //!   repeated, map or oneof placement also gets `maybeFoo`, a
-//!   `Proto.Json.Decode.enumOrNothing` decoder (`enumMaybe` under
-//!   [`JsonUnknown::Reject`]) giving `Nothing` for what it drops, and those
+//!   `Proto.Json.Decode.enumMaybe` decoder (`enumMaybeRejecting` under
+//!   [`JsonUnknown::Reject`]), also given `encodeFooBinary`, giving
+//!   `Nothing` for what it drops (a number that does not convert back to
+//!   itself), and those
 //!   placements leave it out: an `optional` field reads as `Nothing`
 //!   (`maybeFoo` itself), a list skips the element
 //!   (`Proto.Json.Decode.listMaybe`), a map the entry (`dictMaybe`,
@@ -151,10 +154,9 @@
 //!   `enumMapEntry`). Under `enum_unknown=keep` the type ends in
 //!   `FooUnrecognized (Proto.Enum.Unrecognized Foo)`, `decodeFooBinary`
 //!   is `Proto.Enum.orUnrecognized` of the declared numbers and that
-//!   constructor, so it holds any other number, and the JSON decoders
-//!   (`Proto.Json.Decode.enumOrZeroKeeping` and the like) read a number
-//!   through it: nothing is dropped but an unknown name and a JSON integer
-//!   outside `int32`, and the encoders write a held number back.
+//!   constructor, so it holds any other number, and the JSON decoders,
+//!   which read a number through it, drop nothing but an unknown name and
+//!   a JSON integer outside `int32`; the encoders write a held number back.
 //! - A oneof is a custom type whose first constructor is the unset case,
 //!   held in one record field where its first member was declared. Its
 //!   encoder gives the set member's key and value for the message's
@@ -1273,11 +1275,12 @@ mod tests {
     #[test]
     fn an_enum_without_presence_reads_as_it_did_and_gets_no_maybe_decoder() {
         let one = status_package(vec![status_field("status", Cardinality::Singular)], false);
-        for (parameter, decoder) in [("", "enumOrZero"), ("json_unknown=reject", "enum")] {
+        for (parameter, decoder) in [("", "enum"), ("json_unknown=reject", "enumRejecting")] {
             let printed = printed(&one, parameter);
             assert!(
                 printed.contains(&format!(
-                    "decodeStatus =\n    Proto.Json.Decode.{decoder} \"Status\""
+                    "decodeStatus =\n    Proto.Json.Decode.{decoder} \"Status\"\n        \
+                     decodeStatusBinary\n        [ ( \"STATUS_UNSPECIFIED\", StatusUnspecified )\n"
                 )),
                 "{printed}"
             );
@@ -1298,12 +1301,16 @@ mod tests {
     #[test]
     fn an_optional_enum_reads_an_unknown_value_as_absent() {
         let one = status_package(vec![status_field("previous", Cardinality::Optional)], false);
-        for (parameter, decoder) in [("", "enumOrNothing"), ("json_unknown=reject", "enumMaybe")] {
+        for (parameter, decoder) in [
+            ("", "enumMaybe"),
+            ("json_unknown=reject", "enumMaybeRejecting"),
+        ] {
             let printed = printed(&one, parameter);
             assert!(
                 printed.contains(&format!(
                     "maybeStatus : Json.Decode.Decoder (Maybe Status)\nmaybeStatus =\n    \
-                     Proto.Json.Decode.{decoder} \"Status\"\n"
+                     Proto.Json.Decode.{decoder} \"Status\"\n        encodeStatusBinary\n        \
+                     decodeStatusBinary\n"
                 )),
                 "{printed}"
             );
@@ -1402,19 +1409,16 @@ mod tests {
         assert!(!printed.contains("import Maybe"), "{printed}");
     }
 
-    /// The keeping JSON decoders' names under `enum_unknown=keep`, by
+    /// The JSON decoders' names under `enum_unknown=keep`, by
     /// `json_unknown` value: the field without presence's, the other
-    /// placements'.
+    /// placements'. They are the names without the option: a JSON number
+    /// goes through the binary conversion either way.
     const KEEPING: [(&str, &str, &str); 2] = [
-        (
-            "enum_unknown=keep",
-            "enumOrZeroKeeping",
-            "enumOrNothingKeeping",
-        ),
+        ("enum_unknown=keep", "enum", "enumMaybe"),
         (
             "enum_unknown=keep,json_unknown=reject",
-            "enumKeeping",
-            "enumMaybeKeeping",
+            "enumRejecting",
+            "enumMaybeRejecting",
         ),
     ];
 
@@ -1490,7 +1494,7 @@ mod tests {
             assert!(
                 printed.contains(&format!(
                     "maybeStatus =\n    Proto.Json.Decode.{decoder} \"Status\"\n        \
-                     decodeStatusBinary\n"
+                     encodeStatusBinary\n        decodeStatusBinary\n"
                 )),
                 "{printed}"
             );

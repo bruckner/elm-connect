@@ -289,11 +289,11 @@ encodeListItemsResponse value =
 -}
 decodeStatus : Json.Decode.Decoder Status
 decodeStatus =
-    Proto.Json.Decode.enumOrZero "Status"
-        StatusUnspecified
-        [ ( "STATUS_UNSPECIFIED", 0, StatusUnspecified )
-        , ( "STATUS_SEALED", 1, StatusSealed )
-        , ( "STATUS_OPEN", 2, StatusOpen )
+    Proto.Json.Decode.enum "Status"
+        decodeStatusBinary
+        [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
+        , ( "STATUS_SEALED", StatusSealed )
+        , ( "STATUS_OPEN", StatusOpen )
         ]
 
 

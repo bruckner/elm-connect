@@ -158,7 +158,7 @@ speaks binary nor packs an `Any` drops them as dead code.
 | Proto | Elm |
 |---|---|
 | `message Note` | `encodeNoteBinary : Note -> Bytes.Encode.Encoder`; `decodeNoteBinary : Proto.Binary.Decoder Note`; `mergeNoteBinary : Note -> Proto.Binary.Decoder Note`, which reads a `Note` into the one given, as protobuf merges a message that arrives twice (`decodeNoteBinary` is `mergeNoteBinary defaultNote`) |
-| `enum Visibility` | `encodeVisibilityBinary : Visibility -> Int` and `decodeVisibilityBinary : Int -> Visibility`, the number conversions; an unknown number reads as the zero value, and the `optional`, repeated, map and oneof placements drop it; under `enum_unknown=keep` it reads as `VisibilityUnrecognized`, holding it, which every placement keeps and `encodeVisibilityBinary` gives back |
+| `enum Visibility` | `encodeVisibilityBinary : Visibility -> Int` and `decodeVisibilityBinary : Int -> Visibility`, the number conversions, through which the JSON decoders read a JSON integer too, so a program that speaks JSON alone keeps these two (plain `Int` functions, nothing of elm/bytes); an unknown number reads as the zero value, and the `optional`, repeated, map and oneof placements drop it; under `enum_unknown=keep` it reads as `VisibilityUnrecognized`, holding it, which every placement keeps and `encodeVisibilityBinary` gives back |
 | a oneof | an encoder of its set member, `encodeNoteKindBinary` |
 | a recursive message's wrapper | `encodeNode_Binary` and `mergeNode_Binary`, and `mergeNestedNode_Binary` |
 | a message that nests | `mergeNestedNoteBinary : Int -> Note -> Proto.Binary.Decoder Note`, its merge at a nesting depth, which reads at most 100 levels; `mergeNoteBinary` is `mergeNestedNoteBinary 1` |

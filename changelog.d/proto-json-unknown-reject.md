@@ -21,8 +21,8 @@
   element, map entry or oneof member holding it had not been sent (a
   field without presence reads it as the zero value), as protobuf-go
   and protobuf-es read it under connect-go's and connect-es's defaults.
-  Generated enum decoders call `Proto.Json.Decode.enumOrZero` and
-  `enumOrNothing` by default, and `enum` and `enumMaybe` under
+  Generated enum decoders call `Proto.Json.Decode.enum` and `enumMaybe`
+  by default, and `enumRejecting` and `enumMaybeRejecting` under
   `json_unknown=reject`.
 - `Proto.Json.Decode.messageRejecting`, `emptyRejecting` and
   `anyRejecting`, which code generated under `json_unknown=reject` reads

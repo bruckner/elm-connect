@@ -354,10 +354,10 @@ encodeTrue _ =
 -}
 decodeChar : Json.Decode.Decoder Char
 decodeChar =
-    Proto.Json.Decode.enumOrZero "Char"
-        CharUnspecified
-        [ ( "CHAR_UNSPECIFIED", 0, CharUnspecified )
-        , ( "CHAR_A", 1, CharA )
+    Proto.Json.Decode.enum "Char"
+        decodeCharBinary
+        [ ( "CHAR_UNSPECIFIED", CharUnspecified )
+        , ( "CHAR_A", CharA )
         ]
 
 
@@ -365,9 +365,11 @@ decodeChar =
 -}
 maybeChar : Json.Decode.Decoder (Maybe Char)
 maybeChar =
-    Proto.Json.Decode.enumOrNothing "Char"
-        [ ( "CHAR_UNSPECIFIED", 0, CharUnspecified )
-        , ( "CHAR_A", 1, CharA )
+    Proto.Json.Decode.enumMaybe "Char"
+        encodeCharBinary
+        decodeCharBinary
+        [ ( "CHAR_UNSPECIFIED", CharUnspecified )
+        , ( "CHAR_A", CharA )
         ]
 
 

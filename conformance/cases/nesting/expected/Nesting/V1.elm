@@ -551,11 +551,11 @@ encodeSum value =
 -}
 decodeOuterInnerKind : Json.Decode.Decoder OuterInnerKind
 decodeOuterInnerKind =
-    Proto.Json.Decode.enumOrZero "Outer.Inner.Kind"
-        OuterInnerKindUnspecified
-        [ ( "KIND_UNSPECIFIED", 0, OuterInnerKindUnspecified )
-        , ( "KIND_DRAFT", 1, OuterInnerKindDraft )
-        , ( "OUTER_INNER_KIND_PUBLISHED", 2, OuterInnerKindPublished )
+    Proto.Json.Decode.enum "Outer.Inner.Kind"
+        decodeOuterInnerKindBinary
+        [ ( "KIND_UNSPECIFIED", OuterInnerKindUnspecified )
+        , ( "KIND_DRAFT", OuterInnerKindDraft )
+        , ( "OUTER_INNER_KIND_PUBLISHED", OuterInnerKindPublished )
         ]
 
 

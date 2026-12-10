@@ -18,7 +18,7 @@
   one more generated decoder, `maybeStatus : Json.Decode.Decoder (Maybe
   Status)`, giving `Nothing` for a value it drops. The runtime has the
   decoders those placements are read with: `Proto.Json.Decode.enumMaybe`,
-  `enumOrNothing`, `listMaybe`, `dictMaybe`, `boolMapMaybe` and
+  `enumMaybeRejecting`, `listMaybe`, `dictMaybe`, `boolMapMaybe` and
   `membersMaybe`, and `Proto.Binary.enumField`, `enumRepeated` and
   `enumMapEntry`. A program whose enums sit only in fields without
   presence generates and links what it did.

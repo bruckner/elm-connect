@@ -2,8 +2,8 @@
 // the client does not know, by name or by number, is read as if the field,
 // list element, map entry or oneof member holding it had not been sent: the
 // field without presence reads it as the zero value through
-// Proto.Json.Decode.enumOrZero; the others read Status with maybeStatus
-// (Proto.Json.Decode.enumOrNothing) and leave the value out. Priority sits
+// Proto.Json.Decode.enum; the others read Status with maybeStatus
+// (Proto.Json.Decode.enumMaybe) and leave the value out. Priority sits
 // in a field without presence alone, so it gets no maybePriority.
 syntax = "proto3";
 

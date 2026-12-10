@@ -240,11 +240,11 @@ encodeGetEntryRequest value =
 -}
 decodeKind : Json.Decode.Decoder Kind
 decodeKind =
-    Proto.Json.Decode.enumOrZero "Kind"
-        KindUnspecified
-        [ ( "KIND_UNSPECIFIED", 0, KindUnspecified )
-        , ( "KIND_CREDIT", 1, KindCredit )
-        , ( "KIND_DEBIT", -1, KindDebit )
+    Proto.Json.Decode.enum "Kind"
+        decodeKindBinary
+        [ ( "KIND_UNSPECIFIED", KindUnspecified )
+        , ( "KIND_CREDIT", KindCredit )
+        , ( "KIND_DEBIT", KindDebit )
         ]
 
 

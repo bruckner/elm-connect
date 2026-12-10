@@ -746,6 +746,17 @@ JSON is an object; `Proto.Json.Decode.field` and `fieldEither`, of the
 same types, leave that to `Proto.Json.Decode.message`, so a pipeline of
 them is wrapped in it.
 
+An enum decoder written by hand takes the enum's conversion from a
+number (the generated `decodeStatusBinary : Int -> Status`, or any
+`Int -> a` that gives the zero value for a number it does not know) in
+place of the zero value, and rows of a name and a constructor, without
+the number: `Proto.Json.Decode.enum "Status" decodeStatusBinary
+[ ( "STATUS_ACTIVE", StatusActive ) ]`. The bare name is now the
+lenient reading, as for messages (`message`, `messageRejecting`): 0.1's
+`enum`, which failed on an unknown name, is `enumRejecting`, and its
+`enumOrZero` is `enum`. A call left as it was, given the zero value,
+does not compile, so none changes meaning unnoticed.
+
 Every name `Proto.Json` has had, in 0.1.0 or on `main` before 0.2
 (marked ¹):
 
@@ -806,8 +817,8 @@ Every name `Proto.Json` has had, in 0.1.0 or on `main` before 0.2
 | `memberEither` | `Proto.Json.Decode.memberEither` |
 | `nullMember` ¹ | `Proto.Json.Decode.nullMember` |
 | `nullMemberEither` ¹ | `Proto.Json.Decode.nullMemberEither` |
-| `enum` | `Proto.Json.Decode.enum` |
-| `enumOrZero` | `Proto.Json.Decode.enumOrZero` |
+| `enum` | `Proto.Json.Decode.enumRejecting`, given the conversion from a number in place of the zero value and `( name, constructor )` rows |
+| `enumOrZero` | `Proto.Json.Decode.enum`, as for `enum` |
 | `stringDict` ¹ | `Proto.Json.Decode.stringDict` |
 | `int32Dict` | `Proto.Json.Decode.int32Dict` |
 | `uint32Dict` | `Proto.Json.Decode.uint32Dict` |

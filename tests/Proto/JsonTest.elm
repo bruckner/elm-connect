@@ -28,8 +28,8 @@ suite =
         , presenceTests
         , encodingTests
         , oneofTests
+        , enumRejectingTests
         , enumTests
-        , enumOrZeroTests
         , int32DictTests
         , uint32DictTests
         , int64DictTests
@@ -614,13 +614,70 @@ type Status
     | StatusActive
 
 
+statusFromNumber : Int -> Status
+statusFromNumber number =
+    case number of
+        1 ->
+            StatusActive
+
+        _ ->
+            StatusUnspecified
+
+
+decodeStatusRejecting : Decoder Status
+decodeStatusRejecting =
+    Proto.Json.Decode.enumRejecting "Status"
+        statusFromNumber
+        [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
+        , ( "STATUS_ACTIVE", StatusActive )
+        , ( "STATUS_STARTED", StatusActive )
+        ]
+
+
+enumRejectingTests : Test
+enumRejectingTests =
+    describe "enumRejecting"
+        [ test "a name" <|
+            \_ -> decodes decodeStatusRejecting "\"STATUS_ACTIVE\"" StatusActive
+        , test "a number" <|
+            \_ -> decodes decodeStatusRejecting "1" StatusActive
+        , test "zero by number" <|
+            \_ -> decodes decodeStatusRejecting "0" StatusUnspecified
+        , test "an alias by name is its number's constructor" <|
+            \_ -> decodes decodeStatusRejecting "\"STATUS_STARTED\"" StatusActive
+        , test "an unknown name fails" <|
+            \_ ->
+                failsWith decodeStatusRejecting
+                    "\"STATUS_ARCHIVED\""
+                    "Expecting a value of enum \"Status\""
+        , test "an unknown number is the zero value" <|
+            \_ -> decodes decodeStatusRejecting "7" StatusUnspecified
+        , test "a name is matched exactly" <|
+            \_ -> fails decodeStatusRejecting "\"status_active\""
+        , test "a fractional number fails" <|
+            \_ -> fails decodeStatusRejecting "1.5"
+        , test "a boolean fails" <|
+            \_ -> fails decodeStatusRejecting "true"
+        , test "a field holding an enum reads absence as the zero value" <|
+            \_ ->
+                decodes
+                    (Proto.Json.Decode.message
+                        (Json.Decode.succeed identity
+                            |> Proto.Json.Decode.field "status" StatusUnspecified decodeStatusRejecting
+                        )
+                    )
+                    """{"status":null}"""
+                    StatusUnspecified
+        ]
+
+
 decodeStatus : Decoder Status
 decodeStatus =
     Proto.Json.Decode.enum "Status"
-        StatusUnspecified
-        [ ( "STATUS_UNSPECIFIED", 0, StatusUnspecified )
-        , ( "STATUS_ACTIVE", 1, StatusActive )
-        , ( "STATUS_STARTED", 1, StatusActive )
+        statusFromNumber
+        [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
+        , ( "STATUS_ACTIVE", StatusActive )
+        , ( "STATUS_STARTED", StatusActive )
         ]
 
 
@@ -629,77 +686,30 @@ enumTests =
     describe "enum"
         [ test "a name" <|
             \_ -> decodes decodeStatus "\"STATUS_ACTIVE\"" StatusActive
-        , test "a number" <|
-            \_ -> decodes decodeStatus "1" StatusActive
-        , test "zero by number" <|
-            \_ -> decodes decodeStatus "0" StatusUnspecified
         , test "an alias by name is its number's constructor" <|
             \_ -> decodes decodeStatus "\"STATUS_STARTED\"" StatusActive
-        , test "an unknown name fails" <|
-            \_ ->
-                failsWith decodeStatus
-                    "\"STATUS_ARCHIVED\""
-                    "Expecting a value of enum \"Status\""
+        , test "a number" <|
+            \_ -> decodes decodeStatus "1" StatusActive
+        , test "zero by name" <|
+            \_ -> decodes decodeStatus "\"STATUS_UNSPECIFIED\"" StatusUnspecified
+        , test "an unknown name is the zero value" <|
+            \_ -> decodes decodeStatus "\"STATUS_ARCHIVED\"" StatusUnspecified
+        , test "a name not matched exactly is the zero value" <|
+            \_ -> decodes decodeStatus "\"status_active\"" StatusUnspecified
         , test "an unknown number is the zero value" <|
             \_ -> decodes decodeStatus "7" StatusUnspecified
-        , test "a name is matched exactly" <|
-            \_ -> fails decodeStatus "\"status_active\""
         , test "a fractional number fails" <|
             \_ -> fails decodeStatus "1.5"
         , test "a boolean fails" <|
             \_ -> fails decodeStatus "true"
-        , test "a field holding an enum reads absence as the zero value" <|
-            \_ ->
-                decodes
-                    (Proto.Json.Decode.message
-                        (Json.Decode.succeed identity
-                            |> Proto.Json.Decode.field "status" StatusUnspecified decodeStatus
-                        )
-                    )
-                    """{"status":null}"""
-                    StatusUnspecified
-        ]
-
-
-decodeStatusOrZero : Decoder Status
-decodeStatusOrZero =
-    Proto.Json.Decode.enumOrZero "Status"
-        StatusUnspecified
-        [ ( "STATUS_UNSPECIFIED", 0, StatusUnspecified )
-        , ( "STATUS_ACTIVE", 1, StatusActive )
-        , ( "STATUS_STARTED", 1, StatusActive )
-        ]
-
-
-enumOrZeroTests : Test
-enumOrZeroTests =
-    describe "enumOrZero"
-        [ test "a name" <|
-            \_ -> decodes decodeStatusOrZero "\"STATUS_ACTIVE\"" StatusActive
-        , test "an alias by name is its number's constructor" <|
-            \_ -> decodes decodeStatusOrZero "\"STATUS_STARTED\"" StatusActive
-        , test "a number" <|
-            \_ -> decodes decodeStatusOrZero "1" StatusActive
-        , test "zero by name" <|
-            \_ -> decodes decodeStatusOrZero "\"STATUS_UNSPECIFIED\"" StatusUnspecified
-        , test "an unknown name is the zero value" <|
-            \_ -> decodes decodeStatusOrZero "\"STATUS_ARCHIVED\"" StatusUnspecified
-        , test "a name not matched exactly is the zero value" <|
-            \_ -> decodes decodeStatusOrZero "\"status_active\"" StatusUnspecified
-        , test "an unknown number is the zero value" <|
-            \_ -> decodes decodeStatusOrZero "7" StatusUnspecified
-        , test "a fractional number fails" <|
-            \_ -> fails decodeStatusOrZero "1.5"
-        , test "a boolean fails" <|
-            \_ -> fails decodeStatusOrZero "true"
         , test "an object fails" <|
-            \_ -> fails decodeStatusOrZero "{}"
+            \_ -> fails decodeStatus "{}"
         , test "a field holding an enum reads an unknown name as the zero value" <|
             \_ ->
                 decodes
                     (Proto.Json.Decode.message
                         (Json.Decode.succeed identity
-                            |> Proto.Json.Decode.field "status" StatusActive decodeStatusOrZero
+                            |> Proto.Json.Decode.field "status" StatusActive decodeStatus
                         )
                     )
                     """{"status":"STATUS_ARCHIVED"}"""

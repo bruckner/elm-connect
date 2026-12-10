@@ -44,12 +44,22 @@ priorityAs =
                 PriorityLow ->
                     Json.Encode.string "LOW"
         )
-        (Proto.Json.Decode.enum "Priority"
-            PriorityNone
-            [ ( "NONE", 0, PriorityNone )
-            , ( "HIGH", 2, PriorityHigh )
-            , ( "URGENT", 2, PriorityHigh )
-            , ( "LOW", 1, PriorityLow )
+        (Proto.Json.Decode.enumRejecting "Priority"
+            (\number ->
+                case number of
+                    2 ->
+                        PriorityHigh
+
+                    1 ->
+                        PriorityLow
+
+                    _ ->
+                        PriorityNone
+            )
+            [ ( "NONE", PriorityNone )
+            , ( "HIGH", PriorityHigh )
+            , ( "URGENT", PriorityHigh )
+            , ( "LOW", PriorityLow )
             ]
         )
         PriorityNone

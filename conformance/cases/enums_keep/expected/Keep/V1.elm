@@ -442,12 +442,12 @@ encodeListTasksResponse value =
 -}
 decodeStatus : Json.Decode.Decoder Status
 decodeStatus =
-    Proto.Json.Decode.enumOrZeroKeeping "Status"
+    Proto.Json.Decode.enum "Status"
         decodeStatusBinary
-        [ ( "STATUS_UNSPECIFIED", 0, StatusUnspecified )
-        , ( "STATUS_ACTIVE", 1, StatusActive )
-        , ( "STATUS_ARCHIVED", 2, StatusArchived )
-        , ( "STATUS_RETIRED", -1, StatusRetired )
+        [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
+        , ( "STATUS_ACTIVE", StatusActive )
+        , ( "STATUS_ARCHIVED", StatusArchived )
+        , ( "STATUS_RETIRED", StatusRetired )
         ]
 
 
@@ -455,12 +455,13 @@ decodeStatus =
 -}
 maybeStatus : Json.Decode.Decoder (Maybe Status)
 maybeStatus =
-    Proto.Json.Decode.enumOrNothingKeeping "Status"
+    Proto.Json.Decode.enumMaybe "Status"
+        encodeStatusBinary
         decodeStatusBinary
-        [ ( "STATUS_UNSPECIFIED", 0, StatusUnspecified )
-        , ( "STATUS_ACTIVE", 1, StatusActive )
-        , ( "STATUS_ARCHIVED", 2, StatusArchived )
-        , ( "STATUS_RETIRED", -1, StatusRetired )
+        [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
+        , ( "STATUS_ACTIVE", StatusActive )
+        , ( "STATUS_ARCHIVED", StatusArchived )
+        , ( "STATUS_RETIRED", StatusRetired )
         ]
 
 
@@ -468,11 +469,11 @@ maybeStatus =
 -}
 decodePriority : Json.Decode.Decoder Priority
 decodePriority =
-    Proto.Json.Decode.enumOrZeroKeeping "Priority"
+    Proto.Json.Decode.enum "Priority"
         decodePriorityBinary
-        [ ( "PRIORITY_UNSPECIFIED", 0, PriorityUnspecified )
-        , ( "PRIORITY_HIGH", 1, PriorityHigh )
-        , ( "PRIORITY_URGENT", 1, PriorityHigh )
+        [ ( "PRIORITY_UNSPECIFIED", PriorityUnspecified )
+        , ( "PRIORITY_HIGH", PriorityHigh )
+        , ( "PRIORITY_URGENT", PriorityHigh )
         ]
 
 
@@ -480,10 +481,10 @@ decodePriority =
 -}
 decodeTaskMode : Json.Decode.Decoder TaskMode
 decodeTaskMode =
-    Proto.Json.Decode.enumOrZeroKeeping "Task.Mode"
+    Proto.Json.Decode.enum "Task.Mode"
         decodeTaskModeBinary
-        [ ( "MODE_UNSPECIFIED", 0, TaskModeUnspecified )
-        , ( "MODE_QUIET", 1, TaskModeQuiet )
+        [ ( "MODE_UNSPECIFIED", TaskModeUnspecified )
+        , ( "MODE_QUIET", TaskModeQuiet )
         ]
 
 

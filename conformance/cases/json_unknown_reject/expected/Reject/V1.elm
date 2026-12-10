@@ -13,8 +13,8 @@ Proto.Json.Decode.emptyRejecting, and an Any field or response's decoder is
 given to Proto.Json.Decode.anyRejecting. A message that nests or reaches an
 Any keeps its depth and registry arguments around the same call. An enum
 name the enum does not declare fails in every placement
-(Proto.Json.Decode.enum, and enumMaybe through maybeKind); an unknown
-number is still left out.
+(Proto.Json.Decode.enumRejecting, and enumMaybeRejecting through
+maybeKind); an unknown number is still left out.
 -}
 
 import Bytes.Encode
@@ -541,10 +541,10 @@ encodeEnvelope value =
 -}
 decodeKind : Json.Decode.Decoder Kind
 decodeKind =
-    Proto.Json.Decode.enum "Kind"
-        KindUnspecified
-        [ ( "KIND_UNSPECIFIED", 0, KindUnspecified )
-        , ( "KIND_DRAFT", 1, KindDraft )
+    Proto.Json.Decode.enumRejecting "Kind"
+        decodeKindBinary
+        [ ( "KIND_UNSPECIFIED", KindUnspecified )
+        , ( "KIND_DRAFT", KindDraft )
         ]
 
 
@@ -552,9 +552,11 @@ decodeKind =
 -}
 maybeKind : Json.Decode.Decoder (Maybe Kind)
 maybeKind =
-    Proto.Json.Decode.enumMaybe "Kind"
-        [ ( "KIND_UNSPECIFIED", 0, KindUnspecified )
-        , ( "KIND_DRAFT", 1, KindDraft )
+    Proto.Json.Decode.enumMaybeRejecting "Kind"
+        encodeKindBinary
+        decodeKindBinary
+        [ ( "KIND_UNSPECIFIED", KindUnspecified )
+        , ( "KIND_DRAFT", KindDraft )
         ]
 
 

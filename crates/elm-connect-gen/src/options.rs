@@ -547,20 +547,19 @@ impl std::str::FromStr for UnknownFields {
 /// What a generated proto3 JSON decoder does with a name its schema does
 /// not have (design §3.3): an object key that is neither the JSON name nor
 /// the proto name of a field of its message, or an enum value name the
-/// enum does not declare. An unknown enum number is dropped under either:
-/// read as if the field, list element, map entry or oneof member holding it
-/// had not been sent.
+/// enum does not declare. An unknown enum number is [`EnumUnknown`]'s to
+/// decide.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum JsonUnknown {
     /// The key is skipped, and the enum name dropped as a number is
-    /// (`Proto.Json.Decode.enumOrZero`, `enumOrNothing`), as proto3 JSON
+    /// (`Proto.Json.Decode.enum`, `enumMaybe`), as proto3 JSON
     /// readers do under RPC, so that a client reads what a newer server
     /// writes.
     #[default]
     Ignore,
     /// The decode fails at that key or name, as protobuf's own parsers do
-    /// by default (`Proto.Json.Decode.messageRejecting`, `enum`,
-    /// `enumMaybe`).
+    /// by default (`Proto.Json.Decode.messageRejecting`, `enumRejecting`,
+    /// `enumMaybeRejecting`).
     Reject,
 }
 

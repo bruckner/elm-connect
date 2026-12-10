@@ -1234,8 +1234,8 @@ gone, an invalid value like any other.
 - **What it costs.** A program whose enums sit only in fields without
   presence generates and links what it did. An enum that a field of
   the build holds elsewhere gets one more decoder, `maybeStatus`, its
-  rows given to `Proto.Json.Decode.enumMaybe` (`enumOrNothing` under
-  `drop`); the binary reads need nothing generated, since a number is
+  rows given to `Proto.Json.Decode.enumMaybe` (`enumMaybeRejecting`
+  where an unknown name fails); the binary reads need nothing generated, since a number is
   declared when the value it reads as is written as that number again.
   Measured on the JSON-only client, the notes example and Eliza: the
   same sizes and definitions as before (gzip within a byte, fields
@@ -1395,6 +1395,20 @@ under `drop`.
   the dropping builders (below), and form A keeps the rule that a
   declared number is never wrapped in the runtime rather than in every
   generated `case`. Both read a number as an `int32`.
+- **The JSON decoders know nothing of `enum_unknown`.** A JSON integer
+  goes through the enum's generated number conversions, as a binary
+  number does: the decoder of a field without presence gives what
+  `decodeStatusBinary` gives (an integer outside `int32` reads as the
+  zero value), and `maybeStatus` gives `Just` the value when it
+  converts back to the same integer, `Nothing` otherwise. Under `drop`
+  that holds the declared numbers; under `keep` every `int32`. So
+  `Proto.Json.Decode` has four enum decoders, not eight, the rows carry
+  no numbers, and `keep` adds no JSON decoder. The bare name is the
+  lenient reading throughout, as for messages (`message`,
+  `messageRejecting`): `enum` and `enumRejecting` for a field without
+  presence, `enumMaybe` and `enumMaybeRejecting` for the other
+  placements (on `main`, `enum` failed on an unknown name and took
+  `( name, number, constructor )` rows).
 - **Names are not held.** An unknown name carries no number; no peer
   keeps the string, and the two that wrote one back for a held number
   wrote strings no parser accepts. `keep` leaves names to

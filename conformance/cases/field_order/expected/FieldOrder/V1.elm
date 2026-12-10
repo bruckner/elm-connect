@@ -240,10 +240,10 @@ encodeDraftMargin value =
 -}
 decodeMood : Json.Decode.Decoder Mood
 decodeMood =
-    Proto.Json.Decode.enumOrZero "Mood"
-        MoodUnspecified
-        [ ( "MOOD_UNSPECIFIED", 0, MoodUnspecified )
-        , ( "MOOD_CALM", 1, MoodCalm )
+    Proto.Json.Decode.enum "Mood"
+        decodeMoodBinary
+        [ ( "MOOD_UNSPECIFIED", MoodUnspecified )
+        , ( "MOOD_CALM", MoodCalm )
         ]
 
 

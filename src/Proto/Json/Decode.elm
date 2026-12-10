@@ -3,9 +3,8 @@ module Proto.Json.Decode exposing
     , messageRejecting, emptyRejecting, anyRejecting
     , memo, deeper, deeperLazy
     , oneof, members, Member, member, memberEither, nullMember, nullMemberEither
-    , enum, enumOrZero
-    , enumMaybe, enumOrNothing, listMaybe, dictMaybe, boolMapMaybe, membersMaybe
-    , enumKeeping, enumOrZeroKeeping, enumMaybeKeeping, enumOrNothingKeeping
+    , enum, enumRejecting
+    , enumMaybe, enumMaybeRejecting, listMaybe, dictMaybe, boolMapMaybe, membersMaybe
     , stringDict, int32Dict, uint32Dict, int64Dict, uint64Dict, boolMap
     , string
     , int32, uint32
@@ -92,35 +91,25 @@ the limit a decoder fails with "Expecting messages nested at most 100 deep".
 
 # Enums
 
-@docs enum, enumOrZero
+An enum's decoder reads a value's name or its number. It takes the enum's
+generated conversion from a number (`decodeStatusBinary : Int -> Status`),
+the one binary reads with, and a row per value name: a number reads as the
+conversion gives it, a name as its row gives it.
+
+@docs enum, enumRejecting
 
 
 # Enums that can be dropped
 
-A value an enum does not declare, such as one the server's proto added after
+A value an enum does not hold, such as one the server's proto added after
 this client was generated, is read as if the value holding it had not been
 sent: an `optional` field stays `Nothing`, a list skips the element, a map
 skips the entry, and a oneof does not count the member as present. A field
 without presence reads it as the zero value, with [`enum`](#enum) or
-[`enumOrZero`](#enumOrZero). For the other placements an enum's decoder gives
-`Nothing` for such a value, and the decoders below leave it out.
+[`enumRejecting`](#enumRejecting). For the other placements an enum's decoder
+gives `Nothing` for such a value, and the decoders below leave it out.
 
-@docs enumMaybe, enumOrNothing, listMaybe, dictMaybe, boolMapMaybe, membersMaybe
-
-
-# Enums that keep unknown numbers
-
-Code generated with `enum_unknown=keep` gives every enum a last constructor
-holding a number its proto does not declare
-([`Proto.Enum.Unrecognized`](Proto-Enum#Unrecognized)), and reads an enum with
-the decoders below, which take the enum's conversion from a number
-(`decodeStatusBinary : Int -> Status`) in place of the zero value. Each reads
-as the decoder its name starts with, except that a JSON integer within `int32`
-reads as that conversion gives it: a declared value, or the number held. A name
-the rows do not hold, and an integer outside `int32`, which no enum value has,
-read as before: the zero value or `Nothing`, or a failure for a name.
-
-@docs enumKeeping, enumOrZeroKeeping, enumMaybeKeeping, enumOrNothingKeeping
+@docs enumMaybe, enumMaybeRejecting, listMaybe, dictMaybe, boolMapMaybe, membersMaybe
 
 
 # Maps
@@ -889,18 +878,9 @@ nullMemberEither jsonName protoName decoder =
     Member { names = spellings jsonName protoName, nullIsSet = True, decoder = decoder }
 
 
-{-| Decode an enum, given its proto name, its zero value and a row per value
-name: the name, its number and its constructor. proto3 JSON writes an enum as
-its value's name, and a parser must also accept the number.
-
-A number the rows do not hold, such as one added to the server's proto after
-this client was generated, decodes as the zero value, which is what a field
-without presence holds when the value is dropped. A name the rows do not hold
-fails, as protobuf's own parsers do:
-`Expecting a value of enum "Status"`, the name it got beside the text in
-elm/json's failure; for a decoder that reads it as the zero value instead, see
-[`enumOrZero`](#enumOrZero), and for one that tells an unknown value apart,
-[`enumMaybe`](#enumMaybe).
+{-| Decode an enum, given its proto name, its conversion from a number and a
+row per value name: the name and its constructor. proto3 JSON writes an enum
+as its value's name, and a parser must also accept the number.
 
     type Status
         = StatusUnspecified
@@ -909,194 +889,66 @@ elm/json's failure; for a decoder that reads it as the zero value instead, see
     decodeStatus : Json.Decode.Decoder Status
     decodeStatus =
         enum "Status"
-            StatusUnspecified
-            [ ( "STATUS_UNSPECIFIED", 0, StatusUnspecified )
-            , ( "STATUS_ACTIVE", 1, StatusActive )
-            , ( "STATUS_LIVE", 1, StatusActive )
+            decodeStatusBinary
+            [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
+            , ( "STATUS_ACTIVE", StatusActive )
+            , ( "STATUS_LIVE", StatusActive )
             ]
 
+    Json.Decode.decodeString decodeStatus "1"
+    -- Ok StatusActive
+
+    Json.Decode.decodeString decodeStatus "\"STATUS_LATER\""
+    -- Ok StatusUnspecified
+
+The conversion is the enum's generated one (`decodeStatusBinary : Int ->
+Status`), which binary reads with too. A number within `int32` reads as it
+gives it: a number the enum does not declare, such as one added to the
+server's proto after this client was generated, reads as the zero value, or
+as the value that holds it ([`Proto.Enum.Unrecognized`](Proto-Enum#Unrecognized)).
+An integer outside `int32`, which no enum value has, and a name the rows do
+not hold read as the zero value, the one the conversion gives for 0. Nothing a
+JSON string or integer holds fails; anything else (a fraction, a boolean, an
+object) does, with elm/json's own error. No failure names the enum, so its
+name goes unused; it is taken so that this decoder and
+[`enumRejecting`](#enumRejecting) read alike.
+
 An alias (`allow_alias`) is a second row for the same constructor, so both
-names decode to it. When two rows share a name or a number, the first wins.
-An enum's decoder generated with `json_unknown=reject` calls this one.
+names decode to it. When two rows share a name, the first wins. An enum's
+decoder generated with the default, `json_unknown=ignore`, calls this one.
 
 -}
-enum : String -> a -> List ( String, Int, a ) -> Json.Decode.Decoder a
-enum enumName zero values =
-    enumWith
-        (\_ -> Json.Decode.fail ("Expecting a value of enum " ++ quote enumName))
-        zero
-        values
+enum : String -> (Int -> a) -> List ( String, a ) -> Json.Decode.Decoder a
+enum _ fromNumber names =
+    enumWith (Json.Decode.succeed (fromNumber 0)) fromNumber names
 
 
 {-| Decode an enum as [`enum`](#enum) does, with the same arguments, except
-that a name the rows do not hold decodes as the zero value too, as an unknown
-number does. Nothing a JSON string or integer holds fails; anything else (a
-fraction, a boolean, an object) still does, with elm/json's own error. No
-failure names the enum, so its name goes unused; it is taken so the two read
-alike. An enum's decoder generated with the default, `json_unknown=ignore`,
-calls this one.
+that a name the rows do not hold fails, as protobuf's own parsers do:
+`Expecting a value of enum "Status"`, the name it got beside the text in
+elm/json's failure.
 
-The client cannot tell the value it does not know from the zero value, and
-re-encoding sends the zero value's name.
+    Json.Decode.decodeString (enumRejecting "Status" decodeStatusBinary rows) "\"STATUS_LATER\""
+    -- Err: Expecting a value of enum "Status"
+
+An enum's decoder generated with `json_unknown=reject` calls this one.
 
 -}
-enumOrZero : String -> a -> List ( String, Int, a ) -> Json.Decode.Decoder a
-enumOrZero _ zero values =
-    enumWith (\_ -> Json.Decode.succeed zero) zero values
+enumRejecting : String -> (Int -> a) -> List ( String, a ) -> Json.Decode.Decoder a
+enumRejecting enumName fromNumber names =
+    enumWith (unknownEnumName enumName) fromNumber names
 
 
-{-| `enum` and `enumOrZero`, which differ in what an unknown name reads as.
+{-| `enum` and `enumRejecting`, which differ in what an unknown name reads as.
 -}
-enumWith : (String -> Json.Decode.Decoder a) -> a -> List ( String, Int, a ) -> Json.Decode.Decoder a
-enumWith unknownName zero values =
-    let
-        lookup matches =
-            values
-                |> List.filter matches
-                |> List.head
-                |> Maybe.map (\( _, _, constructor ) -> constructor)
-    in
-    Json.Decode.oneOf
-        [ Json.Decode.map Ok Json.Decode.string
-        , Json.Decode.map Err Json.Decode.int
-        ]
+enumWith : Json.Decode.Decoder a -> (Int -> a) -> List ( String, a ) -> Json.Decode.Decoder a
+enumWith unknownName fromNumber names =
+    nameOrNumber
         |> Json.Decode.andThen
             (\form ->
                 case form of
                     Ok text ->
-                        case lookup (\( name, _, _ ) -> name == text) of
-                            Just constructor ->
-                                Json.Decode.succeed constructor
-
-                            Nothing ->
-                                unknownName text
-
-                    Err int ->
-                        lookup (\( _, number, _ ) -> number == int)
-                            |> Maybe.withDefault zero
-                            |> Json.Decode.succeed
-            )
-
-
-{-| Decode an enum as [`enum`](#enum) does, with its proto name and a row per
-value name, giving `Just` the value of a name or number the rows hold and
-`Nothing` for a number they do not hold. A name the rows do not hold fails,
-with `enum`'s failure.
-
-    maybeStatus : Json.Decode.Decoder (Maybe Status)
-    maybeStatus =
-        enumMaybe "Status"
-            [ ( "STATUS_UNSPECIFIED", 0, StatusUnspecified )
-            , ( "STATUS_ACTIVE", 1, StatusActive )
-            ]
-
-    Json.Decode.decodeString maybeStatus "1"
-    -- Ok (Just StatusActive)
-
-    Json.Decode.decodeString maybeStatus "7"
-    -- Ok Nothing
-
-Code generated with `json_unknown=reject` reads an enum in an `optional`,
-repeated, map or oneof field with this one.
-
--}
-enumMaybe : String -> List ( String, Int, a ) -> Json.Decode.Decoder (Maybe a)
-enumMaybe enumName values =
-    enumMaybeWith
-        (Json.Decode.fail ("Expecting a value of enum " ++ quote enumName))
-        values
-
-
-{-| Decode an enum as [`enumMaybe`](#enumMaybe) does, with the same arguments,
-except that a name the rows do not hold gives `Nothing` too, as an unknown
-number does. Nothing a JSON string or integer holds fails; anything else (a
-fraction, a boolean, an object) still does, with elm/json's own error. No
-failure names the enum, so its name goes unused; it is taken so the two read
-alike.
-
-    Json.Decode.decodeString (enumOrNothing "Status" rows) "\"STATUS_LATER\""
-    -- Ok Nothing
-
-Code generated with the default, `json_unknown=ignore`, reads an enum in an
-`optional`, repeated, map or oneof field with this one.
-
--}
-enumOrNothing : String -> List ( String, Int, a ) -> Json.Decode.Decoder (Maybe a)
-enumOrNothing _ values =
-    enumMaybeWith (Json.Decode.succeed Nothing) values
-
-
-enumMaybeWith : Json.Decode.Decoder (Maybe a) -> List ( String, Int, a ) -> Json.Decode.Decoder (Maybe a)
-enumMaybeWith unknownName values =
-    Json.Decode.oneOf
-        [ Json.Decode.map Ok Json.Decode.string
-        , Json.Decode.map Err Json.Decode.int
-        ]
-        |> Json.Decode.andThen
-            (\form ->
-                case form of
-                    Ok text ->
-                        case firstRow (\( name, _, _ ) -> name == text) values of
-                            Nothing ->
-                                unknownName
-
-                            found ->
-                                Json.Decode.succeed found
-
-                    Err int ->
-                        Json.Decode.succeed (firstRow (\( _, number, _ ) -> number == int) values)
-            )
-
-
-{-| Decode an enum as [`enum`](#enum) does, given its proto name, its
-conversion from a number and a row per value name, except that a number the
-rows do not hold is read by the conversion, which holds it:
-
-    decodeStatus : Json.Decode.Decoder Status
-    decodeStatus =
-        enumKeeping "Status"
-            decodeStatusBinary
-            [ ( "STATUS_UNSPECIFIED", 0, StatusUnspecified )
-            , ( "STATUS_ACTIVE", 1, StatusActive )
-            ]
-
-    Json.Decode.decodeString decodeStatus "7"
-    -- Ok (StatusUnrecognized held), Proto.Enum.number held == 7
-
-A name the rows do not hold fails, with `enum`'s failure; an integer outside
-`int32` reads as the zero value, the one the conversion gives for 0. An enum's
-decoder generated with `enum_unknown=keep,json_unknown=reject` calls this one.
-
--}
-enumKeeping : String -> (Int -> a) -> List ( String, Int, a ) -> Json.Decode.Decoder a
-enumKeeping enumName fromNumber values =
-    enumKeepingWith
-        (Json.Decode.fail ("Expecting a value of enum " ++ quote enumName))
-        fromNumber
-        values
-
-
-{-| Decode an enum as [`enumKeeping`](#enumKeeping) does, with the same
-arguments, except that a name the rows do not hold reads as the zero value,
-as [`enumOrZero`](#enumOrZero) reads it. An enum's decoder generated with
-`enum_unknown=keep` and the default, `json_unknown=ignore`, calls this one.
--}
-enumOrZeroKeeping : String -> (Int -> a) -> List ( String, Int, a ) -> Json.Decode.Decoder a
-enumOrZeroKeeping _ fromNumber values =
-    enumKeepingWith (Json.Decode.succeed (fromNumber 0)) fromNumber values
-
-
-enumKeepingWith : Json.Decode.Decoder a -> (Int -> a) -> List ( String, Int, a ) -> Json.Decode.Decoder a
-enumKeepingWith unknownName fromNumber values =
-    Json.Decode.oneOf
-        [ Json.Decode.map Ok Json.Decode.string
-        , Json.Decode.map Err Json.Decode.int
-        ]
-        |> Json.Decode.andThen
-            (\form ->
-                case form of
-                    Ok text ->
-                        case firstRow (\( name, _, _ ) -> name == text) values of
+                        case firstName text names of
                             Just constructor ->
                                 Json.Decode.succeed constructor
 
@@ -1112,50 +964,66 @@ enumKeepingWith unknownName fromNumber values =
             )
 
 
-{-| Decode an enum as [`enumMaybe`](#enumMaybe) does, given its proto name,
-its conversion from a number and a row per value name, except that a number
-within `int32` the rows do not hold is `Just` what the conversion gives,
-which holds it. A name the rows do not hold fails, with `enum`'s failure; an
-integer outside `int32` gives `Nothing`. Code generated with
-`enum_unknown=keep,json_unknown=reject` reads an enum in an `optional`,
-repeated, map or oneof field with this one.
+{-| Decode an enum as [`enum`](#enum) does, given also its conversion to a
+number, giving `Just` the value of a name the rows hold or of a number the
+enum holds, and `Nothing` for any other name or number. The enum holds a
+number when the value the conversion gives for it converts back to that
+number: each number it declares, and, for an enum whose values hold any
+`int32` ([`Proto.Enum.Unrecognized`](Proto-Enum#Unrecognized)), every number
+within `int32`.
+
+    maybeStatus : Json.Decode.Decoder (Maybe Status)
+    maybeStatus =
+        enumMaybe "Status"
+            encodeStatusBinary
+            decodeStatusBinary
+            [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
+            , ( "STATUS_ACTIVE", StatusActive )
+            ]
+
+    Json.Decode.decodeString maybeStatus "1"
+    -- Ok (Just StatusActive)
+
+    Json.Decode.decodeString maybeStatus "7"
+    -- Ok Nothing
+
+    Json.Decode.decodeString maybeStatus "\"STATUS_LATER\""
+    -- Ok Nothing
+
+Nothing a JSON string or integer holds fails; anything else (a fraction, a
+boolean, an object) does, with elm/json's own error. No failure names the
+enum, so its name goes unused. Code generated with the default,
+`json_unknown=ignore`, reads an enum in an `optional`, repeated, map or oneof
+field with this one.
+
 -}
-enumMaybeKeeping : String -> (Int -> a) -> List ( String, Int, a ) -> Json.Decode.Decoder (Maybe a)
-enumMaybeKeeping enumName fromNumber values =
-    enumMaybeKeepingWith
-        (Json.Decode.fail ("Expecting a value of enum " ++ quote enumName))
-        fromNumber
-        values
+enumMaybe : String -> (a -> Int) -> (Int -> a) -> List ( String, a ) -> Json.Decode.Decoder (Maybe a)
+enumMaybe _ toNumber fromNumber names =
+    enumMaybeWith (Json.Decode.succeed Nothing) toNumber fromNumber names
 
 
-{-| Decode an enum as [`enumMaybeKeeping`](#enumMaybeKeeping) does, with the
-same arguments, except that a name the rows do not hold gives `Nothing`, as
-[`enumOrNothing`](#enumOrNothing) gives it. Code generated with
-`enum_unknown=keep` and the default, `json_unknown=ignore`, reads an enum in
-an `optional`, repeated, map or oneof field with this one.
-
-    Json.Decode.decodeString
-        (listMaybe (enumOrNothingKeeping "Status" decodeStatusBinary rows))
-        "[1, 7, \"STATUS_LATER\"]"
-    -- Ok [ StatusActive, StatusUnrecognized held ], Proto.Enum.number held == 7
-
+{-| Decode an enum as [`enumMaybe`](#enumMaybe) does, with the same
+arguments, except that a name the rows do not hold fails, with
+[`enumRejecting`](#enumRejecting)'s failure. Code generated with
+`json_unknown=reject` reads an enum in an `optional`, repeated, map or oneof
+field with this one.
 -}
-enumOrNothingKeeping : String -> (Int -> a) -> List ( String, Int, a ) -> Json.Decode.Decoder (Maybe a)
-enumOrNothingKeeping _ fromNumber values =
-    enumMaybeKeepingWith (Json.Decode.succeed Nothing) fromNumber values
+enumMaybeRejecting : String -> (a -> Int) -> (Int -> a) -> List ( String, a ) -> Json.Decode.Decoder (Maybe a)
+enumMaybeRejecting enumName toNumber fromNumber names =
+    enumMaybeWith (unknownEnumName enumName) toNumber fromNumber names
 
 
-enumMaybeKeepingWith : Json.Decode.Decoder (Maybe a) -> (Int -> a) -> List ( String, Int, a ) -> Json.Decode.Decoder (Maybe a)
-enumMaybeKeepingWith unknownName fromNumber values =
-    Json.Decode.oneOf
-        [ Json.Decode.map Ok Json.Decode.string
-        , Json.Decode.map Err Json.Decode.int
-        ]
+{-| `enumMaybe` and `enumMaybeRejecting`, which differ in what an unknown
+name reads as.
+-}
+enumMaybeWith : Json.Decode.Decoder (Maybe a) -> (a -> Int) -> (Int -> a) -> List ( String, a ) -> Json.Decode.Decoder (Maybe a)
+enumMaybeWith unknownName toNumber fromNumber names =
+    nameOrNumber
         |> Json.Decode.andThen
             (\form ->
                 case form of
                     Ok text ->
-                        case firstRow (\( name, _, _ ) -> name == text) values of
+                        case firstName text names of
                             Nothing ->
                                 unknownName
 
@@ -1163,12 +1031,43 @@ enumMaybeKeepingWith unknownName fromNumber values =
                                 Json.Decode.succeed found
 
                     Err int ->
-                        if isInt32 int then
-                            Json.Decode.succeed (Just (fromNumber int))
-
-                        else
-                            Json.Decode.succeed Nothing
+                        Json.Decode.succeed (heldNumber toNumber fromNumber int)
             )
+
+
+{-| The value of a number the enum holds: one within `int32` whose value
+converts back to it.
+-}
+heldNumber : (a -> Int) -> (Int -> a) -> Int -> Maybe a
+heldNumber toNumber fromNumber n =
+    if isInt32 n then
+        let
+            v =
+                fromNumber n
+        in
+        if toNumber v == n then
+            Just v
+
+        else
+            Nothing
+
+    else
+        Nothing
+
+
+{-| An enum's value as JSON writes it: `Ok` a name, `Err` a number.
+-}
+nameOrNumber : Json.Decode.Decoder (Result Int String)
+nameOrNumber =
+    Json.Decode.oneOf
+        [ Json.Decode.map Ok Json.Decode.string
+        , Json.Decode.map Err Json.Decode.int
+        ]
+
+
+unknownEnumName : String -> Json.Decode.Decoder a
+unknownEnumName enumName =
+    Json.Decode.fail ("Expecting a value of enum " ++ quote enumName)
 
 
 {-| Whether an integer is within `int32`, as an enum's number is.
@@ -1178,18 +1077,18 @@ isInt32 n =
     -2147483648 <= n && n <= 2147483647
 
 
-firstRow : (( String, Int, a ) -> Bool) -> List ( String, Int, a ) -> Maybe a
-firstRow matches rows =
+firstName : String -> List ( String, a ) -> Maybe a
+firstName text rows =
     case rows of
         [] ->
             Nothing
 
-        (( _, _, constructor ) as row) :: rest ->
-            if matches row then
+        ( name, constructor ) :: rest ->
+            if name == text then
                 Just constructor
 
             else
-                firstRow matches rest
+                firstName text rest
 
 
 {-| Decode a JSON array with a decoder of each element that gives a `Maybe`,
@@ -2319,7 +2218,7 @@ as it does for any enum ([`enum`](#enum)).
 -}
 nullValue : Json.Decode.Decoder ()
 nullValue =
-    Json.Decode.nullable (enum "NullValue" () [ ( "NULL_VALUE", 0, () ) ])
+    Json.Decode.nullable (enumRejecting "NullValue" (\_ -> ()) [ ( "NULL_VALUE", () ) ])
         |> Json.Decode.map (\_ -> ())
 
 

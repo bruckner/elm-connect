@@ -671,11 +671,11 @@ encodeUpdateResourceRequest value =
 -}
 decodeKind : Json.Decode.Decoder Kind
 decodeKind =
-    Proto.Json.Decode.enumOrZero "Kind"
-        KindUnspecified
-        [ ( "KIND_UNSPECIFIED", 0, KindUnspecified )
-        , ( "KIND_TEXT", 1, KindText )
-        , ( "KIND_IMAGE", 2, KindImage )
+    Proto.Json.Decode.enum "Kind"
+        decodeKindBinary
+        [ ( "KIND_UNSPECIFIED", KindUnspecified )
+        , ( "KIND_TEXT", KindText )
+        , ( "KIND_IMAGE", KindImage )
         ]
 
 
@@ -683,10 +683,12 @@ decodeKind =
 -}
 maybeKind : Json.Decode.Decoder (Maybe Kind)
 maybeKind =
-    Proto.Json.Decode.enumOrNothing "Kind"
-        [ ( "KIND_UNSPECIFIED", 0, KindUnspecified )
-        , ( "KIND_TEXT", 1, KindText )
-        , ( "KIND_IMAGE", 2, KindImage )
+    Proto.Json.Decode.enumMaybe "Kind"
+        encodeKindBinary
+        decodeKindBinary
+        [ ( "KIND_UNSPECIFIED", KindUnspecified )
+        , ( "KIND_TEXT", KindText )
+        , ( "KIND_IMAGE", KindImage )
         ]
 
 

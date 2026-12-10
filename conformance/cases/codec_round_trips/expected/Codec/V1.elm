@@ -1337,12 +1337,12 @@ encodeEverything_ (Everything_ value) =
 -}
 decodeKind : Json.Decode.Decoder Kind
 decodeKind =
-    Proto.Json.Decode.enumOrZero "Kind"
-        KindUnspecified
-        [ ( "KIND_UNSPECIFIED", 0, KindUnspecified )
-        , ( "KIND_TEXT", 1, KindText )
-        , ( "KIND_IMAGE", 2, KindImage )
-        , ( "KIND_NEGATIVE", -1, KindNegative )
+    Proto.Json.Decode.enum "Kind"
+        decodeKindBinary
+        [ ( "KIND_UNSPECIFIED", KindUnspecified )
+        , ( "KIND_TEXT", KindText )
+        , ( "KIND_IMAGE", KindImage )
+        , ( "KIND_NEGATIVE", KindNegative )
         ]
 
 
@@ -1350,11 +1350,13 @@ decodeKind =
 -}
 maybeKind : Json.Decode.Decoder (Maybe Kind)
 maybeKind =
-    Proto.Json.Decode.enumOrNothing "Kind"
-        [ ( "KIND_UNSPECIFIED", 0, KindUnspecified )
-        , ( "KIND_TEXT", 1, KindText )
-        , ( "KIND_IMAGE", 2, KindImage )
-        , ( "KIND_NEGATIVE", -1, KindNegative )
+    Proto.Json.Decode.enumMaybe "Kind"
+        encodeKindBinary
+        decodeKindBinary
+        [ ( "KIND_UNSPECIFIED", KindUnspecified )
+        , ( "KIND_TEXT", KindText )
+        , ( "KIND_IMAGE", KindImage )
+        , ( "KIND_NEGATIVE", KindNegative )
         ]
 
 
@@ -1362,11 +1364,11 @@ maybeKind =
 -}
 decodeOuterMode : Json.Decode.Decoder OuterMode
 decodeOuterMode =
-    Proto.Json.Decode.enumOrZero "Outer.Mode"
-        OuterModeUnspecified
-        [ ( "MODE_UNSPECIFIED", 0, OuterModeUnspecified )
-        , ( "MODE_ON", 1, OuterModeOn )
-        , ( "MODE_OFF", 2, OuterModeOff )
+    Proto.Json.Decode.enum "Outer.Mode"
+        decodeOuterModeBinary
+        [ ( "MODE_UNSPECIFIED", OuterModeUnspecified )
+        , ( "MODE_ON", OuterModeOn )
+        , ( "MODE_OFF", OuterModeOff )
         ]
 
 
@@ -1374,10 +1376,12 @@ decodeOuterMode =
 -}
 maybeOuterMode : Json.Decode.Decoder (Maybe OuterMode)
 maybeOuterMode =
-    Proto.Json.Decode.enumOrNothing "Outer.Mode"
-        [ ( "MODE_UNSPECIFIED", 0, OuterModeUnspecified )
-        , ( "MODE_ON", 1, OuterModeOn )
-        , ( "MODE_OFF", 2, OuterModeOff )
+    Proto.Json.Decode.enumMaybe "Outer.Mode"
+        encodeOuterModeBinary
+        decodeOuterModeBinary
+        [ ( "MODE_UNSPECIFIED", OuterModeUnspecified )
+        , ( "MODE_ON", OuterModeOn )
+        , ( "MODE_OFF", OuterModeOff )
         ]
 
 

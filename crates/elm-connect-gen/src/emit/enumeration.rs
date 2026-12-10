@@ -1,15 +1,16 @@
 //! An enum's declarations: its custom type, its encoder, its decoder and,
 //! for an enum a placement can drop a value of, its decoder giving
-//! `Nothing` for that value (design §3.3). Under `enum_unknown=keep` the
-//! type ends in a constructor holding a number the enum does not declare
-//! (`StatusUnrecognized (Proto.Enum.Unrecognized Status)`), the encoder
-//! writes it as a JSON integer, and the decoders read a number through the
-//! enum's binary conversion from a number, which holds it.
+//! `Nothing` for that value (design §3.3). The decoders read a JSON number
+//! through the enum's binary conversions, as binary reads one. Under
+//! `enum_unknown=keep` the type ends in a constructor holding a number the
+//! enum does not declare (`StatusUnrecognized (Proto.Enum.Unrecognized
+//! Status)`), which the conversion from a number gives and the encoder
+//! writes as a JSON integer.
 
 use super::binary::binary_name;
 use super::{Emitter, JSON_DECODE, JSON_ENCODE, PROTO_ENUM, PROTO_JSON_DECODE, docs};
 use crate::elm::ast::{Decl, Expr, Pattern, Type, Variant};
-use crate::elm::build::{apply, case, int, list, pctor, pvar, string, ty, var};
+use crate::elm::build::{apply, case, list, pctor, pvar, string, ty, var};
 use crate::ir::{Enum, ModuleName};
 use crate::naming::{ENCODER_ARGUMENT, UNRECOGNIZED_VALUE, enum_unrecognized_constructor};
 use crate::options::{EnumUnknown, JsonUnknown};
@@ -118,29 +119,20 @@ impl Emitter {
     }
 
     /// `decodeStatus : Json.Decode.Decoder Status`:
-    /// `Proto.Json.Decode.enumOrZero`, or `Proto.Json.Decode.enum` under
-    /// `json_unknown=reject`, with the enum's proto name, the zero value and
-    /// its [`rows`]; under `enum_unknown=keep`, `enumOrZeroKeeping` or
-    /// `enumKeeping`, with the enum's binary conversion from a number
-    /// (`decodeStatusBinary`) in place of the zero value.
+    /// `Proto.Json.Decode.enum`, or `Proto.Json.Decode.enumRejecting` under
+    /// `json_unknown=reject`, with the enum's proto name, its binary
+    /// conversion from a number (`decodeStatusBinary`) and its [`rows`].
     pub(super) fn enum_decoder(&mut self, enumeration: &Enum) -> Decl {
-        let decoder = match (self.json_unknown, self.keeps_numbers()) {
-            (JsonUnknown::Ignore, false) => "enumOrZero",
-            (JsonUnknown::Reject, false) => "enum",
-            (JsonUnknown::Ignore, true) => "enumOrZeroKeeping",
-            (JsonUnknown::Reject, true) => "enumKeeping",
+        let decoder = match self.json_unknown {
+            JsonUnknown::Ignore => "enum",
+            JsonUnknown::Reject => "enumRejecting",
         };
         let decode = self.reference((PROTO_JSON_DECODE, decoder));
-        let second = if self.keeps_numbers() {
-            var(binary_name(enumeration.decoder_name()))
-        } else {
-            var(enumeration.zero().elm_ctor.clone())
-        };
         let body = apply(
             decode,
             [
                 string(enumeration.proto_name.clone()),
-                second,
+                var(binary_name(enumeration.decoder_name())),
                 list(rows(enumeration)),
             ],
         );
@@ -162,30 +154,33 @@ impl Emitter {
     }
 
     /// `maybeStatus : Json.Decode.Decoder (Maybe Status)`:
-    /// `Proto.Json.Decode.enumOrNothing`, or `Proto.Json.Decode.enumMaybe`
-    /// under `json_unknown=reject`, with the enum's proto name and its
-    /// [`rows`]: `Nothing` for a value the decoder drops, which the
-    /// `optional`, repeated, map and oneof placements leave out. Under
-    /// `enum_unknown=keep`, `enumOrNothingKeeping` or `enumMaybeKeeping`,
-    /// also given the enum's binary conversion from a number, which holds
-    /// a number within `int32` the enum does not declare.
+    /// `Proto.Json.Decode.enumMaybe`, or
+    /// `Proto.Json.Decode.enumMaybeRejecting` under `json_unknown=reject`,
+    /// with the enum's proto name, its binary conversions to and from a
+    /// number and its [`rows`]: `Nothing` for a value the decoder drops,
+    /// which the `optional`, repeated, map and oneof placements leave out.
+    /// A number is dropped unless it converts back to itself, which under
+    /// `enum_unknown=keep` every number within `int32` does.
     pub(super) fn enum_maybe_decoder(&mut self, enumeration: &Enum) -> Decl {
         let (decoder, unknown) = match (self.json_unknown, self.keeps_numbers()) {
-            (JsonUnknown::Ignore, false) => ("enumOrNothing", "a name or number it does not know"),
-            (JsonUnknown::Reject, false) => ("enumMaybe", "a number it does not know"),
+            (JsonUnknown::Ignore, false) => ("enumMaybe", "a name or number it does not know"),
+            (JsonUnknown::Reject, false) => ("enumMaybeRejecting", "a number it does not know"),
             (JsonUnknown::Ignore, true) => (
-                "enumOrNothingKeeping",
+                "enumMaybe",
                 "a name it does not know or a number outside `int32`",
             ),
-            (JsonUnknown::Reject, true) => ("enumMaybeKeeping", "a number outside `int32`"),
+            (JsonUnknown::Reject, true) => ("enumMaybeRejecting", "a number outside `int32`"),
         };
         let decode = self.reference((PROTO_JSON_DECODE, decoder));
-        let mut args = vec![string(enumeration.proto_name.clone())];
-        if self.keeps_numbers() {
-            args.push(var(binary_name(enumeration.decoder_name())));
-        }
-        args.push(list(rows(enumeration)));
-        let body = apply(decode, args);
+        let body = apply(
+            decode,
+            [
+                string(enumeration.proto_name.clone()),
+                var(binary_name(enumeration.encoder_name())),
+                var(binary_name(enumeration.decoder_name())),
+                list(rows(enumeration)),
+            ],
+        );
         let maybe = ty(self.core("Maybe"), [ty(enumeration.elm_name.clone(), [])]);
         let annotation = self.library_type(JSON_DECODE, "Decoder", [maybe]);
         Decl::Value {
@@ -201,21 +196,15 @@ impl Emitter {
     }
 }
 
-/// A `( name, number, constructor )` row per value name of `enumeration`,
-/// an alias's row after its constructor's own.
+/// A `( name, constructor )` row per value name of `enumeration`, an
+/// alias's row after its constructor's own.
 fn rows(enumeration: &Enum) -> Vec<Expr> {
     enumeration
         .values()
         .flat_map(|value| {
             std::iter::once(&value.proto_name)
                 .chain(&value.aliases)
-                .map(|name| {
-                    Expr::Tuple(vec![
-                        string(name.clone()),
-                        int(value.number.into()),
-                        var(value.elm_ctor.clone()),
-                    ])
-                })
+                .map(|name| Expr::Tuple(vec![string(name.clone()), var(value.elm_ctor.clone())]))
         })
         .collect()
 }

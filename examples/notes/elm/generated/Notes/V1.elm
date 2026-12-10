@@ -544,11 +544,11 @@ encodeArchiveNoteRequest value =
 -}
 decodeVisibility : Json.Decode.Decoder Visibility
 decodeVisibility =
-    Proto.Json.Decode.enumOrZero "Visibility"
-        VisibilityUnspecified
-        [ ( "VISIBILITY_UNSPECIFIED", 0, VisibilityUnspecified )
-        , ( "VISIBILITY_PRIVATE", 1, VisibilityPrivate )
-        , ( "VISIBILITY_PUBLIC", 2, VisibilityPublic )
+    Proto.Json.Decode.enum "Visibility"
+        decodeVisibilityBinary
+        [ ( "VISIBILITY_UNSPECIFIED", VisibilityUnspecified )
+        , ( "VISIBILITY_PRIVATE", VisibilityPrivate )
+        , ( "VISIBILITY_PUBLIC", VisibilityPublic )
         ]
 
 

@@ -996,35 +996,40 @@ rpc shared call =
 - Generated shape: the encoder is a `case` with one
   `Json.Encode.string "NAME"` branch per constructor, so the compiler
   checks it is total. The decoder is one call to the runtime's
-  `Proto.Json.Decode.enumOrZero` (`Proto.Json.Decode.enum` under `json_unknown=reject`),
-  given the enum's proto name, the zero
-  constructor and a `( "NAME", number, Constructor )` row per value
-  name. Inlined, the decoder would need two `case` expressions (one over
-  names, one over numbers) with a fallback branch each, about three
-  times the lines per value and nothing a reader learns from them. A
-  field without presence reads the enum with it, so a program whose
+  `Proto.Json.Decode.enum` (`Proto.Json.Decode.enumRejecting` under
+  `json_unknown=reject`), given the enum's proto name, its conversion
+  from a number, `decodeStatusBinary : Int -> Status`, and a
+  `( "NAME", Constructor )` row per value name. A JSON integer within
+  `int32` reads as the conversion gives it, as a binary number does; an
+  integer outside `int32` and an unknown name (under `ignore`) read as
+  the zero value, what the conversion gives for 0. The JSON decoders so
+  know nothing of `enum_unknown`: the conversion carries it. Inlined,
+  the decoder would need a `case` over names with a fallback branch,
+  about twice the lines per value and nothing a reader learns from them.
+  A field without presence reads the enum with it, so a program whose
   enums sit only in such fields carries nothing more. An enum that a
   field of the build holds in an `optional`, repeated, map or oneof
   placement also gets `maybeStatus : Json.Decode.Decoder (Maybe
-  Status)`, the same rows given to `Proto.Json.Decode.enumOrNothing`
-  (`enumMaybe` under `reject`), `Nothing` for a value it drops; those
-  placements read it with `Proto.Json.Decode.listMaybe`, `dictMaybe`,
-  `boolMapMaybe` and `membersMaybe`, which leave `Nothing` out. From
-  binary they read with `Proto.Binary.enumField`, `enumRepeated` and
-  `enumMapEntry`, given the enum's number conversions: a number is
-  declared when the value it reads as is written as that number again,
-  so they need no more generated code. Under `enum_unknown=keep` the
+  Status)`, the same rows and both conversions given to
+  `Proto.Json.Decode.enumMaybe` (`enumMaybeRejecting` under `reject`),
+  `Nothing` for a value it drops; those placements read it with
+  `Proto.Json.Decode.listMaybe`, `dictMaybe`, `boolMapMaybe` and
+  `membersMaybe`, which leave `Nothing` out. From binary they read with
+  `Proto.Binary.enumField`, `enumRepeated` and `enumMapEntry`, given the
+  same conversions. In both codecs a number is declared when the value
+  it reads as is written as that number again, so they need no more
+  generated code. As for messages, the bare name is the lenient reading
+  and `…Rejecting` the strict one. Under `enum_unknown=keep` the
   encoders' `case` gains a branch writing the held number
   (`Json.Encode.int (Proto.Enum.number unrecognized)`, and the number
-  itself for binary); `decodeStatusBinary` is `Proto.Enum.orUnrecognized`
-  of a function giving `Just` each declared number's constructor and
-  `Nothing` for any other, and of `StatusUnrecognized`; the JSON
-  decoders are `Proto.Json.Decode.enumOrZeroKeeping` and
-  `enumOrNothingKeeping` (`enumKeeping` and `enumMaybeKeeping` under
-  `reject`), given `decodeStatusBinary` in place of the zero value, so
-  a JSON number is read as a binary one is; and binary reads the
-  placements with `enumField`, `enumRepeated` and `enumMapEntry` as
-  under `drop`, which drop none, since every number the conversion
+  itself for binary), and `decodeStatusBinary` is
+  `Proto.Enum.orUnrecognized` of a function giving `Just` each declared
+  number's constructor and `Nothing` for any other, and of
+  `StatusUnrecognized`. Everything else is generated as under `drop`:
+  the JSON decoders read a number through that conversion, which holds
+  it, so `maybeStatus` gives `Just` for every integer within `int32`;
+  and binary reads the placements with `enumField`, `enumRepeated` and
+  `enumMapEntry`, which drop none, since every number the conversion
   reads is written as that number again. Reading them with the plain
   builders and `Proto.Binary.enum` made 100 packed enums about a third
   slower to decode, so the generated binary reads are the same under
@@ -1034,7 +1039,8 @@ rpc shared call =
   value with that number, which the encoder writes. The decoder accepts
   every alias name and the number: each alias is a row of its own,
   after its constructor's, so `URGENT = 2` after `HIGH = 2` adds
-  `( "URGENT", 2, PriorityHigh )`. An alias claims no constructor name,
+  `( "URGENT", PriorityHigh )`, and the conversion reads 2 as
+  `PriorityHigh`. An alias claims no constructor name,
   so it cannot collide with one (§3.7). `HIGH` and `URGENT` are one
   value on the wire and in every other protobuf runtime, so they are
   one in Elm (decisions.md: Enum aliases as one constructor).

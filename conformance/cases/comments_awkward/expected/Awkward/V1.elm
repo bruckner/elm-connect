@@ -294,11 +294,11 @@ encodeDocs value =
 -}
 decodeMarks : Json.Decode.Decoder Marks
 decodeMarks =
-    Proto.Json.Decode.enumOrZero "Marks"
-        MarksUnspecified
-        [ ( "MARKS_UNSPECIFIED", 0, MarksUnspecified )
-        , ( "MARKS_LIST", 1, MarksList )
-        , ( "MARKS_DELIMITED", 2, MarksDelimited )
+    Proto.Json.Decode.enum "Marks"
+        decodeMarksBinary
+        [ ( "MARKS_UNSPECIFIED", MarksUnspecified )
+        , ( "MARKS_LIST", MarksList )
+        , ( "MARKS_DELIMITED", MarksDelimited )
         ]
 
 

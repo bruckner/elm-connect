@@ -423,12 +423,12 @@ type Priority
     | PriorityUnrecognized (Proto.Enum.Unrecognized Priority)
 
 
-priorityRows : List ( String, Int, Priority )
+priorityRows : List ( String, Priority )
 priorityRows =
-    [ ( "NONE", 0, PriorityNone )
-    , ( "UNSET", 0, PriorityNone )
-    , ( "HIGH", 2, PriorityHigh )
-    , ( "URGENT", 2, PriorityHigh )
+    [ ( "NONE", PriorityNone )
+    , ( "UNSET", PriorityNone )
+    , ( "HIGH", PriorityHigh )
+    , ( "URGENT", PriorityHigh )
     ]
 
 
@@ -464,33 +464,33 @@ priorityToNumber priority =
 
 runtime : Test
 runtime =
-    describe "the runtime's keeping decoders"
+    describe "the runtime's decoders, given a conversion that holds every number"
         [ test "an aliased number reads as its one constructor, and every alias name decodes" <|
             \_ ->
                 Expect.all
-                    [ \_ -> json (Proto.Json.Decode.enumOrZeroKeeping "Priority" priorityFromNumber priorityRows) "2" |> Expect.equal (Ok PriorityHigh)
-                    , \_ -> json (Proto.Json.Decode.enumKeeping "Priority" priorityFromNumber priorityRows) "\"URGENT\"" |> Expect.equal (Ok PriorityHigh)
-                    , \_ -> json (Proto.Json.Decode.enumMaybeKeeping "Priority" priorityFromNumber priorityRows) "\"UNSET\"" |> Expect.equal (Ok (Just PriorityNone))
-                    , \_ -> json (Proto.Json.Decode.enumOrNothingKeeping "Priority" priorityFromNumber priorityRows) "2" |> Expect.equal (Ok (Just PriorityHigh))
+                    [ \_ -> json (Proto.Json.Decode.enum "Priority" priorityFromNumber priorityRows) "2" |> Expect.equal (Ok PriorityHigh)
+                    , \_ -> json (Proto.Json.Decode.enumRejecting "Priority" priorityFromNumber priorityRows) "\"URGENT\"" |> Expect.equal (Ok PriorityHigh)
+                    , \_ -> json (Proto.Json.Decode.enumMaybeRejecting "Priority" priorityToNumber priorityFromNumber priorityRows) "\"UNSET\"" |> Expect.equal (Ok (Just PriorityNone))
+                    , \_ -> json (Proto.Json.Decode.enumMaybe "Priority" priorityToNumber priorityFromNumber priorityRows) "2" |> Expect.equal (Ok (Just PriorityHigh))
                     , \_ -> priorityFromNumber 2 |> Expect.equal PriorityHigh
                     ]
                     ()
         , test "an unknown number is held by each" <|
             \_ ->
                 Expect.all
-                    [ \_ -> json (Proto.Json.Decode.enumKeeping "Priority" priorityFromNumber priorityRows) "1" |> Expect.equal (Ok (priorityFromNumber 1))
-                    , \_ -> json (Proto.Json.Decode.enumOrZeroKeeping "Priority" priorityFromNumber priorityRows) "1" |> Result.map priorityToNumber |> Expect.equal (Ok 1)
-                    , \_ -> json (Proto.Json.Decode.enumMaybeKeeping "Priority" priorityFromNumber priorityRows) "1" |> Expect.equal (Ok (Just (priorityFromNumber 1)))
-                    , \_ -> json (Proto.Json.Decode.enumOrNothingKeeping "Priority" priorityFromNumber priorityRows) "-3" |> Result.map (Maybe.map priorityToNumber) |> Expect.equal (Ok (Just -3))
+                    [ \_ -> json (Proto.Json.Decode.enumRejecting "Priority" priorityFromNumber priorityRows) "1" |> Expect.equal (Ok (priorityFromNumber 1))
+                    , \_ -> json (Proto.Json.Decode.enum "Priority" priorityFromNumber priorityRows) "1" |> Result.map priorityToNumber |> Expect.equal (Ok 1)
+                    , \_ -> json (Proto.Json.Decode.enumMaybeRejecting "Priority" priorityToNumber priorityFromNumber priorityRows) "1" |> Expect.equal (Ok (Just (priorityFromNumber 1)))
+                    , \_ -> json (Proto.Json.Decode.enumMaybe "Priority" priorityToNumber priorityFromNumber priorityRows) "-3" |> Result.map (Maybe.map priorityToNumber) |> Expect.equal (Ok (Just -3))
                     ]
                     ()
         , test "an unknown name fails with enum's failure, or reads as without the option" <|
             \_ ->
                 Expect.all
-                    [ \_ -> json (Proto.Json.Decode.enumKeeping "Priority" priorityFromNumber priorityRows) "\"LOW\"" |> Expect.equal (json (Proto.Json.Decode.enum "Priority" PriorityNone priorityRows) "\"LOW\"")
-                    , \_ -> json (Proto.Json.Decode.enumMaybeKeeping "Priority" priorityFromNumber priorityRows) "\"LOW\"" |> Expect.equal (json (Proto.Json.Decode.enumMaybe "Priority" priorityRows) "\"LOW\"")
-                    , \_ -> json (Proto.Json.Decode.enumOrZeroKeeping "Priority" priorityFromNumber priorityRows) "\"LOW\"" |> Expect.equal (Ok PriorityNone)
-                    , \_ -> json (Proto.Json.Decode.enumOrNothingKeeping "Priority" priorityFromNumber priorityRows) "\"LOW\"" |> Expect.equal (Ok Nothing)
+                    [ \_ -> json (Proto.Json.Decode.enumRejecting "Priority" priorityFromNumber priorityRows) "\"LOW\"" |> Expect.equal (json (Proto.Json.Decode.enumRejecting "Priority" (\_ -> PriorityNone) priorityRows) "\"LOW\"")
+                    , \_ -> json (Proto.Json.Decode.enumMaybeRejecting "Priority" priorityToNumber priorityFromNumber priorityRows) "\"LOW\"" |> Expect.equal (json (Proto.Json.Decode.enumMaybeRejecting "Priority" priorityToNumber (\_ -> PriorityNone) priorityRows) "\"LOW\"")
+                    , \_ -> json (Proto.Json.Decode.enum "Priority" priorityFromNumber priorityRows) "\"LOW\"" |> Expect.equal (Ok PriorityNone)
+                    , \_ -> json (Proto.Json.Decode.enumMaybe "Priority" priorityToNumber priorityFromNumber priorityRows) "\"LOW\"" |> Expect.equal (Ok Nothing)
                     ]
                     ()
         , test "a bool-keyed map keeps an entry holding a number, from JSON and from binary" <|
@@ -511,7 +511,7 @@ runtime =
                 in
                 Expect.all
                     [ \_ ->
-                        json (Proto.Json.Decode.boolMapMaybe (Proto.Json.Decode.boolMap (Proto.Json.Decode.enumOrNothingKeeping "Priority" priorityFromNumber priorityRows)))
+                        json (Proto.Json.Decode.boolMapMaybe (Proto.Json.Decode.boolMap (Proto.Json.Decode.enumMaybe "Priority" priorityToNumber priorityFromNumber priorityRows)))
                             """{"true":"HIGH","false":5}"""
                             |> Expect.equal (Ok [ ( True, PriorityHigh ), ( False, priorityFromNumber 5 ) ])
                     , \_ ->

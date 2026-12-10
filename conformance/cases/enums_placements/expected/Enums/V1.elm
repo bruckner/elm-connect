@@ -8,8 +8,8 @@ module Enums.V1 exposing (..)
 the client does not know, by name or by number, is read as if the field,
 list element, map entry or oneof member holding it had not been sent: the
 field without presence reads it as the zero value through
-Proto.Json.Decode.enumOrZero; the others read Status with maybeStatus
-(Proto.Json.Decode.enumOrNothing) and leave the value out. Priority sits
+Proto.Json.Decode.enum; the others read Status with maybeStatus
+(Proto.Json.Decode.enumMaybe) and leave the value out. Priority sits
 in a field without presence alone, so it gets no maybePriority.
 -}
 
@@ -286,11 +286,11 @@ encodeTaskState value =
 -}
 decodeStatus : Json.Decode.Decoder Status
 decodeStatus =
-    Proto.Json.Decode.enumOrZero "Status"
-        StatusUnspecified
-        [ ( "STATUS_UNSPECIFIED", 0, StatusUnspecified )
-        , ( "STATUS_ACTIVE", 1, StatusActive )
-        , ( "STATUS_ARCHIVED", 2, StatusArchived )
+    Proto.Json.Decode.enum "Status"
+        decodeStatusBinary
+        [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
+        , ( "STATUS_ACTIVE", StatusActive )
+        , ( "STATUS_ARCHIVED", StatusArchived )
         ]
 
 
@@ -298,10 +298,12 @@ decodeStatus =
 -}
 maybeStatus : Json.Decode.Decoder (Maybe Status)
 maybeStatus =
-    Proto.Json.Decode.enumOrNothing "Status"
-        [ ( "STATUS_UNSPECIFIED", 0, StatusUnspecified )
-        , ( "STATUS_ACTIVE", 1, StatusActive )
-        , ( "STATUS_ARCHIVED", 2, StatusArchived )
+    Proto.Json.Decode.enumMaybe "Status"
+        encodeStatusBinary
+        decodeStatusBinary
+        [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
+        , ( "STATUS_ACTIVE", StatusActive )
+        , ( "STATUS_ARCHIVED", StatusArchived )
         ]
 
 
@@ -309,10 +311,10 @@ maybeStatus =
 -}
 decodePriority : Json.Decode.Decoder Priority
 decodePriority =
-    Proto.Json.Decode.enumOrZero "Priority"
-        PriorityUnspecified
-        [ ( "PRIORITY_UNSPECIFIED", 0, PriorityUnspecified )
-        , ( "PRIORITY_HIGH", 1, PriorityHigh )
+    Proto.Json.Decode.enum "Priority"
+        decodePriorityBinary
+        [ ( "PRIORITY_UNSPECIFIED", PriorityUnspecified )
+        , ( "PRIORITY_HIGH", PriorityHigh )
         ]
 
 

@@ -110,11 +110,11 @@ encodeLevel value =
 -}
 decodeLevel : Json.Decode.Decoder Level
 decodeLevel =
-    Proto.Json.Decode.enumOrZeroKeeping "Level"
+    Proto.Json.Decode.enum "Level"
         decodeLevelBinary
-        [ ( "LEVEL_UNSPECIFIED", 0, LevelUnspecified )
-        , ( "LEVEL_LOW", 1, LevelLow )
-        , ( "LEVEL_HIGH", 2, LevelHigh )
+        [ ( "LEVEL_UNSPECIFIED", LevelUnspecified )
+        , ( "LEVEL_LOW", LevelLow )
+        , ( "LEVEL_HIGH", LevelHigh )
         ]
 
 
@@ -122,11 +122,12 @@ decodeLevel =
 -}
 maybeLevel : Json.Decode.Decoder (Maybe Level)
 maybeLevel =
-    Proto.Json.Decode.enumOrNothingKeeping "Level"
+    Proto.Json.Decode.enumMaybe "Level"
+        encodeLevelBinary
         decodeLevelBinary
-        [ ( "LEVEL_UNSPECIFIED", 0, LevelUnspecified )
-        , ( "LEVEL_LOW", 1, LevelLow )
-        , ( "LEVEL_HIGH", 2, LevelHigh )
+        [ ( "LEVEL_UNSPECIFIED", LevelUnspecified )
+        , ( "LEVEL_LOW", LevelLow )
+        , ( "LEVEL_HIGH", LevelHigh )
         ]
 
 

@@ -237,10 +237,10 @@ encodeTeam value =
 -}
 decodeRole : Json.Decode.Decoder Role
 decodeRole =
-    Proto.Json.Decode.enumOrZero "Role"
-        RoleUnspecified
-        [ ( "ROLE_UNSPECIFIED", 0, RoleUnspecified )
-        , ( "ROLE_OWNER", 1, RoleOwner )
+    Proto.Json.Decode.enum "Role"
+        decodeRoleBinary
+        [ ( "ROLE_UNSPECIFIED", RoleUnspecified )
+        , ( "ROLE_OWNER", RoleOwner )
         ]
 
 
@@ -248,9 +248,11 @@ decodeRole =
 -}
 maybeRole : Json.Decode.Decoder (Maybe Role)
 maybeRole =
-    Proto.Json.Decode.enumOrNothing "Role"
-        [ ( "ROLE_UNSPECIFIED", 0, RoleUnspecified )
-        , ( "ROLE_OWNER", 1, RoleOwner )
+    Proto.Json.Decode.enumMaybe "Role"
+        encodeRoleBinary
+        decodeRoleBinary
+        [ ( "ROLE_UNSPECIFIED", RoleUnspecified )
+        , ( "ROLE_OWNER", RoleOwner )
         ]
 
 
