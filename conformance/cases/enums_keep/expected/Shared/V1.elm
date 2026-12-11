@@ -84,7 +84,7 @@ registry =
 -- ENUM NUMBERS
 
 
-{-| The number of a [`Level`](#Level) in its proto, or the number `LevelUnrecognized` holds.
+{-| The number of a [`Level`](#Level) in its proto.
 -}
 numberOfLevel : Level -> Int
 numberOfLevel value =
@@ -102,7 +102,7 @@ numberOfLevel value =
             Proto.Enum.number unrecognized
 
 
-{-| A [`Level`](#Level) from its number, or `LevelUnrecognized` holding a number the enum does not declare.
+{-| A [`Level`](#Level) from its number.
 -}
 numberToLevel : Int -> Level
 numberToLevel =

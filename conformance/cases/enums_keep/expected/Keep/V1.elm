@@ -313,7 +313,7 @@ registry =
 -- ENUM NUMBERS
 
 
-{-| The number of a [`Status`](#Status) in its proto, or the number `StatusUnrecognized` holds.
+{-| The number of a [`Status`](#Status) in its proto.
 -}
 numberOfStatus : Status -> Int
 numberOfStatus value =
@@ -334,7 +334,7 @@ numberOfStatus value =
             Proto.Enum.number unrecognized
 
 
-{-| A [`Status`](#Status) from its number, or `StatusUnrecognized` holding a number the enum does not declare.
+{-| A [`Status`](#Status) from its number.
 -}
 numberToStatus : Int -> Status
 numberToStatus =
@@ -360,7 +360,7 @@ numberToStatus =
         StatusUnrecognized
 
 
-{-| The number of a [`Priority`](#Priority) in its proto, or the number `PriorityUnrecognized` holds.
+{-| The number of a [`Priority`](#Priority) in its proto.
 -}
 numberOfPriority : Priority -> Int
 numberOfPriority value =
@@ -375,7 +375,7 @@ numberOfPriority value =
             Proto.Enum.number unrecognized
 
 
-{-| A [`Priority`](#Priority) from its number, or `PriorityUnrecognized` holding a number the enum does not declare.
+{-| A [`Priority`](#Priority) from its number.
 -}
 numberToPriority : Int -> Priority
 numberToPriority =
@@ -394,7 +394,7 @@ numberToPriority =
         PriorityUnrecognized
 
 
-{-| The number of a [`TaskMode`](#TaskMode) in its proto, or the number `TaskModeUnrecognized` holds.
+{-| The number of a [`TaskMode`](#TaskMode) in its proto.
 -}
 numberOfTaskMode : TaskMode -> Int
 numberOfTaskMode value =
@@ -409,7 +409,7 @@ numberOfTaskMode value =
             Proto.Enum.number unrecognized
 
 
-{-| A [`TaskMode`](#TaskMode) from its number, or `TaskModeUnrecognized` holding a number the enum does not declare.
+{-| A [`TaskMode`](#TaskMode) from its number.
 -}
 numberToTaskMode : Int -> TaskMode
 numberToTaskMode =

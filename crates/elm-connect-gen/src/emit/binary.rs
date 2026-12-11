@@ -940,19 +940,11 @@ impl Emitter {
             .map(|value| (pctor(value.elm_ctor.clone(), []), int(value.number.into())))
             .collect();
         branches.extend(self.unrecognized_branch(enumeration, None));
-        let subject = docs::a_local(&enumeration.elm_name);
-        let doc = if self.keeps_numbers() {
-            format!(
-                "The number of {subject} in its proto, or the number {} holds.",
-                docs::code(&crate::naming::enum_unrecognized_constructor(
-                    &enumeration.elm_name
-                ))
-            )
-        } else {
-            format!("The number of {subject} in its proto.")
-        };
         Decl::Value {
-            doc: Some(doc),
+            doc: Some(format!(
+                "The number of {} in its proto.",
+                docs::a_local(&enumeration.elm_name)
+            )),
             name: enumeration.number_of_name(),
             annotation: Type::Function(
                 Box::new(ty(enumeration.elm_name.clone(), [])),
@@ -1046,11 +1038,8 @@ impl Emitter {
         );
         Decl::Value {
             doc: Some(format!(
-                "{} from its number, or {} holding a number the enum does not declare.",
-                docs::a_local_capital(&enumeration.elm_name),
-                docs::code(&crate::naming::enum_unrecognized_constructor(
-                    &enumeration.elm_name
-                ))
+                "{} from its number.",
+                docs::a_local_capital(&enumeration.elm_name)
             )),
             name: enumeration.number_to_name(),
             annotation: Type::Function(
