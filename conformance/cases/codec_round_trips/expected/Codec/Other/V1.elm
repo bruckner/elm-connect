@@ -168,8 +168,8 @@ decodeShade =
 
 {-| Decodes a [`Shade`](#Shade) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
-maybeShade : Json.Decode.Decoder (Maybe Shade)
-maybeShade =
+decodeMaybeShade : Json.Decode.Decoder (Maybe Shade)
+decodeMaybeShade =
     Proto.Json.Decode.enumMaybe "Shade"
         encodeShadeBinary
         decodeShadeBinary

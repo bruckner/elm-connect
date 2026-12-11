@@ -275,11 +275,38 @@ decodeShape =
         ]
 
 
+{-| Decodes a [`Shape`](#Shape) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeShape : Json.Decode.Decoder (Maybe Shape)
+decodeMaybeShape =
+    Proto.Json.Decode.enumMaybe "Shape"
+        encodeShapeBinary
+        decodeShapeBinary
+        [ ( "SHAPE_UNSPECIFIED", ShapeUnspecified )
+        , ( "SHAPE_2D", Shape2d )
+        , ( "CUBE", ShapeCube )
+        , ( "SHAPE_V3_MESH", ShapeV3Mesh )
+        ]
+
+
 {-| Decodes a [`HttpMethod`](#HttpMethod) from proto3 JSON.
 -}
 decodeHttpMethod : Json.Decode.Decoder HttpMethod
 decodeHttpMethod =
     Proto.Json.Decode.enum "HttpMethod"
+        decodeHttpMethodBinary
+        [ ( "HTTP_METHOD_UNSPECIFIED", HttpMethodUnspecified )
+        , ( "HTTP_METHOD_GET", HttpMethodGet )
+        , ( "POST", HttpMethodPost )
+        ]
+
+
+{-| Decodes a [`HttpMethod`](#HttpMethod) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeHttpMethod : Json.Decode.Decoder (Maybe HttpMethod)
+decodeMaybeHttpMethod =
+    Proto.Json.Decode.enumMaybe "HttpMethod"
+        encodeHttpMethodBinary
         decodeHttpMethodBinary
         [ ( "HTTP_METHOD_UNSPECIFIED", HttpMethodUnspecified )
         , ( "HTTP_METHOD_GET", HttpMethodGet )

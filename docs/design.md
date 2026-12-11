@@ -1006,15 +1006,18 @@ rpc shared call =
   know nothing of `enum_unknown`: the conversion carries it. Inlined,
   the decoder would need a `case` over names with a fallback branch,
   about twice the lines per value and nothing a reader learns from them.
-  A field without presence reads the enum with it, so a program whose
-  enums sit only in such fields carries nothing more. An enum that a
-  field of the build holds in an `optional`, repeated, map or oneof
-  placement also gets `maybeStatus : Json.Decode.Decoder (Maybe
-  Status)`, the same rows and both conversions given to
-  `Proto.Json.Decode.enumMaybe` (`enumMaybeRejecting` under `reject`),
-  `Nothing` for a value it drops; those placements read it with
-  `Proto.Json.Decode.listMaybe`, `dictMaybe`, `boolMapMaybe` and
-  `membersMaybe`, which leave `Nothing` out. From binary they read with
+  A field without presence reads the enum with it. Every enum also gets
+  `decodeMaybeStatus : Json.Decode.Decoder (Maybe Status)`, the same rows
+  and both conversions given to `Proto.Json.Decode.enumMaybe`
+  (`enumMaybeRejecting` under `reject`), `Nothing` for a value it drops;
+  an `optional` field reads the enum with it, and a repeated, map or
+  oneof placement with `Proto.Json.Decode.filteredList`, `filteredDict`,
+  `filteredBoolMap` and `filteredMembers`, which leave `Nothing` out. It is
+  generated whether or not a field uses it, so an enum's module depends
+  on the enum alone, not on which fields of the build hold it. An
+  optimized build of a program that reads an enum only in fields without
+  presence carried none of it in the sizes measured (decisions.md,
+  2026-12-09). From binary they read with
   `Proto.Binary.enumField`, `enumRepeated` and `enumMapEntry`, given the
   same conversions. In both codecs a number is declared when the value
   it reads as is written as that number again, so they need no more
@@ -1027,7 +1030,7 @@ rpc shared call =
   number's constructor and `Nothing` for any other, and of
   `StatusUnrecognized`. Everything else is generated as under `drop`:
   the JSON decoders read a number through that conversion, which holds
-  it, so `maybeStatus` gives `Just` for every integer within `int32`;
+  it, so `decodeMaybeStatus` gives `Just` for every integer within `int32`;
   and binary reads the placements with `enumField`, `enumRepeated` and
   `enumMapEntry`, which drop none, since every number the conversion
   reads is written as that number again. Reading them with the plain
@@ -1752,8 +1755,18 @@ In detail:
 - The oneof's decoder is `Proto.Json.Decode.members "kind"
   NoteEventKindNotSet [ ... ]`, given the oneof's proto name (for error
   messages), its unset constructor and a `Proto.Json.Decode.member` per
-  member (`memberEither` when the JSON and proto names differ). The
-  message's decoder reads it with a `Proto.Json.Decode.oneof` step.
+  member (`memberEither` when the JSON and proto names differ). A oneof
+  with an enum member is `Proto.Json.Decode.filteredMembers` instead,
+  every member's value in a `Maybe` (`Json.Decode.map
+  (NoteEventKindTitle >> Just) Proto.Json.Decode.string`) and the enum's
+  read with `decodeMaybeStatus` (`Json.Decode.map (Maybe.map
+  NoteEventKindStatus) decodeMaybeStatus`). Kept apart from `members`,
+  so that a oneof without an enum member pays nothing for it: folding it
+  into `members` through a `Member` that may decline either read a
+  present enum member twice (12–13 % slower) or added code to every
+  program with a oneof, and slowed a oneof without one either way
+  (decisions.md, 2026-12-09). The message's decoder reads it
+  with a `Proto.Json.Decode.oneof` step.
 - Decoding is strict, as protobuf-go's protojson is.
   - A member is present when its key holds a value other than `null`;
     a member present as `null` reads as absent. The exception, as in
@@ -1761,6 +1774,11 @@ In detail:
     value of it, so a member present as `null` is set and holds
     `ValueNull` (`Proto.Json.Decode.nullMember`, given `Json.Decode.map
     NoteEventKindPayload (Proto.Json.Decode.nestedValue depth)`).
+  - An enum member whose value the enum does not hold (an unknown name
+    under `json_unknown=ignore`, or a number it drops) reads as absent:
+    `decodeMaybeStatus` gives `Nothing` for it, and `filteredMembers`
+    leaves out a member whose value reads as `Nothing`, so such a member
+    neither sets the oneof nor counts as a second member (§3.3).
   - No member present decodes as the unset constructor.
   - A member present with a value its decoder rejects (`{"title": 1}`
     for a string member) fails the message, as a malformed plain field
@@ -1901,7 +1919,8 @@ As the `naming` and `naming_collision` cases show:
   `PriorityLow`) is not a collision.
 - A package module's top-level values are a prefix and a type name:
   `encodeFoo`, `decodeFoo`, `defaultFoo`, `messageFoo` and `enumFoo`
-  (§3.9), and `queryOfFoo`, a request message's query encoder (§4). Type
+  (§3.9), and `queryOfFoo`, a request message's query encoder (§4),
+  with the exceptions the next bullets name. Type
   names are unique in a module and start with an uppercase letter, and
   no prefix is another's, so these never collide. The one other,
   `descriptors`, is all lowercase, so it is none of them, though it
@@ -1921,6 +1940,18 @@ As the `naming` and `naming_collision` cases show:
   `Binary` meets only that. `Bytes` is no codec suffix: `FooBytes`
   beside `Foo` meets nothing (`codec_name_bytes` case). `merge` begins no JSON codec, so a merge
   never meets one.
+- An enum's second JSON decoder (§3.3) is `decodeMaybeFoo`: the decoder's
+  name with `Maybe` before the enum's, so that the two read as a pair
+  (`decodeFoo`, `decodeMaybeFoo`). It is also the JSON decoder of a type
+  named `MaybeFoo`; every enum has one, so a type `MaybeFoo` beside an
+  enum `Foo` is `naming::codec_collision` under every option, its help
+  naming the `rename` of one of the two (`codec_name_clash_maybe` case).
+  A message or oneof `MaybeFoo` that reaches an `Any` has no plain JSON
+  decoder (`decodeMaybeFooWith`), so it meets nothing. Since every enum
+  has this decoder, every module with an enum writes `Maybe` in a type
+  annotation, so a type named `Maybe` there is `naming::reserved_name`
+  (`naming_reserved_maybe` case); a module with no enum and no other use
+  of `Maybe` leaves the name free (`naming_reserved_maybe_unused` case).
 - A descriptor module's values are `descriptor` and one per field,
   named as its record field, but that a field or member named
   `descriptor` takes `descriptor_` (§3.1). A oneof member has no record

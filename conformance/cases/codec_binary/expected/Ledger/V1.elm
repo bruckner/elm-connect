@@ -248,6 +248,19 @@ decodeKind =
         ]
 
 
+{-| Decodes a [`Kind`](#Kind) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeKind : Json.Decode.Decoder (Maybe Kind)
+decodeMaybeKind =
+    Proto.Json.Decode.enumMaybe "Kind"
+        encodeKindBinary
+        decodeKindBinary
+        [ ( "KIND_UNSPECIFIED", KindUnspecified )
+        , ( "KIND_CREDIT", KindCredit )
+        , ( "KIND_DEBIT", KindDebit )
+        ]
+
+
 {-| Decodes an [`Entry`](#Entry) from proto3 JSON.
 -}
 decodeEntry : Json.Decode.Decoder Entry

@@ -771,6 +771,9 @@ impl Builder {
 
         self.check_codec_names(proto_name, &types, &messages, &enums);
         self.check_registry_codec_names(proto_name, &types, &messages, files);
+        self.check_maybe_codec_names(proto_name, &types, &enums, |name| {
+            codecs::reaches_any(&messages, files, name)
+        });
 
         let mut services = Vec::new();
         for file in files {

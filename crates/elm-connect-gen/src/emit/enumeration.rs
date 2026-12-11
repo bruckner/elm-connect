@@ -153,7 +153,8 @@ impl Emitter {
         }
     }
 
-    /// `maybeStatus : Json.Decode.Decoder (Maybe Status)`:
+    /// `decodeMaybeStatus : Json.Decode.Decoder (Maybe Status)`, which every
+    /// enum gets:
     /// `Proto.Json.Decode.enumMaybe`, or
     /// `Proto.Json.Decode.enumMaybeRejecting` under `json_unknown=reject`,
     /// with the enum's proto name, its binary conversions to and from a

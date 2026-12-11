@@ -559,6 +559,19 @@ decodeOuterInnerKind =
         ]
 
 
+{-| Decodes an [`OuterInnerKind`](#OuterInnerKind) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeOuterInnerKind : Json.Decode.Decoder (Maybe OuterInnerKind)
+decodeMaybeOuterInnerKind =
+    Proto.Json.Decode.enumMaybe "Outer.Inner.Kind"
+        encodeOuterInnerKindBinary
+        decodeOuterInnerKindBinary
+        [ ( "KIND_UNSPECIFIED", OuterInnerKindUnspecified )
+        , ( "KIND_DRAFT", OuterInnerKindDraft )
+        , ( "OUTER_INNER_KIND_PUBLISHED", OuterInnerKindPublished )
+        ]
+
+
 {-| Decodes an [`Outer`](#Outer) from proto3 JSON.
 -}
 decodeOuter : Json.Decode.Decoder Outer

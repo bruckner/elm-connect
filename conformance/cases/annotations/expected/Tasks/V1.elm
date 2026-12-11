@@ -256,6 +256,19 @@ decodeState =
         ]
 
 
+{-| Decodes a [`State`](#State) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeState : Json.Decode.Decoder (Maybe State)
+decodeMaybeState =
+    Proto.Json.Decode.enumMaybe "State"
+        encodeStateBinary
+        decodeStateBinary
+        [ ( "STATE_UNSPECIFIED", StateUnspecified )
+        , ( "STATE_OPEN", StateOpen )
+        , ( "STATE_STALE", StateStale )
+        ]
+
+
 {-| Decodes a [`Task`](#Task) from proto3 JSON.
 -}
 decodeTask : Json.Decode.Decoder Task

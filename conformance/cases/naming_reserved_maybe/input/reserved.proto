@@ -1,0 +1,16 @@
+// Every enum has a JSON decoder of `Maybe` values, so a module with an enum
+// uses `Maybe` unqualified even when no field is `optional`, repeated, a
+// map or a oneof member: here `Level` is held only in a field without
+// presence, and the message `Maybe` takes the name.
+syntax = "proto3";
+
+package reserved.v1;
+
+enum Level {
+  LEVEL_UNSPECIFIED = 0;
+  LEVEL_HIGH = 1;
+}
+
+message Maybe {
+  Level level = 1;
+}

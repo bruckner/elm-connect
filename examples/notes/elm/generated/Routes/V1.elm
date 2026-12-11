@@ -681,8 +681,8 @@ decodeKind =
 
 {-| Decodes a [`Kind`](#Kind) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
-maybeKind : Json.Decode.Decoder (Maybe Kind)
-maybeKind =
+decodeMaybeKind : Json.Decode.Decoder (Maybe Kind)
+decodeMaybeKind =
     Proto.Json.Decode.enumMaybe "Kind"
         encodeKindBinary
         decodeKindBinary
@@ -754,7 +754,7 @@ decodeEverything =
             |> Proto.Json.Decode.field "data" "" Proto.Json.Decode.bytes
             |> Proto.Json.Decode.field "kind" KindUnspecified decodeKind
             |> Proto.Json.Decode.field "tags" [] (Json.Decode.list Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "kinds" [] (Proto.Json.Decode.listMaybe maybeKind)
+            |> Proto.Json.Decode.field "kinds" [] (Proto.Json.Decode.filteredList decodeMaybeKind)
             |> Proto.Json.Decode.field "numbers" [] (Json.Decode.list Proto.Json.Decode.int32)
             |> Proto.Json.Decode.fieldEither "maybeCount" "maybe_count" Nothing (Json.Decode.map Just Proto.Json.Decode.int32)
             |> Proto.Json.Decode.fieldEither "maybeName" "maybe_name" Nothing (Json.Decode.map Just Proto.Json.Decode.string)
@@ -820,7 +820,7 @@ decodeResource =
             |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
             |> Proto.Json.Decode.fieldEither "displayName" "display_name" "" Proto.Json.Decode.string
             |> Proto.Json.Decode.field "labels" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "kinds" Dict.empty (Proto.Json.Decode.dictMaybe (Proto.Json.Decode.int64Dict maybeKind))
+            |> Proto.Json.Decode.field "kinds" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.int64Dict decodeMaybeKind))
             |> Proto.Json.Decode.field "weights" [] (Proto.Json.Decode.boolMap Proto.Json.Decode.double)
         )
 

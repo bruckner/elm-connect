@@ -310,7 +310,7 @@ impl TypeName {
     }
 
     /// The Elm name of the JSON decoder of the enum this names that gives
-    /// `Nothing` for a value it does not know, such as `maybeStatus`.
+    /// `Nothing` for a value it does not know, such as `decodeMaybeStatus`.
     pub fn maybe_decoder_name(&self) -> String {
         crate::naming::maybe_decoder_name(&self.name)
     }
@@ -930,7 +930,7 @@ impl Enum {
     }
 
     /// The Elm name of the enum's JSON decoder that gives `Nothing` for a
-    /// value it does not know, such as `maybeStatus`.
+    /// value it does not know, such as `decodeMaybeStatus`.
     pub fn maybe_decoder_name(&self) -> String {
         crate::naming::maybe_decoder_name(&self.elm_name)
     }

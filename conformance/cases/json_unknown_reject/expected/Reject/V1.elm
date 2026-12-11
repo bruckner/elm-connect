@@ -14,7 +14,7 @@ given to Proto.Json.Decode.anyRejecting. A message that nests or reaches an
 Any keeps its depth and registry arguments around the same call. An enum
 name the enum does not declare fails in every placement
 (Proto.Json.Decode.enumRejecting, and enumMaybeRejecting through
-maybeKind); an unknown number is still left out.
+decodeMaybeKind); an unknown number is still left out.
 -}
 
 import Bytes.Encode
@@ -550,8 +550,8 @@ decodeKind =
 
 {-| Decodes a [`Kind`](#Kind) from proto3 JSON, or `Nothing` for a number it does not know.
 -}
-maybeKind : Json.Decode.Decoder (Maybe Kind)
-maybeKind =
+decodeMaybeKind : Json.Decode.Decoder (Maybe Kind)
+decodeMaybeKind =
     Proto.Json.Decode.enumMaybeRejecting "Kind"
         encodeKindBinary
         decodeKindBinary
@@ -624,10 +624,10 @@ decodeKinds =
         ]
         (Json.Decode.succeed Kinds
             |> Proto.Json.Decode.field "kind" KindUnspecified decodeKind
-            |> Proto.Json.Decode.field "previous" Nothing maybeKind
-            |> Proto.Json.Decode.field "history" [] (Proto.Json.Decode.listMaybe maybeKind)
-            |> Proto.Json.Decode.fieldEither "byOwner" "by_owner" Dict.empty (Proto.Json.Decode.dictMaybe (Proto.Json.Decode.stringDict maybeKind))
-            |> Proto.Json.Decode.fieldEither "byFlag" "by_flag" [] (Proto.Json.Decode.boolMapMaybe (Proto.Json.Decode.boolMap maybeKind))
+            |> Proto.Json.Decode.field "previous" Nothing decodeMaybeKind
+            |> Proto.Json.Decode.field "history" [] (Proto.Json.Decode.filteredList decodeMaybeKind)
+            |> Proto.Json.Decode.fieldEither "byOwner" "by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybeKind))
+            |> Proto.Json.Decode.fieldEither "byFlag" "by_flag" [] (Proto.Json.Decode.filteredBoolMap (Proto.Json.Decode.boolMap decodeMaybeKind))
             |> Proto.Json.Decode.oneof decodeKindsState
         )
 
@@ -636,9 +636,9 @@ decodeKinds =
 -}
 decodeKindsState : Json.Decode.Decoder KindsState
 decodeKindsState =
-    Proto.Json.Decode.membersMaybe "state"
+    Proto.Json.Decode.filteredMembers "state"
         KindsStateNotSet
-        [ Proto.Json.Decode.member "settled" (Json.Decode.map (Maybe.map KindsStateSettled) maybeKind)
+        [ Proto.Json.Decode.member "settled" (Json.Decode.map (Maybe.map KindsStateSettled) decodeMaybeKind)
         , Proto.Json.Decode.member "memo" (Json.Decode.map (KindsStateMemo >> Just) Proto.Json.Decode.string)
         , Proto.Json.Decode.member "tag" (Json.Decode.map (KindsStateTag >> Just) decodeTag)
         ]

@@ -14,11 +14,17 @@
   zero`) is removed; an unknown name is dropped as an unknown number is
   dropped under the default `json_unknown=ignore`, and fails the decode
   under `json_unknown=reject`.
-- An enum that an `optional`, repeated, map or oneof field holds gets
-  one more generated decoder, `maybeStatus : Json.Decode.Decoder (Maybe
-  Status)`, giving `Nothing` for a value it drops. The runtime has the
-  decoders those placements are read with: `Proto.Json.Decode.enumMaybe`,
-  `enumMaybeRejecting`, `listMaybe`, `dictMaybe`, `boolMapMaybe` and
-  `membersMaybe`, and `Proto.Binary.enumField`, `enumRepeated` and
-  `enumMapEntry`. A program whose enums sit only in fields without
-  presence generates and links what it did.
+- Every enum gets one more generated decoder, `decodeMaybeStatus :
+  Json.Decode.Decoder (Maybe Status)`, giving `Nothing` for a value it
+  drops, which `optional`, repeated, map and oneof fields read it with.
+  The runtime has the decoders those placements are read with:
+  `Proto.Json.Decode.enumMaybe`, `enumMaybeRejecting`, `filteredList`,
+  `filteredDict`, `filteredBoolMap` and `filteredMembers`, and
+  `Proto.Binary.enumField`, `enumRepeated` and `enumMapEntry`. A program
+  that reads its enums only in fields without presence links what it
+  did.
+- Breaking: since every enum has `decodeMaybeStatus`, a type named
+  `MaybeStatus` beside an enum `Status`, whose JSON decoder takes that
+  name, is `naming::codec_collision`, and a type named `Maybe` in a
+  package with an enum is `naming::reserved_name`. `rename=` one of
+  them.

@@ -2,9 +2,10 @@
 // the client does not know, by name or by number, is read as if the field,
 // list element, map entry or oneof member holding it had not been sent: the
 // field without presence reads it as the zero value through
-// Proto.Json.Decode.enum; the others read Status with maybeStatus
+// Proto.Json.Decode.enum; the others read Status with decodeMaybeStatus
 // (Proto.Json.Decode.enumMaybe) and leave the value out. Priority sits
-// in a field without presence alone, so it gets no maybePriority.
+// in a field without presence alone; it gets decodeMaybePriority all the
+// same, as every enum does.
 syntax = "proto3";
 
 package enums.v1;

@@ -363,8 +363,8 @@ decodeChar =
 
 {-| Decodes a [`Char`](#Char) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
-maybeChar : Json.Decode.Decoder (Maybe Char)
-maybeChar =
+decodeMaybeChar : Json.Decode.Decoder (Maybe Char)
+decodeMaybeChar =
     Proto.Json.Decode.enumMaybe "Char"
         encodeCharBinary
         decodeCharBinary
@@ -391,7 +391,7 @@ decodeResult =
         (Json.Decode.succeed Result
             |> Proto.Json.Decode.field "ok" False Json.Decode.bool
             |> Proto.Json.Decode.field "dict" Nothing (Json.Decode.map Just decodeDict)
-            |> Proto.Json.Decode.field "chars" [] (Proto.Json.Decode.listMaybe maybeChar)
+            |> Proto.Json.Decode.field "chars" [] (Proto.Json.Decode.filteredList decodeMaybeChar)
         )
 
 

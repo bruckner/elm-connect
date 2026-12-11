@@ -552,6 +552,19 @@ decodeVisibility =
         ]
 
 
+{-| Decodes a [`Visibility`](#Visibility) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeVisibility : Json.Decode.Decoder (Maybe Visibility)
+decodeMaybeVisibility =
+    Proto.Json.Decode.enumMaybe "Visibility"
+        encodeVisibilityBinary
+        decodeVisibilityBinary
+        [ ( "VISIBILITY_UNSPECIFIED", VisibilityUnspecified )
+        , ( "VISIBILITY_PRIVATE", VisibilityPrivate )
+        , ( "VISIBILITY_PUBLIC", VisibilityPublic )
+        ]
+
+
 {-| Decodes a [`Note`](#Note) from proto3 JSON, reading each `Any` it holds with the registry: one of a type the registry lacks fails.
 -}
 decodeNoteWith : Proto.Registry.Registry -> Json.Decode.Decoder Note

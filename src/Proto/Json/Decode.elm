@@ -4,7 +4,7 @@ module Proto.Json.Decode exposing
     , memo, deeper, deeperLazy
     , oneof, members, Member, member, memberEither, nullMember, nullMemberEither
     , enum, enumRejecting
-    , enumMaybe, enumMaybeRejecting, listMaybe, dictMaybe, boolMapMaybe, membersMaybe
+    , enumMaybe, enumMaybeRejecting, filteredList, filteredDict, filteredBoolMap, filteredMembers
     , stringDict, int32Dict, uint32Dict, int64Dict, uint64Dict, boolMap
     , string
     , int32, uint32
@@ -109,7 +109,7 @@ without presence reads it as the zero value, with [`enum`](#enum) or
 [`enumRejecting`](#enumRejecting). For the other placements an enum's decoder
 gives `Nothing` for such a value, and the decoders below leave it out.
 
-@docs enumMaybe, enumMaybeRejecting, listMaybe, dictMaybe, boolMapMaybe, membersMaybe
+@docs enumMaybe, enumMaybeRejecting, filteredList, filteredDict, filteredBoolMap, filteredMembers
 
 
 # Maps
@@ -972,8 +972,8 @@ number: each number it declares, and, for an enum whose values hold any
 `int32` ([`Proto.Enum.Unrecognized`](Proto-Enum#Unrecognized)), every number
 within `int32`.
 
-    maybeStatus : Json.Decode.Decoder (Maybe Status)
-    maybeStatus =
+    decodeMaybeStatus : Json.Decode.Decoder (Maybe Status)
+    decodeMaybeStatus =
         enumMaybe "Status"
             encodeStatusBinary
             decodeStatusBinary
@@ -981,13 +981,13 @@ within `int32`.
             , ( "STATUS_ACTIVE", StatusActive )
             ]
 
-    Json.Decode.decodeString maybeStatus "1"
+    Json.Decode.decodeString decodeMaybeStatus "1"
     -- Ok (Just StatusActive)
 
-    Json.Decode.decodeString maybeStatus "7"
+    Json.Decode.decodeString decodeMaybeStatus "7"
     -- Ok Nothing
 
-    Json.Decode.decodeString maybeStatus "\"STATUS_LATER\""
+    Json.Decode.decodeString decodeMaybeStatus "\"STATUS_LATER\""
     -- Ok Nothing
 
 Nothing a JSON string or integer holds fails; anything else (a fraction, a
@@ -1092,14 +1092,18 @@ firstName text rows =
 
 
 {-| Decode a JSON array with a decoder of each element that gives a `Maybe`,
-skipping each element it gives `Nothing` for; the others keep their order.
+leaving out each element it gives `Nothing` for; the others keep their order.
+
+    Json.Decode.decodeString (filteredList decodeMaybeStatus) "[\"STATUS_ACTIVE\", \"STATUS_LATER\", 0]"
+    -- Ok [ StatusActive, StatusUnspecified ]
+
 A repeated enum field is read with it:
 
-    |> field "history" [] (listMaybe maybeStatus)
+    |> field "history" [] (filteredList decodeMaybeStatus)
 
 -}
-listMaybe : Json.Decode.Decoder (Maybe a) -> Json.Decode.Decoder (List a)
-listMaybe decoder =
+filteredList : Json.Decode.Decoder (Maybe a) -> Json.Decode.Decoder (List a)
+filteredList decoder =
     Json.Decode.map (\read -> List.reverse (List.foldl keepJust [] read)) (Json.Decode.list decoder)
 
 
@@ -1113,15 +1117,20 @@ keepJust maybe acc =
             acc
 
 
-{-| A map whose values decode to a `Maybe`, read by one of the map decoders
-([`stringDict`](#stringDict), [`int32Dict`](#int32Dict), …), without the
-entries whose value is `Nothing`. A map of enum values is read with it:
+{-| Decode a map with one of the map decoders ([`stringDict`](#stringDict),
+[`int32Dict`](#int32Dict), …) given a decoder of each value that gives a
+`Maybe`, leaving out each entry it gives `Nothing` for.
 
-    |> field "roles" Dict.empty (dictMaybe (int32Dict maybeRole))
+    Json.Decode.decodeString (filteredDict (int32Dict decodeMaybeRole)) "{\"1\": \"ROLE_OWNER\", \"2\": \"ROLE_LATER\"}"
+    -- Ok (Dict.fromList [ ( 1, RoleOwner ) ])
+
+A map of enum values is read with it:
+
+    |> field "roles" Dict.empty (filteredDict (int32Dict decodeMaybeRole))
 
 -}
-dictMaybe : Json.Decode.Decoder (Dict.Dict comparable (Maybe v)) -> Json.Decode.Decoder (Dict.Dict comparable v)
-dictMaybe =
+filteredDict : Json.Decode.Decoder (Dict.Dict comparable (Maybe v)) -> Json.Decode.Decoder (Dict.Dict comparable v)
+filteredDict =
     Json.Decode.map
         (Dict.foldl
             (\key read acc ->
@@ -1136,14 +1145,15 @@ dictMaybe =
         )
 
 
-{-| [`dictMaybe`](#dictMaybe) for a map with `bool` keys, read by
-[`boolMap`](#boolMap).
+{-| [`filteredDict`](#filteredDict) for a map with `bool` keys, read by
+[`boolMap`](#boolMap): each entry its value decoder gives `Nothing` for is
+left out, and the others keep their order.
 
-    |> field "flags" [] (boolMapMaybe (boolMap maybeRole))
+    |> field "flags" [] (filteredBoolMap (boolMap decodeMaybeRole))
 
 -}
-boolMapMaybe : Json.Decode.Decoder (List ( Bool, Maybe v )) -> Json.Decode.Decoder (List ( Bool, v ))
-boolMapMaybe =
+filteredBoolMap : Json.Decode.Decoder (List ( Bool, Maybe v )) -> Json.Decode.Decoder (List ( Bool, v ))
+filteredBoolMap =
     Json.Decode.map
         (\entries ->
             List.reverse
@@ -1163,25 +1173,28 @@ boolMapMaybe =
 
 
 {-| Decode a oneof as [`members`](#members) does, with members whose decoders
-give a `Maybe`: a member whose value decodes to `Nothing` is not present, so
-it neither sets the oneof nor counts as a second member. A oneof with an enum
+give a `Maybe`, leaving out each member whose value decodes to `Nothing`: it
+neither sets the oneof nor counts as a second member. A oneof with an enum
 member is read with it, each member's value wrapped in `Just` and the enum's
-mapped:
+read with its decoder that gives a `Maybe`:
 
     decodeShapeKind : Json.Decode.Decoder ShapeKind
     decodeShapeKind =
-        membersMaybe "kind"
+        filteredMembers "kind"
             ShapeKindNotSet
             [ member "label" (Json.Decode.map (ShapeKindLabel >> Just) string)
-            , member "color" (Json.Decode.map (Maybe.map ShapeKindColor) maybeColor)
+            , member "color" (Json.Decode.map (Maybe.map ShapeKindColor) decodeMaybeColor)
             ]
+
+    Json.Decode.decodeString decodeShapeKind "{\"color\": \"COLOR_LATER\", \"label\": \"square\"}"
+    -- Ok (ShapeKindLabel "square")
 
 A member whose value does not satisfy its decoder is present, and fails the
 oneof as in `members`.
 
 -}
-membersMaybe : String -> a -> List (Member (Maybe a)) -> Json.Decode.Decoder a
-membersMaybe oneofName unset candidates =
+filteredMembers : String -> a -> List (Member (Maybe a)) -> Json.Decode.Decoder a
+filteredMembers oneofName unset candidates =
     Json.Decode.value
         |> Json.Decode.andThen
             (\object_ ->

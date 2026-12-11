@@ -8,7 +8,7 @@
 // Any keeps its depth and registry arguments around the same call. An enum
 // name the enum does not declare fails in every placement
 // (Proto.Json.Decode.enumRejecting, and enumMaybeRejecting through
-// maybeKind); an unknown number is still left out.
+// decodeMaybeKind); an unknown number is still left out.
 syntax = "proto3";
 
 package reject.v1;

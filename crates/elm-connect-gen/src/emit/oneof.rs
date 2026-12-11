@@ -171,10 +171,10 @@ impl Emitter {
     /// `Proto.Json.Decode.nullValue`, for which `null` is set likewise. A oneof
     /// with a member that reaches an `Any` gets
     /// `decodeFooKindWith`, taking the registry. A oneof with an enum
-    /// member is `Proto.Json.Decode.membersMaybe` instead, every member's
+    /// member is `Proto.Json.Decode.filteredMembers` instead, every member's
     /// value in a `Maybe` (`Json.Decode.map (FooKindBar >> Just)`) and the
-    /// enum's read by its `maybeColor` decoder
-    /// (`Json.Decode.map (Maybe.map FooKindColor) maybeColor`), so that a
+    /// enum's read by its `decodeMaybeColor` decoder
+    /// (`Json.Decode.map (Maybe.map FooKindColor) decodeMaybeColor`), so that a
     /// value the enum drops leaves the member not present.
     /// For a oneof of a message whose codecs take the depth (`counts`)
     /// with a member that counts on from it ([`Self::oneof_counts`]), the
@@ -190,7 +190,7 @@ impl Emitter {
         });
         self.deep = deep;
         // A oneof with an enum member reads every member's value as a
-        // `Maybe`, so that the enum's can be dropped (`membersMaybe`).
+        // `Maybe`, so that the enum's can be dropped (`filteredMembers`).
         let dropping = shape
             .variants
             .iter()
@@ -265,7 +265,11 @@ impl Emitter {
         self.deep = None;
         let members = self.reference((
             PROTO_JSON_DECODE,
-            if dropping { "membersMaybe" } else { "members" },
+            if dropping {
+                "filteredMembers"
+            } else {
+                "members"
+            },
         ));
         let body = apply(
             members,

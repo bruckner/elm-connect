@@ -246,8 +246,8 @@ decodeRole =
 
 {-| Decodes a [`Role`](#Role) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
-maybeRole : Json.Decode.Decoder (Maybe Role)
-maybeRole =
+decodeMaybeRole : Json.Decode.Decoder (Maybe Role)
+decodeMaybeRole =
     Proto.Json.Decode.enumMaybe "Role"
         encodeRoleBinary
         decodeRoleBinary
@@ -280,7 +280,7 @@ decodeTeam =
             |> Proto.Json.Decode.fieldEither "byId" "by_id" Dict.empty (Proto.Json.Decode.int64Dict Proto.Json.Decode.string)
             |> Proto.Json.Decode.field "counts" Dict.empty (Proto.Json.Decode.uint64Dict Proto.Json.Decode.int32)
             |> Proto.Json.Decode.field "members" Dict.empty (Proto.Json.Decode.stringDict decodeMember)
-            |> Proto.Json.Decode.field "roles" Dict.empty (Proto.Json.Decode.dictMaybe (Proto.Json.Decode.int32Dict maybeRole))
+            |> Proto.Json.Decode.field "roles" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.int32Dict decodeMaybeRole))
             |> Proto.Json.Decode.fieldEither "byFlag" "by_flag" [] (Proto.Json.Decode.boolMap Proto.Json.Decode.string)
             |> Proto.Json.Decode.fieldEither "byOffset" "by_offset" Dict.empty (Proto.Json.Decode.int32Dict Proto.Json.Decode.string)
             |> Proto.Json.Decode.field "deltas" Dict.empty (Proto.Json.Decode.int64Dict Proto.Json.Decode.string)

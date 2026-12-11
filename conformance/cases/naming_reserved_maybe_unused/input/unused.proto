@@ -1,0 +1,10 @@
+// A module without an enum, an `optional` field or a message field does
+// not use `Maybe`, so a message may be named for it and compiles.
+syntax = "proto3";
+
+package unused.v1;
+
+message Maybe {
+  string text = 1;
+  repeated int32 counts = 2;
+}

@@ -120,8 +120,8 @@ decodeLevel =
 
 {-| Decodes a [`Level`](#Level) from proto3 JSON, or `Nothing` for a name it does not know or a number outside `int32`.
 -}
-maybeLevel : Json.Decode.Decoder (Maybe Level)
-maybeLevel =
+decodeMaybeLevel : Json.Decode.Decoder (Maybe Level)
+decodeMaybeLevel =
     Proto.Json.Decode.enumMaybe "Level"
         encodeLevelBinary
         decodeLevelBinary

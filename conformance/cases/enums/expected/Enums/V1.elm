@@ -221,8 +221,8 @@ decodeStatus =
 
 {-| Decodes a [`Status`](#Status) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
-maybeStatus : Json.Decode.Decoder (Maybe Status)
-maybeStatus =
+decodeMaybeStatus : Json.Decode.Decoder (Maybe Status)
+decodeMaybeStatus =
     Proto.Json.Decode.enumMaybe "Status"
         encodeStatusBinary
         decodeStatusBinary
@@ -250,8 +250,8 @@ decodePriority =
 
 {-| Decodes a [`Priority`](#Priority) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
-maybePriority : Json.Decode.Decoder (Maybe Priority)
-maybePriority =
+decodeMaybePriority : Json.Decode.Decoder (Maybe Priority)
+decodeMaybePriority =
     Proto.Json.Decode.enumMaybe "Priority"
         encodePriorityBinary
         decodePriorityBinary
@@ -272,8 +272,8 @@ decodeTask =
     Proto.Json.Decode.message
         (Json.Decode.succeed Task
             |> Proto.Json.Decode.field "status" StatusUnspecified decodeStatus
-            |> Proto.Json.Decode.field "priority" Nothing maybePriority
-            |> Proto.Json.Decode.field "history" [] (Proto.Json.Decode.listMaybe maybeStatus)
+            |> Proto.Json.Decode.field "priority" Nothing decodeMaybePriority
+            |> Proto.Json.Decode.field "history" [] (Proto.Json.Decode.filteredList decodeMaybeStatus)
             |> Proto.Json.Decode.fieldEither "previousStatus" "previous_status" StatusUnspecified decodeStatus
         )
 

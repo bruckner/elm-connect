@@ -778,6 +778,38 @@ impl Problem {
         )
     }
 
+    /// A type of `package` named for an enum with `Maybe` in front, whose
+    /// JSON decoder takes the name of the enum's decoder that gives a
+    /// `Maybe`.
+    pub fn maybe_codec_collision(
+        package: &str,
+        values: &str,
+        first: Site,
+        second: Site,
+        rename: &str,
+        renamed: Option<&str>,
+    ) -> Self {
+        Problem::new(
+            Code::CodecCollision,
+            format!(
+                "The package `{package}` has two definitions whose codecs both become the Elm \
+                 {values}."
+            ),
+            format!(
+                "Every enum has a second JSON decoder, giving `Nothing` for a value it does not \
+                 know, named with `Maybe` before the enum's name (`decodeMaybeStatus` beside \
+                 `decodeStatus`), so the JSON decoder of a type named for an enum with `Maybe` \
+                 in front (`MaybeStatus` beside `Status`) takes the same name, and a module \
+                 cannot define two values with one name. {}",
+                rename_escape(
+                    renamed,
+                    format!("Rename one of them in the proto, or rename one with {rename}.")
+                )
+            ),
+            vec![first, second],
+        )
+    }
+
     /// A type of `package` named for a message or oneof
     /// that reaches a `google.protobuf.Any` with `With` at the end, whose
     /// JSON decoder takes the name of the other's decoder that takes the

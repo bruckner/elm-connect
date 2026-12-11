@@ -302,6 +302,19 @@ decodeMarks =
         ]
 
 
+{-| Decodes a [`Marks`](#Marks) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeMarks : Json.Decode.Decoder (Maybe Marks)
+decodeMaybeMarks =
+    Proto.Json.Decode.enumMaybe "Marks"
+        encodeMarksBinary
+        decodeMarksBinary
+        [ ( "MARKS_UNSPECIFIED", MarksUnspecified )
+        , ( "MARKS_LIST", MarksList )
+        , ( "MARKS_DELIMITED", MarksDelimited )
+        ]
+
+
 {-| Decodes a [`Delimiters`](#Delimiters) from proto3 JSON.
 -}
 decodeDelimiters : Json.Decode.Decoder Delimiters

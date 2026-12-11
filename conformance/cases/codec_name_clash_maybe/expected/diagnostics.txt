@@ -1,0 +1,49 @@
+naming::codec_collision
+
+  × The package `shelf.v1` has two definitions whose codecs both become the
+  │ Elm value `decodeMaybeShade`.
+    ╭─[shelf.proto:21:6]
+ 20 │
+ 21 │ enum Shade {
+    ·      ──┬──
+    ·        ╰── the JSON decoder of enum `shelf.v1.Shade` that gives a `Maybe` becomes `decodeMaybeShade`
+ 22 │   SHADE_UNSPECIFIED = 0;
+ 23 │ }
+ 24 │
+ 25 │ enum MaybeShade {
+    ·      ─────┬────
+    ·           ╰── and so does the JSON decoder of enum `shelf.v1.MaybeShade`
+ 26 │   MAYBE_SHADE_UNSPECIFIED = 0;
+    ╰────
+  help: Every enum has a second JSON decoder, giving `Nothing` for a value it
+        does not know, named with `Maybe` before the enum's name
+        (`decodeMaybeStatus` beside `decodeStatus`), so the JSON decoder of a
+        type named for an enum with `Maybe` in front (`MaybeStatus` beside
+        `Status`) takes the same name, and a module cannot define two values
+        with one name. Rename one of them in the proto, or rename one with
+        `rename=shelf.v1.MaybeShade:<Elm name>`.
+
+naming::codec_collision
+
+  × The package `shelf.v1` has two definitions whose codecs both become the
+  │ Elm value `decodeMaybeStatus`.
+    ╭─[shelf.proto:13:6]
+ 12 │
+ 13 │ enum Status {
+    ·      ───┬──
+    ·         ╰── the JSON decoder of enum `shelf.v1.Status` that gives a `Maybe` becomes `decodeMaybeStatus`
+ 14 │   STATUS_UNSPECIFIED = 0;
+ 15 │ }
+ 16 │
+ 17 │ message MaybeStatus {
+    ·         ─────┬─────
+    ·              ╰── and so does the JSON decoder of message `shelf.v1.MaybeStatus`
+ 18 │   Status status = 1;
+    ╰────
+  help: Every enum has a second JSON decoder, giving `Nothing` for a value it
+        does not know, named with `Maybe` before the enum's name
+        (`decodeMaybeStatus` beside `decodeStatus`), so the JSON decoder of a
+        type named for an enum with `Maybe` in front (`MaybeStatus` beside
+        `Status`) takes the same name, and a module cannot define two values
+        with one name. Rename one of them in the proto, or rename one with
+        `rename=shelf.v1.MaybeStatus:<Elm name>`.

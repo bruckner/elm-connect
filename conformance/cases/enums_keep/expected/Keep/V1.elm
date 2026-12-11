@@ -10,7 +10,7 @@ written back as that number (a JSON integer, a binary varint, decimal
 digits in a URL). Status sits in every placement; every one keeps the
 number, read through decodeStatusBinary, which Proto.Enum.orUnrecognized
 builds. An unknown name, which carries no number, is json\_unknown's to
-decide, so the placements still read Status with maybeStatus. Priority
+decide, so the placements still read Status with decodeMaybeStatus. Priority
 has aliases, which read as their one constructor; Task.Mode is nested;
 shared.v1.Level comes from another package; a route takes an enum in its
 path and in its query.
@@ -453,8 +453,8 @@ decodeStatus =
 
 {-| Decodes a [`Status`](#Status) from proto3 JSON, or `Nothing` for a name it does not know or a number outside `int32`.
 -}
-maybeStatus : Json.Decode.Decoder (Maybe Status)
-maybeStatus =
+decodeMaybeStatus : Json.Decode.Decoder (Maybe Status)
+decodeMaybeStatus =
     Proto.Json.Decode.enumMaybe "Status"
         encodeStatusBinary
         decodeStatusBinary
@@ -477,11 +477,36 @@ decodePriority =
         ]
 
 
+{-| Decodes a [`Priority`](#Priority) from proto3 JSON, or `Nothing` for a name it does not know or a number outside `int32`.
+-}
+decodeMaybePriority : Json.Decode.Decoder (Maybe Priority)
+decodeMaybePriority =
+    Proto.Json.Decode.enumMaybe "Priority"
+        encodePriorityBinary
+        decodePriorityBinary
+        [ ( "PRIORITY_UNSPECIFIED", PriorityUnspecified )
+        , ( "PRIORITY_HIGH", PriorityHigh )
+        , ( "PRIORITY_URGENT", PriorityHigh )
+        ]
+
+
 {-| Decodes a [`TaskMode`](#TaskMode) from proto3 JSON.
 -}
 decodeTaskMode : Json.Decode.Decoder TaskMode
 decodeTaskMode =
     Proto.Json.Decode.enum "Task.Mode"
+        decodeTaskModeBinary
+        [ ( "MODE_UNSPECIFIED", TaskModeUnspecified )
+        , ( "MODE_QUIET", TaskModeQuiet )
+        ]
+
+
+{-| Decodes a [`TaskMode`](#TaskMode) from proto3 JSON, or `Nothing` for a name it does not know or a number outside `int32`.
+-}
+decodeMaybeTaskMode : Json.Decode.Decoder (Maybe TaskMode)
+decodeMaybeTaskMode =
+    Proto.Json.Decode.enumMaybe "Task.Mode"
+        encodeTaskModeBinary
         decodeTaskModeBinary
         [ ( "MODE_UNSPECIFIED", TaskModeUnspecified )
         , ( "MODE_QUIET", TaskModeQuiet )
@@ -505,15 +530,15 @@ decodeTask =
     Proto.Json.Decode.message
         (Json.Decode.succeed Task
             |> Proto.Json.Decode.field "status" StatusUnspecified decodeStatus
-            |> Proto.Json.Decode.field "previous" Nothing maybeStatus
-            |> Proto.Json.Decode.field "history" [] (Proto.Json.Decode.listMaybe maybeStatus)
-            |> Proto.Json.Decode.fieldEither "byOwner" "by_owner" Dict.empty (Proto.Json.Decode.dictMaybe (Proto.Json.Decode.stringDict maybeStatus))
-            |> Proto.Json.Decode.fieldEither "byFlag" "by_flag" [] (Proto.Json.Decode.boolMapMaybe (Proto.Json.Decode.boolMap maybeStatus))
+            |> Proto.Json.Decode.field "previous" Nothing decodeMaybeStatus
+            |> Proto.Json.Decode.field "history" [] (Proto.Json.Decode.filteredList decodeMaybeStatus)
+            |> Proto.Json.Decode.fieldEither "byOwner" "by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybeStatus))
+            |> Proto.Json.Decode.fieldEither "byFlag" "by_flag" [] (Proto.Json.Decode.filteredBoolMap (Proto.Json.Decode.boolMap decodeMaybeStatus))
             |> Proto.Json.Decode.oneof decodeTaskState
             |> Proto.Json.Decode.field "priority" PriorityUnspecified decodePriority
             |> Proto.Json.Decode.field "mode" TaskModeUnspecified decodeTaskMode
             |> Proto.Json.Decode.field "level" Shared.V1.LevelUnspecified Shared.V1.decodeLevel
-            |> Proto.Json.Decode.field "levels" [] (Proto.Json.Decode.listMaybe Shared.V1.maybeLevel)
+            |> Proto.Json.Decode.field "levels" [] (Proto.Json.Decode.filteredList Shared.V1.decodeMaybeLevel)
         )
 
 
@@ -521,9 +546,9 @@ decodeTask =
 -}
 decodeTaskState : Json.Decode.Decoder TaskState
 decodeTaskState =
-    Proto.Json.Decode.membersMaybe "state"
+    Proto.Json.Decode.filteredMembers "state"
         TaskStateNotSet
-        [ Proto.Json.Decode.member "settled" (Json.Decode.map (Maybe.map TaskStateSettled) maybeStatus)
+        [ Proto.Json.Decode.member "settled" (Json.Decode.map (Maybe.map TaskStateSettled) decodeMaybeStatus)
         , Proto.Json.Decode.member "note" (Json.Decode.map (TaskStateNote >> Just) Proto.Json.Decode.string)
         , Proto.Json.Decode.member "owner" (Json.Decode.map (TaskStateOwner >> Just) decodeOwner)
         ]
@@ -537,8 +562,8 @@ decodeListTasksRequest =
         (Json.Decode.succeed ListTasksRequest
             |> Proto.Json.Decode.field "status" StatusUnspecified decodeStatus
             |> Proto.Json.Decode.field "priority" PriorityUnspecified decodePriority
-            |> Proto.Json.Decode.fieldEither "anyOf" "any_of" [] (Proto.Json.Decode.listMaybe maybeStatus)
-            |> Proto.Json.Decode.field "previous" Nothing maybeStatus
+            |> Proto.Json.Decode.fieldEither "anyOf" "any_of" [] (Proto.Json.Decode.filteredList decodeMaybeStatus)
+            |> Proto.Json.Decode.field "previous" Nothing decodeMaybeStatus
         )
 
 

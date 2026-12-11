@@ -395,7 +395,7 @@ runtime =
                     (json (Proto.Json.Decode.enumRejecting "Priority" priorityFromNumber priorityRows) "\"LOW\"" |> Result.map Just)
         , test "a bool-keyed map skips an entry whose value is Nothing" <|
             \_ ->
-                json (Proto.Json.Decode.boolMapMaybe (Proto.Json.Decode.boolMap (Proto.Json.Decode.enumMaybe "Priority" priorityToNumber priorityFromNumber priorityRows)))
+                json (Proto.Json.Decode.filteredBoolMap (Proto.Json.Decode.boolMap (Proto.Json.Decode.enumMaybe "Priority" priorityToNumber priorityFromNumber priorityRows)))
                     """{"true":"HIGH","false":"LOW"}"""
                     |> Expect.equal (Ok [ ( True, PriorityHigh ) ])
         , test "a binary bool-keyed map skips an entry whose value is not declared" <|

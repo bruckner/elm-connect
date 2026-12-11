@@ -371,8 +371,8 @@ decodeColor =
 
 {-| Decodes a [`Color`](#Color) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
-maybeColor : Json.Decode.Decoder (Maybe Color)
-maybeColor =
+decodeMaybeColor : Json.Decode.Decoder (Maybe Color)
+decodeMaybeColor =
     Proto.Json.Decode.enumMaybe "Color"
         encodeColorBinary
         decodeColorBinary
@@ -408,11 +408,11 @@ decodeNoteEvent =
 -}
 decodeNoteEventKind : Json.Decode.Decoder NoteEventKind
 decodeNoteEventKind =
-    Proto.Json.Decode.membersMaybe "kind"
+    Proto.Json.Decode.filteredMembers "kind"
         NoteEventKindNotSet
         [ Proto.Json.Decode.member "created" (Json.Decode.map (NoteEventKindCreated >> Just) decodeCreated)
         , Proto.Json.Decode.memberEither "titleChanged" "title_changed" (Json.Decode.map (NoteEventKindTitleChanged >> Just) Proto.Json.Decode.string)
-        , Proto.Json.Decode.member "recolored" (Json.Decode.map (Maybe.map NoteEventKindRecolored) maybeColor)
+        , Proto.Json.Decode.member "recolored" (Json.Decode.map (Maybe.map NoteEventKindRecolored) decodeMaybeColor)
         , Proto.Json.Decode.memberEither "deletedAt" "deleted_at" (Json.Decode.map (NoteEventKindDeletedAt >> Just) Proto.Json.Decode.int64)
         , Proto.Json.Decode.member "archived" (Json.Decode.map (\() -> Just NoteEventKindArchived) Proto.Json.Decode.empty)
         , Proto.Json.Decode.memberEither "clearedAll" "cleared_all" (Json.Decode.map (\() -> Just NoteEventKindClearedAll) Proto.Json.Decode.empty)

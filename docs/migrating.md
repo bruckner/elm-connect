@@ -927,6 +927,16 @@ Every name `Proto.Json` has had, in 0.1.0 or on `main` before 0.2
   `enum_unknown=keep`: every enum gains a last constructor,
   `VisibilityUnrecognized (Proto.Enum.Unrecognized Visibility)`, which
   every `case` on the enum then handles.
+- Every enum gains a second JSON decoder, `decodeMaybeVisibility :
+  Json.Decode.Decoder (Maybe Visibility)`, `Nothing` for a value the
+  client does not know, which `optional`, repeated, map and oneof
+  placements read it with. Two names it takes are refused where 0.1
+  generated: a type named `MaybeVisibility` beside an enum `Visibility`,
+  whose JSON decoder would have the same name
+  (`naming::codec_collision`), and a type named `Maybe` in a package
+  with an enum, since the decoder's annotation names elm/core's `Maybe`
+  (`naming::reserved_name`). `rename=` one of them
+  ([generator.md](generator.md#options)).
 - A oneof's unset constructor is named `…NotSet`, where 0.1 named it
   `…Unset`: `NoteKindUnset` is `NoteKindNotSet`. Replace each one; the
   compiler names every place. A oneof member named `not_set` now

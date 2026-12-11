@@ -1233,9 +1233,10 @@ gone, an invalid value like any other.
   without presence, nothing changes.
 - **What it costs.** A program whose enums sit only in fields without
   presence generates and links what it did. An enum that a field of
-  the build holds elsewhere gets one more decoder, `maybeStatus`, its
-  rows given to `Proto.Json.Decode.enumMaybe` (`enumMaybeRejecting`
-  where an unknown name fails); the binary reads need nothing generated, since a number is
+  the build holds elsewhere gets one more decoder, `decodeMaybeStatus`
+  (*2026-12-11:* every enum gets it; see Unknown enum numbers kept by
+  option), its rows given to `Proto.Json.Decode.enumMaybe`
+  (`enumMaybeRejecting` where an unknown name fails); the binary reads need nothing generated, since a number is
   declared when the value it reads as is written as that number again.
   Measured on the JSON-only client, the notes example and Eliza: the
   same sizes and definitions as before (gzip within a byte, fields
@@ -1399,7 +1400,7 @@ under `drop`.
   goes through the enum's generated number conversions, as a binary
   number does: the decoder of a field without presence gives what
   `decodeStatusBinary` gives (an integer outside `int32` reads as the
-  zero value), and `maybeStatus` gives `Just` the value when it
+  zero value), and `decodeMaybeStatus` gives `Just` the value when it
   converts back to the same integer, `Nothing` otherwise. Under `drop`
   that holds the declared numbers; under `keep` every `int32`. So
   `Proto.Json.Decode` has four enum decoders, not eight, the rows carry
@@ -1409,6 +1410,26 @@ under `drop`.
   presence, `enumMaybe` and `enumMaybeRejecting` for the other
   placements (on `main`, `enum` failed on an unknown name and took
   `( name, number, constructor )` rows).
+- **Both decoders for every enum.** *2026-12-11:* every enum has
+  `decodeStatus` and `decodeMaybeStatus`, not only one that some field
+  of the build holds in an `optional`, repeated, map or oneof placement,
+  so an enum's module depends on the enum alone and does not change when
+  another package starts holding it in a list; an optimized program
+  that does not call `decodeMaybeStatus` carries none of it. The name
+  pairs it with `decodeStatus` but is also the JSON decoder of a type
+  named `MaybeStatus`, so that pair is `naming::codec_collision`, whose
+  help names a `rename` of one of the two, as for `Binary`; and every
+  module with an enum names elm/core's `Maybe`, so a type named `Maybe`
+  there is `naming::reserved_name`. The readers that leave a `Nothing`
+  out are `filteredList`, `filteredDict`, `filteredBoolMap` and
+  `filteredMembers`. `filteredMembers` stays apart from `members`:
+  folded in through a `Member` that may decline, either the member's
+  presence test and its read each decoded the value, so a oneof whose
+  enum member is present read 12–13 % slower, or the test returned the
+  decoder to read with, which added 37 B minified to every program with
+  a oneof. Either way a oneof without an enum member read 4–6 % slower,
+  against an A/A deviation of 1.8 % (node 24, one build per process,
+  two builds each, six rounds).
 - **Names are not held.** An unknown name carries no number; no peer
   keeps the string, and the two that wrote one back for a held number
   wrote strings no parser accepts. `keep` leaves names to
@@ -1428,7 +1449,7 @@ under `drop`.
   an enum in every placement, both codecs, 243 B and 88 B, 5
   definitions. Timed against `drop`: the `Note` within noise; 100
   packed enums 5 % slower from binary, and from JSON 3 % as declared
-  names and 11 % as declared numbers, where `maybeStatus` converts each
+  names and 11 % as declared numbers, where `decodeMaybeStatus` converts each
   number back to compare it. Reading numbers through the conversions
   made JSON enums under `drop` no slower: 100 numbers 2 % faster, 100
   unknown ones 9 %, and a message of eight enum fields 26 % faster

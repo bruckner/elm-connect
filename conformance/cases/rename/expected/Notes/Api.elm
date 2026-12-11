@@ -274,6 +274,18 @@ decodeAudience =
         ]
 
 
+{-| Decodes an [`Audience`](#Audience) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeAudience : Json.Decode.Decoder (Maybe Audience)
+decodeMaybeAudience =
+    Proto.Json.Decode.enumMaybe "Visibility"
+        encodeAudienceBinary
+        decodeAudienceBinary
+        [ ( "VISIBILITY_UNSPECIFIED", AudienceUnspecified )
+        , ( "VISIBILITY_PUBLIC", Everyone )
+        ]
+
+
 {-| Decodes a [`Memo`](#Memo) from proto3 JSON.
 -}
 decodeMemo : Json.Decode.Decoder Memo

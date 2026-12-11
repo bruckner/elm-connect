@@ -8,9 +8,10 @@ module Enums.V1 exposing (..)
 the client does not know, by name or by number, is read as if the field,
 list element, map entry or oneof member holding it had not been sent: the
 field without presence reads it as the zero value through
-Proto.Json.Decode.enum; the others read Status with maybeStatus
+Proto.Json.Decode.enum; the others read Status with decodeMaybeStatus
 (Proto.Json.Decode.enumMaybe) and leave the value out. Priority sits
-in a field without presence alone, so it gets no maybePriority.
+in a field without presence alone; it gets decodeMaybePriority all the
+same, as every enum does.
 -}
 
 import Bytes.Encode
@@ -296,8 +297,8 @@ decodeStatus =
 
 {-| Decodes a [`Status`](#Status) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
-maybeStatus : Json.Decode.Decoder (Maybe Status)
-maybeStatus =
+decodeMaybeStatus : Json.Decode.Decoder (Maybe Status)
+decodeMaybeStatus =
     Proto.Json.Decode.enumMaybe "Status"
         encodeStatusBinary
         decodeStatusBinary
@@ -312,6 +313,18 @@ maybeStatus =
 decodePriority : Json.Decode.Decoder Priority
 decodePriority =
     Proto.Json.Decode.enum "Priority"
+        decodePriorityBinary
+        [ ( "PRIORITY_UNSPECIFIED", PriorityUnspecified )
+        , ( "PRIORITY_HIGH", PriorityHigh )
+        ]
+
+
+{-| Decodes a [`Priority`](#Priority) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybePriority : Json.Decode.Decoder (Maybe Priority)
+decodeMaybePriority =
+    Proto.Json.Decode.enumMaybe "Priority"
+        encodePriorityBinary
         decodePriorityBinary
         [ ( "PRIORITY_UNSPECIFIED", PriorityUnspecified )
         , ( "PRIORITY_HIGH", PriorityHigh )
@@ -335,10 +348,10 @@ decodeTask =
     Proto.Json.Decode.message
         (Json.Decode.succeed Task
             |> Proto.Json.Decode.field "status" StatusUnspecified decodeStatus
-            |> Proto.Json.Decode.field "previous" Nothing maybeStatus
-            |> Proto.Json.Decode.field "history" [] (Proto.Json.Decode.listMaybe maybeStatus)
-            |> Proto.Json.Decode.fieldEither "byOwner" "by_owner" Dict.empty (Proto.Json.Decode.dictMaybe (Proto.Json.Decode.stringDict maybeStatus))
-            |> Proto.Json.Decode.fieldEither "byFlag" "by_flag" [] (Proto.Json.Decode.boolMapMaybe (Proto.Json.Decode.boolMap maybeStatus))
+            |> Proto.Json.Decode.field "previous" Nothing decodeMaybeStatus
+            |> Proto.Json.Decode.field "history" [] (Proto.Json.Decode.filteredList decodeMaybeStatus)
+            |> Proto.Json.Decode.fieldEither "byOwner" "by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybeStatus))
+            |> Proto.Json.Decode.fieldEither "byFlag" "by_flag" [] (Proto.Json.Decode.filteredBoolMap (Proto.Json.Decode.boolMap decodeMaybeStatus))
             |> Proto.Json.Decode.oneof decodeTaskState
             |> Proto.Json.Decode.field "priority" PriorityUnspecified decodePriority
         )
@@ -348,9 +361,9 @@ decodeTask =
 -}
 decodeTaskState : Json.Decode.Decoder TaskState
 decodeTaskState =
-    Proto.Json.Decode.membersMaybe "state"
+    Proto.Json.Decode.filteredMembers "state"
         TaskStateNotSet
-        [ Proto.Json.Decode.member "settled" (Json.Decode.map (Maybe.map TaskStateSettled) maybeStatus)
+        [ Proto.Json.Decode.member "settled" (Json.Decode.map (Maybe.map TaskStateSettled) decodeMaybeStatus)
         , Proto.Json.Decode.member "note" (Json.Decode.map (TaskStateNote >> Just) Proto.Json.Decode.string)
         , Proto.Json.Decode.member "owner" (Json.Decode.map (TaskStateOwner >> Just) decodeOwner)
         ]

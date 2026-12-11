@@ -511,7 +511,7 @@ runtime =
                 in
                 Expect.all
                     [ \_ ->
-                        json (Proto.Json.Decode.boolMapMaybe (Proto.Json.Decode.boolMap (Proto.Json.Decode.enumMaybe "Priority" priorityToNumber priorityFromNumber priorityRows)))
+                        json (Proto.Json.Decode.filteredBoolMap (Proto.Json.Decode.boolMap (Proto.Json.Decode.enumMaybe "Priority" priorityToNumber priorityFromNumber priorityRows)))
                             """{"true":"HIGH","false":5}"""
                             |> Expect.equal (Ok [ ( True, PriorityHigh ), ( False, priorityFromNumber 5 ) ])
                     , \_ ->

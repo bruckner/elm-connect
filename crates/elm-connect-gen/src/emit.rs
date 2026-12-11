@@ -138,17 +138,16 @@
 //!   [`JsonUnknown::Reject`] `Proto.Json.Decode.enumRejecting`, which fails
 //!   on an unknown name (design §3.3). A field without presence reads
 //!   the enum with that decoder, since dropping its value leaves the zero
-//!   value. An enum that a field of the build holds in an `optional`,
-//!   repeated, map or oneof placement also gets `maybeFoo`, a
+//!   value. Every enum also gets `decodeMaybeFoo`, a
 //!   `Proto.Json.Decode.enumMaybe` decoder (`enumMaybeRejecting` under
 //!   [`JsonUnknown::Reject`]), also given `encodeFooBinary`, giving
 //!   `Nothing` for what it drops (a number that does not convert back to
-//!   itself), and those
-//!   placements leave it out: an `optional` field reads as `Nothing`
-//!   (`maybeFoo` itself), a list skips the element
-//!   (`Proto.Json.Decode.listMaybe`), a map the entry (`dictMaybe`,
-//!   `boolMapMaybe`), and a oneof does not count the member as present
-//!   (`Proto.Json.Decode.membersMaybe`, every member's value in a
+//!   itself), which the `optional`, repeated, map and oneof placements
+//!   read it with, leaving that out: an `optional` field reads as
+//!   `Nothing` (`decodeMaybeFoo` itself), a list skips the element
+//!   (`Proto.Json.Decode.filteredList`), a map the entry (`filteredDict`,
+//!   `filteredBoolMap`), and a oneof does not count the member as present
+//!   (`Proto.Json.Decode.filteredMembers`, every member's value in a
 //!   `Maybe`). Their binary reads do the same for a number the enum does
 //!   not declare (`Proto.Binary.enumField`, `enumRepeated`,
 //!   `enumMapEntry`). Under `enum_unknown=keep` the type ends in
@@ -239,8 +238,8 @@ use crate::diagnostics::{Problem, Site};
 use crate::elm::ast::{Decl, Exposed, Exposing, Expr, Import, Module, ModuleName, Type};
 use crate::elm::build::{apply, qualified, ty, ty_qualified, var};
 use crate::ir::{
-    AnyReach, Cardinality, Counted, Element, Field, Message, Method, ModuleName as IrModule, Oneof,
-    OneofVariant, Package, Service, TypeName, TypeRef,
+    AnyReach, Counted, Element, Field, Message, Method, ModuleName as IrModule, Oneof,
+    OneofVariant, Package, Service, TypeName,
 };
 use crate::naming::VERSION_VALUE;
 use crate::options::{Codec, EnumUnknown, JsonUnknown, Options, UnknownFields};
@@ -375,7 +374,6 @@ pub fn emit_with_queries(
     emitter.reach = AnyReach::of(packages.iter().chain(std::iter::once(package)));
     emitter.counted = Counted::of(packages.iter().chain(std::iter::once(package)));
     emitter.write_reach = AnyReach::refusable(packages.iter().chain(std::iter::once(package)));
-    emitter.dropped = dropped_enums(packages.iter().chain(std::iter::once(package)));
     let mut decls = emitter.package(package);
     let mut encoders = Vec::new();
     // Route functions take JSON, which `codec=binary` does not generate,
@@ -479,32 +477,6 @@ pub fn emit_descriptor_modules(package: &Package, options: &Options) -> Vec<Modu
     modules
 }
 
-/// The full names of the enums that a field of `packages` holds in an
-/// `optional`, repeated or map placement, or that a oneof member holds:
-/// the placements that drop a value the enum does not know rather than
-/// read it as the zero value.
-fn dropped_enums<'p>(packages: impl Iterator<Item = &'p Package>) -> BTreeSet<String> {
-    let mut dropped = BTreeSet::new();
-    for message in packages.flat_map(|package| &package.messages) {
-        let fields = message
-            .fields
-            .iter()
-            .filter(|field| field.cardinality != Cardinality::Singular)
-            .map(|field| &field.ty);
-        let members = message
-            .oneofs
-            .iter()
-            .flat_map(|oneof| &oneof.variants)
-            .map(|variant| &variant.ty);
-        for ty in fields.chain(members) {
-            if let TypeRef::Enum { name, .. } = ty {
-                dropped.insert(name.proto_full_name.clone());
-            }
-        }
-    }
-    dropped
-}
-
 /// Every message of `package` by its Elm name, for the wrappers of cyclic
 /// fields.
 fn messages_by_name(package: &Package) -> HashMap<&str, &Message> {
@@ -555,7 +527,6 @@ pub fn emit_service(
     emitter.reach = AnyReach::of(packages.iter().chain(std::iter::once(package)));
     emitter.counted = Counted::of(packages.iter().chain(std::iter::once(package)));
     emitter.write_reach = AnyReach::refusable(packages.iter().chain(std::iter::once(package)));
-    emitter.dropped = dropped_enums(packages.iter().chain(std::iter::once(package)));
     let mut decls = Vec::new();
     if !service.methods.is_empty() {
         let mut calls = Vec::new();
@@ -706,10 +677,6 @@ struct Emitter {
     /// How the scalars the options govern are held where a field does not
     /// say.
     holding: Holding,
-    /// The enums of the build that a field holds in an `optional`,
-    /// repeated, map or oneof placement, by full name: each gets a decoder
-    /// that gives `Nothing` for a value it drops ([`Self::enum_maybe_decoder`]).
-    dropped: BTreeSet<String>,
     /// Whether messages keep the unknown fields binary carries.
     unknown_fields: UnknownFields,
     /// Whether JSON decoders fail on an object key naming no field and an
@@ -767,7 +734,6 @@ impl Emitter {
             imports: BTreeMap::new(),
             unqualified: BTreeMap::new(),
             holding: Holding::of(options),
-            dropped: BTreeSet::new(),
             unknown_fields: options.unknown_fields,
             json_unknown: options.json_unknown,
             enum_unknown: options.enum_unknown,
@@ -853,9 +819,7 @@ impl Emitter {
             values.push(self.enum_record(&package.module, enumeration));
             encoders.push(self.enum_encoder(enumeration));
             decoders.push(self.enum_decoder(enumeration));
-            if self.dropped.contains(&enumeration.proto_full_name) {
-                decoders.push(self.enum_maybe_decoder(enumeration));
-            }
+            decoders.push(self.enum_maybe_decoder(enumeration));
             binary_encoders.push(self.enum_encoder_binary(enumeration));
             binary_decoders.push(self.enum_decoder_binary(enumeration));
         }
@@ -1273,7 +1237,7 @@ mod tests {
     }
 
     #[test]
-    fn an_enum_without_presence_reads_as_it_did_and_gets_no_maybe_decoder() {
+    fn an_enum_without_presence_reads_as_it_did_and_still_gets_a_maybe_decoder() {
         let one = status_package(vec![status_field("status", Cardinality::Singular)], false);
         for (parameter, decoder) in [("", "enum"), ("json_unknown=reject", "enumRejecting")] {
             let printed = printed(&one, parameter);
@@ -1293,7 +1257,11 @@ mod tests {
                 printed.contains("(Proto.Binary.enum encodeStatusBinary decodeStatusBinary)"),
                 "{printed}"
             );
-            assert!(!printed.contains("maybeStatus"), "{printed}");
+            // Every enum gets both decoders, whatever its fields hold.
+            assert!(
+                printed.contains("decodeMaybeStatus : Json.Decode.Decoder (Maybe Status)\n"),
+                "{printed}"
+            );
             assert!(!printed.contains("Proto.Binary.enumField"), "{printed}");
         }
     }
@@ -1308,14 +1276,14 @@ mod tests {
             let printed = printed(&one, parameter);
             assert!(
                 printed.contains(&format!(
-                    "maybeStatus : Json.Decode.Decoder (Maybe Status)\nmaybeStatus =\n    \
+                    "decodeMaybeStatus : Json.Decode.Decoder (Maybe Status)\ndecodeMaybeStatus =\n    \
                      Proto.Json.Decode.{decoder} \"Status\"\n        encodeStatusBinary\n        \
                      decodeStatusBinary\n"
                 )),
                 "{printed}"
             );
             assert!(
-                printed.contains(r#"Proto.Json.Decode.field "previous" Nothing maybeStatus"#),
+                printed.contains(r#"Proto.Json.Decode.field "previous" Nothing decodeMaybeStatus"#),
                 "{printed}"
             );
             assert!(
@@ -1333,7 +1301,7 @@ mod tests {
         let printed = printed(&one, "");
         assert!(
             printed.contains(
-                r#"Proto.Json.Decode.field "history" [] (Proto.Json.Decode.listMaybe maybeStatus)"#
+                r#"Proto.Json.Decode.field "history" [] (Proto.Json.Decode.filteredList decodeMaybeStatus)"#
             ),
             "{printed}"
         );
@@ -1361,13 +1329,13 @@ mod tests {
         let printed = printed(&one, "json_unknown=reject");
         assert!(
             printed.contains(
-                "(Proto.Json.Decode.dictMaybe (Proto.Json.Decode.stringDict maybeStatus))"
+                "(Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybeStatus))"
             ),
             "{printed}"
         );
         assert!(
             printed.contains(
-                "(Proto.Json.Decode.boolMapMaybe (Proto.Json.Decode.boolMap maybeStatus))"
+                "(Proto.Json.Decode.filteredBoolMap (Proto.Json.Decode.boolMap decodeMaybeStatus))"
             ),
             "{printed}"
         );
@@ -1385,12 +1353,12 @@ mod tests {
         let one = status_package(Vec::new(), true);
         let printed = printed(&one, "");
         assert!(
-            printed.contains("Proto.Json.Decode.membersMaybe \"state\""),
+            printed.contains("Proto.Json.Decode.filteredMembers \"state\""),
             "{printed}"
         );
         assert!(
             printed.contains(
-                r#"Proto.Json.Decode.member "settled" (Json.Decode.map (Maybe.map TaskStateSettled) maybeStatus)"#
+                r#"Proto.Json.Decode.member "settled" (Json.Decode.map (Maybe.map TaskStateSettled) decodeMaybeStatus)"#
             ),
             "{printed}"
         );
@@ -1474,7 +1442,7 @@ mod tests {
                 )),
                 "{printed}"
             );
-            assert!(!printed.contains("maybeStatus"), "{printed}");
+            assert!(printed.contains("decodeMaybeStatus ="), "{printed}");
         }
     }
 
@@ -1493,21 +1461,21 @@ mod tests {
             // read the maybe decoder, now given the binary conversion.
             assert!(
                 printed.contains(&format!(
-                    "maybeStatus =\n    Proto.Json.Decode.{decoder} \"Status\"\n        \
+                    "decodeMaybeStatus =\n    Proto.Json.Decode.{decoder} \"Status\"\n        \
                      encodeStatusBinary\n        decodeStatusBinary\n"
                 )),
                 "{printed}"
             );
             assert!(
-                printed.contains(r#"Proto.Json.Decode.field "previous" Nothing maybeStatus"#),
+                printed.contains(r#"Proto.Json.Decode.field "previous" Nothing decodeMaybeStatus"#),
                 "{printed}"
             );
             assert!(
-                printed.contains("(Proto.Json.Decode.listMaybe maybeStatus)"),
+                printed.contains("(Proto.Json.Decode.filteredList decodeMaybeStatus)"),
                 "{printed}"
             );
             assert!(
-                printed.contains("Proto.Json.Decode.membersMaybe \"state\""),
+                printed.contains("Proto.Json.Decode.filteredMembers \"state\""),
                 "{printed}"
             );
             // From binary the dropping builders read it, given the

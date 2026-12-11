@@ -297,6 +297,19 @@ decodeStatus =
         ]
 
 
+{-| Decodes a [`Status`](#Status) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeStatus : Json.Decode.Decoder (Maybe Status)
+decodeMaybeStatus =
+    Proto.Json.Decode.enumMaybe "Status"
+        encodeStatusBinary
+        decodeStatusBinary
+        [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
+        , ( "STATUS_SEALED", StatusSealed )
+        , ( "STATUS_OPEN", StatusOpen )
+        ]
+
+
 {-| Decodes an [`Item`](#Item) from proto3 JSON, reading each `Any` it holds with the registry: one of a type the registry lacks fails.
 -}
 decodeItemWith : Proto.Registry.Registry -> Json.Decode.Decoder Item

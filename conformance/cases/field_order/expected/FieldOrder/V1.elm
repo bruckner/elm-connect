@@ -247,6 +247,18 @@ decodeMood =
         ]
 
 
+{-| Decodes a [`Mood`](#Mood) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeMood : Json.Decode.Decoder (Maybe Mood)
+decodeMaybeMood =
+    Proto.Json.Decode.enumMaybe "Mood"
+        encodeMoodBinary
+        decodeMoodBinary
+        [ ( "MOOD_UNSPECIFIED", MoodUnspecified )
+        , ( "MOOD_CALM", MoodCalm )
+        ]
+
+
 {-| Decodes a [`Draft`](#Draft) from proto3 JSON.
 -}
 decodeDraft : Json.Decode.Decoder Draft
