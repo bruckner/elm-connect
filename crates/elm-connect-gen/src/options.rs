@@ -432,29 +432,31 @@ impl std::str::FromStr for Streaming {
     }
 }
 
-/// What an enum value the generated decoder does not know reads as
-/// (design §3.3). An unknown number reads as the zero value either way.
+/// What an enum value name the generated decoders do not know reads as
+/// (design §3.3). An unknown number is dropped either way: read as if the
+/// field, list element, map entry or oneof member holding it had not been
+/// sent.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum EnumUnknown {
     /// An unknown name fails the decode, as protobuf's own parsers do
-    /// (`Proto.Json.Decode.enum`).
+    /// (`Proto.Json.Decode.enum`, `enumMaybe`).
     #[default]
     Fail,
-    /// An unknown name reads as the zero value too, so nothing an enum
-    /// field receives fails (`Proto.Json.Decode.enumOrZero`): for clients that
-    /// outlive the server's deploys.
-    Zero,
+    /// An unknown name is dropped as an unknown number is, so nothing an
+    /// enum receives fails (`Proto.Json.Decode.enumOrZero`,
+    /// `enumOrNothing`): for clients that outlive the server's deploys.
+    Drop,
 }
 
 impl EnumUnknown {
     /// The values the option takes, as written, the default first.
-    pub const VALUES: &'static [&'static str] = &["fail", "zero"];
+    pub const VALUES: &'static [&'static str] = &["fail", "drop"];
 
     /// The value as written.
     pub fn as_str(self) -> &'static str {
         match self {
             EnumUnknown::Fail => "fail",
-            EnumUnknown::Zero => "zero",
+            EnumUnknown::Drop => "drop",
         }
     }
 }
@@ -465,8 +467,8 @@ impl std::str::FromStr for EnumUnknown {
     fn from_str(value: &str) -> Result<Self, String> {
         match value {
             "fail" => Ok(EnumUnknown::Fail),
-            "zero" => Ok(EnumUnknown::Zero),
-            _ => Err(format!("`enum_unknown` is `fail` or `zero`, not `{value}`")),
+            "drop" => Ok(EnumUnknown::Drop),
+            _ => Err(format!("`enum_unknown` is `fail` or `drop`, not `{value}`")),
         }
     }
 }
@@ -635,13 +637,15 @@ mod tests {
         assert!(error("streaming=skip,streaming=skip").contains("more than once"));
         let enum_unknown = |parameter| parse(parameter).map(|o| o.enum_unknown);
         assert_eq!(enum_unknown(""), Ok(EnumUnknown::Fail));
-        assert_eq!(enum_unknown("enum_unknown=zero"), Ok(EnumUnknown::Zero));
+        assert_eq!(enum_unknown("enum_unknown=drop"), Ok(EnumUnknown::Drop));
         assert_eq!(
             enum_unknown("enum_unknown=fail,streaming=skip"),
             Ok(EnumUnknown::Fail)
         );
-        assert!(error("enum_unknown=variant").contains("`fail` or `zero`"));
-        assert!(error("enum_unknown=zero,enum_unknown=zero").contains("more than once"));
+        assert!(error("enum_unknown=variant").contains("`fail` or `drop`"));
+        // `zero`, which an earlier release took, is no longer a value.
+        assert!(error("enum_unknown=zero").contains("`fail` or `drop`"));
+        assert!(error("enum_unknown=drop,enum_unknown=drop").contains("more than once"));
         let codec = |parameter| parse(parameter).map(|o| o.codec);
         assert_eq!(codec(""), Ok(Codec::Both));
         assert_eq!(codec("codec=json"), Ok(Codec::Json));
@@ -665,7 +669,7 @@ mod tests {
         );
         assert_eq!(
             recorded(
-                "module_prefix=Api,rename=b.C:D,codec=json,enum_unknown=zero,rename=a.B:C,\
+                "module_prefix=Api,rename=b.C:D,codec=json,enum_unknown=drop,rename=a.B:C,\
                  unbound_methods=error,streaming=skip,bytes=bytes,int64=int"
             ),
             Ok([
@@ -673,7 +677,7 @@ mod tests {
                 "bytes=bytes",
                 "unbound_methods=error",
                 "streaming=skip",
-                "enum_unknown=zero",
+                "enum_unknown=drop",
                 "codec=json",
                 "rename=a.B:C",
                 "rename=b.C:D",

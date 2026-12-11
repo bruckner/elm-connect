@@ -124,11 +124,11 @@ const SETS: [OptionSet; 9] = [
         binary: false,
     },
     OptionSet {
-        prefix: "EnumZero",
-        parameter: "enum_unknown=zero",
-        table: "enumZero",
+        prefix: "EnumDrop",
+        parameter: "codec=both,enum_unknown=drop",
+        table: "enumDrop",
         json: true,
-        binary: false,
+        binary: true,
     },
     OptionSet {
         prefix: "BytesBytes",

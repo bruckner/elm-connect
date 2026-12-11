@@ -679,6 +679,17 @@ decodeKind =
         ]
 
 
+{-| Decodes a [`Kind`](#Kind) from proto3 JSON, or `Nothing` for a number it does not know.
+-}
+maybeKind : Json.Decode.Decoder (Maybe Kind)
+maybeKind =
+    Proto.Json.Decode.enumMaybe "Kind"
+        [ ( "KIND_UNSPECIFIED", 0, KindUnspecified )
+        , ( "KIND_TEXT", 1, KindText )
+        , ( "KIND_IMAGE", 2, KindImage )
+        ]
+
+
 {-| Decodes a [`GetMessageRequest`](#GetMessageRequest) from proto3 JSON.
 -}
 decodeGetMessageRequest : Json.Decode.Decoder GetMessageRequest
@@ -741,7 +752,7 @@ decodeEverything =
             |> Proto.Json.Decode.field "data" "" Proto.Json.Decode.bytes
             |> Proto.Json.Decode.field "kind" KindUnspecified decodeKind
             |> Proto.Json.Decode.field "tags" [] (Json.Decode.list Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "kinds" [] (Json.Decode.list decodeKind)
+            |> Proto.Json.Decode.field "kinds" [] (Proto.Json.Decode.listMaybe maybeKind)
             |> Proto.Json.Decode.field "numbers" [] (Json.Decode.list Proto.Json.Decode.int32)
             |> Proto.Json.Decode.fieldEither "maybeCount" "maybe_count" Nothing (Json.Decode.map Just Proto.Json.Decode.int32)
             |> Proto.Json.Decode.fieldEither "maybeName" "maybe_name" Nothing (Json.Decode.map Just Proto.Json.Decode.string)
@@ -807,7 +818,7 @@ decodeResource =
             |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
             |> Proto.Json.Decode.fieldEither "displayName" "display_name" "" Proto.Json.Decode.string
             |> Proto.Json.Decode.field "labels" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "kinds" Dict.empty (Proto.Json.Decode.int64Dict decodeKind)
+            |> Proto.Json.Decode.field "kinds" Dict.empty (Proto.Json.Decode.dictMaybe (Proto.Json.Decode.int64Dict maybeKind))
             |> Proto.Json.Decode.field "weights" [] (Proto.Json.Decode.boolMap Proto.Json.Decode.double)
         )
 
@@ -1519,8 +1530,9 @@ mergeEverythingBinary =
                         value
 
                 11 ->
-                    Proto.Binary.repeated
-                        (Proto.Binary.enum encodeKindBinary decodeKindBinary)
+                    Proto.Binary.enumRepeated
+                        encodeKindBinary
+                        decodeKindBinary
                         (\v ->
                             { name = value.name
                             , count = value.count
@@ -2092,9 +2104,10 @@ mergeResourceBinary =
                         value
 
                 4 ->
-                    Proto.Binary.mapEntry
+                    Proto.Binary.enumMapEntry
                         Proto.Binary.int64
-                        (Proto.Binary.enum encodeKindBinary decodeKindBinary)
+                        encodeKindBinary
+                        decodeKindBinary
                         (\k v ->
                             { name = value.name
                             , displayName = value.displayName

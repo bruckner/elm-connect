@@ -16,7 +16,7 @@ import Generated.Codec.Codecs
 import Generated.Codec.Data
 import Generated.Codec.DataInt64Int
 import Generated.Codec.Default.Codec.V1 as Default
-import Generated.Codec.EnumZero.Codec.V1 as EnumZero
+import Generated.Codec.EnumDrop.Codec.V1 as EnumDrop
 import Generated.Codec.Int64Int.Codec.V1 as Int64Int
 import Json.Encode
 import Proto.Json.Encode
@@ -28,18 +28,18 @@ suite =
     describe "the generated codecs against prost-reflect"
         [ Codec.RoundTrip.suite "default options" Generated.Codec.Codecs.default Generated.Codec.Data.samples
         , Codec.RoundTrip.suite "int64=int" Generated.Codec.Codecs.int64Int Generated.Codec.DataInt64Int.samples
-        , Codec.RoundTrip.suite "enum_unknown=zero" Generated.Codec.Codecs.enumZero Generated.Codec.Data.samples
+        , Codec.RoundTrip.suite "enum_unknown=drop" Generated.Codec.Codecs.enumDrop Generated.Codec.Data.samples
         , Codec.RoundTrip.suite "bytes=bytes" Generated.Codec.Codecs.bytesBytes Generated.Codec.Data.samples
         , Codec.RoundTrip.suite "unknown_fields=keep" Generated.Codec.Codecs.keep Generated.Codec.Data.samples
         , options
         ]
 
 
-scalars : { default : Codec, int64Int : Codec, enumZero : Codec, bytesBytes : Codec }
+scalars : { default : Codec, int64Int : Codec, enumDrop : Codec, bytesBytes : Codec }
 scalars =
     { default = codec Default.decodeScalars (Proto.Json.Encode.encodeTotal << Default.encodeScalars)
     , int64Int = codec Int64Int.decodeScalars (Proto.Json.Encode.encodeTotal << Int64Int.encodeScalars)
-    , enumZero = codec EnumZero.decodeScalars (Proto.Json.Encode.encodeTotal << EnumZero.encodeScalars)
+    , enumDrop = codec EnumDrop.decodeScalars (Proto.Json.Encode.encodeTotal << EnumDrop.encodeScalars)
     , bytesBytes = codec BytesBytes.decodeScalars (Proto.Json.Encode.encodeTotal << BytesBytes.encodeScalars)
     }
 
@@ -60,18 +60,25 @@ options =
         [ describe "enum_unknown"
             [ test "an unknown name fails by default" <|
                 \_ -> fails scalars.default """{"kind":"KIND_LATER"}"""
-            , test "zero reads an unknown name as the zero value" <|
-                \_ -> roundTrip scalars.enumZero """{"kind":"KIND_LATER"}""" "{}"
-            , test "zero reads an unknown name in a list as the zero value" <|
+            , test "drop reads an unknown name in a field without presence as the zero value" <|
+                \_ -> roundTrip scalars.enumDrop """{"kind":"KIND_LATER"}""" "{}"
+            , test "drop skips an unknown name in a list" <|
                 \_ ->
-                    roundTrip (codec EnumZero.decodeRepeated (Proto.Json.Encode.encodeTotal << EnumZero.encodeRepeated))
+                    roundTrip (codec EnumDrop.decodeRepeated (Proto.Json.Encode.encodeTotal << EnumDrop.encodeRepeated))
                         """{"kinds":["KIND_TEXT","KIND_LATER"]}"""
-                        """{"kinds":["KIND_TEXT","KIND_UNSPECIFIED"]}"""
-            , test "an unknown number reads as the zero value under either" <|
+                        """{"kinds":["KIND_TEXT"]}"""
+            , test "an unknown number reads as the zero value in a field without presence under either" <|
                 \_ ->
                     Expect.all
                         [ \_ -> roundTrip scalars.default """{"kind":7}""" "{}"
-                        , \_ -> roundTrip scalars.enumZero """{"kind":7}""" "{}"
+                        , \_ -> roundTrip scalars.enumDrop """{"kind":7}""" "{}"
+                        ]
+                        ()
+            , test "an unknown number in a list is skipped under either" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> roundTrip (codec Default.decodeRepeated (Proto.Json.Encode.encodeTotal << Default.encodeRepeated)) """{"kinds":[7,"KIND_TEXT"]}""" """{"kinds":["KIND_TEXT"]}"""
+                        , \_ -> roundTrip (codec EnumDrop.decodeRepeated (Proto.Json.Encode.encodeTotal << EnumDrop.encodeRepeated)) """{"kinds":[7,"KIND_TEXT"]}""" """{"kinds":["KIND_TEXT"]}"""
                         ]
                         ()
             ]

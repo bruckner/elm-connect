@@ -361,6 +361,16 @@ decodeChar =
         ]
 
 
+{-| Decodes a [`Char`](#Char) from proto3 JSON, or `Nothing` for a number it does not know.
+-}
+maybeChar : Json.Decode.Decoder (Maybe Char)
+maybeChar =
+    Proto.Json.Decode.enumMaybe "Char"
+        [ ( "CHAR_UNSPECIFIED", 0, CharUnspecified )
+        , ( "CHAR_A", 1, CharA )
+        ]
+
+
 {-| Decodes a [`Dict`](#Dict) from proto3 JSON.
 -}
 decodeDict : Json.Decode.Decoder Dict
@@ -379,7 +389,7 @@ decodeResult =
         (Json.Decode.succeed Result
             |> Proto.Json.Decode.field "ok" False Json.Decode.bool
             |> Proto.Json.Decode.field "dict" Nothing (Json.Decode.map Just decodeDict)
-            |> Proto.Json.Decode.field "chars" [] (Json.Decode.list decodeChar)
+            |> Proto.Json.Decode.field "chars" [] (Proto.Json.Decode.listMaybe maybeChar)
         )
 
 
@@ -575,8 +585,9 @@ mergeResultBinary =
                         value
 
                 3 ->
-                    Proto.Binary.repeated
-                        (Proto.Binary.enum encodeCharBinary decodeCharBinary)
+                    Proto.Binary.enumRepeated
+                        encodeCharBinary
+                        decodeCharBinary
                         (\v ->
                             { ok = value.ok
                             , dict = value.dict

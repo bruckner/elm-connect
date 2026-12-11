@@ -1,5 +1,6 @@
-//! An enum's three declarations: its custom type, its encoder and its
-//! decoder (design §3.3).
+//! An enum's declarations: its custom type, its encoder, its decoder and,
+//! for an enum a placement can drop a value of, its decoder giving
+//! `Nothing` for that value (design §3.3).
 
 use super::{Emitter, JSON_DECODE, JSON_ENCODE, PROTO_JSON_DECODE, docs};
 use crate::elm::ast::{Decl, Expr, Type, Variant};
@@ -58,25 +59,12 @@ impl Emitter {
     }
 
     /// `decodeStatus : Json.Decode.Decoder Status`: `Proto.Json.Decode.enum`, or
-    /// `Proto.Json.Decode.enumOrZero` under `enum_unknown=zero`, with the enum's
-    /// proto name, the zero value and a
-    /// `( name, number, constructor )` row per value name, an alias's row
-    /// after its constructor's own.
+    /// `Proto.Json.Decode.enumOrZero` under `enum_unknown=drop`, with the enum's
+    /// proto name, the zero value and its [`rows`].
     pub(super) fn enum_decoder(&mut self, enumeration: &Enum) -> Decl {
-        let rows = enumeration.values().flat_map(|value| {
-            std::iter::once(&value.proto_name)
-                .chain(&value.aliases)
-                .map(|name| {
-                    Expr::Tuple(vec![
-                        string(name.clone()),
-                        int(value.number.into()),
-                        var(value.elm_ctor.clone()),
-                    ])
-                })
-        });
         let decoder = match self.enum_unknown {
             EnumUnknown::Fail => "enum",
-            EnumUnknown::Zero => "enumOrZero",
+            EnumUnknown::Drop => "enumOrZero",
         };
         let decode = self.reference((PROTO_JSON_DECODE, decoder));
         let body = apply(
@@ -84,7 +72,7 @@ impl Emitter {
             [
                 string(enumeration.proto_name.clone()),
                 var(enumeration.zero().elm_ctor.clone()),
-                list(rows),
+                list(rows(enumeration)),
             ],
         );
         let annotation = self.library_type(
@@ -103,4 +91,55 @@ impl Emitter {
             body,
         }
     }
+
+    /// `maybeStatus : Json.Decode.Decoder (Maybe Status)`:
+    /// `Proto.Json.Decode.enumMaybe`, or `Proto.Json.Decode.enumOrNothing`
+    /// under `enum_unknown=drop`, with the enum's proto name and its
+    /// [`rows`]: `Nothing` for a value the decoder drops, which the
+    /// `optional`, repeated, map and oneof placements leave out.
+    pub(super) fn enum_maybe_decoder(&mut self, enumeration: &Enum) -> Decl {
+        let (decoder, unknown) = match self.enum_unknown {
+            EnumUnknown::Fail => ("enumMaybe", "number"),
+            EnumUnknown::Drop => ("enumOrNothing", "name or number"),
+        };
+        let decode = self.reference((PROTO_JSON_DECODE, decoder));
+        let body = apply(
+            decode,
+            [
+                string(enumeration.proto_name.clone()),
+                list(rows(enumeration)),
+            ],
+        );
+        let maybe = ty(self.core("Maybe"), [ty(enumeration.elm_name.clone(), [])]);
+        let annotation = self.library_type(JSON_DECODE, "Decoder", [maybe]);
+        Decl::Value {
+            doc: Some(format!(
+                "Decodes {} from proto3 JSON, or `Nothing` for a {unknown} it does not know.",
+                docs::a_local(&enumeration.elm_name)
+            )),
+            name: enumeration.maybe_decoder_name(),
+            annotation,
+            params: Vec::new(),
+            body,
+        }
+    }
+}
+
+/// A `( name, number, constructor )` row per value name of `enumeration`,
+/// an alias's row after its constructor's own.
+fn rows(enumeration: &Enum) -> Vec<Expr> {
+    enumeration
+        .values()
+        .flat_map(|value| {
+            std::iter::once(&value.proto_name)
+                .chain(&value.aliases)
+                .map(|name| {
+                    Expr::Tuple(vec![
+                        string(name.clone()),
+                        int(value.number.into()),
+                        var(value.elm_ctor.clone()),
+                    ])
+                })
+        })
+        .collect()
 }

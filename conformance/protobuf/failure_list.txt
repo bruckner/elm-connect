@@ -11,15 +11,16 @@
 # first, then those whose input is JSON, each listing the cases written
 # back as binary beside those written back as JSON.
 
-# Design choice: an enum number the client does not know reads as the zero
-# value, which is not written back (the enum_unknown option).
+# Design choice: an enum number the client does not know is dropped, read
+# as if the field holding it had not been sent, so it is not written back.
 Required.Proto3.JsonInput.EnumFieldUnknownValue.Validator
 
 # Design choice: an enum value name the client does not know fails the
 # decode under the default enum_unknown=fail, as protobuf's parsers do by
-# default; enum_unknown=zero reads it as the zero value. Neither drops it,
-# which these cases ask of a parser told to ignore unknown values. They
-# run only with binary output.
+# default. These cases ask a parser told to ignore unknown values to drop
+# it, which enum_unknown=drop does; the testee does not read the request's
+# category, so it is generated with the default, which the Reject cases
+# beside these hold to failing. They run only with binary output.
 Recommended.Proto3.JsonInput.IgnoreUnknownEnumStringValueInMapPart.ProtobufOutput
 Recommended.Proto3.JsonInput.IgnoreUnknownEnumStringValueInMapValue.ProtobufOutput
 Recommended.Proto3.JsonInput.IgnoreUnknownEnumStringValueInOptionalField.ProtobufOutput

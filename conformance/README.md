@@ -227,7 +227,7 @@ the generated proto3 JSON codecs handle and one that nests them all.
   write back after decoding each form (`Generated.Codec.Data`, and
   `Generated.Codec.DataInt64Int` with 64-bit values within ±(2^53 − 1)
   for `int64=int`), the modules generated from the protos under the
-  default options, `int64=int`, `enum_unknown=zero` and `bytes=bytes`
+  default options, `int64=int`, `codec=both,enum_unknown=drop` and `bytes=bytes`
   (module prefix `Generated.Codec.<Set>`), and a table of each set's
   codecs (`Generated.Codec.Codecs`), all under `tests/Generated/Codec/`.
 

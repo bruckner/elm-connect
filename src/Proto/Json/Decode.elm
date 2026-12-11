@@ -3,6 +3,7 @@ module Proto.Json.Decode exposing
     , memo, deeper, deeperLazy
     , oneof, members, Member, member, memberEither, nullMember, nullMemberEither
     , enum, enumOrZero
+    , enumMaybe, enumOrNothing, listMaybe, dictMaybe, boolMapMaybe, membersMaybe
     , stringDict, int32Dict, uint32Dict, int64Dict, uint64Dict, boolMap
     , string
     , int32, uint32
@@ -79,6 +80,19 @@ the limit a decoder fails with "Expecting messages nested at most 100 deep".
 # Enums
 
 @docs enum, enumOrZero
+
+
+# Enums that can be dropped
+
+A value an enum does not declare, such as one the server's proto added after
+this client was generated, is read as if the value holding it had not been
+sent: an `optional` field stays `Nothing`, a list skips the element, a map
+skips the entry, and a oneof does not count the member as present. A field
+without presence reads it as the zero value, with [`enum`](#enum) or
+[`enumOrZero`](#enumOrZero). For the other placements an enum's decoder gives
+`Nothing` for such a value, and the decoders below leave it out.
+
+@docs enumMaybe, enumOrNothing, listMaybe, dictMaybe, boolMapMaybe, membersMaybe
 
 
 # Maps
@@ -741,11 +755,13 @@ name: the name, its number and its constructor. proto3 JSON writes an enum as
 its value's name, and a parser must also accept the number.
 
 A number the rows do not hold, such as one added to the server's proto after
-this client was generated, decodes as the zero value. A name the rows do not
-hold fails, as protobuf's own parsers do:
+this client was generated, decodes as the zero value, which is what a field
+without presence holds when the value is dropped. A name the rows do not hold
+fails, as protobuf's own parsers do:
 `Expecting a value of enum "Status"`, the name it got beside the text in
-elm/json's failure; for a decoder
-that reads it as the zero value instead, see [`enumOrZero`](#enumOrZero).
+elm/json's failure; for a decoder that reads it as the zero value instead, see
+[`enumOrZero`](#enumOrZero), and for one that tells an unknown value apart,
+[`enumMaybe`](#enumMaybe).
 
     type Status
         = StatusUnspecified
@@ -777,14 +793,10 @@ that a name the rows do not hold decodes as the zero value too, as an unknown
 number does. Nothing a JSON string or integer holds fails; anything else (a
 fraction, a boolean, an object) still does, with elm/json's own error. No
 failure names the enum, so its name goes unused; it is taken so the two read
-alike. Code generated with `enum_unknown=zero` calls this one.
+alike. An enum's decoder generated with `enum_unknown=drop` calls this one.
 
-It suits a client that outlives the server's deploys: a value the server adds
-reaches it as a name, and with `enum` that fails the whole message it is in.
-The zero value is the one proto3 reserves for "unspecified", which is what
-makes reading it here sound, but the distinction is dropped: the client cannot
-tell the value it does not know from the zero value, and re-encoding sends the
-zero value's name.
+The client cannot tell the value it does not know from the zero value, and
+re-encoding sends the zero value's name.
 
 -}
 enumOrZero : String -> a -> List ( String, Int, a ) -> Json.Decode.Decoder a
@@ -823,6 +835,221 @@ enumWith unknownName zero values =
                             |> Maybe.withDefault zero
                             |> Json.Decode.succeed
             )
+
+
+{-| Decode an enum as [`enum`](#enum) does, with its proto name and a row per
+value name, giving `Just` the value of a name or number the rows hold and
+`Nothing` for a number they do not hold. A name the rows do not hold fails,
+with `enum`'s failure.
+
+    maybeStatus : Json.Decode.Decoder (Maybe Status)
+    maybeStatus =
+        enumMaybe "Status"
+            [ ( "STATUS_UNSPECIFIED", 0, StatusUnspecified )
+            , ( "STATUS_ACTIVE", 1, StatusActive )
+            ]
+
+    Json.Decode.decodeString maybeStatus "1"
+    -- Ok (Just StatusActive)
+
+    Json.Decode.decodeString maybeStatus "7"
+    -- Ok Nothing
+
+-}
+enumMaybe : String -> List ( String, Int, a ) -> Json.Decode.Decoder (Maybe a)
+enumMaybe enumName values =
+    enumMaybeWith
+        (Json.Decode.fail ("Expecting a value of enum " ++ quote enumName))
+        values
+
+
+{-| Decode an enum as [`enumMaybe`](#enumMaybe) does, with the same arguments,
+except that a name the rows do not hold gives `Nothing` too, as an unknown
+number does. Nothing a JSON string or integer holds fails; anything else (a
+fraction, a boolean, an object) still does, with elm/json's own error. No
+failure names the enum, so its name goes unused; it is taken so the two read
+alike.
+
+    Json.Decode.decodeString (enumOrNothing "Status" rows) "\"STATUS_LATER\""
+    -- Ok Nothing
+
+-}
+enumOrNothing : String -> List ( String, Int, a ) -> Json.Decode.Decoder (Maybe a)
+enumOrNothing _ values =
+    enumMaybeWith (Json.Decode.succeed Nothing) values
+
+
+enumMaybeWith : Json.Decode.Decoder (Maybe a) -> List ( String, Int, a ) -> Json.Decode.Decoder (Maybe a)
+enumMaybeWith unknownName values =
+    Json.Decode.oneOf
+        [ Json.Decode.map Ok Json.Decode.string
+        , Json.Decode.map Err Json.Decode.int
+        ]
+        |> Json.Decode.andThen
+            (\form ->
+                case form of
+                    Ok text ->
+                        case firstRow (\( name, _, _ ) -> name == text) values of
+                            Nothing ->
+                                unknownName
+
+                            found ->
+                                Json.Decode.succeed found
+
+                    Err int ->
+                        Json.Decode.succeed (firstRow (\( _, number, _ ) -> number == int) values)
+            )
+
+
+firstRow : (( String, Int, a ) -> Bool) -> List ( String, Int, a ) -> Maybe a
+firstRow matches rows =
+    case rows of
+        [] ->
+            Nothing
+
+        (( _, _, constructor ) as row) :: rest ->
+            if matches row then
+                Just constructor
+
+            else
+                firstRow matches rest
+
+
+{-| Decode a JSON array with a decoder of each element that gives a `Maybe`,
+skipping each element it gives `Nothing` for; the others keep their order.
+A repeated enum field is read with it:
+
+    |> field "history" [] (listMaybe maybeStatus)
+
+-}
+listMaybe : Json.Decode.Decoder (Maybe a) -> Json.Decode.Decoder (List a)
+listMaybe decoder =
+    Json.Decode.map (\read -> List.reverse (List.foldl keepJust [] read)) (Json.Decode.list decoder)
+
+
+keepJust : Maybe a -> List a -> List a
+keepJust maybe acc =
+    case maybe of
+        Just v ->
+            v :: acc
+
+        Nothing ->
+            acc
+
+
+{-| A map whose values decode to a `Maybe`, read by one of the map decoders
+([`stringDict`](#stringDict), [`int32Dict`](#int32Dict), …), without the
+entries whose value is `Nothing`. A map of enum values is read with it:
+
+    |> field "roles" Dict.empty (dictMaybe (int32Dict maybeRole))
+
+-}
+dictMaybe : Json.Decode.Decoder (Dict.Dict comparable (Maybe v)) -> Json.Decode.Decoder (Dict.Dict comparable v)
+dictMaybe =
+    Json.Decode.map
+        (Dict.foldl
+            (\key read acc ->
+                case read of
+                    Just v ->
+                        Dict.insert key v acc
+
+                    Nothing ->
+                        acc
+            )
+            Dict.empty
+        )
+
+
+{-| [`dictMaybe`](#dictMaybe) for a map with `bool` keys, read by
+[`boolMap`](#boolMap).
+
+    |> field "flags" [] (boolMapMaybe (boolMap maybeRole))
+
+-}
+boolMapMaybe : Json.Decode.Decoder (List ( Bool, Maybe v )) -> Json.Decode.Decoder (List ( Bool, v ))
+boolMapMaybe =
+    Json.Decode.map
+        (\entries ->
+            List.reverse
+                (List.foldl
+                    (\( key, read ) acc ->
+                        case read of
+                            Just v ->
+                                ( key, v ) :: acc
+
+                            Nothing ->
+                                acc
+                    )
+                    []
+                    entries
+                )
+        )
+
+
+{-| Decode a oneof as [`members`](#members) does, with members whose decoders
+give a `Maybe`: a member whose value decodes to `Nothing` is not present, so
+it neither sets the oneof nor counts as a second member. A oneof with an enum
+member is read with it, each member's value wrapped in `Just` and the enum's
+mapped:
+
+    decodeShapeKind : Json.Decode.Decoder ShapeKind
+    decodeShapeKind =
+        membersMaybe "kind"
+            ShapeKindNotSet
+            [ member "label" (Json.Decode.map (ShapeKindLabel >> Just) string)
+            , member "color" (Json.Decode.map (Maybe.map ShapeKindColor) maybeColor)
+            ]
+
+A member whose value does not satisfy its decoder is present, and fails the
+oneof as in `members`.
+
+-}
+membersMaybe : String -> a -> List (Member (Maybe a)) -> Json.Decode.Decoder a
+membersMaybe oneofName unset candidates =
+    Json.Decode.value
+        |> Json.Decode.andThen
+            (\object_ ->
+                case presentMembers object_ candidates of
+                    Nothing ->
+                        notAnObject
+
+                    Just (Err problem) ->
+                        Json.Decode.fail problem
+
+                    Just (Ok found) ->
+                        case List.filter isSet (List.map (readMember object_) found) of
+                            [] ->
+                                Json.Decode.succeed unset
+
+                            [ ( _, _, Ok (Just v) ) ] ->
+                                Json.Decode.succeed v
+
+                            [ ( name, decoder, _ ) ] ->
+                                Json.Decode.field name (Json.Decode.map (Maybe.withDefault unset) decoder)
+
+                            several ->
+                                Json.Decode.fail
+                                    ("Expecting at most one member of oneof "
+                                        ++ quote oneofName
+                                        ++ ", but got "
+                                        ++ listing (List.map (\( name, _, _ ) -> quote name) several)
+                                    )
+            )
+
+
+readMember : Json.Encode.Value -> ( String, Json.Decode.Decoder (Maybe a) ) -> ( String, Json.Decode.Decoder (Maybe a), Result Json.Decode.Error (Maybe a) )
+readMember object_ ( name, decoder ) =
+    ( name, decoder, Json.Decode.decodeValue (Json.Decode.field name decoder) object_ )
+
+
+isSet : ( String, Json.Decode.Decoder (Maybe a), Result Json.Decode.Error (Maybe a) ) -> Bool
+isSet ( _, _, read ) =
+    case read of
+        Ok Nothing ->
+            False
+
+        _ ->
+            True
 
 
 {-| Decode a map with `string` keys, each key as [`string`](#string) reads a

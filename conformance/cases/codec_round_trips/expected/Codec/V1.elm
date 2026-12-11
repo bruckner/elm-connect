@@ -1346,12 +1346,35 @@ decodeKind =
         ]
 
 
+{-| Decodes a [`Kind`](#Kind) from proto3 JSON, or `Nothing` for a number it does not know.
+-}
+maybeKind : Json.Decode.Decoder (Maybe Kind)
+maybeKind =
+    Proto.Json.Decode.enumMaybe "Kind"
+        [ ( "KIND_UNSPECIFIED", 0, KindUnspecified )
+        , ( "KIND_TEXT", 1, KindText )
+        , ( "KIND_IMAGE", 2, KindImage )
+        , ( "KIND_NEGATIVE", -1, KindNegative )
+        ]
+
+
 {-| Decodes an [`OuterMode`](#OuterMode) from proto3 JSON.
 -}
 decodeOuterMode : Json.Decode.Decoder OuterMode
 decodeOuterMode =
     Proto.Json.Decode.enum "Outer.Mode"
         OuterModeUnspecified
+        [ ( "MODE_UNSPECIFIED", 0, OuterModeUnspecified )
+        , ( "MODE_ON", 1, OuterModeOn )
+        , ( "MODE_OFF", 2, OuterModeOff )
+        ]
+
+
+{-| Decodes an [`OuterMode`](#OuterMode) from proto3 JSON, or `Nothing` for a number it does not know.
+-}
+maybeOuterMode : Json.Decode.Decoder (Maybe OuterMode)
+maybeOuterMode =
+    Proto.Json.Decode.enumMaybe "Outer.Mode"
         [ ( "MODE_UNSPECIFIED", 0, OuterModeUnspecified )
         , ( "MODE_ON", 1, OuterModeOn )
         , ( "MODE_OFF", 2, OuterModeOff )
@@ -1398,7 +1421,7 @@ decodeOptionals =
             |> Proto.Json.Decode.field "bool" Nothing (Json.Decode.map Just Json.Decode.bool)
             |> Proto.Json.Decode.field "string" Nothing (Json.Decode.map Just Proto.Json.Decode.string)
             |> Proto.Json.Decode.field "bytes" Nothing (Json.Decode.map Just Proto.Json.Decode.bytes)
-            |> Proto.Json.Decode.field "kind" Nothing (Json.Decode.map Just decodeKind)
+            |> Proto.Json.Decode.field "kind" Nothing maybeKind
         )
 
 
@@ -1417,7 +1440,7 @@ decodeRepeated =
             |> Proto.Json.Decode.field "bools" [] (Json.Decode.list Json.Decode.bool)
             |> Proto.Json.Decode.field "strings" [] (Json.Decode.list Proto.Json.Decode.string)
             |> Proto.Json.Decode.field "bytes" [] (Json.Decode.list Proto.Json.Decode.bytes)
-            |> Proto.Json.Decode.field "kinds" [] (Json.Decode.list decodeKind)
+            |> Proto.Json.Decode.field "kinds" [] (Proto.Json.Decode.listMaybe maybeKind)
             |> Proto.Json.Decode.field "leaves" [] (Json.Decode.list decodeLeaf)
         )
 
@@ -1429,7 +1452,7 @@ decodeMaps =
     Proto.Json.Decode.message
         (Json.Decode.succeed Maps
             |> Proto.Json.Decode.fieldEither "stringString" "string_string" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.string)
-            |> Proto.Json.Decode.fieldEither "int32Kind" "int32_kind" Dict.empty (Proto.Json.Decode.int32Dict decodeKind)
+            |> Proto.Json.Decode.fieldEither "int32Kind" "int32_kind" Dict.empty (Proto.Json.Decode.dictMaybe (Proto.Json.Decode.int32Dict maybeKind))
             |> Proto.Json.Decode.fieldEither "int64Double" "int64_double" Dict.empty (Proto.Json.Decode.int64Dict Proto.Json.Decode.double)
             |> Proto.Json.Decode.fieldEither "uint32Int64" "uint32_int64" Dict.empty (Proto.Json.Decode.uint32Dict Proto.Json.Decode.int64)
             |> Proto.Json.Decode.fieldEither "uint64String" "uint64_string" Dict.empty (Proto.Json.Decode.uint64Dict Proto.Json.Decode.string)
@@ -1475,21 +1498,21 @@ decodeChoicePick =
 -}
 decodeNestedChoicePick : Int -> Json.Decode.Decoder ChoicePick
 decodeNestedChoicePick depth =
-    Proto.Json.Decode.members "pick"
+    Proto.Json.Decode.membersMaybe "pick"
         ChoicePickNotSet
-        [ Proto.Json.Decode.member "text" (Json.Decode.map ChoicePickText Proto.Json.Decode.string)
-        , Proto.Json.Decode.member "big" (Json.Decode.map ChoicePickBig Proto.Json.Decode.int64)
-        , Proto.Json.Decode.member "ratio" (Json.Decode.map ChoicePickRatio Proto.Json.Decode.double)
-        , Proto.Json.Decode.member "flag" (Json.Decode.map ChoicePickFlag Json.Decode.bool)
-        , Proto.Json.Decode.member "data" (Json.Decode.map ChoicePickData Proto.Json.Decode.bytes)
-        , Proto.Json.Decode.member "kind" (Json.Decode.map ChoicePickKind decodeKind)
-        , Proto.Json.Decode.member "leaf" (Json.Decode.map ChoicePickLeaf decodeLeaf)
-        , Proto.Json.Decode.member "nothing" (Json.Decode.map (\() -> ChoicePickNothing) Proto.Json.Decode.empty)
-        , Proto.Json.Decode.nullMember "json" (Json.Decode.map ChoicePickJson (Proto.Json.Decode.nestedValue depth))
-        , Proto.Json.Decode.member "at" (Json.Decode.map ChoicePickAt Proto.Json.Decode.timestamp)
-        , Proto.Json.Decode.member "wrapped" (Json.Decode.map ChoicePickWrapped Proto.Json.Decode.int32)
-        , Proto.Json.Decode.memberEither "twoWords" "two_words" (Json.Decode.map ChoicePickTwoWords Proto.Json.Decode.string)
-        , Proto.Json.Decode.nullMember "none" (Json.Decode.map (\() -> ChoicePickNone) Proto.Json.Decode.nullValue)
+        [ Proto.Json.Decode.member "text" (Json.Decode.map (ChoicePickText >> Just) Proto.Json.Decode.string)
+        , Proto.Json.Decode.member "big" (Json.Decode.map (ChoicePickBig >> Just) Proto.Json.Decode.int64)
+        , Proto.Json.Decode.member "ratio" (Json.Decode.map (ChoicePickRatio >> Just) Proto.Json.Decode.double)
+        , Proto.Json.Decode.member "flag" (Json.Decode.map (ChoicePickFlag >> Just) Json.Decode.bool)
+        , Proto.Json.Decode.member "data" (Json.Decode.map (ChoicePickData >> Just) Proto.Json.Decode.bytes)
+        , Proto.Json.Decode.member "kind" (Json.Decode.map (Maybe.map ChoicePickKind) maybeKind)
+        , Proto.Json.Decode.member "leaf" (Json.Decode.map (ChoicePickLeaf >> Just) decodeLeaf)
+        , Proto.Json.Decode.member "nothing" (Json.Decode.map (\() -> Just ChoicePickNothing) Proto.Json.Decode.empty)
+        , Proto.Json.Decode.nullMember "json" (Json.Decode.map (ChoicePickJson >> Just) (Proto.Json.Decode.nestedValue depth))
+        , Proto.Json.Decode.member "at" (Json.Decode.map (ChoicePickAt >> Just) Proto.Json.Decode.timestamp)
+        , Proto.Json.Decode.member "wrapped" (Json.Decode.map (ChoicePickWrapped >> Just) Proto.Json.Decode.int32)
+        , Proto.Json.Decode.memberEither "twoWords" "two_words" (Json.Decode.map (ChoicePickTwoWords >> Just) Proto.Json.Decode.string)
+        , Proto.Json.Decode.nullMember "none" (Json.Decode.map (\() -> Just ChoicePickNone) Proto.Json.Decode.nullValue)
         ]
 
 
@@ -1528,8 +1551,8 @@ decodeOuter =
             |> Proto.Json.Decode.field "mode" OuterModeUnspecified decodeOuterMode
             |> Proto.Json.Decode.field "inner" Nothing (Json.Decode.map Just decodeOuterInner)
             |> Proto.Json.Decode.field "inners" [] (Json.Decode.list decodeOuterInner)
-            |> Proto.Json.Decode.field "modes" [] (Json.Decode.list decodeOuterMode)
-            |> Proto.Json.Decode.fieldEither "namedModes" "named_modes" Dict.empty (Proto.Json.Decode.stringDict decodeOuterMode)
+            |> Proto.Json.Decode.field "modes" [] (Proto.Json.Decode.listMaybe maybeOuterMode)
+            |> Proto.Json.Decode.fieldEither "namedModes" "named_modes" Dict.empty (Proto.Json.Decode.dictMaybe (Proto.Json.Decode.stringDict maybeOuterMode))
         )
 
 
@@ -1656,7 +1679,7 @@ decodeAcross =
             |> Proto.Json.Decode.field "remote" Nothing (Json.Decode.map Just Codec.Other.V1.decodeRemote)
             |> Proto.Json.Decode.field "shade" Codec.Other.V1.ShadeUnspecified Codec.Other.V1.decodeShade
             |> Proto.Json.Decode.field "remotes" [] (Json.Decode.list Codec.Other.V1.decodeRemote)
-            |> Proto.Json.Decode.field "shades" Dict.empty (Proto.Json.Decode.stringDict Codec.Other.V1.decodeShade)
+            |> Proto.Json.Decode.field "shades" Dict.empty (Proto.Json.Decode.dictMaybe (Proto.Json.Decode.stringDict Codec.Other.V1.maybeShade))
         )
 
 
@@ -2749,8 +2772,9 @@ mergeOptionalsBinary =
                         value
 
                 10 ->
-                    Proto.Binary.field
-                        (Proto.Binary.enum encodeKindBinary decodeKindBinary)
+                    Proto.Binary.enumField
+                        encodeKindBinary
+                        decodeKindBinary
                         (\v ->
                             { double = value.double
                             , float = value.float
@@ -2978,8 +3002,9 @@ mergeRepeatedBinary =
                         value
 
                 10 ->
-                    Proto.Binary.repeated
-                        (Proto.Binary.enum encodeKindBinary decodeKindBinary)
+                    Proto.Binary.enumRepeated
+                        encodeKindBinary
+                        decodeKindBinary
                         (\v ->
                             { doubles = value.doubles
                             , floats = value.floats
@@ -3078,9 +3103,10 @@ mergeMapsBinary =
                         value
 
                 2 ->
-                    Proto.Binary.mapEntry
+                    Proto.Binary.enumMapEntry
                         Proto.Binary.int32
-                        (Proto.Binary.enum encodeKindBinary decodeKindBinary)
+                        encodeKindBinary
+                        decodeKindBinary
                         (\k v ->
                             { stringString = value.stringString
                             , int32Kind = Dict.insert k v value.int32Kind
@@ -3506,8 +3532,9 @@ mergeNestedChoiceBinary depth =
                         value
 
                 7 ->
-                    Proto.Binary.field
-                        (Proto.Binary.enum encodeKindBinary decodeKindBinary)
+                    Proto.Binary.enumField
+                        encodeKindBinary
+                        decodeKindBinary
                         (\v ->
                             { before = value.before
                             , pick = ChoicePickKind v
@@ -3813,8 +3840,9 @@ mergeOuterBinary =
                         value
 
                 4 ->
-                    Proto.Binary.repeated
-                        (Proto.Binary.enum encodeOuterModeBinary decodeOuterModeBinary)
+                    Proto.Binary.enumRepeated
+                        encodeOuterModeBinary
+                        decodeOuterModeBinary
                         (\v ->
                             { mode = value.mode
                             , inner = value.inner
@@ -3828,9 +3856,10 @@ mergeOuterBinary =
                         value
 
                 5 ->
-                    Proto.Binary.mapEntry
+                    Proto.Binary.enumMapEntry
                         Proto.Binary.string
-                        (Proto.Binary.enum encodeOuterModeBinary decodeOuterModeBinary)
+                        encodeOuterModeBinary
+                        decodeOuterModeBinary
                         (\k v ->
                             { mode = value.mode
                             , inner = value.inner
@@ -4900,9 +4929,10 @@ mergeAcrossBinary =
                         value
 
                 4 ->
-                    Proto.Binary.mapEntry
+                    Proto.Binary.enumMapEntry
                         Proto.Binary.string
-                        (Proto.Binary.enum Codec.Other.V1.encodeShadeBinary Codec.Other.V1.decodeShadeBinary)
+                        Codec.Other.V1.encodeShadeBinary
+                        Codec.Other.V1.decodeShadeBinary
                         (\k v ->
                             { remote = value.remote
                             , shade = value.shade

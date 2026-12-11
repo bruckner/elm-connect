@@ -106,7 +106,7 @@ groups. A group's comment says why its cases fail and classifies them:
 
 - **Design choice**: elm-connect does something on purpose that the
   suite disagrees with, and the documentation says so (an unknown enum
-  number read as the zero value, for one).
+  number dropped rather than kept, for one).
 - **Fix candidate**: the runtime or the generator could do what the
   suite asks (most were inputs the JSON decoders accept and the
   specification refuses). None remain since 2026-10-25.

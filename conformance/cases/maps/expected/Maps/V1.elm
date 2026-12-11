@@ -244,6 +244,16 @@ decodeRole =
         ]
 
 
+{-| Decodes a [`Role`](#Role) from proto3 JSON, or `Nothing` for a number it does not know.
+-}
+maybeRole : Json.Decode.Decoder (Maybe Role)
+maybeRole =
+    Proto.Json.Decode.enumMaybe "Role"
+        [ ( "ROLE_UNSPECIFIED", 0, RoleUnspecified )
+        , ( "ROLE_OWNER", 1, RoleOwner )
+        ]
+
+
 {-| Decodes a [`Member`](#Member) from proto3 JSON.
 -}
 decodeMember : Json.Decode.Decoder Member
@@ -268,7 +278,7 @@ decodeTeam =
             |> Proto.Json.Decode.fieldEither "byId" "by_id" Dict.empty (Proto.Json.Decode.int64Dict Proto.Json.Decode.string)
             |> Proto.Json.Decode.field "counts" Dict.empty (Proto.Json.Decode.uint64Dict Proto.Json.Decode.int32)
             |> Proto.Json.Decode.field "members" Dict.empty (Proto.Json.Decode.stringDict decodeMember)
-            |> Proto.Json.Decode.field "roles" Dict.empty (Proto.Json.Decode.int32Dict decodeRole)
+            |> Proto.Json.Decode.field "roles" Dict.empty (Proto.Json.Decode.dictMaybe (Proto.Json.Decode.int32Dict maybeRole))
             |> Proto.Json.Decode.fieldEither "byFlag" "by_flag" [] (Proto.Json.Decode.boolMap Proto.Json.Decode.string)
             |> Proto.Json.Decode.fieldEither "byOffset" "by_offset" Dict.empty (Proto.Json.Decode.int32Dict Proto.Json.Decode.string)
             |> Proto.Json.Decode.field "deltas" Dict.empty (Proto.Json.Decode.int64Dict Proto.Json.Decode.string)
@@ -572,9 +582,10 @@ mergeTeamBinary =
                         value
 
                 9 ->
-                    Proto.Binary.mapEntry
+                    Proto.Binary.enumMapEntry
                         Proto.Binary.int32
-                        (Proto.Binary.enum encodeRoleBinary decodeRoleBinary)
+                        encodeRoleBinary
+                        decodeRoleBinary
                         (\k v ->
                             { labels = value.labels
                             , bySeat = value.bySeat

@@ -1,0 +1,418 @@
+module Proto.EnumUnknownTest exposing (suite)
+
+{-| An enum value the client does not know, read from protobuf binary as a
+number and from proto3 JSON as a number or a name, in each placement and
+under each `enum_unknown` value: read as if the field, list element, map entry
+or oneof member holding it had not been sent. `codec.proto`'s `Kind`
+(`KIND_UNSPECIFIED`, `KIND_TEXT`, `KIND_IMAGE`, `KIND_NEGATIVE = -1`) sits in
+every placement; its modules are generated under `codec=both` (`fail`, the
+default) and `codec=both,enum_unknown=drop`.
+-}
+
+import Dict
+import Expect
+import Generated.Codec.Both.Codec.V1 as Fail exposing (ChoicePick(..), Kind(..))
+import Generated.Codec.EnumDrop.Codec.V1 as Drop
+import Json.Decode
+import Octets exposing (bytesOf)
+import Proto.Binary
+import Proto.Enum
+import Proto.Json.Decode
+import Test exposing (Test, describe, test)
+
+
+suite : Test
+suite =
+    describe "an enum value the client does not know"
+        [ withoutPresence
+        , optional
+        , repeated
+        , maps
+        , oneofs
+        , alone
+        , names
+        , runtime
+        , large
+        ]
+
+
+{-| Whether a JSON decode fails.
+-}
+jsonFails : Json.Decode.Decoder a -> String -> Expect.Expectation
+jsonFails decoder input =
+    case Json.Decode.decodeString decoder input of
+        Err _ ->
+            Expect.pass
+
+        Ok _ ->
+            Expect.fail ("decodes: " ++ input)
+
+
+json : Json.Decode.Decoder a -> String -> Result String a
+json decoder input =
+    Json.Decode.decodeString decoder input |> Result.mapError Json.Decode.errorToString
+
+
+binary : Proto.Binary.Decoder a -> List Int -> Result String a
+binary decoder octets =
+    Proto.Binary.decode decoder (bytesOf octets) |> Result.mapError (\_ -> "fails")
+
+
+{-| 7, which `Kind` does not declare, and -5 as a ten-byte varint.
+-}
+seven : List Int
+seven =
+    [ 7 ]
+
+
+minusFive : List Int
+minusFive =
+    [ 0xFB, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01 ]
+
+
+minusOne : List Int
+minusOne =
+    [ 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01 ]
+
+
+withoutPresence : Test
+withoutPresence =
+    describe "a field without presence (Scalars.kind = 16) reads as the zero value"
+        [ test "a binary number, under either" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> binary Fail.decodeScalarsBinary ([ 0x80, 0x01 ] ++ seven) |> Result.map .kind |> Expect.equal (Ok KindUnspecified)
+                    , \_ -> binary Drop.decodeScalarsBinary ([ 0x80, 0x01 ] ++ minusFive) |> Result.map .kind |> Expect.equal (Ok Drop.KindUnspecified)
+                    , \_ -> binary Fail.decodeScalarsBinary ([ 0x80, 0x01 ] ++ minusOne) |> Result.map .kind |> Expect.equal (Ok KindNegative)
+                    ]
+                    ()
+        , test "a JSON number, under either" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> json Fail.decodeScalars """{"kind":7}""" |> Result.map .kind |> Expect.equal (Ok KindUnspecified)
+                    , \_ -> json Drop.decodeScalars """{"kind":7}""" |> Result.map .kind |> Expect.equal (Ok Drop.KindUnspecified)
+                    ]
+                    ()
+        , test "a JSON name fails under fail, and is the zero value under drop" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> jsonFails Fail.decodeScalars """{"kind":"KIND_LATER"}"""
+                    , \_ -> json Drop.decodeScalars """{"kind":"KIND_LATER"}""" |> Result.map .kind |> Expect.equal (Ok Drop.KindUnspecified)
+                    ]
+                    ()
+        ]
+
+
+optional : Test
+optional =
+    describe "an optional field (Optionals.kind = 10) stays as it was"
+        [ test "a binary number, under either: Nothing, or the value read before it" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> binary Fail.decodeOptionalsBinary (0x50 :: seven) |> Result.map .kind |> Expect.equal (Ok Nothing)
+                    , \_ -> binary Drop.decodeOptionalsBinary (0x50 :: minusFive) |> Result.map .kind |> Expect.equal (Ok Nothing)
+                    , \_ -> binary Fail.decodeOptionalsBinary ([ 0x50, 1, 0x50 ] ++ seven) |> Result.map .kind |> Expect.equal (Ok (Just KindText))
+                    , \_ -> binary Drop.decodeOptionalsBinary ([ 0x50, 1, 0x50 ] ++ seven) |> Result.map .kind |> Expect.equal (Ok (Just Drop.KindText))
+                    , \_ -> binary Fail.decodeOptionalsBinary (0x50 :: minusOne) |> Result.map .kind |> Expect.equal (Ok (Just KindNegative))
+                    , \_ -> binary Fail.decodeOptionalsBinary [ 0x50, 0 ] |> Result.map .kind |> Expect.equal (Ok (Just KindUnspecified))
+                    ]
+                    ()
+        , test "a JSON number, under either: Nothing" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> json Fail.decodeOptionals """{"kind":7}""" |> Result.map .kind |> Expect.equal (Ok Nothing)
+                    , \_ -> json Drop.decodeOptionals """{"kind":7}""" |> Result.map .kind |> Expect.equal (Ok Nothing)
+                    , \_ -> json Fail.decodeOptionals """{"kind":0}""" |> Result.map .kind |> Expect.equal (Ok (Just KindUnspecified))
+                    , \_ -> json Fail.decodeOptionals """{"kind":-1}""" |> Result.map .kind |> Expect.equal (Ok (Just KindNegative))
+                    ]
+                    ()
+        , test "a JSON name fails under fail, and is Nothing under drop" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> jsonFails Fail.decodeOptionals """{"kind":"KIND_LATER"}"""
+                    , \_ -> json Drop.decodeOptionals """{"kind":"KIND_LATER"}""" |> Result.map .kind |> Expect.equal (Ok Nothing)
+                    , \_ -> json Drop.decodeOptionals """{"kind":"KIND_TEXT"}""" |> Result.map .kind |> Expect.equal (Ok (Just Drop.KindText))
+                    ]
+                    ()
+        ]
+
+
+repeated : Test
+repeated =
+    describe "a repeated field (Repeated.kinds = 10) skips the element"
+        [ test "a binary number in a packed run, under either" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> binary Fail.decodeRepeatedBinary [ 0x52, 3, 1, 7, 2 ] |> Result.map .kinds |> Expect.equal (Ok [ KindText, KindImage ])
+                    , \_ -> binary Drop.decodeRepeatedBinary [ 0x52, 3, 1, 7, 2 ] |> Result.map .kinds |> Expect.equal (Ok [ Drop.KindText, Drop.KindImage ])
+                    , \_ -> binary Fail.decodeRepeatedBinary ([ 0x52, 21, 1 ] ++ minusFive ++ minusOne) |> Result.map .kinds |> Expect.equal (Ok [ KindText, KindNegative ])
+                    , \_ -> binary Fail.decodeRepeatedBinary [ 0x52, 1, 7 ] |> Result.map .kinds |> Expect.equal (Ok [])
+                    ]
+                    ()
+        , test "a binary number unpacked, under either" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> binary Fail.decodeRepeatedBinary [ 0x50, 2, 0x50, 7, 0x50, 1 ] |> Result.map .kinds |> Expect.equal (Ok [ KindImage, KindText ])
+                    , \_ -> binary Drop.decodeRepeatedBinary [ 0x50, 2, 0x50, 7, 0x50, 1 ] |> Result.map .kinds |> Expect.equal (Ok [ Drop.KindImage, Drop.KindText ])
+                    , \_ -> binary Fail.decodeRepeatedBinary [ 0x50, 1, 0x52, 2, 7, 2, 0x50, 7 ] |> Result.map .kinds |> Expect.equal (Ok [ KindText, KindImage ])
+                    ]
+                    ()
+        , test "a JSON number, under either" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> json Fail.decodeRepeated """{"kinds":["KIND_TEXT",7,"KIND_IMAGE"]}""" |> Result.map .kinds |> Expect.equal (Ok [ KindText, KindImage ])
+                    , \_ -> json Drop.decodeRepeated """{"kinds":[7,"KIND_TEXT",-5]}""" |> Result.map .kinds |> Expect.equal (Ok [ Drop.KindText ])
+                    ]
+                    ()
+        , test "a JSON name fails under fail, and is skipped under drop" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> jsonFails Fail.decodeRepeated """{"kinds":["KIND_TEXT","KIND_LATER"]}"""
+                    , \_ -> json Drop.decodeRepeated """{"kinds":["KIND_TEXT","KIND_LATER","KIND_IMAGE"]}""" |> Result.map .kinds |> Expect.equal (Ok [ Drop.KindText, Drop.KindImage ])
+                    ]
+                    ()
+        ]
+
+
+maps : Test
+maps =
+    describe "a map value (Maps.int32_kind = 2) skips the entry"
+        [ test "a binary number, under either: the entry read before it for the key stays" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> binary Fail.decodeMapsBinary [ 0x12, 4, 0x08, 1, 0x10, 1, 0x12, 4, 0x08, 2, 0x10, 7 ] |> Result.map .int32Kind |> Expect.equal (Ok (Dict.fromList [ ( 1, KindText ) ]))
+                    , \_ -> binary Drop.decodeMapsBinary [ 0x12, 4, 0x08, 2, 0x10, 7 ] |> Result.map .int32Kind |> Expect.equal (Ok Dict.empty)
+                    , \_ -> binary Fail.decodeMapsBinary [ 0x12, 4, 0x08, 1, 0x10, 2, 0x12, 4, 0x08, 1, 0x10, 7 ] |> Result.map .int32Kind |> Expect.equal (Ok (Dict.fromList [ ( 1, KindImage ) ]))
+                    , \_ -> binary Fail.decodeMapsBinary [ 0x12, 2, 0x08, 3 ] |> Result.map .int32Kind |> Expect.equal (Ok (Dict.fromList [ ( 3, KindUnspecified ) ]))
+                    ]
+                    ()
+        , test "a JSON number, under either" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> json Fail.decodeMaps """{"int32Kind":{"1":"KIND_TEXT","2":7}}""" |> Result.map .int32Kind |> Expect.equal (Ok (Dict.fromList [ ( 1, KindText ) ]))
+                    , \_ -> json Drop.decodeMaps """{"int32Kind":{"1":7}}""" |> Result.map .int32Kind |> Expect.equal (Ok Dict.empty)
+                    ]
+                    ()
+        , test "a JSON name fails under fail, and is skipped under drop" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> jsonFails Fail.decodeMaps """{"int32Kind":{"1":"KIND_LATER"}}"""
+                    , \_ -> json Drop.decodeMaps """{"int32Kind":{"1":"KIND_TEXT","2":"KIND_LATER"}}""" |> Result.map .int32Kind |> Expect.equal (Ok (Dict.fromList [ ( 1, Drop.KindText ) ]))
+                    ]
+                    ()
+        ]
+
+
+oneofs : Test
+oneofs =
+    describe "a oneof member (Choice.kind = 7) does not set the oneof"
+        [ test "a binary number, under either: the member read before it stays" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> binary Fail.decodeChoiceBinary (0x38 :: seven) |> Result.map .pick |> Expect.equal (Ok ChoicePickNotSet)
+                    , \_ -> binary Drop.decodeChoiceBinary (0x38 :: minusFive) |> Result.map .pick |> Expect.equal (Ok Drop.ChoicePickNotSet)
+                    , \_ -> binary Fail.decodeChoiceBinary ([ 0x12, 1, 0x61, 0x38 ] ++ seven) |> Result.map .pick |> Expect.equal (Ok (ChoicePickText "a"))
+                    , \_ -> binary Drop.decodeChoiceBinary ([ 0x12, 1, 0x61, 0x38 ] ++ seven) |> Result.map .pick |> Expect.equal (Ok (Drop.ChoicePickText "a"))
+                    , \_ -> binary Fail.decodeChoiceBinary [ 0x12, 1, 0x61, 0x38, 2 ] |> Result.map .pick |> Expect.equal (Ok (ChoicePickKind KindImage))
+                    ]
+                    ()
+        , test "a JSON number, under either: not present, so a known member beside it is read" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> json Fail.decodeChoice """{"kind":7}""" |> Result.map .pick |> Expect.equal (Ok ChoicePickNotSet)
+                    , \_ -> json Fail.decodeChoice """{"kind":7,"text":"a"}""" |> Result.map .pick |> Expect.equal (Ok (ChoicePickText "a"))
+                    , \_ -> json Drop.decodeChoice """{"text":"a","kind":-5}""" |> Result.map .pick |> Expect.equal (Ok (Drop.ChoicePickText "a"))
+                    , \_ -> json Fail.decodeChoice """{"kind":"KIND_IMAGE"}""" |> Result.map .pick |> Expect.equal (Ok (ChoicePickKind KindImage))
+                    , \_ -> json Fail.decodeChoice """{"kind":0}""" |> Result.map .pick |> Expect.equal (Ok (ChoicePickKind KindUnspecified))
+                    ]
+                    ()
+        , test "a JSON name fails under fail, as two members or as the one, and is not present under drop" <|
+            \_ ->
+                Expect.all
+                    [ \_ ->
+                        case Json.Decode.decodeString Fail.decodeChoice """{"kind":"KIND_LATER","text":"a"}""" of
+                            Err (Json.Decode.Failure problem _) ->
+                                Expect.equal problem "Expecting at most one member of oneof \"pick\", but got \"text\" and \"kind\""
+
+                            other ->
+                                Expect.fail (Debug.toString other)
+                    , \_ ->
+                        case Json.Decode.decodeString Fail.decodeChoice """{"kind":"KIND_LATER"}""" of
+                            Err (Json.Decode.Field "kind" (Json.Decode.Failure problem _)) ->
+                                Expect.equal problem "Expecting a value of enum \"Kind\""
+
+                            other ->
+                                Expect.fail (Debug.toString other)
+                    , \_ -> json Drop.decodeChoice """{"kind":"KIND_LATER"}""" |> Result.map .pick |> Expect.equal (Ok Drop.ChoicePickNotSet)
+                    , \_ -> json Drop.decodeChoice """{"kind":"KIND_LATER","text":"a"}""" |> Result.map .pick |> Expect.equal (Ok (Drop.ChoicePickText "a"))
+                    ]
+                    ()
+        , test "the other members read as they do without an enum member" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> json Drop.decodeChoice """{"nothing":{}}""" |> Result.map .pick |> Expect.equal (Ok Drop.ChoicePickNothing)
+                    , \_ -> json Drop.decodeChoice """{"none":null}""" |> Result.map .pick |> Expect.equal (Ok Drop.ChoicePickNone)
+                    , \_ -> json Drop.decodeChoice """{"twoWords":"b"}""" |> Result.map .pick |> Expect.equal (Ok (Drop.ChoicePickTwoWords "b"))
+                    , \_ -> json Drop.decodeChoice """{"text":null}""" |> Result.map .pick |> Expect.equal (Ok Drop.ChoicePickNotSet)
+                    , \_ -> jsonFails Drop.decodeChoice """{"text":"a","flag":true}"""
+                    , \_ -> jsonFails Drop.decodeChoice """{"flag":"yes"}"""
+                    ]
+                    ()
+        ]
+
+
+alone : Test
+alone =
+    describe "an enum decoded on its own reads as the zero value"
+        [ test "a JSON number, under either" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> json Fail.decodeKind "7" |> Expect.equal (Ok KindUnspecified)
+                    , \_ -> json (Proto.Enum.decoder Drop.enumKind) "7" |> Expect.equal (Ok Drop.KindUnspecified)
+                    ]
+                    ()
+        , test "a JSON name fails under fail, and is the zero value under drop" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> jsonFails (Proto.Enum.decoder Fail.enumKind) "\"KIND_LATER\""
+                    , \_ -> json Drop.decodeKind "\"KIND_LATER\"" |> Expect.equal (Ok Drop.KindUnspecified)
+                    ]
+                    ()
+        , test "the binary conversion, under either" <|
+            \_ -> Expect.equal ( Fail.decodeKindBinary 7, Drop.decodeKindBinary 7 ) ( KindUnspecified, Drop.KindUnspecified )
+        , test "the lookups give Nothing" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> Proto.Enum.fromName Drop.enumKind "KIND_LATER" |> Expect.equal Nothing
+                    , \_ -> Proto.Enum.fromNumber Drop.enumKind 7 |> Expect.equal Nothing
+                    , \_ -> Proto.Enum.fromNumber Fail.enumKind -1 |> Expect.equal (Just KindNegative)
+                    ]
+                    ()
+        ]
+
+
+names : Test
+names =
+    describe "names"
+        [ test "a known name in the wrong case is an unknown name" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> jsonFails Fail.decodeOptionals """{"kind":"kind_text"}"""
+                    , \_ -> json Drop.decodeOptionals """{"kind":"Kind_Text"}""" |> Result.map .kind |> Expect.equal (Ok Nothing)
+                    , \_ -> json Drop.decodeRepeated """{"kinds":["kind_text"]}""" |> Result.map .kinds |> Expect.equal (Ok [])
+                    ]
+                    ()
+        , test "the other values of a JSON string or number still fail, under either" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> jsonFails Drop.decodeOptionals """{"kind":1.5}"""
+                    , \_ -> jsonFails Drop.decodeRepeated """{"kinds":[true]}"""
+                    , \_ -> jsonFails Fail.decodeMaps """{"int32Kind":{"1":{}}}"""
+                    ]
+                    ()
+        ]
+
+
+{-| An enum with aliases, as generated code writes its rows.
+-}
+type Priority
+    = PriorityNone
+    | PriorityHigh
+
+
+priorityRows : List ( String, Int, Priority )
+priorityRows =
+    [ ( "NONE", 0, PriorityNone )
+    , ( "UNSET", 0, PriorityNone )
+    , ( "HIGH", 2, PriorityHigh )
+    , ( "URGENT", 2, PriorityHigh )
+    ]
+
+
+runtime : Test
+runtime =
+    describe "the runtime's decoders"
+        [ test "aliases decode, by name and by number" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> json (Proto.Json.Decode.enumMaybe "Priority" priorityRows) "\"URGENT\"" |> Expect.equal (Ok (Just PriorityHigh))
+                    , \_ -> json (Proto.Json.Decode.enumOrNothing "Priority" priorityRows) "\"UNSET\"" |> Expect.equal (Ok (Just PriorityNone))
+                    , \_ -> json (Proto.Json.Decode.enumMaybe "Priority" priorityRows) "2" |> Expect.equal (Ok (Just PriorityHigh))
+                    , \_ -> json (Proto.Json.Decode.enumOrNothing "Priority" priorityRows) "1" |> Expect.equal (Ok Nothing)
+                    ]
+                    ()
+        , test "enumMaybe fails on an unknown name with enum's failure" <|
+            \_ ->
+                Expect.equal
+                    (json (Proto.Json.Decode.enumMaybe "Priority" priorityRows) "\"LOW\"")
+                    (json (Proto.Json.Decode.enum "Priority" PriorityNone priorityRows) "\"LOW\"" |> Result.map Just)
+        , test "a bool-keyed map skips an entry whose value is Nothing" <|
+            \_ ->
+                json (Proto.Json.Decode.boolMapMaybe (Proto.Json.Decode.boolMap (Proto.Json.Decode.enumOrNothing "Priority" priorityRows)))
+                    """{"true":"HIGH","false":"LOW"}"""
+                    |> Expect.equal (Ok [ ( True, PriorityHigh ) ])
+        , test "a binary bool-keyed map skips an entry whose value is not declared" <|
+            \_ ->
+                let
+                    toNumber priority =
+                        case priority of
+                            PriorityNone ->
+                                0
+
+                            PriorityHigh ->
+                                2
+
+                    fromNumber number =
+                        if number == 2 then
+                            PriorityHigh
+
+                        else
+                            PriorityNone
+
+                    decoder =
+                        Proto.Binary.merge "t.Flags"
+                            (\number wire value ->
+                                case number of
+                                    1 ->
+                                        Proto.Binary.enumMapEntry Proto.Binary.bool toNumber fromNumber (\k v -> Proto.Binary.insertBool k v value) wire value
+
+                                    _ ->
+                                        Proto.Binary.skip wire value
+                            )
+                            identity
+                            []
+                in
+                binary decoder [ 0x0A, 4, 0x08, 1, 0x10, 2, 0x0A, 4, 0x08, 0, 0x10, 1 ]
+                    |> Expect.equal (Ok [ ( True, PriorityHigh ) ])
+        ]
+
+
+large : Test
+large =
+    describe "100,000 unknown elements in one list read without throwing"
+        [ test "JSON numbers, under fail" <|
+            \_ ->
+                json Fail.decodeRepeated ("""{"kinds":[""" ++ String.join "," (List.repeat 100000 "7") ++ "]}")
+                    |> Result.map .kinds
+                    |> Expect.equal (Ok [])
+        , test "JSON names, under drop" <|
+            \_ ->
+                json Drop.decodeRepeated ("""{"kinds":[""" ++ String.join "," (List.repeat 100000 "\"KIND_LATER\"") ++ ",\"KIND_TEXT\"]}")
+                    |> Result.map .kinds
+                    |> Expect.equal (Ok [ Drop.KindText ])
+        , test "a packed binary run" <|
+            \_ ->
+                binary Fail.decodeRepeatedBinary ([ 0x52, 0xA0, 0x8D, 0x06 ] ++ List.repeat 100000 7)
+                    |> Result.map .kinds
+                    |> Expect.equal (Ok [])
+        , test "unpacked binary elements" <|
+            \_ ->
+                binary Drop.decodeRepeatedBinary (List.concat (List.repeat 100000 [ 0x50, 7 ]) ++ [ 0x50, 1 ])
+                    |> Result.map .kinds
+                    |> Expect.equal (Ok [ Drop.KindText ])
+        , test "a JSON map" <|
+            \_ ->
+                json Drop.decodeMaps ("""{"int32Kind":{""" ++ String.join "," (List.map (\i -> "\"" ++ String.fromInt i ++ "\":7") (List.range 1 100000)) ++ "}}")
+                    |> Result.map .int32Kind
+                    |> Expect.equal (Ok Dict.empty)
+        ]

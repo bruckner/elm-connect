@@ -658,7 +658,9 @@ default it would add a branch to every `case` on every enum, and adding
 it after 1.0 would break every such `case`; behind an option the
 default output stays as it is. Today an unknown number reads as the
 zero value, and an unknown name fails or, under `enum_unknown=zero`,
-reads as the zero value. Where: design §3.3; the roadmap.
+reads as the zero value. Where: design §3.3; the roadmap. *2026-12-08:*
+an unknown value is now dropped rather than read as the zero value
+(Unknown enum values are dropped).
 
 ### Descriptors in a module per type
 
@@ -1191,7 +1193,58 @@ only one of them. Where: design §3.3.
 The option reads an unknown enum name as the zero value, as an unknown
 number already reads; `fail` stays the default. It came before the
 `<Enum>Unrecognized Int` option because it needs no change to the
-generated types. Where: design §3.3.
+generated types. Where: design §3.3. *2026-12-08:* replaced by
+`enum_unknown=drop` (Unknown enum values are dropped).
+
+### Unknown enum values are dropped
+
+*2026-12-08. Replaces `enum_unknown=zero`.*
+
+An enum value the client does not know is read as if the field, list
+element, map entry or oneof member holding it had not been sent: a
+field without presence reads it as the zero value, as before; an
+`optional` field reads as `Nothing`; a list skips the element and a map
+the entry; a oneof member does not set the oneof (from binary the
+member read before it stays, and in JSON it neither sets the oneof nor
+counts as a second member). An enum decoded on its own still reads as
+the zero value, having nothing to drop it from. It holds for an unknown
+number, from binary or JSON, under either option value, and for an
+unknown name under the option, now `enum_unknown=fail|drop`; `zero` is
+gone, an invalid value like any other.
+
+- **Drop, not zero.** protobuf-go 1.36.12 and protobuf-es 2.17.0, told
+  to ignore unknown input (which connect-go and connect-es do by
+  default), drop an unknown name exactly so: an `optional` field
+  absent, the element or entry gone, no oneof member set. Protobuf's
+  rule for a closed enum's unknown number is the same, the number set
+  aside from the field. And a list or map read under zero gained a
+  value nobody sent: `[A, <unknown>, B]` read as `[A, Zero, B]`, a map
+  held an entry for a value the server never wrote, an `optional`
+  field was `Just Zero`, a oneof was set to a member that was not
+  sent. Where the zero value is what a reader sees anyway, a field
+  without presence, nothing changes.
+- **What it costs.** A program whose enums sit only in fields without
+  presence generates and links what it did. An enum that a field of
+  the build holds elsewhere gets one more decoder, `maybeStatus`, its
+  rows given to `Proto.Json.Decode.enumMaybe` (`enumOrNothing` under
+  `drop`); the binary reads need nothing generated, since a number is
+  declared when the value it reads as is written as that number again.
+  Measured on the JSON-only client, the notes example and Eliza: the
+  same sizes and definitions as before (gzip within a byte, fields
+  re-lettered). A program decoding a message with an enum in every
+  placement, both codecs: 1,646 B more minified, 429 B gzipped, 16 more
+  definitions. Decoding the notes example's `Note` is within noise
+  (4 %); 100 packed enums read faster than before (0.79 binary, 0.57
+  JSON), a map of 100 the same from binary and 1.04 from JSON.
+- **Not done yet.** `fail` stays the default; whether `drop` becomes it,
+  and whether `fail` gives way to a strict JSON read, are open. A
+  number dropped from binary is not kept in the unknown fields under
+  `unknown_fields=keep`, so it is not written back, as protobuf keeps a
+  closed enum's; it is lost under either `unknown_fields` value, as it
+  was. The `<Enum>Unrecognized Int` option keeping the number in the
+  value is still the roadmap's.
+
+Where: design §3.3, §3.8; the roadmap.
 
 ### Unknown fields kept in the record, by option
 
