@@ -36,9 +36,9 @@ use prost_reflect::DescriptorPool;
 pub use crate::diagnostics::{Code, Diagnostics, Problem};
 pub use crate::ir::ModuleName;
 pub use crate::options::{
-    Bytes, Codec, EnumUnknown, Int64, JsonUnknown, KEYS as OPTION_KEYS, Options, Spelling,
-    Streaming, UnboundMethods, UnknownFields, default_value as option_default, parse_module_prefix,
-    parse_rename,
+    Bytes, Codec, Int64, KEYS as OPTION_KEYS, Options, Spelling, StreamingMethods, UnboundMethods,
+    UnknownEnums, UnknownFields, UnknownJsonFields, default_value as option_default,
+    parse_module_prefix, parse_rename,
 };
 
 /// The version of the generator, stamped into everything it emits.
@@ -123,7 +123,7 @@ pub struct Generated {
     /// One file per module, sorted by path.
     pub files: Vec<GeneratedFile>,
     /// The warnings, in the order found: what the options left out, such
-    /// as the streaming methods `streaming=skip` skips, and what generates
+    /// as the streaming methods `streaming_methods=skip` skips, and what generates
     /// but is a risk, such as messages nested deeper than most protobuf
     /// runtimes read. Rendering them is the caller's business; both
     /// binaries print them to stderr.
@@ -139,7 +139,7 @@ pub struct Generated {
 /// `google.protobuf`, mapped to the runtime) is `generate::not_generated`,
 /// whose help names the ways to request it (design §3.1). A package of
 /// services alone still gets a package module, holding its descriptors. A
-/// service without methods, declared so or left so by `streaming=skip`,
+/// service without methods, declared so or left so by `streaming_methods=skip`,
 /// gets no module: Elm rejects a module that declares nothing.
 ///
 /// On any error, returns every error found instead: those of building

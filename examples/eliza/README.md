@@ -15,7 +15,7 @@ elm.json                                the runtime read from this repository's 
 The generated modules were written from this directory with
 
 ```sh
-elm-connect gen -I proto connectrpc/eliza/v1/eliza.proto --streaming skip --out generated
+elm-connect gen -I proto connectrpc/eliza/v1/eliza.proto --streaming-methods skip --out generated
 ```
 
 which leaves out the service's two streaming methods. In this repository, `just eliza-gen` runs it with the CLI built from the checkout. To build and open

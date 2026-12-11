@@ -169,7 +169,7 @@ result, trying calls in `elm repl`, and testing without a server.
 ## Scope
 
 - Unary methods only. A streaming method is a diagnostic, or is left
-  out under `streaming=skip`.
+  out under `streaming_methods=skip`.
 - Calls in proto3 JSON, or over Connect and gRPC-Web in protobuf
   binary: the generator gives each call both codecs, or one alone
   under `codec=json` or `codec=binary`

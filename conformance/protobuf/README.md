@@ -34,8 +34,8 @@ format asked for with the generated encoder, or answers that the input
 failed to parse.
 
 The test messages are generated twice, under `generated/ignore` with the
-default `json_unknown` (module prefix `Ignore`) and under `generated/reject`
-with `json_unknown=reject` (module prefix `Reject`), because the suite's
+default `unknown_json_fields` (module prefix `Ignore`) and under `generated/reject`
+with `unknown_json_fields=reject` (module prefix `Reject`), because the suite's
 JSON cases come in two categories that read a name the schema does not
 have, an object key or an enum value name, in two ways: a plain JSON test
 (`JSON_TEST`) expects a parser's default, which fails on it, and an
@@ -98,17 +98,17 @@ as v32.0-rc2's, which the runner's archive carries in `include/`.
 `just protobuf-conformance` fails if it differs from the runner's copy.
 Before each run it generates `generated/` afresh with the CLI built from
 the checkout, both generations with `unknown_fields=keep` and
-`enum_unknown=keep`, the second also with `json_unknown=reject`:
+`unknown_enums=keep`, the second also with `unknown_json_fields=reject`:
 
 ```sh
-elm-connect gen -I proto google/protobuf/test_messages_proto3.proto --unknown-fields keep --enum-unknown keep --module-prefix Ignore --out generated/ignore
-elm-connect gen -I proto google/protobuf/test_messages_proto3.proto --unknown-fields keep --enum-unknown keep --json-unknown reject --module-prefix Reject --out generated/reject
+elm-connect gen -I proto google/protobuf/test_messages_proto3.proto --unknown-fields keep --unknown-enums keep --module-prefix Ignore --out generated/ignore
+elm-connect gen -I proto google/protobuf/test_messages_proto3.proto --unknown-fields keep --unknown-enums keep --unknown-json-fields reject --module-prefix Reject --out generated/reject
 ```
 
 Under `unknown_fields=keep` a message read from binary and written back
 keeps the fields its schema does not know, as the suite's
 `UnknownOrdering` and `UnknownVarint` cases ask; under the default they
-would fail. Under `enum_unknown=keep` an enum number the schema does not
+would fail. Under `unknown_enums=keep` an enum number the schema does not
 declare is held and written back, as `EnumFieldUnknownValue` asks (a JSON
 integer read, and written back as one); under the default it is dropped.
 These are the options that conform; the testee is generated with them.

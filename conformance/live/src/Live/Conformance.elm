@@ -2,7 +2,7 @@ module Live.Conformance exposing (table)
 
 {-| The dispatch table of `connectrpc.conformance.v1.ConformanceService`, the
 Connect conformance suite's service: its unary methods, which are all
-elm-connect generates (`streaming=skip` leaves the rest out).
+elm-connect generates (`streaming_methods=skip` leaves the rest out).
 -}
 
 import Connectrpc.Conformance.V1 as V1

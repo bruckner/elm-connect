@@ -3,7 +3,7 @@
 # from v1.0.7, the release `connectconformance` is pinned to. Two outputs:
 # the Elm the runner calls the suite's service with, from this repository's
 # protoc-gen-elm-connect (the service has streaming methods, which
-# `streaming=skip` leaves out), and the JavaScript conformance.mjs reads and
+# `streaming_methods=skip` leaves out), and the JavaScript conformance.mjs reads and
 # writes the suite's messages with, from protoc-gen-es as package.json pins
 # it.
 version: v2
@@ -12,7 +12,7 @@ inputs:
 plugins:
   - local: protoc-gen-elm-connect
     out: elm
-    opt: streaming=skip
+    opt: streaming_methods=skip
   - local: protoc-gen-es
     out: js
     opt:

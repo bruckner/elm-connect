@@ -20,8 +20,8 @@ pub struct Options {
     /// (`unbound_methods=`, design §4).
     pub unbound_methods: UnboundMethods,
     /// What a client, server or bidirectional streaming method gets
-    /// (`streaming=`, design §3.8).
-    pub streaming: Streaming,
+    /// (`streaming_methods=`, design §3.8).
+    pub streaming_methods: StreamingMethods,
     /// The codec a method's generated `Call` values are typed at
     /// (`codec=`), the `codec` parameter of `Rpc.Call codec req res`, and
     /// so which clients send them: free in it under the default, `both`,
@@ -35,11 +35,11 @@ pub struct Options {
     pub unknown_fields: UnknownFields,
     /// Whether a generated proto3 JSON decoder fails on a name its schema
     /// does not have, an object key naming no field or an enum value name
-    /// the enum does not declare (`json_unknown=`, design §3.3).
-    pub json_unknown: JsonUnknown,
+    /// the enum does not declare (`unknown_json_fields=`, design §3.3).
+    pub unknown_json_fields: UnknownJsonFields,
     /// Whether an enum holds the number of a value its proto does not
-    /// declare, in a last constructor (`enum_unknown=`, design §3.3).
-    pub enum_unknown: EnumUnknown,
+    /// declare, in a last constructor (`unknown_enums=`, design §3.3).
+    pub unknown_enums: UnknownEnums,
     /// The rename map (`rename=`, design §3.7): Elm names given by proto
     /// full name, each used in place of the name the naming rules would
     /// derive. [`Options::add_rename`] adds one; the IR builder checks
@@ -93,8 +93,8 @@ impl Spelling {
         }
     }
 
-    /// The option `key` set to `value`, quoted: `` `streaming=skip` `` or
-    /// `` `--streaming skip` ``.
+    /// The option `key` set to `value`, quoted: `` `streaming_methods=skip` `` or
+    /// `` `--streaming-methods skip` ``.
     pub fn option(self, key: &str, value: &str) -> String {
         match self {
             Spelling::Parameter => format!("`{key}={value}`"),
@@ -140,27 +140,24 @@ impl Options {
                 problems.push(Problem::duplicate_option(key));
                 continue;
             }
-            let set = match key {
-                "int64" => value_of(key, value, Int64::VALUES).map(|v| options.int64 = v),
-                "bytes" => value_of(key, value, Bytes::VALUES).map(|v| options.bytes = v),
-                "unbound_methods" => value_of(key, value, UnboundMethods::VALUES)
-                    .map(|v| options.unbound_methods = v),
-                "streaming" => {
-                    value_of(key, value, Streaming::VALUES).map(|v| options.streaming = v)
-                }
-                "codec" => value_of(key, value, Codec::VALUES).map(|v| options.codec = v),
-                "unknown_fields" => {
-                    value_of(key, value, UnknownFields::VALUES).map(|v| options.unknown_fields = v)
-                }
-                "json_unknown" => {
-                    value_of(key, value, JsonUnknown::VALUES).map(|v| options.json_unknown = v)
-                }
-                "enum_unknown" => {
-                    value_of(key, value, EnumUnknown::VALUES).map(|v| options.enum_unknown = v)
-                }
-                "rename" => options.add_rename(value),
-                _ => parse_module_prefix(value).map(|v| options.module_prefix = Some(v)),
-            };
+            let set =
+                match key {
+                    "int64" => value_of(key, value, Int64::VALUES).map(|v| options.int64 = v),
+                    "bytes" => value_of(key, value, Bytes::VALUES).map(|v| options.bytes = v),
+                    "unbound_methods" => value_of(key, value, UnboundMethods::VALUES)
+                        .map(|v| options.unbound_methods = v),
+                    "streaming_methods" => value_of(key, value, StreamingMethods::VALUES)
+                        .map(|v| options.streaming_methods = v),
+                    "codec" => value_of(key, value, Codec::VALUES).map(|v| options.codec = v),
+                    "unknown_fields" => value_of(key, value, UnknownFields::VALUES)
+                        .map(|v| options.unknown_fields = v),
+                    "unknown_json_fields" => value_of(key, value, UnknownJsonFields::VALUES)
+                        .map(|v| options.unknown_json_fields = v),
+                    "unknown_enums" => value_of(key, value, UnknownEnums::VALUES)
+                        .map(|v| options.unknown_enums = v),
+                    "rename" => options.add_rename(value),
+                    _ => parse_module_prefix(value).map(|v| options.module_prefix = Some(v)),
+                };
             if let Err(problem) = set {
                 problems.push(problem);
             }
@@ -208,7 +205,11 @@ impl Options {
             self.unbound_methods.as_str(),
             UnboundMethods::VALUES,
         );
-        set("streaming", self.streaming.as_str(), Streaming::VALUES);
+        set(
+            "streaming_methods",
+            self.streaming_methods.as_str(),
+            StreamingMethods::VALUES,
+        );
         set("codec", self.codec.as_str(), Codec::VALUES);
         set(
             "unknown_fields",
@@ -216,14 +217,14 @@ impl Options {
             UnknownFields::VALUES,
         );
         set(
-            "json_unknown",
-            self.json_unknown.as_str(),
-            JsonUnknown::VALUES,
+            "unknown_json_fields",
+            self.unknown_json_fields.as_str(),
+            UnknownJsonFields::VALUES,
         );
         set(
-            "enum_unknown",
-            self.enum_unknown.as_str(),
-            EnumUnknown::VALUES,
+            "unknown_enums",
+            self.unknown_enums.as_str(),
+            UnknownEnums::VALUES,
         );
         for (proto, elm) in &self.rename {
             pairs.push(format!("rename={proto}:{elm}"));
@@ -243,11 +244,11 @@ pub fn default_value(key: &str) -> Option<&'static str> {
         "int64" => Int64::VALUES,
         "bytes" => Bytes::VALUES,
         "unbound_methods" => UnboundMethods::VALUES,
-        "streaming" => Streaming::VALUES,
+        "streaming_methods" => StreamingMethods::VALUES,
         "codec" => Codec::VALUES,
         "unknown_fields" => UnknownFields::VALUES,
-        "json_unknown" => JsonUnknown::VALUES,
-        "enum_unknown" => EnumUnknown::VALUES,
+        "unknown_json_fields" => UnknownJsonFields::VALUES,
+        "unknown_enums" => UnknownEnums::VALUES,
         _ => return None,
     };
     values.first().copied()
@@ -258,11 +259,11 @@ pub const KEYS: [&str; 10] = [
     "int64",
     "bytes",
     "unbound_methods",
-    "streaming",
+    "streaming_methods",
     "codec",
     "unknown_fields",
-    "json_unknown",
-    "enum_unknown",
+    "unknown_json_fields",
+    "unknown_enums",
     "rename",
     "module_prefix",
 ];
@@ -412,7 +413,7 @@ impl std::str::FromStr for UnboundMethods {
 /// What a streaming method gets (design §3.8). elm-connect generates unary
 /// calls only.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Streaming {
+pub enum StreamingMethods {
     /// A diagnostic, `services::streaming`, failing the run.
     #[default]
     Error,
@@ -421,27 +422,29 @@ pub enum Streaming {
     Skip,
 }
 
-impl Streaming {
+impl StreamingMethods {
     /// The values the option takes, as written, the default first.
     pub const VALUES: &'static [&'static str] = &["error", "skip"];
 
     /// The value as written.
     pub fn as_str(self) -> &'static str {
         match self {
-            Streaming::Error => "error",
-            Streaming::Skip => "skip",
+            StreamingMethods::Error => "error",
+            StreamingMethods::Skip => "skip",
         }
     }
 }
 
-impl std::str::FromStr for Streaming {
+impl std::str::FromStr for StreamingMethods {
     type Err = String;
 
     fn from_str(value: &str) -> Result<Self, String> {
         match value {
-            "error" => Ok(Streaming::Error),
-            "skip" => Ok(Streaming::Skip),
-            _ => Err(format!("`streaming` is `error` or `skip`, not `{value}`")),
+            "error" => Ok(StreamingMethods::Error),
+            "skip" => Ok(StreamingMethods::Skip),
+            _ => Err(format!(
+                "`streaming_methods` is `error` or `skip`, not `{value}`"
+            )),
         }
     }
 }
@@ -547,10 +550,10 @@ impl std::str::FromStr for UnknownFields {
 /// What a generated proto3 JSON decoder does with a name its schema does
 /// not have (design §3.3): an object key that is neither the JSON name nor
 /// the proto name of a field of its message, or an enum value name the
-/// enum does not declare. An unknown enum number is [`EnumUnknown`]'s to
+/// enum does not declare. An unknown enum number is [`UnknownEnums`]'s to
 /// decide.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum JsonUnknown {
+pub enum UnknownJsonFields {
     /// The key is skipped, and the enum name dropped as a number is
     /// (`Proto.Json.Decode.enum`, `enumMaybe`), as proto3 JSON
     /// readers do under RPC, so that a client reads what a newer server
@@ -563,28 +566,28 @@ pub enum JsonUnknown {
     Reject,
 }
 
-impl JsonUnknown {
+impl UnknownJsonFields {
     /// The values the option takes, as written, the default first.
     pub const VALUES: &'static [&'static str] = &["ignore", "reject"];
 
     /// The value as written.
     pub fn as_str(self) -> &'static str {
         match self {
-            JsonUnknown::Ignore => "ignore",
-            JsonUnknown::Reject => "reject",
+            UnknownJsonFields::Ignore => "ignore",
+            UnknownJsonFields::Reject => "reject",
         }
     }
 }
 
-impl std::str::FromStr for JsonUnknown {
+impl std::str::FromStr for UnknownJsonFields {
     type Err = String;
 
     fn from_str(value: &str) -> Result<Self, String> {
         match value {
-            "ignore" => Ok(JsonUnknown::Ignore),
-            "reject" => Ok(JsonUnknown::Reject),
+            "ignore" => Ok(UnknownJsonFields::Ignore),
+            "reject" => Ok(UnknownJsonFields::Reject),
             _ => Err(format!(
-                "`json_unknown` is `ignore` or `reject`, not `{value}`"
+                "`unknown_json_fields` is `ignore` or `reject`, not `{value}`"
             )),
         }
     }
@@ -592,9 +595,9 @@ impl std::str::FromStr for JsonUnknown {
 
 /// What an enum does with the number of a value its proto does not declare,
 /// read from protobuf binary or as a proto3 JSON integer (design §3.3). An
-/// unknown name, which carries no number, is `json_unknown`'s to decide.
+/// unknown name, which carries no number, is `unknown_json_fields`'s to decide.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum EnumUnknown {
+pub enum UnknownEnums {
     /// Dropped: read as if the field, list element, map entry or oneof
     /// member holding it had not been sent; a field without presence reads
     /// it as the zero value.
@@ -606,27 +609,29 @@ pub enum EnumUnknown {
     Keep,
 }
 
-impl EnumUnknown {
+impl UnknownEnums {
     /// The values the option takes, as written, the default first.
     pub const VALUES: &'static [&'static str] = &["drop", "keep"];
 
     /// The value as written.
     pub fn as_str(self) -> &'static str {
         match self {
-            EnumUnknown::Drop => "drop",
-            EnumUnknown::Keep => "keep",
+            UnknownEnums::Drop => "drop",
+            UnknownEnums::Keep => "keep",
         }
     }
 }
 
-impl std::str::FromStr for EnumUnknown {
+impl std::str::FromStr for UnknownEnums {
     type Err = String;
 
     fn from_str(value: &str) -> Result<Self, String> {
         match value {
-            "drop" => Ok(EnumUnknown::Drop),
-            "keep" => Ok(EnumUnknown::Keep),
-            _ => Err(format!("`enum_unknown` is `drop` or `keep`, not `{value}`")),
+            "drop" => Ok(UnknownEnums::Drop),
+            "keep" => Ok(UnknownEnums::Keep),
+            _ => Err(format!(
+                "`unknown_enums` is `drop` or `keep`, not `{value}`"
+            )),
         }
     }
 }
@@ -689,33 +694,45 @@ mod tests {
             Ok(UnboundMethods::Implicit)
         );
         assert!(error("unbound_methods=drop").contains("`implicit` or `error`"));
-        let streaming = |parameter| parse(parameter).map(|o| o.streaming);
-        assert_eq!(streaming(""), Ok(Streaming::Error));
-        assert_eq!(streaming("streaming=skip"), Ok(Streaming::Skip));
-        assert_eq!(streaming("streaming=error,int64=int"), Ok(Streaming::Error));
-        assert!(error("streaming=drop").contains("`error` or `skip`"));
-        assert!(error("streaming=skip,streaming=skip").contains("more than once"));
-        let enum_unknown = |parameter| parse(parameter).map(|o| o.enum_unknown);
-        assert_eq!(enum_unknown(""), Ok(EnumUnknown::Drop));
-        assert_eq!(enum_unknown("enum_unknown=keep"), Ok(EnumUnknown::Keep));
+        let streaming_methods = |parameter| parse(parameter).map(|o| o.streaming_methods);
+        assert_eq!(streaming_methods(""), Ok(StreamingMethods::Error));
         assert_eq!(
-            enum_unknown("enum_unknown=drop,json_unknown=reject"),
-            Ok(EnumUnknown::Drop)
+            streaming_methods("streaming_methods=skip"),
+            Ok(StreamingMethods::Skip)
+        );
+        assert_eq!(
+            streaming_methods("streaming_methods=error,int64=int"),
+            Ok(StreamingMethods::Error)
+        );
+        assert!(error("streaming_methods=drop").contains("`error` or `skip`"));
+        assert!(error("streaming_methods=skip,streaming_methods=skip").contains("more than once"));
+        let unknown_enums = |parameter| parse(parameter).map(|o| o.unknown_enums);
+        assert_eq!(unknown_enums(""), Ok(UnknownEnums::Drop));
+        assert_eq!(unknown_enums("unknown_enums=keep"), Ok(UnknownEnums::Keep));
+        assert_eq!(
+            unknown_enums("unknown_enums=drop,unknown_json_fields=reject"),
+            Ok(UnknownEnums::Drop)
         );
         // An earlier release's values are not this option's.
-        assert!(error("enum_unknown=fail").contains("`drop` or `keep`"));
-        assert!(error("enum_unknown=zero").contains("`drop` or `keep`"));
-        assert_eq!(codes("enum_unknown=fail"), vec![Code::UnknownOption]);
-        assert!(error("enum_unknown=keep,enum_unknown=keep").contains("more than once"));
-        let json_unknown = |parameter| parse(parameter).map(|o| o.json_unknown);
-        assert_eq!(json_unknown(""), Ok(JsonUnknown::Ignore));
-        assert_eq!(json_unknown("json_unknown=reject"), Ok(JsonUnknown::Reject));
+        assert!(error("unknown_enums=fail").contains("`drop` or `keep`"));
+        assert!(error("unknown_enums=zero").contains("`drop` or `keep`"));
+        assert_eq!(codes("unknown_enums=fail"), vec![Code::UnknownOption]);
+        assert!(error("unknown_enums=keep,unknown_enums=keep").contains("more than once"));
+        let unknown_json_fields = |parameter| parse(parameter).map(|o| o.unknown_json_fields);
+        assert_eq!(unknown_json_fields(""), Ok(UnknownJsonFields::Ignore));
         assert_eq!(
-            json_unknown("json_unknown=ignore,int64=int"),
-            Ok(JsonUnknown::Ignore)
+            unknown_json_fields("unknown_json_fields=reject"),
+            Ok(UnknownJsonFields::Reject)
         );
-        assert!(error("json_unknown=fail").contains("`ignore` or `reject`"));
-        assert!(error("json_unknown=reject,json_unknown=reject").contains("more than once"));
+        assert_eq!(
+            unknown_json_fields("unknown_json_fields=ignore,int64=int"),
+            Ok(UnknownJsonFields::Ignore)
+        );
+        assert!(error("unknown_json_fields=fail").contains("`ignore` or `reject`"));
+        assert!(
+            error("unknown_json_fields=reject,unknown_json_fields=reject")
+                .contains("more than once")
+        );
         let codec = |parameter| parse(parameter).map(|o| o.codec);
         assert_eq!(codec(""), Ok(Codec::Both));
         assert_eq!(codec("codec=json"), Ok(Codec::Json));
@@ -735,24 +752,25 @@ mod tests {
         assert_eq!(recorded(""), Ok(Vec::new()));
         assert_eq!(
             recorded(
-                "int64=string,bytes=string,streaming=error,json_unknown=ignore,codec=both,\
-                 enum_unknown=drop"
+                "int64=string,bytes=string,streaming_methods=error,unknown_json_fields=ignore,\
+                 codec=both,unknown_enums=drop"
             ),
             Ok(Vec::new())
         );
         assert_eq!(
             recorded(
-                "module_prefix=Api,rename=b.C:D,enum_unknown=keep,json_unknown=reject,codec=json,\
-                 rename=a.B:C,unbound_methods=error,streaming=skip,bytes=bytes,int64=int"
+                "module_prefix=Api,rename=b.C:D,unknown_enums=keep,unknown_json_fields=reject,\
+                 codec=json,rename=a.B:C,unbound_methods=error,streaming_methods=skip,bytes=bytes,\
+                 int64=int"
             ),
             Ok([
                 "int64=int",
                 "bytes=bytes",
                 "unbound_methods=error",
-                "streaming=skip",
+                "streaming_methods=skip",
                 "codec=json",
-                "json_unknown=reject",
-                "enum_unknown=keep",
+                "unknown_json_fields=reject",
+                "unknown_enums=keep",
                 "rename=a.B:C",
                 "rename=b.C:D",
                 "module_prefix=Api",
@@ -764,11 +782,11 @@ mod tests {
             "int64",
             "bytes",
             "unbound_methods",
-            "streaming",
+            "streaming_methods",
             "codec",
             "unknown_fields",
-            "json_unknown",
-            "enum_unknown",
+            "unknown_json_fields",
+            "unknown_enums",
         ] {
             assert!(default_value(key).is_some(), "{key}");
         }

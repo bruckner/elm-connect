@@ -419,7 +419,7 @@ fn warnings_compare_and_bless() {
     let _ = fs::remove_dir_all(&case);
     fs::create_dir_all(case.join("input")).expect("create input");
     fs::create_dir_all(case.join("expected")).expect("create expected");
-    fs::write(case.join(OPTIONS), "streaming=skip\n").expect("write options.txt");
+    fs::write(case.join(OPTIONS), "streaming_methods=skip\n").expect("write options.txt");
     let streaming = "syntax = \"proto3\";\n\npackage feed.v1;\n\nmessage Item {}\n\n\
                      service Feed {\n  rpc Get(Item) returns (Item);\n  \
                      rpc Watch(Item) returns (stream Item);\n}\n";

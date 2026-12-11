@@ -138,12 +138,12 @@
 //!   by its rows and a number through the enum's conversion from a
 //!   number, `numberToFoo`: `Proto.Json.Decode.enum`, which reads an
 //!   unknown name or number as the zero value, or under
-//!   [`JsonUnknown::Reject`] `Proto.Json.Decode.enumRejecting`, which fails
+//!   [`UnknownJsonFields::Reject`] `Proto.Json.Decode.enumRejecting`, which fails
 //!   on an unknown name (design §3.3). A field without presence reads
 //!   the enum with that decoder, since dropping its value leaves the zero
 //!   value. Every enum also gets `decodeMaybeFoo`, a
 //!   `Proto.Json.Decode.enumMaybe` decoder (`enumMaybeRejecting` under
-//!   [`JsonUnknown::Reject`]), also given `numberOfFoo`, giving
+//!   [`UnknownJsonFields::Reject`]), also given `numberOfFoo`, giving
 //!   `Nothing` for what it drops (a number that does not convert back to
 //!   itself), which the `optional`, repeated, map and oneof placements
 //!   read it with, leaving that out: an `optional` field reads as
@@ -153,7 +153,7 @@
 //!   (`Proto.Json.Decode.filteredMembers`, every member's value in a
 //!   `Maybe`). Their binary reads do the same for a number the enum does
 //!   not declare (`Proto.Binary.enumField`, `enumRepeated`,
-//!   `enumMapEntry`). Under `enum_unknown=keep` the type ends in
+//!   `enumMapEntry`). Under `unknown_enums=keep` the type ends in
 //!   `FooUnrecognized (Proto.Enum.Unrecognized Foo)`, `numberToFoo`
 //!   is `Proto.Enum.orUnrecognized` of the declared numbers and that
 //!   constructor, so it holds any other number, and the JSON decoders,
@@ -246,7 +246,7 @@ use crate::ir::{
     OneofVariant, Package, Service, TypeName,
 };
 use crate::naming::VERSION_VALUE;
-use crate::options::{Codec, EnumUnknown, JsonUnknown, Options, UnknownFields};
+use crate::options::{Codec, Options, UnknownEnums, UnknownFields, UnknownJsonFields};
 use crate::{DEFAULT_OPTIONS, HEADER_PREFIX, OPTIONS_PREFIX, SENTINEL, VERSION};
 
 use self::field::{FieldShape, ValueShape};
@@ -685,10 +685,10 @@ struct Emitter {
     unknown_fields: UnknownFields,
     /// Whether JSON decoders fail on an object key naming no field and an
     /// enum value name the enum does not declare.
-    json_unknown: JsonUnknown,
+    unknown_json_fields: UnknownJsonFields,
     /// Whether every enum holds a number it does not declare, in a last
     /// constructor.
-    enum_unknown: EnumUnknown,
+    unknown_enums: UnknownEnums,
     /// The codec the `codec` option types methods' calls at, and so which
     /// codecs they carry; package modules emit both whatever it says.
     codec: Codec,
@@ -739,8 +739,8 @@ impl Emitter {
             unqualified: BTreeMap::new(),
             holding: Holding::of(options),
             unknown_fields: options.unknown_fields,
-            json_unknown: options.json_unknown,
-            enum_unknown: options.enum_unknown,
+            unknown_json_fields: options.unknown_json_fields,
+            unknown_enums: options.unknown_enums,
             codec: options.codec,
             reach: AnyReach::default(),
             counted: Counted::default(),
@@ -1114,14 +1114,14 @@ mod tests {
             ))
         );
         assert_eq!(module.name.as_str(), "T.V1");
-        let options = Options::from_parameter("streaming=skip,int64=int").expect("valid");
+        let options = Options::from_parameter("streaming_methods=skip,int64=int").expect("valid");
         let module = emit(&package(Vec::new()), &options).expect("emits");
         assert_eq!(
             module
                 .header
                 .as_deref()
                 .and_then(|header| header.lines().nth(1)),
-            Some("Options: int64=int, streaming=skip")
+            Some("Options: int64=int, streaming_methods=skip")
         );
     }
 
@@ -1251,7 +1251,10 @@ mod tests {
     #[test]
     fn an_enum_without_presence_reads_as_it_did_and_still_gets_a_maybe_decoder() {
         let one = status_package(vec![status_field("status", Cardinality::Singular)], false);
-        for (parameter, decoder) in [("", "enum"), ("json_unknown=reject", "enumRejecting")] {
+        for (parameter, decoder) in [
+            ("", "enum"),
+            ("unknown_json_fields=reject", "enumRejecting"),
+        ] {
             let printed = printed(&one, parameter);
             assert!(
                 printed.contains(&format!(
@@ -1283,7 +1286,7 @@ mod tests {
         let one = status_package(vec![status_field("previous", Cardinality::Optional)], false);
         for (parameter, decoder) in [
             ("", "enumMaybe"),
-            ("json_unknown=reject", "enumMaybeRejecting"),
+            ("unknown_json_fields=reject", "enumMaybeRejecting"),
         ] {
             let printed = printed(&one, parameter);
             assert!(
@@ -1338,7 +1341,7 @@ mod tests {
             ],
             false,
         );
-        let printed = printed(&one, "json_unknown=reject");
+        let printed = printed(&one, "unknown_json_fields=reject");
         assert!(
             printed.contains(
                 "(Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybeStatus))"
@@ -1389,14 +1392,14 @@ mod tests {
         assert!(!printed.contains("import Maybe"), "{printed}");
     }
 
-    /// The JSON decoders' names under `enum_unknown=keep`, by
-    /// `json_unknown` value: the field without presence's, the other
+    /// The JSON decoders' names under `unknown_enums=keep`, by
+    /// `unknown_json_fields` value: the field without presence's, the other
     /// placements'. They are the names without the option: a JSON number
     /// goes through the binary conversion either way.
     const KEEPING: [(&str, &str, &str); 2] = [
-        ("enum_unknown=keep", "enum", "enumMaybe"),
+        ("unknown_enums=keep", "enum", "enumMaybe"),
         (
-            "enum_unknown=keep,json_unknown=reject",
+            "unknown_enums=keep,unknown_json_fields=reject",
             "enumRejecting",
             "enumMaybeRejecting",
         ),
@@ -1411,7 +1414,7 @@ mod tests {
                 printed
                     .lines()
                     .any(|line| line.starts_with("-- Options: ")
-                        && line.ends_with("enum_unknown=keep")),
+                        && line.ends_with("unknown_enums=keep")),
                 "{printed}"
             );
             assert!(
@@ -1529,7 +1532,7 @@ mod tests {
             }],
         )
         .expect("zero first");
-        let printed = printed(&negative, "enum_unknown=keep");
+        let printed = printed(&negative, "unknown_enums=keep");
         assert!(
             printed.contains(
                 "                _ ->\n                    if number == -1 then\n                        \

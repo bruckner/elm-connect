@@ -1,1 +1,1 @@
-enum_unknown=keep
+unknown_enums=keep

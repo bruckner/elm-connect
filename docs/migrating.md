@@ -909,24 +909,23 @@ Every name `Proto.Json` has had, in 0.1.0 or on `main` before 0.2
   whether the peer sent it compares with `Just ()`. A oneof member, a
   list, a map value and a method's request or response keep their
   forms.
-- An enum value name the client does not know no longer fails the
-  decode by default: it is dropped, read as if the field, list element,
-  map entry or oneof member holding it had not been sent (a field
-  without presence reads it as the zero value), as an unknown number
-  is. 0.1's values of the `enum_unknown` option are gone:
-  `enum_unknown=zero` (CLI `--enum-unknown zero`) and
-  `enum_unknown=fail` are refused, since the option now takes `drop`,
-  the default, and `keep`. Delete it, and the default reads what `zero`
-  read, leaving an unknown value out of a list, map, `optional` field or
-  oneof rather than reading it as the zero value there. To keep 0.1's
-  default, failing on an unknown name, generate with
-  `json_unknown=reject` (CLI `--json-unknown reject`), which also fails
-  on an object key the message has no field for
-  ([generator.md](generator.md#options)). To keep the number of a value
-  the client does not know and write it back, generate with
-  `enum_unknown=keep`: every enum gains a last constructor,
-  `VisibilityUnrecognized (Proto.Enum.Unrecognized Visibility)`, which
-  every `case` on the enum then handles.
+- An enum value name the client does not know no longer fails the decode
+  by default: it is dropped, read as if the field, list element, map
+  entry or oneof member holding it had not been sent (a field without
+  presence reads it as the zero value), as an unknown number is. 0.1's
+  values of the `enum_unknown` option are gone: `enum_unknown=zero` (CLI
+  `--enum-unknown zero`) and `enum_unknown=fail` are refused, since the
+  option, now `unknown_enums`, takes `drop`, the default, and `keep`.
+  Delete it, and the default reads what `zero` read, leaving an unknown
+  value out of a list, map, `optional` field or oneof rather than
+  reading it as the zero value there. To keep 0.1's default, failing on
+  an unknown name, generate with `unknown_json_fields=reject` (CLI
+  `--unknown-json-fields reject`), which also fails on an object key the
+  message has no field for ([generator.md](generator.md#options)). To
+  keep the number of a value the client does not know and write it back,
+  generate with `unknown_enums=keep`: every enum gains a last
+  constructor, `VisibilityUnrecognized (Proto.Enum.Unrecognized
+  Visibility)`, which every `case` on the enum then handles.
 - Every enum gains a second JSON decoder, `decodeMaybeVisibility :
   Json.Decode.Decoder (Maybe Visibility)`, `Nothing` for a value the
   client does not know, which `optional`, repeated, map and oneof
@@ -936,6 +935,13 @@ Every name `Proto.Json` has had, in 0.1.0 or on `main` before 0.2
   (`naming::codec_collision`), and a type named `Maybe` in a package
   with an enum, since the decoder's annotation names elm/core's `Maybe`
   (`naming::reserved_name`). `rename=` one of them
+  ([generator.md](generator.md#options)).
+- Two options are renamed, their values and defaults as they were:
+  `streaming` is `streaming_methods` (CLI `--streaming-methods`), and
+  `enum_unknown` is `unknown_enums` (CLI `--unknown-enums`). An old
+  name is refused as an unknown option (`options::unknown_option`), and
+  an old flag as an unknown argument, so a buf, protoc or script
+  configuration that gives one renames it
   ([generator.md](generator.md#options)).
 - A oneof's unset constructor is named `…NotSet`, where 0.1 named it
   `…Unset`: `NoteKindUnset` is `NoteKindNotSet`. Replace each one; the
@@ -999,6 +1005,7 @@ that changed again before the release:
 | a request value with no JSON form, written wrongly and sent | refused before sending: `Rpc.Error.badValue { typeName, path, message }` (`InvalidArgument`) |
 | a route function of a `Value` body, `Free -> Proto.Route.Route` | `Free -> Json.Encode.Value -> Proto.Route.Route`, given to `Proto.Method.withJsonRoutes` (regenerate) |
 | an enum's generated `encodeStatusBinary : Status -> Int` and `decodeStatusBinary : Int -> Status` | `numberOfStatus` and `numberToStatus`, renamed only (regenerate); a message's `encodeNoteBinary`, `decodeNoteBinary` and `mergeNoteBinary` keep their names |
+| the generator option `json_unknown` (CLI `--json-unknown`), `ignore` or `reject` | `unknown_json_fields` (CLI `--unknown-json-fields`), renamed only (regenerate) |
 
 ## Also
 

@@ -13,7 +13,7 @@ cases/<case>/
   expected/
     <Module/Path>.elm    the Elm generated from the input, one file per module
     warnings.txt         beside the modules, when generating warns: the
-                         warnings (`streaming=skip`'s skipped methods)
+                         warnings (`streaming_methods=skip`'s skipped methods)
   or
     diagnostics.txt      the problems generating reports instead
 ```
@@ -228,8 +228,8 @@ the generated proto3 JSON codecs handle and one that nests them all.
   `Generated.Codec.DataInt64Int` with 64-bit values within ±(2^53 − 1)
   for `int64=int`), the modules generated from the protos under the
   option sets `codec.rs` lists, the default options, `int64=int`,
-  `bytes=bytes`, `unknown_fields=keep`, `json_unknown=reject` and
-  `enum_unknown=keep` (alone and with `json_unknown=reject`) among
+  `bytes=bytes`, `unknown_fields=keep`, `unknown_json_fields=reject` and
+  `unknown_enums=keep` (alone and with `unknown_json_fields=reject`) among
   them (module prefix `Generated.Codec.<Set>`), and a table of each set's
   codecs (`Generated.Codec.Codecs`), all under `tests/Generated/Codec/`.
 
@@ -630,7 +630,7 @@ when the call is sent). The other cancel timings, `before_close_send` and
 unsupported; a request with one is refused. Its client's registry is
 `build`, the suite's messages holding `Any`s of its own types. The runner calls the method through
 `Live.Conformance`, whose calls come from the Elm protoc-gen-elm-connect
-generates from the same protos (`suite/elm/`, `streaming=skip`), and the
+generates from the same protos (`suite/elm/`, `streaming_methods=skip`), and the
 result is translated back: the response's payload, or the error's code,
 message and details (a detail written as proto3 JSON is read back from
 its `"@type"` form; one in `{"type", "value"}` form is forwarded as the
@@ -767,7 +767,7 @@ who is right, and `observed`, matched against the result as a case's
 `expect` is; and under `probes` requests the runtime does not make (an
 unknown query parameter, a verb without a route, `PATCH` without an
 update mask), or makes only under an option (an enum number as digits in
-a path or query, `enum_unknown=keep`), sent with `fetch` as written (`request`: `method`, `path`
+a path or query, `unknown_enums=keep`), sent with `fetch` as written (`request`: `method`, `path`
 under the prefix, `body`), whose `observed` is matched against `{status,
 body}`, the body parsed as JSON. The probes are the same in every file and
 record where the transcoders answer differently. A listed fixture
@@ -830,8 +830,8 @@ just protobuf-conformance
 fetches the runner (v32.0-rc2, prebuilt by bufbuild/protobuf-conformance,
 checked against its SHA-256), generates `protobuf/generated/` (gitignored)
 with the CLI built from the checkout, twice (both under
-`unknown_fields=keep` and `enum_unknown=keep`, the options that conform,
-once with the default `json_unknown` and once under `json_unknown=reject`,
+`unknown_fields=keep` and `unknown_enums=keep`, the options that conform,
+once with the default `unknown_json_fields` and once under `unknown_json_fields=reject`,
 read as each JSON case's category asks), checks that the committed proto is
 the runner's, compiles the testee and runs the suite with
 `--enforce_recommended`. It must fail exactly the cases in

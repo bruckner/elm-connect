@@ -1,9 +1,9 @@
-// Generated with enum_unknown=keep (options.txt): every enum ends in a
+// Generated with unknown_enums=keep (options.txt): every enum ends in a
 // constructor holding the number of a value the client does not know,
 // written back as that number (a JSON integer, a binary varint, decimal
 // digits in a URL). Status sits in every placement; every one keeps the
 // number, read through numberToStatus, which Proto.Enum.orUnrecognized
-// builds. An unknown name, which carries no number, is json_unknown's to
+// builds. An unknown name, which carries no number, is unknown_json_fields's to
 // decide, so the placements still read Status with decodeMaybeStatus. Priority
 // has aliases, which read as their one constructor; Task.Mode is nested;
 // shared.v1.Level comes from another package; a route takes an enum in its

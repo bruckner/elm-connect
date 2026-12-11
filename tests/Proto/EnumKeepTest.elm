@@ -1,13 +1,13 @@
 module Proto.EnumKeepTest exposing (suite)
 
-{-| An enum value the client does not know, under `enum_unknown=keep`: its
+{-| An enum value the client does not know, under `unknown_enums=keep`: its
 number, read from protobuf binary or as a proto3 JSON integer, is held in the
 enum's last constructor in every placement and written back as the number; an
-unknown name, which carries no number, is `json_unknown`'s to decide, as it is
+unknown name, which carries no number, is `unknown_json_fields`'s to decide, as it is
 without the option. `codec.proto`'s `Kind` (`KIND_UNSPECIFIED`, `KIND_TEXT`,
 `KIND_IMAGE`, `KIND_NEGATIVE = -1`) sits in every placement; its modules are
-generated under `codec=both,enum_unknown=keep` (`ignore`, the default) and
-`enum_unknown=keep,json_unknown=reject`.
+generated under `codec=both,unknown_enums=keep` (`ignore`, the default) and
+`unknown_enums=keep,unknown_json_fields=reject`.
 -}
 
 import Bytes.Encode
@@ -30,7 +30,7 @@ import Test exposing (Test, describe, test)
 
 suite : Test
 suite =
-    describe "enum_unknown=keep"
+    describe "unknown_enums=keep"
         [ withoutPresence
         , optional
         , repeated
@@ -415,7 +415,7 @@ outsideInt32 =
 
 
 {-| An enum with aliases, as generated code writes it under
-`enum_unknown=keep`.
+`unknown_enums=keep`.
 -}
 type Priority
     = PriorityNone

@@ -23,7 +23,7 @@
 //! (`Proto.Binary.fieldInto`). An enum's `optional` field, repeated field,
 //! map values and oneof member are read by `Proto.Binary.enumField`,
 //! `enumRepeated` and `enumMapEntry` from its number conversions, which
-//! drop a number the enum does not declare; under `enum_unknown=keep` the
+//! drop a number the enum does not declare; under `unknown_enums=keep` the
 //! conversion from a number holds every number, so they drop none. Every value's codec is a
 //! `Proto.Binary.Codec`: the runtime's for a scalar or well-known type,
 //! `Proto.Binary.enum` of an enum's conversions (for
@@ -932,7 +932,7 @@ impl Emitter {
     }
 
     /// `numberOfStatus : Status -> Int`: each constructor's number, the
-    /// first declared for an aliased number, and under `enum_unknown=keep`
+    /// first declared for an aliased number, and under `unknown_enums=keep`
     /// the number the unrecognized constructor holds.
     pub(super) fn enum_number_of(&mut self, enumeration: &Enum) -> Decl {
         let mut branches: Vec<(Pattern, Expr)> = enumeration
@@ -958,7 +958,7 @@ impl Emitter {
     /// `numberToStatus : Int -> Status`: an unknown number reads as the
     /// zero value, as the JSON decoder reads one. Elm has no negative
     /// literal patterns, so negative numbers are tested in the fallback.
-    /// Under `enum_unknown=keep` it is [`Self::enum_number_to_keep`].
+    /// Under `unknown_enums=keep` it is [`Self::enum_number_to_keep`].
     pub(super) fn enum_number_to(&mut self, enumeration: &Enum) -> Decl {
         if self.keeps_numbers() {
             return self.enum_number_to_keep(enumeration);
@@ -1001,7 +1001,7 @@ impl Emitter {
         }
     }
 
-    /// `numberToStatus : Int -> Status` under `enum_unknown=keep`:
+    /// `numberToStatus : Int -> Status` under `unknown_enums=keep`:
     /// `Proto.Enum.orUnrecognized` of a function giving `Just` each declared
     /// number's constructor, zero included, and `Nothing` for any other,
     /// and of the unrecognized constructor, which holds that number.

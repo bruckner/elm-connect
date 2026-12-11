@@ -5,8 +5,8 @@ use clap::{Args, Parser, Subcommand};
 use elm_connect_gen::diagnostics::Diagnostics;
 use elm_connect_gen::naming::REPOSITORY_FILES;
 use elm_connect_gen::{
-    Bytes, Codec, EnumUnknown, Generated, Int64, JsonUnknown, ModuleName, Options, Spelling,
-    Streaming, UnboundMethods, UnknownFields,
+    Bytes, Codec, Generated, Int64, ModuleName, Options, Spelling, StreamingMethods,
+    UnboundMethods, UnknownEnums, UnknownFields, UnknownJsonFields,
 };
 use miette::Report;
 
@@ -116,7 +116,7 @@ struct GenArgs {
     /// diagnostic. `skip`: left out of its service's module, with a
     /// warning; the rest is generated.
     #[arg(long, value_name = "error|skip", default_value = "error")]
-    streaming: Streaming,
+    streaming_methods: StreamingMethods,
     /// The codec a method's generated calls are typed at: `both`, `json`
     /// or `binary`. It does not decide which codecs exist: every message
     /// gets both whatever it says.
@@ -142,7 +142,7 @@ struct GenArgs {
     /// `reject`.
     ///
     /// `ignore`: the key is skipped, and the enum name dropped as an
-    /// unknown number is under `--enum-unknown drop`: read as if the field,
+    /// unknown number is under `--unknown-enums drop`: read as if the field,
     /// list element, map entry or oneof member holding it had not been
     /// sent, which a field without presence reads as the zero value.
     /// `reject`: the decode
@@ -151,7 +151,7 @@ struct GenArgs {
     /// types can take different values in separate invocations, each with
     /// its own `--out`.
     #[arg(long, value_name = "ignore|reject", default_value = "ignore")]
-    json_unknown: JsonUnknown,
+    unknown_json_fields: UnknownJsonFields,
     /// What the number of an enum value the schema does not declare does,
     /// from protobuf binary or a proto3 JSON integer: `drop` or `keep`.
     ///
@@ -160,10 +160,10 @@ struct GenArgs {
     /// reads as the zero value. `keep`: every enum gains a last
     /// constructor, `<Enum>Unrecognized`, holding the number, which every
     /// placement keeps and every codec writes back as the number. An
-    /// unknown name carries no number and stays `--json-unknown`'s. It
+    /// unknown name carries no number and stays `--unknown-json-fields`'s. It
     /// applies to every enum the invocation generates.
     #[arg(long, value_name = "drop|keep", default_value = "drop")]
-    enum_unknown: EnumUnknown,
+    unknown_enums: UnknownEnums,
     /// An Elm name for a proto element, such as `notes.v1.Note:Memo`.
     ///
     /// The value is `<proto full name>:<Elm name>`, and the Elm name
@@ -198,11 +198,11 @@ impl GenArgs {
         options.int64 = self.int64;
         options.bytes = self.bytes;
         options.unbound_methods = self.unbound_methods;
-        options.streaming = self.streaming;
+        options.streaming_methods = self.streaming_methods;
         options.codec = self.codec;
         options.unknown_fields = self.unknown_fields;
-        options.json_unknown = self.json_unknown;
-        options.enum_unknown = self.enum_unknown;
+        options.unknown_json_fields = self.unknown_json_fields;
+        options.unknown_enums = self.unknown_enums;
         options.module_prefix = self.module_prefix.clone();
         options.spelling = Spelling::Flags;
         let mut problems = Diagnostics::new();
@@ -393,11 +393,11 @@ mod tests {
             "bytes",
             "--unbound-methods",
             "error",
-            "--streaming",
+            "--streaming-methods",
             "skip",
-            "--json-unknown",
+            "--unknown-json-fields",
             "reject",
-            "--enum-unknown",
+            "--unknown-enums",
             "keep",
             "--rename",
             "notes.v1.Note:Memo",
@@ -418,9 +418,9 @@ mod tests {
         assert_eq!(options.int64, Int64::Int);
         assert_eq!(options.bytes, Bytes::Bytes);
         assert_eq!(options.unbound_methods, UnboundMethods::Error);
-        assert_eq!(options.streaming, Streaming::Skip);
-        assert_eq!(options.json_unknown, JsonUnknown::Reject);
-        assert_eq!(options.enum_unknown, EnumUnknown::Keep);
+        assert_eq!(options.streaming_methods, StreamingMethods::Skip);
+        assert_eq!(options.unknown_json_fields, UnknownJsonFields::Reject);
+        assert_eq!(options.unknown_enums, UnknownEnums::Keep);
         assert_eq!(options.spelling, Spelling::Flags);
         assert!(args.include_imports);
         assert!(Cli::try_parse_from(["elm-connect", "check", "a.proto"]).is_err());
@@ -447,48 +447,54 @@ mod tests {
         assert!(unbound_methods(&["--unbound-methods", "drop"]).is_err());
     }
 
-    fn streaming(args: &[&str]) -> Result<Streaming, clap::Error> {
-        gen_args(args).map(|args| args.streaming)
+    fn streaming_methods(args: &[&str]) -> Result<StreamingMethods, clap::Error> {
+        gen_args(args).map(|args| args.streaming_methods)
     }
 
     #[test]
-    fn streaming_defaults_to_error_and_takes_skip() {
-        assert_eq!(streaming(&[]).expect("parses"), Streaming::Error);
+    fn streaming_methods_defaults_to_error_and_takes_skip() {
         assert_eq!(
-            streaming(&["--streaming", "skip"]).expect("parses"),
-            Streaming::Skip
+            streaming_methods(&[]).expect("parses"),
+            StreamingMethods::Error
         );
-        assert!(streaming(&["--streaming", "drop"]).is_err());
-    }
-
-    fn json_unknown(args: &[&str]) -> Result<JsonUnknown, clap::Error> {
-        gen_args(args).map(|args| args.json_unknown)
-    }
-
-    #[test]
-    fn json_unknown_defaults_to_ignore_and_takes_reject() {
-        assert_eq!(json_unknown(&[]).expect("parses"), JsonUnknown::Ignore);
         assert_eq!(
-            json_unknown(&["--json-unknown", "reject"]).expect("parses"),
-            JsonUnknown::Reject
+            streaming_methods(&["--streaming-methods", "skip"]).expect("parses"),
+            StreamingMethods::Skip
         );
-        assert!(json_unknown(&["--json-unknown", "fail"]).is_err());
+        assert!(streaming_methods(&["--streaming-methods", "drop"]).is_err());
     }
 
-    fn enum_unknown(args: &[&str]) -> Result<EnumUnknown, clap::Error> {
-        gen_args(args).map(|args| args.enum_unknown)
+    fn unknown_json_fields(args: &[&str]) -> Result<UnknownJsonFields, clap::Error> {
+        gen_args(args).map(|args| args.unknown_json_fields)
     }
 
     #[test]
-    fn enum_unknown_defaults_to_drop_and_takes_keep() {
-        assert_eq!(enum_unknown(&[]).expect("parses"), EnumUnknown::Drop);
+    fn unknown_json_fields_defaults_to_ignore_and_takes_reject() {
         assert_eq!(
-            enum_unknown(&["--enum-unknown", "keep"]).expect("parses"),
-            EnumUnknown::Keep
+            unknown_json_fields(&[]).expect("parses"),
+            UnknownJsonFields::Ignore
+        );
+        assert_eq!(
+            unknown_json_fields(&["--unknown-json-fields", "reject"]).expect("parses"),
+            UnknownJsonFields::Reject
+        );
+        assert!(unknown_json_fields(&["--unknown-json-fields", "fail"]).is_err());
+    }
+
+    fn unknown_enums(args: &[&str]) -> Result<UnknownEnums, clap::Error> {
+        gen_args(args).map(|args| args.unknown_enums)
+    }
+
+    #[test]
+    fn unknown_enums_defaults_to_drop_and_takes_keep() {
+        assert_eq!(unknown_enums(&[]).expect("parses"), UnknownEnums::Drop);
+        assert_eq!(
+            unknown_enums(&["--unknown-enums", "keep"]).expect("parses"),
+            UnknownEnums::Keep
         );
         // An earlier release's values are not this flag's.
-        assert!(enum_unknown(&["--enum-unknown", "fail"]).is_err());
-        assert!(enum_unknown(&["--enum-unknown", "zero"]).is_err());
+        assert!(unknown_enums(&["--unknown-enums", "fail"]).is_err());
+        assert!(unknown_enums(&["--unknown-enums", "zero"]).is_err());
     }
 
     fn rename(args: &[&str]) -> Result<Vec<String>, clap::Error> {

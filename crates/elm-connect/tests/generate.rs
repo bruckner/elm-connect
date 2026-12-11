@@ -105,7 +105,7 @@ fn warnings_come_back_with_the_files() {
     let case = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../conformance/cases/services_streaming_skip");
     let mut options = Options::default();
-    options.streaming = elm_connect_gen::Streaming::Skip;
+    options.streaming_methods = elm_connect_gen::StreamingMethods::Skip;
     let generated = elm_connect::generate(
         &[PathBuf::from("chat.proto")],
         &[case.join("input")],

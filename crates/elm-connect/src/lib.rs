@@ -590,7 +590,7 @@ fn header_files(content: &str) -> impl Iterator<Item = &str> {
 }
 
 /// The options the second header line of `content` records, `key=value`
-/// each: `["streaming=skip"]` of `-- Options: streaming=skip`, none of
+/// each: `["streaming_methods=skip"]` of `-- Options: streaming_methods=skip`, none of
 /// `-- Options: defaults`. `None` when the module has no such line, as one
 /// written before the header recorded its options has not.
 fn header_options(content: &str) -> Option<Vec<String>> {

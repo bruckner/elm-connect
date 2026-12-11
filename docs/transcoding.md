@@ -25,7 +25,7 @@ query from the fields outside the path and the body; and the body as
 the binding says (`body: "*"`, one field, or none). Values are written
 as proto3 JSON writes them, unquoted: enums by name, 64-bit integers in
 decimal, timestamps in RFC 3339. An enum value holding a number its proto
-does not declare, under `enum_unknown=keep`, is written as that number in
+does not declare, under `unknown_enums=keep`, is written as that number in
 decimal digits, as proto3 JSON writes it ([below](#where-the-transcoders-differ)
 says what each server makes of the digits). The query holds only the fields that
 are set: a field with presence when it is present, any other field when
@@ -312,7 +312,7 @@ Where neither side is wrong, the transcoders still answer differently:
   grpc-gateway v2.34.0, which fills only a mask that is not sent, and
   under Envoy;
 - an enum number in a path variable or a query parameter, as code
-  generated under `enum_unknown=keep` writes a held number: the digits of
+  generated under `unknown_enums=keep` writes a held number: the digits of
   a number the server's enum declares (`/v1/typed/3/true/1/9/4?kinds=2`,
   where `KIND_TEXT = 1` and `KIND_IMAGE = 2`) are read as that value by
   all three, Vanguard v0.5.0, grpc-gateway v2.34.0 and Envoy 1.40.0, so a

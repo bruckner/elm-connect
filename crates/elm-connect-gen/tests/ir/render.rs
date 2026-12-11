@@ -74,12 +74,15 @@ fn help_names_options_as_each_front_end_writes_them() {
     let plugin = render(Spelling::Parameter);
     let cli = render(Spelling::Flags);
     assert!(
-        plugin.contains("Pass `streaming=skip` to leave"),
+        plugin.contains("Pass `streaming_methods=skip` to leave"),
         "{plugin}"
     );
-    assert!(!plugin.contains("--streaming"), "{plugin}");
-    assert!(cli.contains("Pass `--streaming skip` to leave"), "{cli}");
-    assert!(!cli.contains("streaming=skip"), "{cli}");
+    assert!(!plugin.contains("--streaming-methods"), "{plugin}");
+    assert!(
+        cli.contains("Pass `--streaming-methods skip` to leave"),
+        "{cli}"
+    );
+    assert!(!cli.contains("streaming_methods=skip"), "{cli}");
 }
 
 #[test]

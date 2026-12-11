@@ -3,7 +3,7 @@
 //! parameter (`--elm-connect_opt=int64=int`), comma-separated `key=value`
 //! pairs.
 //!
-//! Warnings, such as the streaming methods `streaming=skip` leaves out, go
+//! Warnings, such as the streaming methods `streaming_methods=skip` leaves out, go
 //! to stderr, which protoc passes through: a response has no field for
 //! them, and its `error` would fail the run.
 //!
@@ -250,8 +250,8 @@ A protoc plugin: protoc or buf runs it and sends it the protos on stdin.
       --elm-connect_opt=int64=int notes/v1/notes.proto
 
 Options go in the plugin parameter, comma-separated `key=value` pairs:
-int64, bytes, unbound_methods, streaming, codec, unknown_fields,
-json_unknown, enum_unknown, rename (repeatable) and module_prefix. To generate without protoc, use the `elm-connect` CLI.
+int64, bytes, unbound_methods, streaming_methods, codec, unknown_fields,
+unknown_json_fields, unknown_enums, rename (repeatable) and module_prefix. To generate without protoc, use the `elm-connect` CLI.
 To work with the generated code, run `elm-connect guide` or read
 {REPOSITORY_FILES}docs/guide.md.
 
@@ -415,7 +415,7 @@ mod tests {
         compiler.open_file("chat.proto").expect("the case compiles");
         let request = CodeGeneratorRequest {
             file_to_generate: vec!["chat.proto".into()],
-            parameter: Some("streaming=skip".into()),
+            parameter: Some("streaming_methods=skip".into()),
             proto_file: compiler.file_descriptor_set().file,
             ..CodeGeneratorRequest::default()
         };

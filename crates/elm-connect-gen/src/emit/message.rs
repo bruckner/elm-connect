@@ -13,7 +13,7 @@ use crate::elm::build::{
 };
 use crate::ir::ModuleName;
 use crate::naming::{ENCODER_ARGUMENT, REGISTRY_ARGUMENT, UNKNOWN_FIELDS, nested, with_registry};
-use crate::options::{JsonUnknown, UnknownFields};
+use crate::options::{UnknownFields, UnknownJsonFields};
 
 impl Emitter {
     /// `type alias Foo = { ... }`, one record field per proto field and per
@@ -463,9 +463,9 @@ impl Emitter {
     }
 
     /// Whether message decoders fail on a key naming no field
-    /// (`json_unknown=reject`).
+    /// (`unknown_json_fields=reject`).
     pub(super) fn rejects_unknown(&self) -> bool {
-        self.json_unknown == JsonUnknown::Reject
+        self.unknown_json_fields == UnknownJsonFields::Reject
     }
 
     /// `Proto.Json.Decode.messageRejecting "<full name>" [ <keys> ] decoder`:
@@ -502,7 +502,7 @@ impl Emitter {
     }
 
     /// The decoder of a `google.protobuf.Empty`: `Proto.Json.Decode.empty`,
-    /// or under `json_unknown=reject` `Proto.Json.Decode.emptyRejecting`,
+    /// or under `unknown_json_fields=reject` `Proto.Json.Decode.emptyRejecting`,
     /// which fails on any key.
     pub(super) fn empty_decoder(&mut self) -> Expr {
         let name = if self.rejects_unknown() {
@@ -513,7 +513,7 @@ impl Emitter {
         self.reference((PROTO_JSON_DECODE, name))
     }
 
-    /// `decoder`, an `Any`'s, as it is, or under `json_unknown=reject`
+    /// `decoder`, an `Any`'s, as it is, or under `unknown_json_fields=reject`
     /// given to `Proto.Json.Decode.anyRejecting`, which fails on a key
     /// beside `"@type"` and `"value"` when the `Any` holds a well-known
     /// type in its `"value"` form.

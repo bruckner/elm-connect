@@ -1,4 +1,4 @@
-// An enum another package holds, under enum_unknown=keep (options.txt):
+// An enum another package holds, under unknown_enums=keep (options.txt):
 // its module declares the constructor holding an unrecognized number, and
 // the other package's fields read and write through this module's codecs.
 syntax = "proto3";
