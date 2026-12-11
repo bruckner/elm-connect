@@ -369,6 +369,13 @@ pub fn oneof_variant_constructor(oneof_type_name: &str, field_name: &str) -> Str
     format!("{oneof_type_name}{}", pascal_case(field_name))
 }
 
+/// The constructor holding a number an enum does not declare, under
+/// `enum_unknown=keep`: the enum's type name followed by `Unrecognized`
+/// (`Status` becomes `StatusUnrecognized`).
+pub fn enum_unrecognized_constructor(enum_type_name: &str) -> String {
+    format!("{enum_type_name}Unrecognized")
+}
+
 /// The constructor for a oneof's unset case: the oneof's type name followed
 /// by `NotSet`.
 pub fn oneof_unset_constructor(oneof_type_name: &str) -> String {
@@ -404,7 +411,6 @@ pub fn decoder_name(type_elm_name: &str) -> String {
 ///
 /// The top-level values of a generated module share one namespace, and
 /// each is a prefix (`encode`, `decode`, `default`, `message`, `enum`,
-/// `maybe` for an enum's decoder of a value that can be dropped,
 /// `queryOf` for a query encoder, and `merge` for a binary merge) followed
 /// by a type name. Type names are
 /// unique within a module and start with an uppercase letter, and no
@@ -419,6 +425,12 @@ pub fn decoder_name(type_elm_name: &str) -> String {
 /// `FooBinary` would take the names of `Foo`'s binary codecs. The IR
 /// builder reports that (`naming::codec_collision`) under the options that
 /// generate both. `merge` begins no JSON codec, so a merge never meets one.
+///
+/// An enum's JSON decoder that gives `Nothing` for a value it drops breaks
+/// the rule too: it is `decodeMaybe` followed by the enum's name
+/// ([`maybe_decoder_name`]), so the JSON decoder of a type `MaybeFoo` beside
+/// an enum `Foo` would take its name. Every enum has one, so the IR builder
+/// reports that pair (`naming::codec_collision`) under every option.
 pub fn default_name(type_elm_name: &str) -> String {
     format!("{DEFAULT_PREFIX}{type_elm_name}")
 }
@@ -448,15 +460,19 @@ const ENUM_PREFIX: &str = "enum";
 
 /// The JSON decoder of an enum that gives `Nothing` for a value the
 /// client does not know, which an `optional`, repeated, map or oneof
-/// placement reads it with: `maybe` followed by the enum's Elm name
-/// (`Status` becomes `maybeStatus`). Like [`default_name`], a prefix and
-/// a type name.
+/// placement reads it with: the enum's [`decoder_name`] with `Maybe`
+/// before its Elm name (`Status` becomes `decodeMaybeStatus`). Every enum
+/// has one. Unlike [`default_name`]'s prefixes, it is also the JSON decoder
+/// of a type named `MaybeStatus`, which the IR builder reports
+/// (`naming::codec_collision`).
 pub fn maybe_decoder_name(type_elm_name: &str) -> String {
-    format!("{MAYBE_PREFIX}{type_elm_name}")
+    decoder_name(&format!("{MAYBE_INFIX}{type_elm_name}"))
 }
 
-/// The prefix of [`maybe_decoder_name`].
-const MAYBE_PREFIX: &str = "maybe";
+/// What [`maybe_decoder_name`] puts before an enum's Elm name, for the
+/// emitter that names the decoder and the IR builder that checks no other
+/// type's decoder takes it.
+pub const MAYBE_INFIX: &str = "Maybe";
 
 /// The module of a message's or an enum's descriptor: its package's
 /// module followed by its Elm type name (`Note` in `Notes.V1` becomes
@@ -633,6 +649,11 @@ pub const ENCODER_ARGUMENT: &str = "value";
 /// each branch of its `case`. Like [`ENCODER_ARGUMENT`], it must not be
 /// the name of a top-level value of a generated module.
 pub const ONEOF_MEMBER: &str = "member";
+
+/// The variable an enum's encoders bind the payload of its unrecognized
+/// constructor to, under `enum_unknown=keep`. Like [`ENCODER_ARGUMENT`], it
+/// must not be the name of a top-level value of a generated module.
+pub const UNRECOGNIZED_VALUE: &str = "unrecognized";
 
 /// The parameter of the function a message's encoder gives a map helper to
 /// write each value of a map of messages. Like [`ENCODER_ARGUMENT`], it
@@ -845,6 +866,8 @@ mod tests {
     fn codec_names() {
         assert_eq!(encoder_name("OuterInner"), "encodeOuterInner");
         assert_eq!(decoder_name("OuterInner"), "decodeOuterInner");
+        assert_eq!(maybe_decoder_name("Status"), "decodeMaybeStatus");
+        assert_eq!(maybe_decoder_name("Status"), decoder_name("MaybeStatus"));
         assert_eq!(default_name("OuterInner"), "defaultOuterInner");
         assert_eq!(message_value_name("OuterInner"), "messageOuterInner");
         assert_eq!(enum_value_name("OuterInner"), "enumOuterInner");
@@ -881,7 +904,6 @@ mod tests {
             DEFAULT_PREFIX,
             MESSAGE_PREFIX,
             ENUM_PREFIX,
-            MAYBE_PREFIX,
             DESCRIPTOR_PREFIX,
         ];
         for local in [ENCODER_ARGUMENT, ONEOF_MEMBER] {
@@ -1202,6 +1224,10 @@ mod tests {
             "NoteEventKindTitleChanged"
         );
         assert_eq!(oneof_unset_constructor(&ty), "NoteEventKindNotSet");
+        assert_eq!(
+            enum_unrecognized_constructor("Visibility"),
+            "VisibilityUnrecognized"
+        );
     }
 
     #[test]

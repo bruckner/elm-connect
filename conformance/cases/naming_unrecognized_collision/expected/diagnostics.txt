@@ -1,0 +1,22 @@
+naming::constructor_collision
+
+  × The package `clash.v1` has two definitions that both become the Elm
+  │ constructor `StatusUnrecognized`.
+    ╭─[clash.proto:8:6]
+  7 │
+  8 │ enum Status {
+    ·      ───┬──
+    ·         ╰── and so does the unrecognized constructor of enum `clash.v1.Status`
+  9 │   STATUS_UNSPECIFIED = 0;
+ 10 │   STATUS_UNRECOGNIZED = 1;
+    ·   ─────────┬─────────
+    ·            ╰── enum value `STATUS_UNRECOGNIZED` becomes `StatusUnrecognized`
+ 11 │ }
+    ╰────
+  help: Under `enum_unknown=keep` every enum gains a last constructor, its Elm
+        name followed by `Unrecognized`, which holds the number of a value the
+        client does not know. It shares one constructor namespace in the Elm
+        module with enum values, oneof cases and the record constructor of
+        every message. Rename the other one with
+        `rename=clash.v1.Status.STATUS_UNRECOGNIZED:<Elm name>`, or in the
+        proto.

@@ -248,11 +248,24 @@ encodeGetTaskRequest value =
 -}
 decodeState : Json.Decode.Decoder State
 decodeState =
-    Proto.Json.Decode.enumOrZero "State"
-        StateUnspecified
-        [ ( "STATE_UNSPECIFIED", 0, StateUnspecified )
-        , ( "STATE_OPEN", 1, StateOpen )
-        , ( "STATE_STALE", 2, StateStale )
+    Proto.Json.Decode.enum "State"
+        decodeStateBinary
+        [ ( "STATE_UNSPECIFIED", StateUnspecified )
+        , ( "STATE_OPEN", StateOpen )
+        , ( "STATE_STALE", StateStale )
+        ]
+
+
+{-| Decodes a [`State`](#State) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeState : Json.Decode.Decoder (Maybe State)
+decodeMaybeState =
+    Proto.Json.Decode.enumMaybe "State"
+        encodeStateBinary
+        decodeStateBinary
+        [ ( "STATE_UNSPECIFIED", StateUnspecified )
+        , ( "STATE_OPEN", StateOpen )
+        , ( "STATE_STALE", StateStale )
         ]
 
 

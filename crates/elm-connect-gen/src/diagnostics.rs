@@ -404,6 +404,36 @@ impl Problem {
         )
     }
 
+    /// A definition of `package` becomes `elm_name`, the constructor that
+    /// holds an enum's unrecognized numbers under `enum_unknown=keep`.
+    pub fn unrecognized_collision(
+        package: &str,
+        elm_name: &str,
+        first: Site,
+        second: Site,
+        rename: &str,
+        renamed: Option<&str>,
+    ) -> Self {
+        let escape = match renamed {
+            Some(option) => format!("That name comes from {option}: give it another there."),
+            None => format!("Rename the other one with {rename}, or in the proto."),
+        };
+        Problem::new(
+            Code::ConstructorCollision,
+            format!(
+                "The package `{package}` has two definitions that both become the Elm \
+                 constructor `{elm_name}`."
+            ),
+            format!(
+                "Under `enum_unknown=keep` every enum gains a last constructor, its Elm name \
+                 followed by `Unrecognized`, which holds the number of a value the client does \
+                 not know. It shares one constructor namespace in the Elm module with enum \
+                 values, oneof cases and the record constructor of every message. {escape}"
+            ),
+            vec![first, second],
+        )
+    }
+
     /// `file` declares no package.
     pub fn missing_package(site: Site) -> Self {
         let file = site.file.clone();
@@ -739,6 +769,38 @@ impl Problem {
                  named for another with `Binary` at the end (`NoteBinary` beside `Note`) take the \
                  same names, and a module cannot define two values with one name. Every type \
                  has both codecs, whatever the `codec` option says. {}",
+                rename_escape(
+                    renamed,
+                    format!("Rename one of them in the proto, or rename one with {rename}.")
+                )
+            ),
+            vec![first, second],
+        )
+    }
+
+    /// A type of `package` named for an enum with `Maybe` in front, whose
+    /// JSON decoder takes the name of the enum's decoder that gives a
+    /// `Maybe`.
+    pub fn maybe_codec_collision(
+        package: &str,
+        values: &str,
+        first: Site,
+        second: Site,
+        rename: &str,
+        renamed: Option<&str>,
+    ) -> Self {
+        Problem::new(
+            Code::CodecCollision,
+            format!(
+                "The package `{package}` has two definitions whose codecs both become the Elm \
+                 {values}."
+            ),
+            format!(
+                "Every enum has a second JSON decoder, giving `Nothing` for a value it does not \
+                 know, named with `Maybe` before the enum's name (`decodeMaybeStatus` beside \
+                 `decodeStatus`), so the JSON decoder of a type named for an enum with `Maybe` \
+                 in front (`MaybeStatus` beside `Status`) takes the same name, and a module \
+                 cannot define two values with one name. {}",
                 rename_escape(
                     renamed,
                     format!("Rename one of them in the proto, or rename one with {rename}.")
@@ -1703,7 +1765,7 @@ fn rename_escape(renamed: Option<&str>, default: String) -> String {
 /// lists them.
 const OPTION_KEYS_HELP: &str = "The plugin parameter is comma-separated `key=value` pairs, and \
      its options are `int64`, `bytes`, `unbound_methods`, `streaming`, `codec`, `unknown_fields`, \
-     `json_unknown`, `rename` and `module_prefix`.";
+     `json_unknown`, `enum_unknown`, `rename` and `module_prefix`.";
 
 /// How a rename writes the element it names, as a rename problem's help
 /// ends.

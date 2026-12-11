@@ -1,0 +1,15 @@
+naming::reserved_name
+
+  × The message `reserved.v1.Maybe` becomes the Elm type `Maybe`, but its
+  │ module also uses `Maybe.Maybe` as `Maybe`.
+    ╭─[reserved.proto:14:9]
+ 13 │
+ 14 │ message Maybe {
+    ·         ──┬──
+    ·           ╰── message `reserved.v1.Maybe` becomes `Maybe`
+ 15 │   Level level = 1;
+    ╰────
+  help: Generated code refers to some types and constructors of elm/core
+        unqualified, as Elm code conventionally does, so a type of the same
+        name in the same module takes their place and the module does not
+        compile. Rename it with `rename=reserved.v1.Maybe:<Elm name>`.

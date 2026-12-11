@@ -1337,24 +1337,26 @@ encodeEverything_ (Everything_ value) =
 -}
 decodeKind : Json.Decode.Decoder Kind
 decodeKind =
-    Proto.Json.Decode.enumOrZero "Kind"
-        KindUnspecified
-        [ ( "KIND_UNSPECIFIED", 0, KindUnspecified )
-        , ( "KIND_TEXT", 1, KindText )
-        , ( "KIND_IMAGE", 2, KindImage )
-        , ( "KIND_NEGATIVE", -1, KindNegative )
+    Proto.Json.Decode.enum "Kind"
+        decodeKindBinary
+        [ ( "KIND_UNSPECIFIED", KindUnspecified )
+        , ( "KIND_TEXT", KindText )
+        , ( "KIND_IMAGE", KindImage )
+        , ( "KIND_NEGATIVE", KindNegative )
         ]
 
 
 {-| Decodes a [`Kind`](#Kind) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
-maybeKind : Json.Decode.Decoder (Maybe Kind)
-maybeKind =
-    Proto.Json.Decode.enumOrNothing "Kind"
-        [ ( "KIND_UNSPECIFIED", 0, KindUnspecified )
-        , ( "KIND_TEXT", 1, KindText )
-        , ( "KIND_IMAGE", 2, KindImage )
-        , ( "KIND_NEGATIVE", -1, KindNegative )
+decodeMaybeKind : Json.Decode.Decoder (Maybe Kind)
+decodeMaybeKind =
+    Proto.Json.Decode.enumMaybe "Kind"
+        encodeKindBinary
+        decodeKindBinary
+        [ ( "KIND_UNSPECIFIED", KindUnspecified )
+        , ( "KIND_TEXT", KindText )
+        , ( "KIND_IMAGE", KindImage )
+        , ( "KIND_NEGATIVE", KindNegative )
         ]
 
 
@@ -1362,22 +1364,24 @@ maybeKind =
 -}
 decodeOuterMode : Json.Decode.Decoder OuterMode
 decodeOuterMode =
-    Proto.Json.Decode.enumOrZero "Outer.Mode"
-        OuterModeUnspecified
-        [ ( "MODE_UNSPECIFIED", 0, OuterModeUnspecified )
-        , ( "MODE_ON", 1, OuterModeOn )
-        , ( "MODE_OFF", 2, OuterModeOff )
+    Proto.Json.Decode.enum "Outer.Mode"
+        decodeOuterModeBinary
+        [ ( "MODE_UNSPECIFIED", OuterModeUnspecified )
+        , ( "MODE_ON", OuterModeOn )
+        , ( "MODE_OFF", OuterModeOff )
         ]
 
 
 {-| Decodes an [`OuterMode`](#OuterMode) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
-maybeOuterMode : Json.Decode.Decoder (Maybe OuterMode)
-maybeOuterMode =
-    Proto.Json.Decode.enumOrNothing "Outer.Mode"
-        [ ( "MODE_UNSPECIFIED", 0, OuterModeUnspecified )
-        , ( "MODE_ON", 1, OuterModeOn )
-        , ( "MODE_OFF", 2, OuterModeOff )
+decodeMaybeOuterMode : Json.Decode.Decoder (Maybe OuterMode)
+decodeMaybeOuterMode =
+    Proto.Json.Decode.enumMaybe "Outer.Mode"
+        encodeOuterModeBinary
+        decodeOuterModeBinary
+        [ ( "MODE_UNSPECIFIED", OuterModeUnspecified )
+        , ( "MODE_ON", OuterModeOn )
+        , ( "MODE_OFF", OuterModeOff )
         ]
 
 
@@ -1421,7 +1425,7 @@ decodeOptionals =
             |> Proto.Json.Decode.field "bool" Nothing (Json.Decode.map Just Json.Decode.bool)
             |> Proto.Json.Decode.field "string" Nothing (Json.Decode.map Just Proto.Json.Decode.string)
             |> Proto.Json.Decode.field "bytes" Nothing (Json.Decode.map Just Proto.Json.Decode.bytes)
-            |> Proto.Json.Decode.field "kind" Nothing maybeKind
+            |> Proto.Json.Decode.field "kind" Nothing decodeMaybeKind
         )
 
 
@@ -1440,7 +1444,7 @@ decodeRepeated =
             |> Proto.Json.Decode.field "bools" [] (Json.Decode.list Json.Decode.bool)
             |> Proto.Json.Decode.field "strings" [] (Json.Decode.list Proto.Json.Decode.string)
             |> Proto.Json.Decode.field "bytes" [] (Json.Decode.list Proto.Json.Decode.bytes)
-            |> Proto.Json.Decode.field "kinds" [] (Proto.Json.Decode.listMaybe maybeKind)
+            |> Proto.Json.Decode.field "kinds" [] (Proto.Json.Decode.filteredList decodeMaybeKind)
             |> Proto.Json.Decode.field "leaves" [] (Json.Decode.list decodeLeaf)
         )
 
@@ -1452,7 +1456,7 @@ decodeMaps =
     Proto.Json.Decode.message
         (Json.Decode.succeed Maps
             |> Proto.Json.Decode.fieldEither "stringString" "string_string" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.string)
-            |> Proto.Json.Decode.fieldEither "int32Kind" "int32_kind" Dict.empty (Proto.Json.Decode.dictMaybe (Proto.Json.Decode.int32Dict maybeKind))
+            |> Proto.Json.Decode.fieldEither "int32Kind" "int32_kind" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.int32Dict decodeMaybeKind))
             |> Proto.Json.Decode.fieldEither "int64Double" "int64_double" Dict.empty (Proto.Json.Decode.int64Dict Proto.Json.Decode.double)
             |> Proto.Json.Decode.fieldEither "uint32Int64" "uint32_int64" Dict.empty (Proto.Json.Decode.uint32Dict Proto.Json.Decode.int64)
             |> Proto.Json.Decode.fieldEither "uint64String" "uint64_string" Dict.empty (Proto.Json.Decode.uint64Dict Proto.Json.Decode.string)
@@ -1498,14 +1502,14 @@ decodeChoicePick =
 -}
 decodeNestedChoicePick : Int -> Json.Decode.Decoder ChoicePick
 decodeNestedChoicePick depth =
-    Proto.Json.Decode.membersMaybe "pick"
+    Proto.Json.Decode.filteredMembers "pick"
         ChoicePickNotSet
         [ Proto.Json.Decode.member "text" (Json.Decode.map (ChoicePickText >> Just) Proto.Json.Decode.string)
         , Proto.Json.Decode.member "big" (Json.Decode.map (ChoicePickBig >> Just) Proto.Json.Decode.int64)
         , Proto.Json.Decode.member "ratio" (Json.Decode.map (ChoicePickRatio >> Just) Proto.Json.Decode.double)
         , Proto.Json.Decode.member "flag" (Json.Decode.map (ChoicePickFlag >> Just) Json.Decode.bool)
         , Proto.Json.Decode.member "data" (Json.Decode.map (ChoicePickData >> Just) Proto.Json.Decode.bytes)
-        , Proto.Json.Decode.member "kind" (Json.Decode.map (Maybe.map ChoicePickKind) maybeKind)
+        , Proto.Json.Decode.member "kind" (Json.Decode.map (Maybe.map ChoicePickKind) decodeMaybeKind)
         , Proto.Json.Decode.member "leaf" (Json.Decode.map (ChoicePickLeaf >> Just) decodeLeaf)
         , Proto.Json.Decode.member "nothing" (Json.Decode.map (\() -> Just ChoicePickNothing) Proto.Json.Decode.empty)
         , Proto.Json.Decode.nullMember "json" (Json.Decode.map (ChoicePickJson >> Just) (Proto.Json.Decode.nestedValue depth))
@@ -1551,8 +1555,8 @@ decodeOuter =
             |> Proto.Json.Decode.field "mode" OuterModeUnspecified decodeOuterMode
             |> Proto.Json.Decode.field "inner" Nothing (Json.Decode.map Just decodeOuterInner)
             |> Proto.Json.Decode.field "inners" [] (Json.Decode.list decodeOuterInner)
-            |> Proto.Json.Decode.field "modes" [] (Proto.Json.Decode.listMaybe maybeOuterMode)
-            |> Proto.Json.Decode.fieldEither "namedModes" "named_modes" Dict.empty (Proto.Json.Decode.dictMaybe (Proto.Json.Decode.stringDict maybeOuterMode))
+            |> Proto.Json.Decode.field "modes" [] (Proto.Json.Decode.filteredList decodeMaybeOuterMode)
+            |> Proto.Json.Decode.fieldEither "namedModes" "named_modes" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybeOuterMode))
         )
 
 
@@ -1679,7 +1683,7 @@ decodeAcross =
             |> Proto.Json.Decode.field "remote" Nothing (Json.Decode.map Just Codec.Other.V1.decodeRemote)
             |> Proto.Json.Decode.field "shade" Codec.Other.V1.ShadeUnspecified Codec.Other.V1.decodeShade
             |> Proto.Json.Decode.field "remotes" [] (Json.Decode.list Codec.Other.V1.decodeRemote)
-            |> Proto.Json.Decode.field "shades" Dict.empty (Proto.Json.Decode.dictMaybe (Proto.Json.Decode.stringDict Codec.Other.V1.maybeShade))
+            |> Proto.Json.Decode.field "shades" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict Codec.Other.V1.decodeMaybeShade))
         )
 
 

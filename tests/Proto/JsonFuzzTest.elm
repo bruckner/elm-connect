@@ -508,8 +508,10 @@ type Color
     | ColorGreen
 
 
-colors : List ( String, Int, Color )
-colors =
+{-| Each name with its number and value.
+-}
+colorCases : List ( String, Int, Color )
+colorCases =
     [ ( "COLOR_UNSPECIFIED", 0, ColorUnspecified )
     , ( "COLOR_RED", 1, ColorRed )
     , ( "COLOR_GREEN", 2, ColorGreen )
@@ -517,23 +519,41 @@ colors =
     ]
 
 
+colors : List ( String, Color )
+colors =
+    List.map (\( name, _, value ) -> ( name, value )) colorCases
+
+
+colorFromNumber : Int -> Color
+colorFromNumber number =
+    case number of
+        1 ->
+            ColorRed
+
+        2 ->
+            ColorGreen
+
+        _ ->
+            ColorUnspecified
+
+
 enumProperties : Test
 enumProperties =
     let
         row =
-            Fuzz.oneOfValues colors
+            Fuzz.oneOfValues colorCases
 
         unknownName =
             Fuzz.map (\s -> "COLOR_" ++ s ++ "_X") Fuzz.string
     in
     describe "enums"
-        [ fuzz row "every name and number reads as its value, under enum and enumOrZero" <|
+        [ fuzz row "every name and number reads as its value, under enumRejecting and enum" <|
             \( name, number, value ) ->
                 Expect.all
-                    [ \_ -> decodes (Proto.Json.Decode.enum "Color" ColorUnspecified colors) (Json.Encode.string name) value
-                    , \_ -> decodes (Proto.Json.Decode.enum "Color" ColorUnspecified colors) (Json.Encode.int number) value
-                    , \_ -> decodes (Proto.Json.Decode.enumOrZero "Color" ColorUnspecified colors) (Json.Encode.string name) value
-                    , \_ -> decodes (Proto.Json.Decode.enumOrZero "Color" ColorUnspecified colors) (Json.Encode.int number) value
+                    [ \_ -> decodes (Proto.Json.Decode.enumRejecting "Color" colorFromNumber colors) (Json.Encode.string name) value
+                    , \_ -> decodes (Proto.Json.Decode.enumRejecting "Color" colorFromNumber colors) (Json.Encode.int number) value
+                    , \_ -> decodes (Proto.Json.Decode.enum "Color" colorFromNumber colors) (Json.Encode.string name) value
+                    , \_ -> decodes (Proto.Json.Decode.enum "Color" colorFromNumber colors) (Json.Encode.int number) value
                     ]
                     ()
         , fuzz Fuzzers.kind "a generated enum round-trips by name" <|
@@ -541,15 +561,15 @@ enumProperties =
         , fuzz (Fuzz.intRange 3 2147483647) "an unknown number reads as the zero value, under both" <|
             \number ->
                 Expect.all
-                    [ \_ -> decodes (Proto.Json.Decode.enum "Color" ColorUnspecified colors) (Json.Encode.int number) ColorUnspecified
-                    , \_ -> decodes (Proto.Json.Decode.enumOrZero "Color" ColorUnspecified colors) (Json.Encode.int number) ColorUnspecified
+                    [ \_ -> decodes (Proto.Json.Decode.enumRejecting "Color" colorFromNumber colors) (Json.Encode.int number) ColorUnspecified
+                    , \_ -> decodes (Proto.Json.Decode.enum "Color" colorFromNumber colors) (Json.Encode.int number) ColorUnspecified
                     ]
                     ()
-        , fuzz unknownName "an unknown name fails under enum, and reads as the zero value under enumOrZero" <|
+        , fuzz unknownName "an unknown name fails under enumRejecting, and reads as the zero value under enum" <|
             \name ->
                 Expect.all
-                    [ \_ -> fails (Proto.Json.Decode.enum "Color" ColorUnspecified colors) (Json.Encode.string name)
-                    , \_ -> decodes (Proto.Json.Decode.enumOrZero "Color" ColorUnspecified colors) (Json.Encode.string name) ColorUnspecified
+                    [ \_ -> fails (Proto.Json.Decode.enumRejecting "Color" colorFromNumber colors) (Json.Encode.string name)
+                    , \_ -> decodes (Proto.Json.Decode.enum "Color" colorFromNumber colors) (Json.Encode.string name) ColorUnspecified
                     ]
                     ()
         ]

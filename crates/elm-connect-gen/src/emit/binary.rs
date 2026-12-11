@@ -21,7 +21,8 @@
 //! (`Proto.Binary.fieldInto`). An enum's `optional` field, repeated field,
 //! map values and oneof member are read by `Proto.Binary.enumField`,
 //! `enumRepeated` and `enumMapEntry` from its number conversions, which
-//! drop a number the enum does not declare. Every value's codec is a
+//! drop a number the enum does not declare; under `enum_unknown=keep` the
+//! conversion from a number holds every number, so they drop none. Every value's codec is a
 //! `Proto.Binary.Codec`: the runtime's for a scalar or well-known type,
 //! `Proto.Binary.enum` of an enum's conversions (for
 //! `google.protobuf.NullValue`, conversions to and from `()`),
@@ -929,12 +930,14 @@ impl Emitter {
     }
 
     /// `encodeStatusBinary : Status -> Int`: each constructor's number, the
-    /// first declared for an aliased number.
+    /// first declared for an aliased number, and under `enum_unknown=keep`
+    /// the number the unrecognized constructor holds.
     pub(super) fn enum_encoder_binary(&mut self, enumeration: &Enum) -> Decl {
-        let branches: Vec<(Pattern, Expr)> = enumeration
+        let mut branches: Vec<(Pattern, Expr)> = enumeration
             .values()
             .map(|value| (pctor(value.elm_ctor.clone(), []), int(value.number.into())))
             .collect();
+        branches.extend(self.unrecognized_branch(enumeration, None));
         Decl::Value {
             doc: Some(format!(
                 "The number protobuf binary writes {} as.",
@@ -953,7 +956,11 @@ impl Emitter {
     /// `decodeStatusBinary : Int -> Status`: an unknown number reads as the
     /// zero value, as the JSON decoder reads one. Elm has no negative
     /// literal patterns, so negative numbers are tested in the fallback.
+    /// Under `enum_unknown=keep` it is [`Self::enum_decoder_binary_keep`].
     pub(super) fn enum_decoder_binary(&mut self, enumeration: &Enum) -> Decl {
+        if self.keeps_numbers() {
+            return self.enum_decoder_binary_keep(enumeration);
+        }
         let zero = var(enumeration.zero().elm_ctor.clone());
         let negatives = enumeration
             .values()
@@ -989,6 +996,56 @@ impl Emitter {
             ),
             params: vec![pvar(NUMBER)],
             body: case(var(NUMBER), arms),
+        }
+    }
+
+    /// `decodeStatusBinary : Int -> Status` under `enum_unknown=keep`:
+    /// `Proto.Enum.orUnrecognized` of a function giving `Just` each declared
+    /// number's constructor, zero included, and `Nothing` for any other,
+    /// and of the unrecognized constructor, which holds that number.
+    fn enum_decoder_binary_keep(&mut self, enumeration: &Enum) -> Decl {
+        let just = |emitter: &mut Self, ctor: &str| apply(var(emitter.core("Just")), [var(ctor)]);
+        let nothing = var(self.core("Nothing"));
+        let negatives = enumeration
+            .values()
+            .filter(|value| value.number < 0)
+            .collect::<Vec<_>>();
+        let mut fallback = nothing;
+        for value in negatives.into_iter().rev() {
+            fallback = if_then_else(
+                binop(BinOp::Eq, var(NUMBER), int(value.number.into())),
+                just(self, &value.elm_ctor),
+                fallback,
+            );
+        }
+        let mut arms: Vec<(Pattern, Expr)> = Vec::new();
+        for value in enumeration.values().filter(|value| value.number >= 0) {
+            let found = just(self, &value.elm_ctor);
+            arms.push((Pattern::Int(value.number as u64), found));
+        }
+        arms.push((Pattern::Wildcard, fallback));
+        let known = lambda([pvar(NUMBER)], case(var(NUMBER), arms));
+        let body = apply(
+            self.reference((super::PROTO_ENUM, "orUnrecognized")),
+            [
+                known,
+                var(crate::naming::enum_unrecognized_constructor(
+                    &enumeration.elm_name,
+                )),
+            ],
+        );
+        Decl::Value {
+            doc: Some(format!(
+                "{} from the number protobuf binary carries.",
+                docs::a_local_capital(&enumeration.elm_name)
+            )),
+            name: binary_name(enumeration.decoder_name()),
+            annotation: Type::Function(
+                Box::new(ty(self.core("Int"), [])),
+                Box::new(ty(enumeration.elm_name.clone(), [])),
+            ),
+            params: Vec::new(),
+            body,
         }
     }
 

@@ -348,13 +348,32 @@ type Priority
     | PriorityHigh
 
 
-priorityRows : List ( String, Int, Priority )
+priorityRows : List ( String, Priority )
 priorityRows =
-    [ ( "NONE", 0, PriorityNone )
-    , ( "UNSET", 0, PriorityNone )
-    , ( "HIGH", 2, PriorityHigh )
-    , ( "URGENT", 2, PriorityHigh )
+    [ ( "NONE", PriorityNone )
+    , ( "UNSET", PriorityNone )
+    , ( "HIGH", PriorityHigh )
+    , ( "URGENT", PriorityHigh )
     ]
+
+
+priorityFromNumber : Int -> Priority
+priorityFromNumber number =
+    if number == 2 then
+        PriorityHigh
+
+    else
+        PriorityNone
+
+
+priorityToNumber : Priority -> Int
+priorityToNumber priority =
+    case priority of
+        PriorityNone ->
+            0
+
+        PriorityHigh ->
+            2
 
 
 runtime : Test
@@ -363,20 +382,20 @@ runtime =
         [ test "aliases decode, by name and by number" <|
             \_ ->
                 Expect.all
-                    [ \_ -> json (Proto.Json.Decode.enumMaybe "Priority" priorityRows) "\"URGENT\"" |> Expect.equal (Ok (Just PriorityHigh))
-                    , \_ -> json (Proto.Json.Decode.enumOrNothing "Priority" priorityRows) "\"UNSET\"" |> Expect.equal (Ok (Just PriorityNone))
-                    , \_ -> json (Proto.Json.Decode.enumMaybe "Priority" priorityRows) "2" |> Expect.equal (Ok (Just PriorityHigh))
-                    , \_ -> json (Proto.Json.Decode.enumOrNothing "Priority" priorityRows) "1" |> Expect.equal (Ok Nothing)
+                    [ \_ -> json (Proto.Json.Decode.enumMaybeRejecting "Priority" priorityToNumber priorityFromNumber priorityRows) "\"URGENT\"" |> Expect.equal (Ok (Just PriorityHigh))
+                    , \_ -> json (Proto.Json.Decode.enumMaybe "Priority" priorityToNumber priorityFromNumber priorityRows) "\"UNSET\"" |> Expect.equal (Ok (Just PriorityNone))
+                    , \_ -> json (Proto.Json.Decode.enumMaybeRejecting "Priority" priorityToNumber priorityFromNumber priorityRows) "2" |> Expect.equal (Ok (Just PriorityHigh))
+                    , \_ -> json (Proto.Json.Decode.enumMaybe "Priority" priorityToNumber priorityFromNumber priorityRows) "1" |> Expect.equal (Ok Nothing)
                     ]
                     ()
-        , test "enumMaybe fails on an unknown name with enum's failure" <|
+        , test "enumMaybeRejecting fails on an unknown name with enumRejecting's failure" <|
             \_ ->
                 Expect.equal
-                    (json (Proto.Json.Decode.enumMaybe "Priority" priorityRows) "\"LOW\"")
-                    (json (Proto.Json.Decode.enum "Priority" PriorityNone priorityRows) "\"LOW\"" |> Result.map Just)
+                    (json (Proto.Json.Decode.enumMaybeRejecting "Priority" priorityToNumber priorityFromNumber priorityRows) "\"LOW\"")
+                    (json (Proto.Json.Decode.enumRejecting "Priority" priorityFromNumber priorityRows) "\"LOW\"" |> Result.map Just)
         , test "a bool-keyed map skips an entry whose value is Nothing" <|
             \_ ->
-                json (Proto.Json.Decode.boolMapMaybe (Proto.Json.Decode.boolMap (Proto.Json.Decode.enumOrNothing "Priority" priorityRows)))
+                json (Proto.Json.Decode.filteredBoolMap (Proto.Json.Decode.boolMap (Proto.Json.Decode.enumMaybe "Priority" priorityToNumber priorityFromNumber priorityRows)))
                     """{"true":"HIGH","false":"LOW"}"""
                     |> Expect.equal (Ok [ ( True, PriorityHigh ) ])
         , test "a binary bool-keyed map skips an entry whose value is not declared" <|

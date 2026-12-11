@@ -21,5 +21,7 @@ suite =
         , Codec.BinaryRoundTrip.suite "codec=both, bytes=bytes" Generated.Codec.Codecs.bothBytesBytesBinary Generated.Codec.Data.samples
         , Codec.BinaryRoundTrip.suite "json_unknown=reject" Generated.Codec.Codecs.rejectBinary Generated.Codec.Data.samples
         , Codec.BinaryRoundTrip.suite "codec=binary" Generated.Codec.Codecs.binaryBinary Generated.Codec.Data.samples
+        , Codec.BinaryRoundTrip.suite "codec=both, enum_unknown=keep" Generated.Codec.Codecs.enumKeepBinary Generated.Codec.Data.samples
+        , Codec.BinaryRoundTrip.suite "enum_unknown=keep, json_unknown=reject" Generated.Codec.Codecs.enumKeepRejectBinary Generated.Codec.Data.samples
         , Codec.BinaryRoundTrip.suiteKeeping "codec=both, unknown_fields=keep" Generated.Codec.Codecs.keepBinary Generated.Codec.Data.samples
         ]

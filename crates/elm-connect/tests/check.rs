@@ -245,7 +245,7 @@ fn the_header_records_the_options() {
     let defaults = first_two(&generated());
     assert!(defaults.ends_with("\n-- Options: defaults"), "{defaults}");
     let given = first_two(&generated_with(&options(
-        "module_prefix=Api,int64=int,rename=notes.v1.Note:Memo,json_unknown=ignore",
+        "module_prefix=Api,int64=int,rename=notes.v1.Note:Memo,json_unknown=ignore,enum_unknown=drop",
     )));
     assert!(
         given.ends_with("\n-- Options: int64=int, rename=notes.v1.Note:Memo, module_prefix=Api"),

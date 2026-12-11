@@ -267,10 +267,22 @@ encodeGetNoteRequest value =
 -}
 decodeAudience : Json.Decode.Decoder Audience
 decodeAudience =
-    Proto.Json.Decode.enumOrZero "Visibility"
-        AudienceUnspecified
-        [ ( "VISIBILITY_UNSPECIFIED", 0, AudienceUnspecified )
-        , ( "VISIBILITY_PUBLIC", 1, Everyone )
+    Proto.Json.Decode.enum "Visibility"
+        decodeAudienceBinary
+        [ ( "VISIBILITY_UNSPECIFIED", AudienceUnspecified )
+        , ( "VISIBILITY_PUBLIC", Everyone )
+        ]
+
+
+{-| Decodes an [`Audience`](#Audience) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeAudience : Json.Decode.Decoder (Maybe Audience)
+decodeMaybeAudience =
+    Proto.Json.Decode.enumMaybe "Visibility"
+        encodeAudienceBinary
+        decodeAudienceBinary
+        [ ( "VISIBILITY_UNSPECIFIED", AudienceUnspecified )
+        , ( "VISIBILITY_PUBLIC", Everyone )
         ]
 
 

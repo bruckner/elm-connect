@@ -362,10 +362,15 @@ fn item_rest(doc: &Doc) -> Vec<String> {
 /// linked to its descriptor in `descriptors`, its descriptor module, then
 /// an item per constructor: the constructor, the proto name of its
 /// value and of each alias, the value's comment, and `Deprecated.` when
-/// the value is. The number and each alias's own comment are on the
-/// enum's descriptor.
-pub(super) fn enumeration(enumeration: &Enum, descriptors: &str) -> String {
-    let items = enumeration
+/// the value is, and last, given `unrecognized`, an item for the
+/// constructor holding a number the enum does not declare. The number and
+/// each alias's own comment are on the enum's descriptor.
+pub(super) fn enumeration(
+    enumeration: &Enum,
+    descriptors: &str,
+    unrecognized: Option<&str>,
+) -> String {
+    let mut items: Vec<String> = enumeration
         .values()
         .map(|value| {
             let names = std::iter::once(code(&value.proto_name))
@@ -387,6 +392,15 @@ pub(super) fn enumeration(enumeration: &Enum, descriptors: &str) -> String {
             )
         })
         .collect();
+    items.extend(unrecognized.map(|ctor| {
+        item(
+            &format!(
+                "{}: a number the enum does not declare, which the codecs write back.",
+                code(ctor)
+            ),
+            &[],
+        )
+    }));
     paragraphs(proto_part(&enumeration.doc).into_iter().chain([
         link(
             &enumeration.doc.declaration,

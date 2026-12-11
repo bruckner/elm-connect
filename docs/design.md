@@ -918,7 +918,8 @@ rpc shared call =
   `naming::constructor_collision`, with `rename` the escape.
 - Encoding uses the proto name string. Decoding accepts the name and
   also the integer form, as the JSON spec allows.
-- **Unknown values.** A value the client does not know is **dropped**:
+- **Unknown values.** By default (`enum_unknown=drop`) a value the
+  client does not know is **dropped**:
   read as if the field, list element, map entry or oneof member holding
   it had not been sent. A field without presence reads as its zero
   value, as absence does; an `optional` field is `Nothing`; a list skips
@@ -931,7 +932,8 @@ rpc shared call =
   to drop it from. An unknown **number**, from binary or JSON, is
   dropped so under either `json_unknown` value: forward-tolerant, so a stale
   client survives a server that added a value, and lossy, since the
-  value is not kept to be written back (§3.8). An unknown **name** is
+  value is not kept to be written back (§3.8); `enum_unknown=keep`,
+  below, keeps it. An unknown **name** is
   dropped so too under the default, `json_unknown=ignore`, and fails
   the decode under `json_unknown=reject`, as protobuf-go's protojson
   does by default: `Expecting a value of enum "Priority"`, the enum
@@ -948,42 +950,100 @@ rpc shared call =
   connect-es do by default: a value a newer server adds reaches a JSON
   client as a name, and an old client must not fail the whole message
   on it. `reject` fails it (`json_unknown_reject` case). An unknown
-  number is dropped under both, never refused: every peer keeps or
-  accepts numbers in both of its modes ([decisions.md](decisions.md),
-  "One switch for unknown JSON names: `json_unknown`").
+  number is never refused under either: every peer keeps or accepts
+  numbers in both of its modes ([decisions.md](decisions.md),
+  "One switch for unknown JSON names: `json_unknown`"); it is
+  `enum_unknown`'s to drop or keep.
   `Proto.Enum.fromName` and `fromNumber` are lookups, not decodes, and
-  give `Nothing` for an undeclared name or number under either value.
-  An enum constructor holding the number, faithful and re-encoding
-  what was received, will come as an option and never as the default:
-  as the default, every `case` on an enum would gain a branch nobody
-  wants to think about ([decisions.md](decisions.md), roadmap).
+  give `Nothing` for an undeclared name or number under every option
+  value; the generated conversion from a number, `decodeStatusBinary :
+  Int -> Status`, is the total one.
+- **`enum_unknown=keep`** holds an unknown number. Every enum gains a
+  last constructor, `StatusUnrecognized (Proto.Enum.Unrecognized
+  Status)`, whose payload holds the number. A number read from binary,
+  or as a JSON integer within `int32`, is held in every placement: the
+  field holds it, a list keeps it in place, a map keeps the entry, an
+  `optional` field is `Just` it and a oneof is set to that member
+  (`enums_keep` case). It is written back as the number: a varint in
+  binary, a bare JSON integer in JSON, as protobuf-go, protobuf-es and
+  the conformance suite write a held number, and its decimal digits in
+  a URL path or query (transcoding: [transcoding.md](transcoding.md)
+  says what servers do with them). A held value is never the zero value,
+  so a field without presence always writes it. A name carries no
+  number, so `keep` leaves names to `json_unknown`: dropped under
+  `ignore`, failing under `reject`; and a JSON integer outside `int32`,
+  which no enum value has, reads as it does without the option (the
+  zero value in a field without presence, dropped elsewhere). An
+  aliased number reads as its one constructor and is never held.
+  `Unrecognized` is opaque: only `Proto.Enum.orUnrecognized` makes one,
+  called by the generated conversion with the enum's declared numbers
+  and wrapping only a number they do not hold, so a declared number has
+  one spelling and 0, which proto3 always declares, is never held; its
+  type parameter keeps a payload taken from one enum's constructor out
+  of another's, where its number might be declared; `Proto.Enum.number`
+  reads it, and `==` compares the numbers. This closes the door to
+  accident, not to intent: Elm cannot limit a function to generated
+  code, so a program can call `orUnrecognized` with a mapping that
+  gives nothing and wrap a declared number. The option is global to the
+  invocation; a per-enum choice is for targeted options (roadmap). It
+  is never the default: every `case` on an enum gains a branch, and a
+  JSON client meets a value a newer server adds as a name, which
+  nothing holds ([decisions.md](decisions.md), "Unknown enum numbers
+  kept by option, in an opaque payload"). A declared value whose
+  constructor would be `StatusUnrecognized` is
+  `naming::constructor_collision`, with renaming the value the escape
+  (`naming_unrecognized_collision` case).
 - Generated shape: the encoder is a `case` with one
   `Json.Encode.string "NAME"` branch per constructor, so the compiler
   checks it is total. The decoder is one call to the runtime's
-  `Proto.Json.Decode.enumOrZero` (`Proto.Json.Decode.enum` under `json_unknown=reject`),
-  given the enum's proto name, the zero
-  constructor and a `( "NAME", number, Constructor )` row per value
-  name. Inlined, the decoder would need two `case` expressions (one over
-  names, one over numbers) with a fallback branch each, about three
-  times the lines per value and nothing a reader learns from them. A
-  field without presence reads the enum with it, so a program whose
-  enums sit only in such fields carries nothing more. An enum that a
-  field of the build holds in an `optional`, repeated, map or oneof
-  placement also gets `maybeStatus : Json.Decode.Decoder (Maybe
-  Status)`, the same rows given to `Proto.Json.Decode.enumOrNothing`
-  (`enumMaybe` under `reject`), `Nothing` for a value it drops; those
-  placements read it with `Proto.Json.Decode.listMaybe`, `dictMaybe`,
-  `boolMapMaybe` and `membersMaybe`, which leave `Nothing` out. From
-  binary they read with `Proto.Binary.enumField`, `enumRepeated` and
-  `enumMapEntry`, given the enum's number conversions: a number is
-  declared when the value it reads as is written as that number again,
-  so they need no more generated code.
+  `Proto.Json.Decode.enum` (`Proto.Json.Decode.enumRejecting` under
+  `json_unknown=reject`), given the enum's proto name, its conversion
+  from a number, `decodeStatusBinary : Int -> Status`, and a
+  `( "NAME", Constructor )` row per value name. A JSON integer within
+  `int32` reads as the conversion gives it, as a binary number does; an
+  integer outside `int32` and an unknown name (under `ignore`) read as
+  the zero value, what the conversion gives for 0. The JSON decoders so
+  know nothing of `enum_unknown`: the conversion carries it. Inlined,
+  the decoder would need a `case` over names with a fallback branch,
+  about twice the lines per value and nothing a reader learns from them.
+  A field without presence reads the enum with it. Every enum also gets
+  `decodeMaybeStatus : Json.Decode.Decoder (Maybe Status)`, the same rows
+  and both conversions given to `Proto.Json.Decode.enumMaybe`
+  (`enumMaybeRejecting` under `reject`), `Nothing` for a value it drops;
+  an `optional` field reads the enum with it, and a repeated, map or
+  oneof placement with `Proto.Json.Decode.filteredList`, `filteredDict`,
+  `filteredBoolMap` and `filteredMembers`, which leave `Nothing` out. It is
+  generated whether or not a field uses it, so an enum's module depends
+  on the enum alone, not on which fields of the build hold it. An
+  optimized build of a program that reads an enum only in fields without
+  presence carried none of it in the sizes measured (decisions.md,
+  2026-12-09). From binary they read with
+  `Proto.Binary.enumField`, `enumRepeated` and `enumMapEntry`, given the
+  same conversions. In both codecs a number is declared when the value
+  it reads as is written as that number again, so they need no more
+  generated code. As for messages, the bare name is the lenient reading
+  and `…Rejecting` the strict one. Under `enum_unknown=keep` the
+  encoders' `case` gains a branch writing the held number
+  (`Json.Encode.int (Proto.Enum.number unrecognized)`, and the number
+  itself for binary), and `decodeStatusBinary` is
+  `Proto.Enum.orUnrecognized` of a function giving `Just` each declared
+  number's constructor and `Nothing` for any other, and of
+  `StatusUnrecognized`. Everything else is generated as under `drop`:
+  the JSON decoders read a number through that conversion, which holds
+  it, so `decodeMaybeStatus` gives `Just` for every integer within `int32`;
+  and binary reads the placements with `enumField`, `enumRepeated` and
+  `enumMapEntry`, which drop none, since every number the conversion
+  reads is written as that number again. Reading them with the plain
+  builders and `Proto.Binary.enum` made 100 packed enums about a third
+  slower to decode, so the generated binary reads are the same under
+  both values.
 - Aliases (`allow_alias`) collapse. The values
   sharing a number are one constructor, named for the first declared
   value with that number, which the encoder writes. The decoder accepts
   every alias name and the number: each alias is a row of its own,
   after its constructor's, so `URGENT = 2` after `HIGH = 2` adds
-  `( "URGENT", 2, PriorityHigh )`. An alias claims no constructor name,
+  `( "URGENT", PriorityHigh )`, and the conversion reads 2 as
+  `PriorityHigh`. An alias claims no constructor name,
   so it cannot collide with one (§3.7). `HIGH` and `URGENT` are one
   value on the wire and in every other protobuf runtime, so they are
   one in Elm (decisions.md: Enum aliases as one constructor).
@@ -1695,8 +1755,18 @@ In detail:
 - The oneof's decoder is `Proto.Json.Decode.members "kind"
   NoteEventKindNotSet [ ... ]`, given the oneof's proto name (for error
   messages), its unset constructor and a `Proto.Json.Decode.member` per
-  member (`memberEither` when the JSON and proto names differ). The
-  message's decoder reads it with a `Proto.Json.Decode.oneof` step.
+  member (`memberEither` when the JSON and proto names differ). A oneof
+  with an enum member is `Proto.Json.Decode.filteredMembers` instead,
+  every member's value in a `Maybe` (`Json.Decode.map
+  (NoteEventKindTitle >> Just) Proto.Json.Decode.string`) and the enum's
+  read with `decodeMaybeStatus` (`Json.Decode.map (Maybe.map
+  NoteEventKindStatus) decodeMaybeStatus`). Kept apart from `members`,
+  so that a oneof without an enum member pays nothing for it: folding it
+  into `members` through a `Member` that may decline either read a
+  present enum member twice (12–13 % slower) or added code to every
+  program with a oneof, and slowed a oneof without one either way
+  (decisions.md, 2026-12-09). The message's decoder reads it
+  with a `Proto.Json.Decode.oneof` step.
 - Decoding is strict, as protobuf-go's protojson is.
   - A member is present when its key holds a value other than `null`;
     a member present as `null` reads as absent. The exception, as in
@@ -1704,6 +1774,11 @@ In detail:
     value of it, so a member present as `null` is set and holds
     `ValueNull` (`Proto.Json.Decode.nullMember`, given `Json.Decode.map
     NoteEventKindPayload (Proto.Json.Decode.nestedValue depth)`).
+  - An enum member whose value the enum does not hold (an unknown name
+    under `json_unknown=ignore`, or a number it drops) reads as absent:
+    `decodeMaybeStatus` gives `Nothing` for it, and `filteredMembers`
+    leaves out a member whose value reads as `Nothing`, so such a member
+    neither sets the oneof nor counts as a second member (§3.3).
   - No member present decodes as the unset constructor.
   - A member present with a value its decoder rejects (`{"title": 1}`
     for a string member) fails the message, as a malformed plain field
@@ -1844,7 +1919,8 @@ As the `naming` and `naming_collision` cases show:
   `PriorityLow`) is not a collision.
 - A package module's top-level values are a prefix and a type name:
   `encodeFoo`, `decodeFoo`, `defaultFoo`, `messageFoo` and `enumFoo`
-  (§3.9), and `queryOfFoo`, a request message's query encoder (§4). Type
+  (§3.9), and `queryOfFoo`, a request message's query encoder (§4),
+  with the exceptions the next bullets name. Type
   names are unique in a module and start with an uppercase letter, and
   no prefix is another's, so these never collide. The one other,
   `descriptors`, is all lowercase, so it is none of them, though it
@@ -1864,6 +1940,18 @@ As the `naming` and `naming_collision` cases show:
   `Binary` meets only that. `Bytes` is no codec suffix: `FooBytes`
   beside `Foo` meets nothing (`codec_name_bytes` case). `merge` begins no JSON codec, so a merge
   never meets one.
+- An enum's second JSON decoder (§3.3) is `decodeMaybeFoo`: the decoder's
+  name with `Maybe` before the enum's, so that the two read as a pair
+  (`decodeFoo`, `decodeMaybeFoo`). It is also the JSON decoder of a type
+  named `MaybeFoo`; every enum has one, so a type `MaybeFoo` beside an
+  enum `Foo` is `naming::codec_collision` under every option, its help
+  naming the `rename` of one of the two (`codec_name_clash_maybe` case).
+  A message or oneof `MaybeFoo` that reaches an `Any` has no plain JSON
+  decoder (`decodeMaybeFooWith`), so it meets nothing. Since every enum
+  has this decoder, every module with an enum writes `Maybe` in a type
+  annotation, so a type named `Maybe` there is `naming::reserved_name`
+  (`naming_reserved_maybe` case); a module with no enum and no other use
+  of `Maybe` leaves the name free (`naming_reserved_maybe_unused` case).
 - A descriptor module's values are `descriptor` and one per field,
   named as its record field, but that a field or member named
   `descriptor` takes `descriptor_` (§3.1). A oneof member has no record
@@ -1973,16 +2061,17 @@ below each say their escape, or "no escape yet".
 
 Dropped distinctions:
 
-- **Unknown enum numbers** are dropped (§3.3): read as if the value
-  holding them had not been sent, so a field without presence cannot
-  tell one from the zero value, and none is written back, not even
-  under `unknown_fields=keep`, where protobuf would keep a closed enum's
-  in the unknown fields. The default `json_unknown=ignore` drops unknown
-  names so too, and `reject` refuses them instead: neither keeps the
-  value, so `reject` is not an escape.
+- **Unknown enum numbers** are dropped by default (§3.3): read as if
+  the value holding them had not been sent, so a field without presence
+  cannot tell one from the zero value, and none is written back, not
+  even under `unknown_fields=keep`, where protobuf would keep a closed
+  enum's in the unknown fields. Escape: `enum_unknown=keep`, which holds
+  the number in the enum's last constructor and writes it back (§3.3).
+  The default `json_unknown=ignore` drops unknown names so too, and
+  `reject` refuses them instead: no option keeps a name, which carries
+  no number.
 
-It is not a diagnostic, and has no escape yet: that would be an option
-choosing an Elm form that keeps the distinction.
+It is not a diagnostic.
 
 Refused (each a diagnostic, pinned in the conformance corpus where a
 case names it):
@@ -2283,9 +2372,14 @@ registry =
   and number, aliases included, and the descriptor says which names
   and numbers are declared, so an undeclared one is `Nothing` rather
   than the zero value the decoder would give. A value the encoder does
-  not write as a string has no name: `toName` gives `""` and `toNumber`
-  `0`. No generated value is one today, since every constructor is a
-  declared value. The typed value holds no list of Elm values of its
+  not write as a string has no name: `toName` gives `""`, and
+  `toNumber` gives the number the encoder writes instead. Under
+  `enum_unknown=keep` the unrecognized constructor is such a value:
+  written as its number, it has that number and no name (§3.3).
+  `fromName` and `fromNumber` stay lookups of what the descriptor
+  declares under every option, `Nothing` for anything else; the total
+  conversion from a number is the generated `decodeStatusBinary`.
+  The typed value holds no list of Elm values of its
   own: that would be the descriptor again, and it is sound only while
   the descriptor is always written (§3.9 has no option to leave it
   out).
@@ -2381,7 +2475,8 @@ registry =
   `decodeFooBinary = mergeFooBinary defaultFoo`; per enum its number
   conversions, `encodeBarBinary : Bar -> Int` and
   `decodeBarBinary : Int -> Bar` (an unknown number reads as the zero
-  value, a negative number is an `if` in the fallback, since Elm has no
+  value, or under `enum_unknown=keep` as the constructor holding it,
+  §3.3; a negative number is an `if` in the fallback, since Elm has no
   negative literal patterns); per oneof an encoder of its set member;
   per recursion wrapper a pair that unwraps and wraps through
   `Proto.Binary.map`, so the merges of a cycle refer to each other
@@ -4558,10 +4653,9 @@ value as two halves with its decimal text.
 - Options (`--elm-connect_opt=` or CLI flags): `int64=string|int`,
   `bytes=string|bytes`, `unbound_methods=implicit|error`, `streaming=error|skip`,
   `codec=both|json|binary`, `unknown_fields=drop|keep`,
-  `json_unknown=ignore|reject`,
+  `json_unknown=ignore|reject`, `enum_unknown=drop|keep`,
   `rename=<proto full name>:<Elm name>` (repeatable) and
-  `module_prefix=`; an option for unrecognised enum values (§3.3) is on
-  the roadmap.
+  `module_prefix=`.
   As the plugin and the CLI take them: `int64` (§3.4; `--elm-connect_opt=int64=int`, or
   `elm-connect gen --int64 int`), `bytes` (§3.4;
   `--elm-connect_opt=bytes=bytes`, or `elm-connect gen --bytes bytes`),
@@ -4575,7 +4669,9 @@ value as two halves with its decimal text.
   `--elm-connect_opt=unknown_fields=keep`, or `elm-connect gen
   --unknown-fields keep`), `json_unknown` (§3.2, §3.3;
   `--elm-connect_opt=json_unknown=reject`, or `elm-connect gen
-  --json-unknown reject`), `rename` (§3.7; `--elm-connect_opt=rename=notes.v1.Note:Memo`,
+  --json-unknown reject`), `enum_unknown` (§3.3;
+  `--elm-connect_opt=enum_unknown=keep`, or `elm-connect gen
+  --enum-unknown keep`), `rename` (§3.7; `--elm-connect_opt=rename=notes.v1.Note:Memo`,
   repeated, or `elm-connect gen --rename notes.v1.Note:Memo`, repeated),
   `module_prefix` (§3.1; `--elm-connect_opt=module_prefix=Api.Notes`, or
   `elm-connect gen --module-prefix Api.Notes`).
@@ -4784,10 +4880,10 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
 - The protobuf conformance suite: protobuf's `conformance_test_runner`
   (v32.0-rc2, as bufbuild/protobuf-conformance builds it) drives
   `conformance/protobuf/`, an Elm worker over the Elm generated under
-  `codec=both` and `unknown_fields=keep` from the suite's
-  `test_messages_proto3.proto`, with an
+  `codec=both`, `unknown_fields=keep` and `enum_unknown=keep` from the
+  suite's `test_messages_proto3.proto`, with an
   oracle independent of prost-reflect: protobuf's own parsers. The
-  messages are generated twice, under the default options and under
+  messages are generated twice, under the default `json_unknown` and under
   `json_unknown=reject`: a JSON case of the plain category is read with
   the second, as it expects a parser's default, failing on an unknown
   key or enum name, and one of the ignore-unknown category, and every
@@ -4800,9 +4896,11 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
   binary and proto3 JSON run in and out, every way between them, 1,468
   cases; JSPB, text, proto2 and editions are answered skipped. The cases
   it fails are `conformance/protobuf/failure_list.txt`, each group a
-  design choice the suite disagrees with (unknown enum
-  numbers dropped rather than kept; a key
-  written twice read as its last value, §3.4); no fix candidate (an
+  design choice the suite disagrees with (a key
+  written twice read as its last value, §3.4); the testee is generated
+  with `unknown_fields=keep` and `enum_unknown=keep`, the options that
+  conform, so unknown fields and unknown enum numbers are written back;
+  no fix candidate (an
   input the JSON decoders accept and the specification refuses) has
   remained since 2026-10-25.
   `just protobuf-conformance` is

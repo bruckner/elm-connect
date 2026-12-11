@@ -1,0 +1,35 @@
+// Every enum has a second JSON decoder, giving `Nothing` for a value it
+// does not know: that of `Status` is `decodeMaybeStatus`, which is also the
+// JSON decoder of the message `MaybeStatus`, and that of `Shade` is
+// `decodeMaybeShade`, also the decoder of the enum `MaybeShade`. The JSON
+// decoder of `MaybeLevel` takes the registry, since it holds a
+// google.protobuf.Any, and is `decodeMaybeLevelWith`, so it meets nothing.
+syntax = "proto3";
+
+package shelf.v1;
+
+import "google/protobuf/any.proto";
+
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+}
+
+message MaybeStatus {
+  Status status = 1;
+}
+
+enum Shade {
+  SHADE_UNSPECIFIED = 0;
+}
+
+enum MaybeShade {
+  MAYBE_SHADE_UNSPECIFIED = 0;
+}
+
+enum Level {
+  LEVEL_UNSPECIFIED = 0;
+}
+
+message MaybeLevel {
+  google.protobuf.Any detail = 1;
+}

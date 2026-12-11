@@ -266,12 +266,26 @@ encodeTagCase value =
 -}
 decodeShape : Json.Decode.Decoder Shape
 decodeShape =
-    Proto.Json.Decode.enumOrZero "Shape"
-        ShapeUnspecified
-        [ ( "SHAPE_UNSPECIFIED", 0, ShapeUnspecified )
-        , ( "SHAPE_2D", 1, Shape2d )
-        , ( "CUBE", 2, ShapeCube )
-        , ( "SHAPE_V3_MESH", 3, ShapeV3Mesh )
+    Proto.Json.Decode.enum "Shape"
+        decodeShapeBinary
+        [ ( "SHAPE_UNSPECIFIED", ShapeUnspecified )
+        , ( "SHAPE_2D", Shape2d )
+        , ( "CUBE", ShapeCube )
+        , ( "SHAPE_V3_MESH", ShapeV3Mesh )
+        ]
+
+
+{-| Decodes a [`Shape`](#Shape) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeShape : Json.Decode.Decoder (Maybe Shape)
+decodeMaybeShape =
+    Proto.Json.Decode.enumMaybe "Shape"
+        encodeShapeBinary
+        decodeShapeBinary
+        [ ( "SHAPE_UNSPECIFIED", ShapeUnspecified )
+        , ( "SHAPE_2D", Shape2d )
+        , ( "CUBE", ShapeCube )
+        , ( "SHAPE_V3_MESH", ShapeV3Mesh )
         ]
 
 
@@ -279,11 +293,24 @@ decodeShape =
 -}
 decodeHttpMethod : Json.Decode.Decoder HttpMethod
 decodeHttpMethod =
-    Proto.Json.Decode.enumOrZero "HttpMethod"
-        HttpMethodUnspecified
-        [ ( "HTTP_METHOD_UNSPECIFIED", 0, HttpMethodUnspecified )
-        , ( "HTTP_METHOD_GET", 1, HttpMethodGet )
-        , ( "POST", 2, HttpMethodPost )
+    Proto.Json.Decode.enum "HttpMethod"
+        decodeHttpMethodBinary
+        [ ( "HTTP_METHOD_UNSPECIFIED", HttpMethodUnspecified )
+        , ( "HTTP_METHOD_GET", HttpMethodGet )
+        , ( "POST", HttpMethodPost )
+        ]
+
+
+{-| Decodes a [`HttpMethod`](#HttpMethod) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeHttpMethod : Json.Decode.Decoder (Maybe HttpMethod)
+decodeMaybeHttpMethod =
+    Proto.Json.Decode.enumMaybe "HttpMethod"
+        encodeHttpMethodBinary
+        decodeHttpMethodBinary
+        [ ( "HTTP_METHOD_UNSPECIFIED", HttpMethodUnspecified )
+        , ( "HTTP_METHOD_GET", HttpMethodGet )
+        , ( "POST", HttpMethodPost )
         ]
 
 

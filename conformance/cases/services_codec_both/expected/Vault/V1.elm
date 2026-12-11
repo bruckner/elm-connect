@@ -289,11 +289,24 @@ encodeListItemsResponse value =
 -}
 decodeStatus : Json.Decode.Decoder Status
 decodeStatus =
-    Proto.Json.Decode.enumOrZero "Status"
-        StatusUnspecified
-        [ ( "STATUS_UNSPECIFIED", 0, StatusUnspecified )
-        , ( "STATUS_SEALED", 1, StatusSealed )
-        , ( "STATUS_OPEN", 2, StatusOpen )
+    Proto.Json.Decode.enum "Status"
+        decodeStatusBinary
+        [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
+        , ( "STATUS_SEALED", StatusSealed )
+        , ( "STATUS_OPEN", StatusOpen )
+        ]
+
+
+{-| Decodes a [`Status`](#Status) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeStatus : Json.Decode.Decoder (Maybe Status)
+decodeMaybeStatus =
+    Proto.Json.Decode.enumMaybe "Status"
+        encodeStatusBinary
+        decodeStatusBinary
+        [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
+        , ( "STATUS_SEALED", StatusSealed )
+        , ( "STATUS_OPEN", StatusOpen )
         ]
 
 

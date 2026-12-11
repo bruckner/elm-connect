@@ -544,11 +544,24 @@ encodeArchiveNoteRequest value =
 -}
 decodeVisibility : Json.Decode.Decoder Visibility
 decodeVisibility =
-    Proto.Json.Decode.enumOrZero "Visibility"
-        VisibilityUnspecified
-        [ ( "VISIBILITY_UNSPECIFIED", 0, VisibilityUnspecified )
-        , ( "VISIBILITY_PRIVATE", 1, VisibilityPrivate )
-        , ( "VISIBILITY_PUBLIC", 2, VisibilityPublic )
+    Proto.Json.Decode.enum "Visibility"
+        decodeVisibilityBinary
+        [ ( "VISIBILITY_UNSPECIFIED", VisibilityUnspecified )
+        , ( "VISIBILITY_PRIVATE", VisibilityPrivate )
+        , ( "VISIBILITY_PUBLIC", VisibilityPublic )
+        ]
+
+
+{-| Decodes a [`Visibility`](#Visibility) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeVisibility : Json.Decode.Decoder (Maybe Visibility)
+decodeMaybeVisibility =
+    Proto.Json.Decode.enumMaybe "Visibility"
+        encodeVisibilityBinary
+        decodeVisibilityBinary
+        [ ( "VISIBILITY_UNSPECIFIED", VisibilityUnspecified )
+        , ( "VISIBILITY_PRIVATE", VisibilityPrivate )
+        , ( "VISIBILITY_PUBLIC", VisibilityPublic )
         ]
 
 

@@ -294,11 +294,24 @@ encodeDocs value =
 -}
 decodeMarks : Json.Decode.Decoder Marks
 decodeMarks =
-    Proto.Json.Decode.enumOrZero "Marks"
-        MarksUnspecified
-        [ ( "MARKS_UNSPECIFIED", 0, MarksUnspecified )
-        , ( "MARKS_LIST", 1, MarksList )
-        , ( "MARKS_DELIMITED", 2, MarksDelimited )
+    Proto.Json.Decode.enum "Marks"
+        decodeMarksBinary
+        [ ( "MARKS_UNSPECIFIED", MarksUnspecified )
+        , ( "MARKS_LIST", MarksList )
+        , ( "MARKS_DELIMITED", MarksDelimited )
+        ]
+
+
+{-| Decodes a [`Marks`](#Marks) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeMarks : Json.Decode.Decoder (Maybe Marks)
+decodeMaybeMarks =
+    Proto.Json.Decode.enumMaybe "Marks"
+        encodeMarksBinary
+        decodeMarksBinary
+        [ ( "MARKS_UNSPECIFIED", MarksUnspecified )
+        , ( "MARKS_LIST", MarksList )
+        , ( "MARKS_DELIMITED", MarksDelimited )
         ]
 
 

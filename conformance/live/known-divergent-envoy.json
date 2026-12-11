@@ -114,6 +114,47 @@
         }
       },
       "reading": "Neither is wrong; see known-divergent-vanguard.json. Envoy, like Vanguard, passes the request as sent, with no update_mask."
+    },
+    {
+      "name": "an enum's declared number as digits in a path and a query",
+      "request": {
+        "method": "DELETE",
+        "path": "/v1/typed/3/true/1/9/4?kinds=2"
+      },
+      "observed": {
+        "status": 200,
+        "body": {
+          "kind": "KIND_TEXT",
+          "kinds": [
+            "KIND_IMAGE"
+          ]
+        }
+      },
+      "reading": "All three agree; see known-divergent-vanguard.json. Envoy reads the digits of a declared number as its value."
+    },
+    {
+      "name": "an enum number the server does not declare, in a query",
+      "request": {
+        "method": "GET",
+        "path": "/v1/query?kind=7"
+      },
+      "observed": {
+        "status": 400,
+        "body": "kind: invalid value \"7\" for type type.googleapis.com/routes.v1.Kind"
+      },
+      "reading": "Neither is wrong; see known-divergent-vanguard.json. Envoy refuses a number the enum does not declare with 400, in plain text, in a query and in a path."
+    },
+    {
+      "name": "an enum number the server does not declare, in a path",
+      "request": {
+        "method": "DELETE",
+        "path": "/v1/typed/3/true/7/9/4"
+      },
+      "observed": {
+        "status": 400,
+        "body": "kind: invalid value \"7\" for type type.googleapis.com/routes.v1.Kind"
+      },
+      "reading": "Neither is wrong; see known-divergent-vanguard.json. Envoy refuses a number the enum does not declare with 400, in plain text, in a query and in a path."
     }
   ]
 }

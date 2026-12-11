@@ -171,7 +171,7 @@ decodeNote =
             |> Proto.Json.Decode.field "author" Nothing (Json.Decode.map Just Users.V1.decodeUser)
             |> Proto.Json.Decode.fieldEither "requiredRole" "required_role" Users.V1.RoleUnspecified Users.V1.decodeRole
             |> Proto.Json.Decode.field "readers" [] (Json.Decode.list Users.V1.decodeUser)
-            |> Proto.Json.Decode.field "roles" Dict.empty (Proto.Json.Decode.dictMaybe (Proto.Json.Decode.stringDict Users.V1.maybeRole))
+            |> Proto.Json.Decode.field "roles" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict Users.V1.decodeMaybeRole))
             |> Proto.Json.Decode.oneof decodeNoteOwner
         )
 

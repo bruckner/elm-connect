@@ -32,7 +32,7 @@ row decoder json text rejected =
 
 rows : List Row
 rows =
-    [ row (Proto.Json.Decode.enum "Status" 0 [ ( "OK", 0, 0 ) ]) "\"PAUSED\"" "Expecting a value of enum \"Status\"" "PAUSED"
+    [ row (Proto.Json.Decode.enumRejecting "Status" (\_ -> 0) [ ( "OK", 0 ) ]) "\"PAUSED\"" "Expecting a value of enum \"Status\"" "PAUSED"
     , row (Proto.Json.Decode.int64Dict Json.Decode.int) "{\"7\":1,\"007\":2}" "Expecting distinct map keys" "007"
     , row (Proto.Json.Decode.int32Dict Json.Decode.int) "{\"3000000000\":1}" "Expecting an int32 map key (-2147483648 to 2147483647)" "3000000000"
     , row (Proto.Json.Decode.int64Dict Json.Decode.int) "{\"abc\":1}" "Expecting an int64 map key (-9223372036854775808 to 9223372036854775807)" "abc"

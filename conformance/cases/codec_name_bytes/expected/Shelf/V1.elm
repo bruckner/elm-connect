@@ -226,10 +226,22 @@ encodeShelf value =
 -}
 decodeShelfBytes : Json.Decode.Decoder ShelfBytes
 decodeShelfBytes =
-    Proto.Json.Decode.enumOrZero "ShelfBytes"
-        ShelfBytesUnspecified
-        [ ( "SHELF_BYTES_UNSPECIFIED", 0, ShelfBytesUnspecified )
-        , ( "SHELF_BYTES_RAW", 1, ShelfBytesRaw )
+    Proto.Json.Decode.enum "ShelfBytes"
+        decodeShelfBytesBinary
+        [ ( "SHELF_BYTES_UNSPECIFIED", ShelfBytesUnspecified )
+        , ( "SHELF_BYTES_RAW", ShelfBytesRaw )
+        ]
+
+
+{-| Decodes a [`ShelfBytes`](#ShelfBytes) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeShelfBytes : Json.Decode.Decoder (Maybe ShelfBytes)
+decodeMaybeShelfBytes =
+    Proto.Json.Decode.enumMaybe "ShelfBytes"
+        encodeShelfBytesBinary
+        decodeShelfBytesBinary
+        [ ( "SHELF_BYTES_UNSPECIFIED", ShelfBytesUnspecified )
+        , ( "SHELF_BYTES_RAW", ShelfBytesRaw )
         ]
 
 

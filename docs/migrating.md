@@ -746,6 +746,17 @@ JSON is an object; `Proto.Json.Decode.field` and `fieldEither`, of the
 same types, leave that to `Proto.Json.Decode.message`, so a pipeline of
 them is wrapped in it.
 
+An enum decoder written by hand takes the enum's conversion from a
+number (the generated `decodeStatusBinary : Int -> Status`, or any
+`Int -> a` that gives the zero value for a number it does not know) in
+place of the zero value, and rows of a name and a constructor, without
+the number: `Proto.Json.Decode.enum "Status" decodeStatusBinary
+[ ( "STATUS_ACTIVE", StatusActive ) ]`. The bare name is now the
+lenient reading, as for messages (`message`, `messageRejecting`): 0.1's
+`enum`, which failed on an unknown name, is `enumRejecting`, and its
+`enumOrZero` is `enum`. A call left as it was, given the zero value,
+does not compile, so none changes meaning unnoticed.
+
 Every name `Proto.Json` has had, in 0.1.0 or on `main` before 0.2
 (marked ¹):
 
@@ -806,8 +817,8 @@ Every name `Proto.Json` has had, in 0.1.0 or on `main` before 0.2
 | `memberEither` | `Proto.Json.Decode.memberEither` |
 | `nullMember` ¹ | `Proto.Json.Decode.nullMember` |
 | `nullMemberEither` ¹ | `Proto.Json.Decode.nullMemberEither` |
-| `enum` | `Proto.Json.Decode.enum` |
-| `enumOrZero` | `Proto.Json.Decode.enumOrZero` |
+| `enum` | `Proto.Json.Decode.enumRejecting`, given the conversion from a number in place of the zero value and `( name, constructor )` rows |
+| `enumOrZero` | `Proto.Json.Decode.enum`, as for `enum` |
 | `stringDict` ¹ | `Proto.Json.Decode.stringDict` |
 | `int32Dict` | `Proto.Json.Decode.int32Dict` |
 | `uint32Dict` | `Proto.Json.Decode.uint32Dict` |
@@ -902,13 +913,29 @@ Every name `Proto.Json` has had, in 0.1.0 or on `main` before 0.2
   decode by default: it is dropped, read as if the field, list element,
   map entry or oneof member holding it had not been sent (a field
   without presence reads it as the zero value), as an unknown number
-  is. 0.1's `enum_unknown` option is gone, and `enum_unknown=zero` (CLI
-  `--enum-unknown zero`) is refused as an unknown option: delete it, and
-  the default reads what it read, leaving an unknown value out of a
-  list, map, `optional` field or oneof rather than reading it as the
-  zero value there. To keep 0.1's default, failing on an unknown name,
-  generate with `json_unknown=reject` (CLI `--json-unknown reject`),
-  which also fails on an object key the message has no field for
+  is. 0.1's values of the `enum_unknown` option are gone:
+  `enum_unknown=zero` (CLI `--enum-unknown zero`) and
+  `enum_unknown=fail` are refused, since the option now takes `drop`,
+  the default, and `keep`. Delete it, and the default reads what `zero`
+  read, leaving an unknown value out of a list, map, `optional` field or
+  oneof rather than reading it as the zero value there. To keep 0.1's
+  default, failing on an unknown name, generate with
+  `json_unknown=reject` (CLI `--json-unknown reject`), which also fails
+  on an object key the message has no field for
+  ([generator.md](generator.md#options)). To keep the number of a value
+  the client does not know and write it back, generate with
+  `enum_unknown=keep`: every enum gains a last constructor,
+  `VisibilityUnrecognized (Proto.Enum.Unrecognized Visibility)`, which
+  every `case` on the enum then handles.
+- Every enum gains a second JSON decoder, `decodeMaybeVisibility :
+  Json.Decode.Decoder (Maybe Visibility)`, `Nothing` for a value the
+  client does not know, which `optional`, repeated, map and oneof
+  placements read it with. Two names it takes are refused where 0.1
+  generated: a type named `MaybeVisibility` beside an enum `Visibility`,
+  whose JSON decoder would have the same name
+  (`naming::codec_collision`), and a type named `Maybe` in a package
+  with an enum, since the decoder's annotation names elm/core's `Maybe`
+  (`naming::reserved_name`). `rename=` one of them
   ([generator.md](generator.md#options)).
 - A oneof's unset constructor is named `…NotSet`, where 0.1 named it
   `…Unset`: `NoteKindUnset` is `NoteKindNotSet`. Replace each one; the

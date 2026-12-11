@@ -395,18 +395,21 @@ impl Emitter {
             FieldShape::Maybe(ValueShape::Zeroed(Zeroed::Enum(name, _))) => self.enum_maybe(name),
             FieldShape::List(ValueShape::Zeroed(Zeroed::Enum(name, _))) => {
                 let maybe = self.enum_maybe(name);
-                apply(self.reference((PROTO_JSON_DECODE, "listMaybe")), [maybe])
+                apply(self.reference((PROTO_JSON_DECODE, "filteredList")), [maybe])
             }
             FieldShape::Dict(key, ValueShape::Zeroed(Zeroed::Enum(name, _))) => {
                 let maybe = self.enum_maybe(name);
                 let dict = self.dict_decoder(key);
                 let read = apply(dict, [maybe]);
-                apply(self.reference((PROTO_JSON_DECODE, "dictMaybe")), [read])
+                apply(self.reference((PROTO_JSON_DECODE, "filteredDict")), [read])
             }
             FieldShape::BoolMap(ValueShape::Zeroed(Zeroed::Enum(name, _))) => {
                 let maybe = self.enum_maybe(name);
                 let read = apply(self.reference((PROTO_JSON_DECODE, "boolMap")), [maybe]);
-                apply(self.reference((PROTO_JSON_DECODE, "boolMapMaybe")), [read])
+                apply(
+                    self.reference((PROTO_JSON_DECODE, "filteredBoolMap")),
+                    [read],
+                )
             }
             FieldShape::Maybe(value) => {
                 let value = self.value_decoder(value);
@@ -442,7 +445,7 @@ impl Emitter {
     }
 
     /// The decoder of the enum `name` that gives `Nothing` for a value it
-    /// drops (`maybeStatus`), which every placement but a field without
+    /// drops (`decodeMaybeStatus`), which every placement but a field without
     /// presence reads it with.
     pub(super) fn enum_maybe(&mut self, name: &TypeName) -> Expr {
         self.generated_value(&name.module, name.maybe_decoder_name())

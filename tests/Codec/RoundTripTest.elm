@@ -31,6 +31,8 @@ suite =
         , Codec.RoundTrip.suite "bytes=bytes" Generated.Codec.Codecs.bytesBytes Generated.Codec.Data.samples
         , Codec.RoundTrip.suite "unknown_fields=keep" Generated.Codec.Codecs.keep Generated.Codec.Data.samples
         , Codec.RoundTrip.rejectingSuite "json_unknown=reject" Generated.Codec.Codecs.reject Generated.Codec.Data.samples
+        , Codec.RoundTrip.suite "enum_unknown=keep" Generated.Codec.Codecs.enumKeep Generated.Codec.Data.samples
+        , Codec.RoundTrip.rejectingSuite "enum_unknown=keep, json_unknown=reject" Generated.Codec.Codecs.enumKeepReject Generated.Codec.Data.samples
         , options
         ]
 

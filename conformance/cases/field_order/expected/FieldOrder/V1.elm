@@ -240,10 +240,22 @@ encodeDraftMargin value =
 -}
 decodeMood : Json.Decode.Decoder Mood
 decodeMood =
-    Proto.Json.Decode.enumOrZero "Mood"
-        MoodUnspecified
-        [ ( "MOOD_UNSPECIFIED", 0, MoodUnspecified )
-        , ( "MOOD_CALM", 1, MoodCalm )
+    Proto.Json.Decode.enum "Mood"
+        decodeMoodBinary
+        [ ( "MOOD_UNSPECIFIED", MoodUnspecified )
+        , ( "MOOD_CALM", MoodCalm )
+        ]
+
+
+{-| Decodes a [`Mood`](#Mood) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeMood : Json.Decode.Decoder (Maybe Mood)
+decodeMaybeMood =
+    Proto.Json.Decode.enumMaybe "Mood"
+        encodeMoodBinary
+        decodeMoodBinary
+        [ ( "MOOD_UNSPECIFIED", MoodUnspecified )
+        , ( "MOOD_CALM", MoodCalm )
         ]
 
 
