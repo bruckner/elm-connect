@@ -183,6 +183,34 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Role`](#Role) in its proto.
+-}
+numberOfRole : Role -> Int
+numberOfRole value =
+    case value of
+        RoleUnspecified ->
+            0
+
+        RoleOwner ->
+            1
+
+
+{-| A [`Role`](#Role) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToRole : Int -> Role
+numberToRole number =
+    case number of
+        1 ->
+            RoleOwner
+
+        _ ->
+            RoleUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -293,18 +321,6 @@ decodeTeam =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Role`](#Role) as.
--}
-numberOfRole : Role -> Int
-numberOfRole value =
-    case value of
-        RoleUnspecified ->
-            0
-
-        RoleOwner ->
-            1
-
-
 {-| Encodes a [`Member`](#Member) as protobuf binary.
 -}
 encodeMemberBinary : Member -> Bytes.Encode.Encoder
@@ -338,18 +354,6 @@ encodeTeamBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Role`](#Role) from the number protobuf binary carries.
--}
-numberToRole : Int -> Role
-numberToRole number =
-    case number of
-        1 ->
-            RoleOwner
-
-        _ ->
-            RoleUnspecified
 
 
 {-| Decodes a [`Member`](#Member) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

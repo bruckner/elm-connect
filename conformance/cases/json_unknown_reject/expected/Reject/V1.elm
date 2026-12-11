@@ -376,6 +376,34 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Kind`](#Kind) in its proto.
+-}
+numberOfKind : Kind -> Int
+numberOfKind value =
+    case value of
+        KindUnspecified ->
+            0
+
+        KindDraft ->
+            1
+
+
+{-| A [`Kind`](#Kind) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToKind : Int -> Kind
+numberToKind number =
+    case number of
+        1 ->
+            KindDraft
+
+        _ ->
+            KindUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -745,18 +773,6 @@ decodeNestedEnvelopeWith types depth =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Kind`](#Kind) as.
--}
-numberOfKind : Kind -> Int
-numberOfKind value =
-    case value of
-        KindUnspecified ->
-            0
-
-        KindDraft ->
-            1
-
-
 {-| Encodes a [`Note`](#Note) as protobuf binary.
 -}
 encodeNoteBinary : Note -> Bytes.Encode.Encoder
@@ -891,18 +907,6 @@ encodeEnvelopeBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Kind`](#Kind) from the number protobuf binary carries.
--}
-numberToKind : Int -> Kind
-numberToKind number =
-    case number of
-        1 ->
-            KindDraft
-
-        _ ->
-            KindUnspecified
 
 
 {-| Decodes a [`Note`](#Note) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

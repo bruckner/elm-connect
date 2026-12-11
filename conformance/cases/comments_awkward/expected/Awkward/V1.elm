@@ -244,6 +244,40 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Marks`](#Marks) in its proto.
+-}
+numberOfMarks : Marks -> Int
+numberOfMarks value =
+    case value of
+        MarksUnspecified ->
+            0
+
+        MarksList ->
+            1
+
+        MarksDelimited ->
+            2
+
+
+{-| A [`Marks`](#Marks) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToMarks : Int -> Marks
+numberToMarks number =
+    case number of
+        1 ->
+            MarksList
+
+        2 ->
+            MarksDelimited
+
+        _ ->
+            MarksUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -345,21 +379,6 @@ decodeDocs =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Marks`](#Marks) as.
--}
-numberOfMarks : Marks -> Int
-numberOfMarks value =
-    case value of
-        MarksUnspecified ->
-            0
-
-        MarksList ->
-            1
-
-        MarksDelimited ->
-            2
-
-
 {-| Encodes a [`Delimiters`](#Delimiters) as protobuf binary.
 -}
 encodeDelimitersBinary : Delimiters -> Bytes.Encode.Encoder
@@ -386,21 +405,6 @@ encodeDocsBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Marks`](#Marks) from the number protobuf binary carries.
--}
-numberToMarks : Int -> Marks
-numberToMarks number =
-    case number of
-        1 ->
-            MarksList
-
-        2 ->
-            MarksDelimited
-
-        _ ->
-            MarksUnspecified
 
 
 {-| Decodes a [`Delimiters`](#Delimiters) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

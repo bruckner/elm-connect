@@ -226,6 +226,58 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`ShelfBytes`](#ShelfBytes) in its proto.
+-}
+numberOfShelfBytes : ShelfBytes -> Int
+numberOfShelfBytes value =
+    case value of
+        ShelfBytesUnspecified ->
+            0
+
+        ShelfBytesRaw ->
+            1
+
+
+{-| A [`ShelfBytes`](#ShelfBytes) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToShelfBytes : Int -> ShelfBytes
+numberToShelfBytes number =
+    case number of
+        1 ->
+            ShelfBytesRaw
+
+        _ ->
+            ShelfBytesUnspecified
+
+
+{-| The number of a [`Genre`](#Genre) in its proto.
+-}
+numberOfGenre : Genre -> Int
+numberOfGenre value =
+    case value of
+        GenreUnspecified ->
+            0
+
+        GenreEssay ->
+            1
+
+
+{-| A [`Genre`](#Genre) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToGenre : Int -> Genre
+numberToGenre number =
+    case number of
+        1 ->
+            GenreEssay
+
+        _ ->
+            GenreUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -385,30 +437,6 @@ decodeGenreBinary =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`ShelfBytes`](#ShelfBytes) as.
--}
-numberOfShelfBytes : ShelfBytes -> Int
-numberOfShelfBytes value =
-    case value of
-        ShelfBytesUnspecified ->
-            0
-
-        ShelfBytesRaw ->
-            1
-
-
-{-| The number protobuf binary writes a [`Genre`](#Genre) as.
--}
-numberOfGenre : Genre -> Int
-numberOfGenre value =
-    case value of
-        GenreUnspecified ->
-            0
-
-        GenreEssay ->
-            1
-
-
 {-| Encodes a [`Book`](#Book) as protobuf binary.
 -}
 encodeBookBinary : Book -> Bytes.Encode.Encoder
@@ -448,30 +476,6 @@ encodeGenreBinaryBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`ShelfBytes`](#ShelfBytes) from the number protobuf binary carries.
--}
-numberToShelfBytes : Int -> ShelfBytes
-numberToShelfBytes number =
-    case number of
-        1 ->
-            ShelfBytesRaw
-
-        _ ->
-            ShelfBytesUnspecified
-
-
-{-| A [`Genre`](#Genre) from the number protobuf binary carries.
--}
-numberToGenre : Int -> Genre
-numberToGenre number =
-    case number of
-        1 ->
-            GenreEssay
-
-        _ ->
-            GenreUnspecified
 
 
 {-| Decodes a [`Book`](#Book) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

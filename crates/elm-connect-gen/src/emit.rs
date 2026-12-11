@@ -17,13 +17,16 @@
 //!   Elm imports by default), and defines `elmConnectVersion_`, the
 //!   `Proto.Version` value of the release it was generated for, which the
 //!   compiler refuses unless the runtime package is of a compatible
-//!   release (design §8). A package's module then holds six sections in
+//!   release (design §8). A package's module then holds its sections in
 //!   order: types, defaults, typed values, registry (the package's
-//!   descriptors and its registry of codecs), encoders, decoders, binary
-//!   encoders, binary decoders.
+//!   descriptors and its registry of codecs), enum numbers (each enum's
+//!   conversions to and from its number, which the JSON and the binary
+//!   codecs both read through), encoders, decoders, binary encoders,
+//!   binary decoders.
 //!   Each section has the enums, then the messages, each followed by its
-//!   recursion wrapper and its oneofs; the defaults section has the
-//!   messages alone, and is left out when there are none, and the typed
+//!   recursion wrapper and its oneofs; the defaults and binary sections
+//!   have the messages alone and the enum numbers section the enums
+//!   alone, each left out when there are none, and the typed
 //!   values section has each enum's and message's typed value. A package
 //!   without types has the registry section alone.
 //! - Each message and enum has a descriptor module of its own inside its
@@ -184,8 +187,9 @@
 //!   fields holds the wrapper, and the wrapper's decoder reads the message
 //!   through `Json.Decode.lazy`. A oneof member that closes a cycle decodes
 //!   through `Json.Decode.lazy` too (design §3.2).
-//! - Each message, enum, oneof and recursion wrapper also gets protobuf
+//! - Each message, oneof and recursion wrapper also gets protobuf
 //!   binary codecs, in two sections after the decoders ([`binary`]),
+//!   which read and write an enum through its number conversions,
 //!   whatever the `codec` option, which decides only which halves the
 //!   methods carry: `Proto.Method.initJson` (JSON), `initBinary` (binary;
 //!   no routes, which take JSON) or `init` (both). A call's type carries
@@ -810,6 +814,7 @@ impl Emitter {
         let mut types = vec![Decl::Comment("TYPES".into())];
         let mut defaults = vec![Decl::Comment("DEFAULTS".into())];
         let mut values = vec![Decl::Comment("TYPED VALUES".into())];
+        let mut numbers = vec![Decl::Comment("ENUM NUMBERS".into())];
         let mut encoders = vec![Decl::Comment("ENCODERS".into())];
         let mut decoders = vec![Decl::Comment("DECODERS".into())];
         let mut binary_encoders = vec![Decl::Comment("BINARY ENCODERS".into())];
@@ -817,11 +822,11 @@ impl Emitter {
         for enumeration in &package.enums {
             types.push(self.enum_type(&package.module, enumeration));
             values.push(self.enum_record(&package.module, enumeration));
+            numbers.push(self.enum_number_of(enumeration));
+            numbers.push(self.enum_number_to(enumeration));
             encoders.push(self.enum_encoder(enumeration));
             decoders.push(self.enum_decoder(enumeration));
             decoders.push(self.enum_maybe_decoder(enumeration));
-            binary_encoders.push(self.enum_number_of(enumeration));
-            binary_decoders.push(self.enum_number_to(enumeration));
         }
         for shape in &messages {
             types.push(self.message_alias(&package.module, shape));
@@ -847,15 +852,22 @@ impl Emitter {
                 binary_encoders.push(self.oneof_encoder_binary(oneof));
             }
         }
-        // A package of enums alone has no defaults.
+        // A package of enums alone has no defaults and no binary codecs,
+        // and one of messages alone no enum numbers.
         if messages.is_empty() {
             defaults.clear();
+            binary_encoders.clear();
+            binary_decoders.clear();
+        }
+        if package.enums.is_empty() {
+            numbers.clear();
         }
         types
             .into_iter()
             .chain(defaults)
             .chain(values)
             .chain(registry)
+            .chain(numbers)
             .chain(encoders)
             .chain(decoders)
             .chain(binary_encoders)
@@ -1704,10 +1716,9 @@ mod tests {
                 "TYPES",
                 "TYPED VALUES",
                 "REGISTRY",
+                "ENUM NUMBERS",
                 "ENCODERS",
-                "DECODERS",
-                "BINARY ENCODERS",
-                "BINARY DECODERS"
+                "DECODERS"
             ]
         );
         assert_eq!(sections(&package(Vec::new())), ["REGISTRY"]);

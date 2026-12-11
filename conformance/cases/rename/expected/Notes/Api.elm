@@ -196,6 +196,34 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of an [`Audience`](#Audience) in its proto.
+-}
+numberOfAudience : Audience -> Int
+numberOfAudience value =
+    case value of
+        AudienceUnspecified ->
+            0
+
+        Everyone ->
+            1
+
+
+{-| An [`Audience`](#Audience) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToAudience : Int -> Audience
+numberToAudience number =
+    case number of
+        1 ->
+            Everyone
+
+        _ ->
+            AudienceUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -334,18 +362,6 @@ decodeGetNoteRequest =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes an [`Audience`](#Audience) as.
--}
-numberOfAudience : Audience -> Int
-numberOfAudience value =
-    case value of
-        AudienceUnspecified ->
-            0
-
-        Everyone ->
-            1
-
-
 {-| Encodes a [`Memo`](#Memo) as protobuf binary.
 -}
 encodeMemoBinary : Memo -> Bytes.Encode.Encoder
@@ -393,18 +409,6 @@ encodeGetNoteRequestBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| An [`Audience`](#Audience) from the number protobuf binary carries.
--}
-numberToAudience : Int -> Audience
-numberToAudience number =
-    case number of
-        1 ->
-            Everyone
-
-        _ ->
-            AudienceUnspecified
 
 
 {-| Decodes a [`Memo`](#Memo) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

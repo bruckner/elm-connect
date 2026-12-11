@@ -81,6 +81,50 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Level`](#Level) in its proto, or the number `LevelUnrecognized` holds.
+-}
+numberOfLevel : Level -> Int
+numberOfLevel value =
+    case value of
+        LevelUnspecified ->
+            0
+
+        LevelLow ->
+            1
+
+        LevelHigh ->
+            2
+
+        LevelUnrecognized unrecognized ->
+            Proto.Enum.number unrecognized
+
+
+{-| A [`Level`](#Level) from its number, or `LevelUnrecognized` holding a number the enum does not declare.
+-}
+numberToLevel : Int -> Level
+numberToLevel =
+    Proto.Enum.orUnrecognized
+        (\number ->
+            case number of
+                0 ->
+                    Just LevelUnspecified
+
+                1 ->
+                    Just LevelLow
+
+                2 ->
+                    Just LevelHigh
+
+                _ ->
+                    Nothing
+        )
+        LevelUnrecognized
+
+
+
 -- ENCODERS
 
 
@@ -129,51 +173,3 @@ decodeMaybeLevel =
         , ( "LEVEL_LOW", LevelLow )
         , ( "LEVEL_HIGH", LevelHigh )
         ]
-
-
-
--- BINARY ENCODERS
-
-
-{-| The number protobuf binary writes a [`Level`](#Level) as.
--}
-numberOfLevel : Level -> Int
-numberOfLevel value =
-    case value of
-        LevelUnspecified ->
-            0
-
-        LevelLow ->
-            1
-
-        LevelHigh ->
-            2
-
-        LevelUnrecognized unrecognized ->
-            Proto.Enum.number unrecognized
-
-
-
--- BINARY DECODERS
-
-
-{-| A [`Level`](#Level) from the number protobuf binary carries.
--}
-numberToLevel : Int -> Level
-numberToLevel =
-    Proto.Enum.orUnrecognized
-        (\number ->
-            case number of
-                0 ->
-                    Just LevelUnspecified
-
-                1 ->
-                    Just LevelLow
-
-                2 ->
-                    Just LevelHigh
-
-                _ ->
-                    Nothing
-        )
-        LevelUnrecognized

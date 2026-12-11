@@ -239,6 +239,34 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Color`](#Color) in its proto.
+-}
+numberOfColor : Color -> Int
+numberOfColor value =
+    case value of
+        ColorUnspecified ->
+            0
+
+        ColorRed ->
+            1
+
+
+{-| A [`Color`](#Color) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToColor : Int -> Color
+numberToColor number =
+    case number of
+        1 ->
+            ColorRed
+
+        _ ->
+            ColorUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -454,18 +482,6 @@ decodeChoiceValue =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Color`](#Color) as.
--}
-numberOfColor : Color -> Int
-numberOfColor value =
-    case value of
-        ColorUnspecified ->
-            0
-
-        ColorRed ->
-            1
-
-
 {-| Encodes a [`Created`](#Created) as protobuf binary.
 -}
 encodeCreatedBinary : Created -> Bytes.Encode.Encoder
@@ -581,18 +597,6 @@ encodeChoiceValueBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Color`](#Color) from the number protobuf binary carries.
--}
-numberToColor : Int -> Color
-numberToColor number =
-    case number of
-        1 ->
-            ColorRed
-
-        _ ->
-            ColorUnspecified
 
 
 {-| Decodes a [`Created`](#Created) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

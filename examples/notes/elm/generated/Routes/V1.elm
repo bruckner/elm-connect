@@ -495,6 +495,40 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Kind`](#Kind) in its proto.
+-}
+numberOfKind : Kind -> Int
+numberOfKind value =
+    case value of
+        KindUnspecified ->
+            0
+
+        KindText ->
+            1
+
+        KindImage ->
+            2
+
+
+{-| A [`Kind`](#Kind) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToKind : Int -> Kind
+numberToKind number =
+    case number of
+        1 ->
+            KindText
+
+        2 ->
+            KindImage
+
+        _ ->
+            KindUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -840,21 +874,6 @@ decodeUpdateResourceRequest =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Kind`](#Kind) as.
--}
-numberOfKind : Kind -> Int
-numberOfKind value =
-    case value of
-        KindUnspecified ->
-            0
-
-        KindText ->
-            1
-
-        KindImage ->
-            2
-
-
 {-| Encodes a [`GetMessageRequest`](#GetMessageRequest) as protobuf binary.
 -}
 encodeGetMessageRequestBinary : GetMessageRequest -> Bytes.Encode.Encoder
@@ -995,21 +1014,6 @@ encodeUpdateResourceRequestBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Kind`](#Kind) from the number protobuf binary carries.
--}
-numberToKind : Int -> Kind
-numberToKind number =
-    case number of
-        1 ->
-            KindText
-
-        2 ->
-            KindImage
-
-        _ ->
-            KindUnspecified
 
 
 {-| Decodes a [`GetMessageRequest`](#GetMessageRequest) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

@@ -2257,7 +2257,8 @@ registry =
   value documented (what the field is, and its oneof). The package
   module's sections are types, defaults, typed values (each enum's,
   then each message's), the registry section (`descriptors` and
-  `registry`), encoders and decoders, then binary encoders and binary
+  `registry`), enum numbers (each enum's conversions to and from its
+  number, §3.10), encoders and decoders, then binary encoders and binary
   decoders (§3.10), whatever the `codec` option says; a package without
   types has `descriptors` alone.
 
@@ -2480,7 +2481,8 @@ registry =
   conversions, `numberOfBar : Bar -> Int` and
   `numberToBar : Int -> Bar`, which the JSON decoders read a number
   through too, so they are named as conversions rather than binary
-  codecs (an unknown number reads as the zero
+  codecs and sit in a section of their own before the encoders, not in
+  these two (an unknown number reads as the zero
   value, or under `enum_unknown=keep` as the constructor holding it,
   §3.3; a negative number is an `if` in the fallback, since Elm has no
   negative literal patterns); per oneof an encoder of its set member;

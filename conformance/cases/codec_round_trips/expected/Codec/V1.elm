@@ -925,6 +925,77 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Kind`](#Kind) in its proto.
+-}
+numberOfKind : Kind -> Int
+numberOfKind value =
+    case value of
+        KindUnspecified ->
+            0
+
+        KindText ->
+            1
+
+        KindImage ->
+            2
+
+        KindNegative ->
+            -1
+
+
+{-| A [`Kind`](#Kind) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToKind : Int -> Kind
+numberToKind number =
+    case number of
+        1 ->
+            KindText
+
+        2 ->
+            KindImage
+
+        _ ->
+            if number == -1 then
+                KindNegative
+
+            else
+                KindUnspecified
+
+
+{-| The number of an [`OuterMode`](#OuterMode) in its proto.
+-}
+numberOfOuterMode : OuterMode -> Int
+numberOfOuterMode value =
+    case value of
+        OuterModeUnspecified ->
+            0
+
+        OuterModeOn ->
+            1
+
+        OuterModeOff ->
+            2
+
+
+{-| An [`OuterMode`](#OuterMode) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToOuterMode : Int -> OuterMode
+numberToOuterMode number =
+    case number of
+        1 ->
+            OuterModeOn
+
+        2 ->
+            OuterModeOff
+
+        _ ->
+            OuterModeUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -1737,39 +1808,6 @@ decodeEverything_With types =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Kind`](#Kind) as.
--}
-numberOfKind : Kind -> Int
-numberOfKind value =
-    case value of
-        KindUnspecified ->
-            0
-
-        KindText ->
-            1
-
-        KindImage ->
-            2
-
-        KindNegative ->
-            -1
-
-
-{-| The number protobuf binary writes an [`OuterMode`](#OuterMode) as.
--}
-numberOfOuterMode : OuterMode -> Int
-numberOfOuterMode value =
-    case value of
-        OuterModeUnspecified ->
-            0
-
-        OuterModeOn ->
-            1
-
-        OuterModeOff ->
-            2
-
-
 {-| Encodes a [`Scalars`](#Scalars) as protobuf binary.
 -}
 encodeScalarsBinary : Scalars -> Bytes.Encode.Encoder
@@ -2139,40 +2177,6 @@ encodeEverything_Binary (Everything_ value) =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Kind`](#Kind) from the number protobuf binary carries.
--}
-numberToKind : Int -> Kind
-numberToKind number =
-    case number of
-        1 ->
-            KindText
-
-        2 ->
-            KindImage
-
-        _ ->
-            if number == -1 then
-                KindNegative
-
-            else
-                KindUnspecified
-
-
-{-| An [`OuterMode`](#OuterMode) from the number protobuf binary carries.
--}
-numberToOuterMode : Int -> OuterMode
-numberToOuterMode number =
-    case number of
-        1 ->
-            OuterModeOn
-
-        2 ->
-            OuterModeOff
-
-        _ ->
-            OuterModeUnspecified
 
 
 {-| Decodes a [`Scalars`](#Scalars) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

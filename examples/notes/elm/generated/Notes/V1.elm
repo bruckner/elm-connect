@@ -394,6 +394,40 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Visibility`](#Visibility) in its proto.
+-}
+numberOfVisibility : Visibility -> Int
+numberOfVisibility value =
+    case value of
+        VisibilityUnspecified ->
+            0
+
+        VisibilityPrivate ->
+            1
+
+        VisibilityPublic ->
+            2
+
+
+{-| A [`Visibility`](#Visibility) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToVisibility : Int -> Visibility
+numberToVisibility number =
+    case number of
+        1 ->
+            VisibilityPrivate
+
+        2 ->
+            VisibilityPublic
+
+        _ ->
+            VisibilityUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -705,21 +739,6 @@ decodeArchiveNoteRequest =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Visibility`](#Visibility) as.
--}
-numberOfVisibility : Visibility -> Int
-numberOfVisibility value =
-    case value of
-        VisibilityUnspecified ->
-            0
-
-        VisibilityPrivate ->
-            1
-
-        VisibilityPublic ->
-            2
-
-
 {-| Encodes a [`Note`](#Note) as protobuf binary.
 -}
 encodeNoteBinary : Note -> Bytes.Encode.Encoder
@@ -826,21 +845,6 @@ encodeArchiveNoteRequestBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Visibility`](#Visibility) from the number protobuf binary carries.
--}
-numberToVisibility : Int -> Visibility
-numberToVisibility number =
-    case number of
-        1 ->
-            VisibilityPrivate
-
-        2 ->
-            VisibilityPublic
-
-        _ ->
-            VisibilityUnspecified
 
 
 {-| Decodes a [`Note`](#Note) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

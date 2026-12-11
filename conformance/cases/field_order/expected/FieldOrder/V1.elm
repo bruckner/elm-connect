@@ -176,6 +176,34 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Mood`](#Mood) in its proto.
+-}
+numberOfMood : Mood -> Int
+numberOfMood value =
+    case value of
+        MoodUnspecified ->
+            0
+
+        MoodCalm ->
+            1
+
+
+{-| A [`Mood`](#Mood) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToMood : Int -> Mood
+numberToMood number =
+    case number of
+        1 ->
+            MoodCalm
+
+        _ ->
+            MoodUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -299,18 +327,6 @@ decodeDraftMargin =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Mood`](#Mood) as.
--}
-numberOfMood : Mood -> Int
-numberOfMood value =
-    case value of
-        MoodUnspecified ->
-            0
-
-        MoodCalm ->
-            1
-
-
 {-| Encodes a [`Draft`](#Draft) as protobuf binary.
 -}
 encodeDraftBinary : Draft -> Bytes.Encode.Encoder
@@ -362,18 +378,6 @@ encodeDraftMarginBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Mood`](#Mood) from the number protobuf binary carries.
--}
-numberToMood : Int -> Mood
-numberToMood number =
-    case number of
-        1 ->
-            MoodCalm
-
-        _ ->
-            MoodUnspecified
 
 
 {-| Decodes a [`Draft`](#Draft) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

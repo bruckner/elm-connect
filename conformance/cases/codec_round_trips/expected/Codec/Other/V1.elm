@@ -121,6 +121,40 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Shade`](#Shade) in its proto.
+-}
+numberOfShade : Shade -> Int
+numberOfShade value =
+    case value of
+        ShadeUnspecified ->
+            0
+
+        ShadeLight ->
+            1
+
+        ShadeDark ->
+            2
+
+
+{-| A [`Shade`](#Shade) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToShade : Int -> Shade
+numberToShade number =
+    case number of
+        1 ->
+            ShadeLight
+
+        2 ->
+            ShadeDark
+
+        _ ->
+            ShadeUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -195,21 +229,6 @@ decodeRemote =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Shade`](#Shade) as.
--}
-numberOfShade : Shade -> Int
-numberOfShade value =
-    case value of
-        ShadeUnspecified ->
-            0
-
-        ShadeLight ->
-            1
-
-        ShadeDark ->
-            2
-
-
 {-| Encodes a [`Remote`](#Remote) as protobuf binary.
 -}
 encodeRemoteBinary : Remote -> Bytes.Encode.Encoder
@@ -223,21 +242,6 @@ encodeRemoteBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Shade`](#Shade) from the number protobuf binary carries.
--}
-numberToShade : Int -> Shade
-numberToShade number =
-    case number of
-        1 ->
-            ShadeLight
-
-        2 ->
-            ShadeDark
-
-        _ ->
-            ShadeUnspecified
 
 
 {-| Decodes a [`Remote`](#Remote) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

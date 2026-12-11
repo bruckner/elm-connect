@@ -310,6 +310,125 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Status`](#Status) in its proto, or the number `StatusUnrecognized` holds.
+-}
+numberOfStatus : Status -> Int
+numberOfStatus value =
+    case value of
+        StatusUnspecified ->
+            0
+
+        StatusActive ->
+            1
+
+        StatusArchived ->
+            2
+
+        StatusRetired ->
+            -1
+
+        StatusUnrecognized unrecognized ->
+            Proto.Enum.number unrecognized
+
+
+{-| A [`Status`](#Status) from its number, or `StatusUnrecognized` holding a number the enum does not declare.
+-}
+numberToStatus : Int -> Status
+numberToStatus =
+    Proto.Enum.orUnrecognized
+        (\number ->
+            case number of
+                0 ->
+                    Just StatusUnspecified
+
+                1 ->
+                    Just StatusActive
+
+                2 ->
+                    Just StatusArchived
+
+                _ ->
+                    if number == -1 then
+                        Just StatusRetired
+
+                    else
+                        Nothing
+        )
+        StatusUnrecognized
+
+
+{-| The number of a [`Priority`](#Priority) in its proto, or the number `PriorityUnrecognized` holds.
+-}
+numberOfPriority : Priority -> Int
+numberOfPriority value =
+    case value of
+        PriorityUnspecified ->
+            0
+
+        PriorityHigh ->
+            1
+
+        PriorityUnrecognized unrecognized ->
+            Proto.Enum.number unrecognized
+
+
+{-| A [`Priority`](#Priority) from its number, or `PriorityUnrecognized` holding a number the enum does not declare.
+-}
+numberToPriority : Int -> Priority
+numberToPriority =
+    Proto.Enum.orUnrecognized
+        (\number ->
+            case number of
+                0 ->
+                    Just PriorityUnspecified
+
+                1 ->
+                    Just PriorityHigh
+
+                _ ->
+                    Nothing
+        )
+        PriorityUnrecognized
+
+
+{-| The number of a [`TaskMode`](#TaskMode) in its proto, or the number `TaskModeUnrecognized` holds.
+-}
+numberOfTaskMode : TaskMode -> Int
+numberOfTaskMode value =
+    case value of
+        TaskModeUnspecified ->
+            0
+
+        TaskModeQuiet ->
+            1
+
+        TaskModeUnrecognized unrecognized ->
+            Proto.Enum.number unrecognized
+
+
+{-| A [`TaskMode`](#TaskMode) from its number, or `TaskModeUnrecognized` holding a number the enum does not declare.
+-}
+numberToTaskMode : Int -> TaskMode
+numberToTaskMode =
+    Proto.Enum.orUnrecognized
+        (\number ->
+            case number of
+                0 ->
+                    Just TaskModeUnspecified
+
+                1 ->
+                    Just TaskModeQuiet
+
+                _ ->
+                    Nothing
+        )
+        TaskModeUnrecognized
+
+
+
 -- ENCODERS
 
 
@@ -581,57 +700,6 @@ decodeListTasksResponse =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Status`](#Status) as.
--}
-numberOfStatus : Status -> Int
-numberOfStatus value =
-    case value of
-        StatusUnspecified ->
-            0
-
-        StatusActive ->
-            1
-
-        StatusArchived ->
-            2
-
-        StatusRetired ->
-            -1
-
-        StatusUnrecognized unrecognized ->
-            Proto.Enum.number unrecognized
-
-
-{-| The number protobuf binary writes a [`Priority`](#Priority) as.
--}
-numberOfPriority : Priority -> Int
-numberOfPriority value =
-    case value of
-        PriorityUnspecified ->
-            0
-
-        PriorityHigh ->
-            1
-
-        PriorityUnrecognized unrecognized ->
-            Proto.Enum.number unrecognized
-
-
-{-| The number protobuf binary writes a [`TaskMode`](#TaskMode) as.
--}
-numberOfTaskMode : TaskMode -> Int
-numberOfTaskMode value =
-    case value of
-        TaskModeUnspecified ->
-            0
-
-        TaskModeQuiet ->
-            1
-
-        TaskModeUnrecognized unrecognized ->
-            Proto.Enum.number unrecognized
-
-
 {-| Encodes an [`Owner`](#Owner) as protobuf binary.
 -}
 encodeOwnerBinary : Owner -> Bytes.Encode.Encoder
@@ -700,70 +768,6 @@ encodeListTasksResponseBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Status`](#Status) from the number protobuf binary carries.
--}
-numberToStatus : Int -> Status
-numberToStatus =
-    Proto.Enum.orUnrecognized
-        (\number ->
-            case number of
-                0 ->
-                    Just StatusUnspecified
-
-                1 ->
-                    Just StatusActive
-
-                2 ->
-                    Just StatusArchived
-
-                _ ->
-                    if number == -1 then
-                        Just StatusRetired
-
-                    else
-                        Nothing
-        )
-        StatusUnrecognized
-
-
-{-| A [`Priority`](#Priority) from the number protobuf binary carries.
--}
-numberToPriority : Int -> Priority
-numberToPriority =
-    Proto.Enum.orUnrecognized
-        (\number ->
-            case number of
-                0 ->
-                    Just PriorityUnspecified
-
-                1 ->
-                    Just PriorityHigh
-
-                _ ->
-                    Nothing
-        )
-        PriorityUnrecognized
-
-
-{-| A [`TaskMode`](#TaskMode) from the number protobuf binary carries.
--}
-numberToTaskMode : Int -> TaskMode
-numberToTaskMode =
-    Proto.Enum.orUnrecognized
-        (\number ->
-            case number of
-                0 ->
-                    Just TaskModeUnspecified
-
-                1 ->
-                    Just TaskModeQuiet
-
-                _ ->
-                    Nothing
-        )
-        TaskModeUnrecognized
 
 
 {-| Decodes an [`Owner`](#Owner) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

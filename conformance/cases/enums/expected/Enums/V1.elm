@@ -155,6 +155,77 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Status`](#Status) in its proto.
+-}
+numberOfStatus : Status -> Int
+numberOfStatus value =
+    case value of
+        StatusUnspecified ->
+            0
+
+        StatusActive ->
+            1
+
+        StatusArchived ->
+            2
+
+
+{-| A [`Status`](#Status) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToStatus : Int -> Status
+numberToStatus number =
+    case number of
+        1 ->
+            StatusActive
+
+        2 ->
+            StatusArchived
+
+        _ ->
+            StatusUnspecified
+
+
+{-| The number of a [`Priority`](#Priority) in its proto.
+-}
+numberOfPriority : Priority -> Int
+numberOfPriority value =
+    case value of
+        PriorityNone ->
+            0
+
+        PriorityLow ->
+            1
+
+        PriorityHigh ->
+            2
+
+        PriorityBelowZero ->
+            -1
+
+
+{-| A [`Priority`](#Priority) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToPriority : Int -> Priority
+numberToPriority number =
+    case number of
+        1 ->
+            PriorityLow
+
+        2 ->
+            PriorityHigh
+
+        _ ->
+            if number == -1 then
+                PriorityBelowZero
+
+            else
+                PriorityNone
+
+
+
 -- ENCODERS
 
 
@@ -282,39 +353,6 @@ decodeTask =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Status`](#Status) as.
--}
-numberOfStatus : Status -> Int
-numberOfStatus value =
-    case value of
-        StatusUnspecified ->
-            0
-
-        StatusActive ->
-            1
-
-        StatusArchived ->
-            2
-
-
-{-| The number protobuf binary writes a [`Priority`](#Priority) as.
--}
-numberOfPriority : Priority -> Int
-numberOfPriority value =
-    case value of
-        PriorityNone ->
-            0
-
-        PriorityLow ->
-            1
-
-        PriorityHigh ->
-            2
-
-        PriorityBelowZero ->
-            -1
-
-
 {-| Encodes a [`Task`](#Task) as protobuf binary.
 -}
 encodeTaskBinary : Task -> Bytes.Encode.Encoder
@@ -329,40 +367,6 @@ encodeTaskBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Status`](#Status) from the number protobuf binary carries.
--}
-numberToStatus : Int -> Status
-numberToStatus number =
-    case number of
-        1 ->
-            StatusActive
-
-        2 ->
-            StatusArchived
-
-        _ ->
-            StatusUnspecified
-
-
-{-| A [`Priority`](#Priority) from the number protobuf binary carries.
--}
-numberToPriority : Int -> Priority
-numberToPriority number =
-    case number of
-        1 ->
-            PriorityLow
-
-        2 ->
-            PriorityHigh
-
-        _ ->
-            if number == -1 then
-                PriorityBelowZero
-
-            else
-                PriorityNone
 
 
 {-| Decodes a [`Task`](#Task) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

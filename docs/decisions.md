@@ -1740,7 +1740,10 @@ which are codecs. Since an enum has no `…Binary` name any more,
 `naming::codec_collision` no longer reports a type `StatusBinary`
 beside an enum `Status`, which now generates (`codec_name_bytes` case);
 beside a message or oneof it is reported as before (`codec_name_clash`
-case). Generated code changes in these two names alone. Where: design
+case). The two sit in a section of their own before the encoders, `ENUM
+NUMBERS`, where they were in the binary sections, and their doc strings
+say what they convert rather than what protobuf binary does with the
+number. Generated code changes in nothing else. Where: design
 §3.3, §3.7, §3.9, §3.10; generator.md; diagnostics.md; migrating.md.
 
 ## The runtime's API

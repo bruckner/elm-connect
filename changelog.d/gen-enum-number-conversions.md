@@ -5,7 +5,9 @@
   bytes, so they are named as conversions rather than binary codecs.
   Code that calls the old names, such as a JSON enum decoder written by
   hand (`Proto.Json.Decode.enum "Status" numberToStatus rows`), renames
-  them; nothing else changes. A message keeps `encodeNoteBinary`,
+  them; nothing else changes but where they are in a generated module, a
+  section of their own before the encoders, and their doc strings. A
+  message keeps `encodeNoteBinary`,
   `decodeNoteBinary` and `mergeNoteBinary`.
 - A type named for an enum with `Binary` at the end (`StatusBinary`
   beside an enum `Status`) generates, since an enum has no `…Binary`

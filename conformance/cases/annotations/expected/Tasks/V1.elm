@@ -179,6 +179,40 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`State`](#State) in its proto.
+-}
+numberOfState : State -> Int
+numberOfState value =
+    case value of
+        StateUnspecified ->
+            0
+
+        StateOpen ->
+            1
+
+        StateStale ->
+            2
+
+
+{-| A [`State`](#State) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToState : Int -> State
+numberToState number =
+    case number of
+        1 ->
+            StateOpen
+
+        2 ->
+            StateStale
+
+        _ ->
+            StateUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -311,21 +345,6 @@ decodeGetTaskRequest =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`State`](#State) as.
--}
-numberOfState : State -> Int
-numberOfState value =
-    case value of
-        StateUnspecified ->
-            0
-
-        StateOpen ->
-            1
-
-        StateStale ->
-            2
-
-
 {-| Encodes a [`Task`](#Task) as protobuf binary.
 -}
 encodeTaskBinary : Task -> Bytes.Encode.Encoder
@@ -368,21 +387,6 @@ encodeGetTaskRequestBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`State`](#State) from the number protobuf binary carries.
--}
-numberToState : Int -> State
-numberToState number =
-    case number of
-        1 ->
-            StateOpen
-
-        2 ->
-            StateStale
-
-        _ ->
-            StateUnspecified
 
 
 {-| Decodes a [`Task`](#Task) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

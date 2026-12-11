@@ -186,6 +186,76 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Shape`](#Shape) in its proto.
+-}
+numberOfShape : Shape -> Int
+numberOfShape value =
+    case value of
+        ShapeUnspecified ->
+            0
+
+        Shape2d ->
+            1
+
+        ShapeCube ->
+            2
+
+        ShapeV3Mesh ->
+            3
+
+
+{-| A [`Shape`](#Shape) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToShape : Int -> Shape
+numberToShape number =
+    case number of
+        1 ->
+            Shape2d
+
+        2 ->
+            ShapeCube
+
+        3 ->
+            ShapeV3Mesh
+
+        _ ->
+            ShapeUnspecified
+
+
+{-| The number of a [`HttpMethod`](#HttpMethod) in its proto.
+-}
+numberOfHttpMethod : HttpMethod -> Int
+numberOfHttpMethod value =
+    case value of
+        HttpMethodUnspecified ->
+            0
+
+        HttpMethodGet ->
+            1
+
+        HttpMethodPost ->
+            2
+
+
+{-| A [`HttpMethod`](#HttpMethod) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToHttpMethod : Int -> HttpMethod
+numberToHttpMethod number =
+    case number of
+        1 ->
+            HttpMethodGet
+
+        2 ->
+            HttpMethodPost
+
+        _ ->
+            HttpMethodUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -348,39 +418,6 @@ decodeTagCase =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Shape`](#Shape) as.
--}
-numberOfShape : Shape -> Int
-numberOfShape value =
-    case value of
-        ShapeUnspecified ->
-            0
-
-        Shape2d ->
-            1
-
-        ShapeCube ->
-            2
-
-        ShapeV3Mesh ->
-            3
-
-
-{-| The number protobuf binary writes a [`HttpMethod`](#HttpMethod) as.
--}
-numberOfHttpMethod : HttpMethod -> Int
-numberOfHttpMethod value =
-    case value of
-        HttpMethodUnspecified ->
-            0
-
-        HttpMethodGet ->
-            1
-
-        HttpMethodPost ->
-            2
-
-
 {-| Encodes a [`Tag`](#Tag) as protobuf binary.
 -}
 encodeTagBinary : Tag -> Bytes.Encode.Encoder
@@ -416,39 +453,6 @@ encodeTagCaseBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Shape`](#Shape) from the number protobuf binary carries.
--}
-numberToShape : Int -> Shape
-numberToShape number =
-    case number of
-        1 ->
-            Shape2d
-
-        2 ->
-            ShapeCube
-
-        3 ->
-            ShapeV3Mesh
-
-        _ ->
-            ShapeUnspecified
-
-
-{-| A [`HttpMethod`](#HttpMethod) from the number protobuf binary carries.
--}
-numberToHttpMethod : Int -> HttpMethod
-numberToHttpMethod number =
-    case number of
-        1 ->
-            HttpMethodGet
-
-        2 ->
-            HttpMethodPost
-
-        _ ->
-            HttpMethodUnspecified
 
 
 {-| Decodes a [`Tag`](#Tag) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

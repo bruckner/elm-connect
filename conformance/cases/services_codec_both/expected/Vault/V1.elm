@@ -217,6 +217,40 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Status`](#Status) in its proto.
+-}
+numberOfStatus : Status -> Int
+numberOfStatus value =
+    case value of
+        StatusUnspecified ->
+            0
+
+        StatusSealed ->
+            1
+
+        StatusOpen ->
+            2
+
+
+{-| A [`Status`](#Status) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToStatus : Int -> Status
+numberToStatus number =
+    case number of
+        1 ->
+            StatusSealed
+
+        2 ->
+            StatusOpen
+
+        _ ->
+            StatusUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -372,21 +406,6 @@ decodeNestedListItemsResponseWith types depth =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Status`](#Status) as.
--}
-numberOfStatus : Status -> Int
-numberOfStatus value =
-    case value of
-        StatusUnspecified ->
-            0
-
-        StatusSealed ->
-            1
-
-        StatusOpen ->
-            2
-
-
 {-| Encodes an [`Item`](#Item) as protobuf binary.
 -}
 encodeItemBinary : Item -> Bytes.Encode.Encoder
@@ -429,21 +448,6 @@ encodeListItemsResponseBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Status`](#Status) from the number protobuf binary carries.
--}
-numberToStatus : Int -> Status
-numberToStatus number =
-    case number of
-        1 ->
-            StatusSealed
-
-        2 ->
-            StatusOpen
-
-        _ ->
-            StatusUnspecified
 
 
 {-| Decodes an [`Item`](#Item) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

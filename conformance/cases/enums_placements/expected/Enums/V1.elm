@@ -203,6 +203,64 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Status`](#Status) in its proto.
+-}
+numberOfStatus : Status -> Int
+numberOfStatus value =
+    case value of
+        StatusUnspecified ->
+            0
+
+        StatusActive ->
+            1
+
+        StatusArchived ->
+            2
+
+
+{-| A [`Status`](#Status) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToStatus : Int -> Status
+numberToStatus number =
+    case number of
+        1 ->
+            StatusActive
+
+        2 ->
+            StatusArchived
+
+        _ ->
+            StatusUnspecified
+
+
+{-| The number of a [`Priority`](#Priority) in its proto.
+-}
+numberOfPriority : Priority -> Int
+numberOfPriority value =
+    case value of
+        PriorityUnspecified ->
+            0
+
+        PriorityHigh ->
+            1
+
+
+{-| A [`Priority`](#Priority) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToPriority : Int -> Priority
+numberToPriority number =
+    case number of
+        1 ->
+            PriorityHigh
+
+        _ ->
+            PriorityUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -373,33 +431,6 @@ decodeTaskState =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Status`](#Status) as.
--}
-numberOfStatus : Status -> Int
-numberOfStatus value =
-    case value of
-        StatusUnspecified ->
-            0
-
-        StatusActive ->
-            1
-
-        StatusArchived ->
-            2
-
-
-{-| The number protobuf binary writes a [`Priority`](#Priority) as.
--}
-numberOfPriority : Priority -> Int
-numberOfPriority value =
-    case value of
-        PriorityUnspecified ->
-            0
-
-        PriorityHigh ->
-            1
-
-
 {-| Encodes an [`Owner`](#Owner) as protobuf binary.
 -}
 encodeOwnerBinary : Owner -> Bytes.Encode.Encoder
@@ -444,33 +475,6 @@ encodeTaskStateBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Status`](#Status) from the number protobuf binary carries.
--}
-numberToStatus : Int -> Status
-numberToStatus number =
-    case number of
-        1 ->
-            StatusActive
-
-        2 ->
-            StatusArchived
-
-        _ ->
-            StatusUnspecified
-
-
-{-| A [`Priority`](#Priority) from the number protobuf binary carries.
--}
-numberToPriority : Int -> Priority
-numberToPriority number =
-    case number of
-        1 ->
-            PriorityHigh
-
-        _ ->
-            PriorityUnspecified
 
 
 {-| Decodes an [`Owner`](#Owner) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

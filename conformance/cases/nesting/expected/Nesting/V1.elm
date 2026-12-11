@@ -402,6 +402,40 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of an [`OuterInnerKind`](#OuterInnerKind) in its proto.
+-}
+numberOfOuterInnerKind : OuterInnerKind -> Int
+numberOfOuterInnerKind value =
+    case value of
+        OuterInnerKindUnspecified ->
+            0
+
+        OuterInnerKindDraft ->
+            1
+
+        OuterInnerKindPublished ->
+            2
+
+
+{-| An [`OuterInnerKind`](#OuterInnerKind) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToOuterInnerKind : Int -> OuterInnerKind
+numberToOuterInnerKind number =
+    case number of
+        1 ->
+            OuterInnerKindDraft
+
+        2 ->
+            OuterInnerKindPublished
+
+        _ ->
+            OuterInnerKindUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -766,21 +800,6 @@ decodeNestedSum =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes an [`OuterInnerKind`](#OuterInnerKind) as.
--}
-numberOfOuterInnerKind : OuterInnerKind -> Int
-numberOfOuterInnerKind value =
-    case value of
-        OuterInnerKindUnspecified ->
-            0
-
-        OuterInnerKindDraft ->
-            1
-
-        OuterInnerKindPublished ->
-            2
-
-
 {-| Encodes an [`Outer`](#Outer) as protobuf binary.
 -}
 encodeOuterBinary : Outer -> Bytes.Encode.Encoder
@@ -906,21 +925,6 @@ encodeSumBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| An [`OuterInnerKind`](#OuterInnerKind) from the number protobuf binary carries.
--}
-numberToOuterInnerKind : Int -> OuterInnerKind
-numberToOuterInnerKind number =
-    case number of
-        1 ->
-            OuterInnerKindDraft
-
-        2 ->
-            OuterInnerKindPublished
-
-        _ ->
-            OuterInnerKindUnspecified
 
 
 {-| Decodes an [`Outer`](#Outer) from protobuf binary into the one given, as protobuf merges a message that arrives twice.

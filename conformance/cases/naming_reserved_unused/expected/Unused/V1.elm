@@ -272,6 +272,34 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Char`](#Char) in its proto.
+-}
+numberOfChar : Char -> Int
+numberOfChar value =
+    case value of
+        CharUnspecified ->
+            0
+
+        CharA ->
+            1
+
+
+{-| A [`Char`](#Char) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToChar : Int -> Char
+numberToChar number =
+    case number of
+        1 ->
+            CharA
+
+        _ ->
+            CharUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -437,18 +465,6 @@ decodeTrue =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Char`](#Char) as.
--}
-numberOfChar : Char -> Int
-numberOfChar value =
-    case value of
-        CharUnspecified ->
-            0
-
-        CharA ->
-            1
-
-
 {-| Encodes a [`Dict`](#Dict) as protobuf binary.
 -}
 encodeDictBinary : Dict -> Bytes.Encode.Encoder
@@ -508,18 +524,6 @@ encodeTrueBinary _ =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Char`](#Char) from the number protobuf binary carries.
--}
-numberToChar : Int -> Char
-numberToChar number =
-    case number of
-        1 ->
-            CharA
-
-        _ ->
-            CharUnspecified
 
 
 {-| Decodes a [`Dict`](#Dict) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
