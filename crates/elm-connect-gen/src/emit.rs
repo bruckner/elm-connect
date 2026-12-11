@@ -132,15 +132,15 @@
 //!   `Proto.Json.Encode.boolMap`; absent or `null` decodes as `[]`.
 //! - An enum is a custom type, its zero value first, with an encoder that
 //!   writes each constructor's proto name and a decoder that reads a name
-//!   by its rows and a number through the enum's binary conversion from a
-//!   number, `decodeFooBinary`: `Proto.Json.Decode.enum`, which reads an
+//!   by its rows and a number through the enum's conversion from a
+//!   number, `numberToFoo`: `Proto.Json.Decode.enum`, which reads an
 //!   unknown name or number as the zero value, or under
 //!   [`JsonUnknown::Reject`] `Proto.Json.Decode.enumRejecting`, which fails
 //!   on an unknown name (design §3.3). A field without presence reads
 //!   the enum with that decoder, since dropping its value leaves the zero
 //!   value. Every enum also gets `decodeMaybeFoo`, a
 //!   `Proto.Json.Decode.enumMaybe` decoder (`enumMaybeRejecting` under
-//!   [`JsonUnknown::Reject`]), also given `encodeFooBinary`, giving
+//!   [`JsonUnknown::Reject`]), also given `numberOfFoo`, giving
 //!   `Nothing` for what it drops (a number that does not convert back to
 //!   itself), which the `optional`, repeated, map and oneof placements
 //!   read it with, leaving that out: an `optional` field reads as
@@ -151,7 +151,7 @@
 //!   `Maybe`). Their binary reads do the same for a number the enum does
 //!   not declare (`Proto.Binary.enumField`, `enumRepeated`,
 //!   `enumMapEntry`). Under `enum_unknown=keep` the type ends in
-//!   `FooUnrecognized (Proto.Enum.Unrecognized Foo)`, `decodeFooBinary`
+//!   `FooUnrecognized (Proto.Enum.Unrecognized Foo)`, `numberToFoo`
 //!   is `Proto.Enum.orUnrecognized` of the declared numbers and that
 //!   constructor, so it holds any other number, and the JSON decoders,
 //!   which read a number through it, drop nothing but an unknown name and
@@ -820,8 +820,8 @@ impl Emitter {
             encoders.push(self.enum_encoder(enumeration));
             decoders.push(self.enum_decoder(enumeration));
             decoders.push(self.enum_maybe_decoder(enumeration));
-            binary_encoders.push(self.enum_encoder_binary(enumeration));
-            binary_decoders.push(self.enum_decoder_binary(enumeration));
+            binary_encoders.push(self.enum_number_of(enumeration));
+            binary_decoders.push(self.enum_number_to(enumeration));
         }
         for shape in &messages {
             types.push(self.message_alias(&package.module, shape));
@@ -1244,7 +1244,7 @@ mod tests {
             assert!(
                 printed.contains(&format!(
                     "decodeStatus =\n    Proto.Json.Decode.{decoder} \"Status\"\n        \
-                     decodeStatusBinary\n        [ ( \"STATUS_UNSPECIFIED\", StatusUnspecified )\n"
+                     numberToStatus\n        [ ( \"STATUS_UNSPECIFIED\", StatusUnspecified )\n"
                 )),
                 "{printed}"
             );
@@ -1254,7 +1254,7 @@ mod tests {
                 "{printed}"
             );
             assert!(
-                printed.contains("(Proto.Binary.enum encodeStatusBinary decodeStatusBinary)"),
+                printed.contains("(Proto.Binary.enum numberOfStatus numberToStatus)"),
                 "{printed}"
             );
             // Every enum gets both decoders, whatever its fields hold.
@@ -1277,8 +1277,8 @@ mod tests {
             assert!(
                 printed.contains(&format!(
                     "decodeMaybeStatus : Json.Decode.Decoder (Maybe Status)\ndecodeMaybeStatus =\n    \
-                     Proto.Json.Decode.{decoder} \"Status\"\n        encodeStatusBinary\n        \
-                     decodeStatusBinary\n"
+                     Proto.Json.Decode.{decoder} \"Status\"\n        numberOfStatus\n        \
+                     numberToStatus\n"
                 )),
                 "{printed}"
             );
@@ -1288,7 +1288,7 @@ mod tests {
             );
             assert!(
                 printed.contains(
-                    "Proto.Binary.enumField\n                        encodeStatusBinary\n                        decodeStatusBinary"
+                    "Proto.Binary.enumField\n                        numberOfStatus\n                        numberToStatus"
                 ),
                 "{printed}"
             );
@@ -1307,7 +1307,7 @@ mod tests {
         );
         assert!(
             printed.contains(
-                "Proto.Binary.enumRepeated\n                        encodeStatusBinary\n                        decodeStatusBinary"
+                "Proto.Binary.enumRepeated\n                        numberOfStatus\n                        numberToStatus"
             ),
             "{printed}"
         );
@@ -1370,7 +1370,7 @@ mod tests {
         );
         assert!(
             printed.contains(
-                "Proto.Binary.enumField\n                        encodeStatusBinary\n                        decodeStatusBinary"
+                "Proto.Binary.enumField\n                        numberOfStatus\n                        numberToStatus"
             ),
             "{printed}"
         );
@@ -1424,7 +1424,7 @@ mod tests {
             // Read through the binary conversion, which holds the number.
             assert!(
                 printed.contains(
-                    "decodeStatusBinary : Int -> Status\ndecodeStatusBinary =\n    \
+                    "numberToStatus : Int -> Status\nnumberToStatus =\n    \
                      Proto.Enum.orUnrecognized\n        (\\number ->\n            \
                      case number of\n                0 ->\n                    \
                      Just StatusUnspecified\n"
@@ -1438,7 +1438,7 @@ mod tests {
             assert!(
                 printed.contains(&format!(
                     "decodeStatus =\n    Proto.Json.Decode.{decoder} \"Status\"\n        \
-                     decodeStatusBinary\n"
+                     numberToStatus\n"
                 )),
                 "{printed}"
             );
@@ -1462,7 +1462,7 @@ mod tests {
             assert!(
                 printed.contains(&format!(
                     "decodeMaybeStatus =\n    Proto.Json.Decode.{decoder} \"Status\"\n        \
-                     encodeStatusBinary\n        decodeStatusBinary\n"
+                     numberOfStatus\n        numberToStatus\n"
                 )),
                 "{printed}"
             );
@@ -1480,7 +1480,7 @@ mod tests {
             );
             // From binary the dropping builders read it, given the
             // conversion that holds every number, so none is dropped.
-            let numbers = "encodeStatusBinary\n                        decodeStatusBinary";
+            let numbers = "numberOfStatus\n                        numberToStatus";
             for builder in ["enumField", "enumRepeated"] {
                 assert!(
                     printed.contains(&format!(

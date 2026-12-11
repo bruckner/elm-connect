@@ -8,7 +8,10 @@ module Shelf.V1 exposing (..)
 end meets none of its codecs. The JSON codecs of `BookBytes` are
 `encodeBookBytes` and `decodeBookBytes`, and the binary codecs of `Book`
 `encodeBookBinary` and `decodeBookBinary`; likewise the enum `ShelfBytes`
-beside the message `Shelf`.
+beside the message `Shelf`. An enum has no binary codecs, so even `Binary`
+meets nothing beside one: the number conversions of the enum `Genre` are
+`numberOfGenre` and `numberToGenre`, and the JSON codecs of the message
+`GenreBinary` `encodeGenreBinary` and `decodeGenreBinary`.
 -}
 
 import Bytes.Encode
@@ -25,6 +28,8 @@ import Proto.Version
 import Proto.WellKnown
 import Shelf.V1.Book
 import Shelf.V1.BookBytes
+import Shelf.V1.Genre
+import Shelf.V1.GenreBinary
 import Shelf.V1.Shelf
 import Shelf.V1.ShelfBytes
 
@@ -49,6 +54,17 @@ elmConnectVersion_ =
 type ShelfBytes
     = ShelfBytesUnspecified
     | ShelfBytesRaw
+
+
+{-| [`enum shelf.v1.Genre`](Shelf-V1-Genre#descriptor)
+
+  - `GenreUnspecified` (`GENRE_UNSPECIFIED`)
+  - `GenreEssay` (`GENRE_ESSAY`)
+
+-}
+type Genre
+    = GenreUnspecified
+    | GenreEssay
 
 
 {-| [`message shelf.v1.Book`](Shelf-V1-Book#descriptor)
@@ -83,6 +99,16 @@ type alias Shelf =
     }
 
 
+{-| [`message shelf.v1.GenreBinary`](Shelf-V1-GenreBinary#descriptor)
+
+  - [`content`](Shelf-V1-GenreBinary#content)
+
+-}
+type alias GenreBinary =
+    { content : String
+    }
+
+
 
 -- DEFAULTS
 
@@ -112,6 +138,14 @@ defaultShelf =
     }
 
 
+{-| A [`GenreBinary`](#GenreBinary) with every field at its default and every oneof unset.
+-}
+defaultGenreBinary : GenreBinary
+defaultGenreBinary =
+    { content = ""
+    }
+
+
 
 -- TYPED VALUES
 
@@ -121,6 +155,13 @@ defaultShelf =
 enumShelfBytes : Proto.Enum.Enum ShelfBytes
 enumShelfBytes =
     Proto.Enum.enum encodeShelfBytes decodeShelfBytes ShelfBytesUnspecified Shelf.V1.ShelfBytes.descriptor
+
+
+{-| The typed value of [`Genre`](#Genre): its codecs, zero value and descriptor together.
+-}
+enumGenre : Proto.Enum.Enum Genre
+enumGenre =
+    Proto.Enum.enum encodeGenre decodeGenre GenreUnspecified Shelf.V1.Genre.descriptor
 
 
 {-| The typed value of [`Book`](#Book): its full name and codecs.
@@ -144,6 +185,13 @@ messageShelf =
     Proto.Message.init "shelf.v1.Shelf" encodeShelf decodeShelf encodeShelfBinary decodeShelfBinary
 
 
+{-| The typed value of [`GenreBinary`](#GenreBinary): its full name and codecs.
+-}
+messageGenreBinary : Proto.Message.Message GenreBinary
+messageGenreBinary =
+    Proto.Message.init "shelf.v1.GenreBinary" encodeGenreBinary decodeGenreBinary encodeGenreBinaryBinary decodeGenreBinaryBinary
+
+
 
 -- REGISTRY
 
@@ -157,8 +205,10 @@ descriptors =
             [ Shelf.V1.Book.descriptor
             , Shelf.V1.BookBytes.descriptor
             , Shelf.V1.Shelf.descriptor
+            , Shelf.V1.GenreBinary.descriptor
             ]
             [ Shelf.V1.ShelfBytes.descriptor
+            , Shelf.V1.Genre.descriptor
             ]
         )
         Proto.WellKnown.descriptors
@@ -172,6 +222,7 @@ registry =
         |> Proto.Registry.register messageBook
         |> Proto.Registry.register messageBookBytes
         |> Proto.Registry.register messageShelf
+        |> Proto.Registry.register messageGenreBinary
 
 
 
@@ -188,6 +239,18 @@ encodeShelfBytes value =
 
         ShelfBytesRaw ->
             Json.Encode.string "SHELF_BYTES_RAW"
+
+
+{-| Encodes a [`Genre`](#Genre) as proto3 JSON.
+-}
+encodeGenre : Genre -> Json.Encode.Value
+encodeGenre value =
+    case value of
+        GenreUnspecified ->
+            Json.Encode.string "GENRE_UNSPECIFIED"
+
+        GenreEssay ->
+            Json.Encode.string "GENRE_ESSAY"
 
 
 {-| Encodes a [`Book`](#Book) as proto3 JSON.
@@ -218,6 +281,15 @@ encodeShelf value =
         ]
 
 
+{-| Encodes a [`GenreBinary`](#GenreBinary) as proto3 JSON.
+-}
+encodeGenreBinary : GenreBinary -> Proto.Json.Encode.Encoder x
+encodeGenreBinary value =
+    Proto.Json.Encode.object
+        [ ( "content", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.content )
+        ]
+
+
 
 -- DECODERS
 
@@ -227,7 +299,7 @@ encodeShelf value =
 decodeShelfBytes : Json.Decode.Decoder ShelfBytes
 decodeShelfBytes =
     Proto.Json.Decode.enum "ShelfBytes"
-        decodeShelfBytesBinary
+        numberToShelfBytes
         [ ( "SHELF_BYTES_UNSPECIFIED", ShelfBytesUnspecified )
         , ( "SHELF_BYTES_RAW", ShelfBytesRaw )
         ]
@@ -238,10 +310,33 @@ decodeShelfBytes =
 decodeMaybeShelfBytes : Json.Decode.Decoder (Maybe ShelfBytes)
 decodeMaybeShelfBytes =
     Proto.Json.Decode.enumMaybe "ShelfBytes"
-        encodeShelfBytesBinary
-        decodeShelfBytesBinary
+        numberOfShelfBytes
+        numberToShelfBytes
         [ ( "SHELF_BYTES_UNSPECIFIED", ShelfBytesUnspecified )
         , ( "SHELF_BYTES_RAW", ShelfBytesRaw )
+        ]
+
+
+{-| Decodes a [`Genre`](#Genre) from proto3 JSON.
+-}
+decodeGenre : Json.Decode.Decoder Genre
+decodeGenre =
+    Proto.Json.Decode.enum "Genre"
+        numberToGenre
+        [ ( "GENRE_UNSPECIFIED", GenreUnspecified )
+        , ( "GENRE_ESSAY", GenreEssay )
+        ]
+
+
+{-| Decodes a [`Genre`](#Genre) from proto3 JSON, or `Nothing` for a name or number it does not know.
+-}
+decodeMaybeGenre : Json.Decode.Decoder (Maybe Genre)
+decodeMaybeGenre =
+    Proto.Json.Decode.enumMaybe "Genre"
+        numberOfGenre
+        numberToGenre
+        [ ( "GENRE_UNSPECIFIED", GenreUnspecified )
+        , ( "GENRE_ESSAY", GenreEssay )
         ]
 
 
@@ -276,19 +371,41 @@ decodeShelf =
         )
 
 
+{-| Decodes a [`GenreBinary`](#GenreBinary) from proto3 JSON.
+-}
+decodeGenreBinary : Json.Decode.Decoder GenreBinary
+decodeGenreBinary =
+    Proto.Json.Decode.message
+        (Json.Decode.succeed GenreBinary
+            |> Proto.Json.Decode.field "content" "" Proto.Json.Decode.bytes
+        )
+
+
 
 -- BINARY ENCODERS
 
 
 {-| The number protobuf binary writes a [`ShelfBytes`](#ShelfBytes) as.
 -}
-encodeShelfBytesBinary : ShelfBytes -> Int
-encodeShelfBytesBinary value =
+numberOfShelfBytes : ShelfBytes -> Int
+numberOfShelfBytes value =
     case value of
         ShelfBytesUnspecified ->
             0
 
         ShelfBytesRaw ->
+            1
+
+
+{-| The number protobuf binary writes a [`Genre`](#Genre) as.
+-}
+numberOfGenre : Genre -> Int
+numberOfGenre value =
+    case value of
+        GenreUnspecified ->
+            0
+
+        GenreEssay ->
             1
 
 
@@ -316,7 +433,16 @@ encodeShelfBinary : Shelf -> Bytes.Encode.Encoder
 encodeShelfBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.list (Proto.Binary.embedded encodeBookBinary mergeBookBinary defaultBook) 1 value.books
-        , Proto.Binary.implicit (Proto.Binary.enum encodeShelfBytesBinary decodeShelfBytesBinary) 2 value.kind
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfShelfBytes numberToShelfBytes) 2 value.kind
+        ]
+
+
+{-| Encodes a [`GenreBinary`](#GenreBinary) as protobuf binary.
+-}
+encodeGenreBinaryBinary : GenreBinary -> Bytes.Encode.Encoder
+encodeGenreBinaryBinary value =
+    Bytes.Encode.sequence
+        [ Proto.Binary.implicit Proto.Binary.bytes 1 value.content
         ]
 
 
@@ -326,14 +452,26 @@ encodeShelfBinary value =
 
 {-| A [`ShelfBytes`](#ShelfBytes) from the number protobuf binary carries.
 -}
-decodeShelfBytesBinary : Int -> ShelfBytes
-decodeShelfBytesBinary number =
+numberToShelfBytes : Int -> ShelfBytes
+numberToShelfBytes number =
     case number of
         1 ->
             ShelfBytesRaw
 
         _ ->
             ShelfBytesUnspecified
+
+
+{-| A [`Genre`](#Genre) from the number protobuf binary carries.
+-}
+numberToGenre : Int -> Genre
+numberToGenre number =
+    case number of
+        1 ->
+            GenreEssay
+
+        _ ->
+            GenreUnspecified
 
 
 {-| Decodes a [`Book`](#Book) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
@@ -420,7 +558,7 @@ mergeShelfBinary =
 
                 2 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeShelfBytesBinary decodeShelfBytesBinary)
+                        (Proto.Binary.enum numberOfShelfBytes numberToShelfBytes)
                         (\v ->
                             { books = value.books
                             , kind = v
@@ -444,3 +582,34 @@ mergeShelfBinary =
 decodeShelfBinary : Proto.Binary.Decoder Shelf
 decodeShelfBinary =
     mergeShelfBinary defaultShelf
+
+
+{-| Decodes a [`GenreBinary`](#GenreBinary) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
+-}
+mergeGenreBinaryBinary : GenreBinary -> Proto.Binary.Decoder GenreBinary
+mergeGenreBinaryBinary =
+    Proto.Binary.merge
+        "shelf.v1.GenreBinary"
+        (\number wire value ->
+            case number of
+                1 ->
+                    Proto.Binary.field
+                        Proto.Binary.bytes
+                        (\v ->
+                            { content = v
+                            }
+                        )
+                        wire
+                        value
+
+                _ ->
+                    Proto.Binary.skip wire value
+        )
+        identity
+
+
+{-| Decodes a [`GenreBinary`](#GenreBinary) from protobuf binary.
+-}
+decodeGenreBinaryBinary : Proto.Binary.Decoder GenreBinary
+decodeGenreBinaryBinary =
+    mergeGenreBinaryBinary defaultGenreBinary

@@ -241,7 +241,7 @@ encodeGetEntryRequest value =
 decodeKind : Json.Decode.Decoder Kind
 decodeKind =
     Proto.Json.Decode.enum "Kind"
-        decodeKindBinary
+        numberToKind
         [ ( "KIND_UNSPECIFIED", KindUnspecified )
         , ( "KIND_CREDIT", KindCredit )
         , ( "KIND_DEBIT", KindDebit )
@@ -253,8 +253,8 @@ decodeKind =
 decodeMaybeKind : Json.Decode.Decoder (Maybe Kind)
 decodeMaybeKind =
     Proto.Json.Decode.enumMaybe "Kind"
-        encodeKindBinary
-        decodeKindBinary
+        numberOfKind
+        numberToKind
         [ ( "KIND_UNSPECIFIED", KindUnspecified )
         , ( "KIND_CREDIT", KindCredit )
         , ( "KIND_DEBIT", KindDebit )
@@ -320,8 +320,8 @@ decodeGetEntryRequest =
 
 {-| The number protobuf binary writes a [`Kind`](#Kind) as.
 -}
-encodeKindBinary : Kind -> Int
-encodeKindBinary value =
+numberOfKind : Kind -> Int
+numberOfKind value =
     case value of
         KindUnspecified ->
             0
@@ -340,7 +340,7 @@ encodeEntryBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.implicit Proto.Binary.string 1 value.memo
         , Proto.Binary.implicit Proto.Binary.sint64 2 value.amount
-        , Proto.Binary.implicit (Proto.Binary.enum encodeKindBinary decodeKindBinary) 3 value.kind
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfKind numberToKind) 3 value.kind
         , Proto.Binary.dict Proto.Binary.string Proto.Binary.int32 4 value.tags
         , encodeEntrySourceBinary value.source
         , Proto.Binary.listUnpacked Proto.Binary.int32 7 value.marks
@@ -377,8 +377,8 @@ encodeGetEntryRequestBinary value =
 
 {-| A [`Kind`](#Kind) from the number protobuf binary carries.
 -}
-decodeKindBinary : Int -> Kind
-decodeKindBinary number =
+numberToKind : Int -> Kind
+numberToKind number =
     case number of
         1 ->
             KindCredit
@@ -440,7 +440,7 @@ mergeNestedEntryBinary =
 
                         3 ->
                             Proto.Binary.field
-                                (Proto.Binary.enum encodeKindBinary decodeKindBinary)
+                                (Proto.Binary.enum numberOfKind numberToKind)
                                 (\v ->
                                     { memo = value.memo
                                     , amount = value.amount

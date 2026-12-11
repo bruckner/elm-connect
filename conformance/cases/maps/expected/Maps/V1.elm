@@ -238,7 +238,7 @@ encodeTeam value =
 decodeRole : Json.Decode.Decoder Role
 decodeRole =
     Proto.Json.Decode.enum "Role"
-        decodeRoleBinary
+        numberToRole
         [ ( "ROLE_UNSPECIFIED", RoleUnspecified )
         , ( "ROLE_OWNER", RoleOwner )
         ]
@@ -249,8 +249,8 @@ decodeRole =
 decodeMaybeRole : Json.Decode.Decoder (Maybe Role)
 decodeMaybeRole =
     Proto.Json.Decode.enumMaybe "Role"
-        encodeRoleBinary
-        decodeRoleBinary
+        numberOfRole
+        numberToRole
         [ ( "ROLE_UNSPECIFIED", RoleUnspecified )
         , ( "ROLE_OWNER", RoleOwner )
         ]
@@ -295,8 +295,8 @@ decodeTeam =
 
 {-| The number protobuf binary writes a [`Role`](#Role) as.
 -}
-encodeRoleBinary : Role -> Int
-encodeRoleBinary value =
+numberOfRole : Role -> Int
+numberOfRole value =
     case value of
         RoleUnspecified ->
             0
@@ -327,7 +327,7 @@ encodeTeamBinary value =
         , Proto.Binary.dict Proto.Binary.int64 Proto.Binary.string 6 value.byId
         , Proto.Binary.dict Proto.Binary.uint64 Proto.Binary.int32 7 value.counts
         , Proto.Binary.dict Proto.Binary.string (Proto.Binary.embedded encodeMemberBinary mergeMemberBinary defaultMember) 8 value.members
-        , Proto.Binary.dict Proto.Binary.int32 (Proto.Binary.enum encodeRoleBinary decodeRoleBinary) 9 value.roles
+        , Proto.Binary.dict Proto.Binary.int32 (Proto.Binary.enum numberOfRole numberToRole) 9 value.roles
         , Proto.Binary.boolMap Proto.Binary.string 10 value.byFlag
         , Proto.Binary.dict Proto.Binary.sfixed32 Proto.Binary.string 11 value.byOffset
         , Proto.Binary.dict Proto.Binary.sint64 Proto.Binary.string 12 value.deltas
@@ -342,8 +342,8 @@ encodeTeamBinary value =
 
 {-| A [`Role`](#Role) from the number protobuf binary carries.
 -}
-decodeRoleBinary : Int -> Role
-decodeRoleBinary number =
+numberToRole : Int -> Role
+numberToRole number =
     case number of
         1 ->
             RoleOwner
@@ -586,8 +586,8 @@ mergeTeamBinary =
                 9 ->
                     Proto.Binary.enumMapEntry
                         Proto.Binary.int32
-                        encodeRoleBinary
-                        decodeRoleBinary
+                        numberOfRole
+                        numberToRole
                         (\k v ->
                             { labels = value.labels
                             , bySeat = value.bySeat

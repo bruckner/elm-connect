@@ -295,7 +295,7 @@ encodeDocs value =
 decodeMarks : Json.Decode.Decoder Marks
 decodeMarks =
     Proto.Json.Decode.enum "Marks"
-        decodeMarksBinary
+        numberToMarks
         [ ( "MARKS_UNSPECIFIED", MarksUnspecified )
         , ( "MARKS_LIST", MarksList )
         , ( "MARKS_DELIMITED", MarksDelimited )
@@ -307,8 +307,8 @@ decodeMarks =
 decodeMaybeMarks : Json.Decode.Decoder (Maybe Marks)
 decodeMaybeMarks =
     Proto.Json.Decode.enumMaybe "Marks"
-        encodeMarksBinary
-        decodeMarksBinary
+        numberOfMarks
+        numberToMarks
         [ ( "MARKS_UNSPECIFIED", MarksUnspecified )
         , ( "MARKS_LIST", MarksList )
         , ( "MARKS_DELIMITED", MarksDelimited )
@@ -347,8 +347,8 @@ decodeDocs =
 
 {-| The number protobuf binary writes a [`Marks`](#Marks) as.
 -}
-encodeMarksBinary : Marks -> Int
-encodeMarksBinary value =
+numberOfMarks : Marks -> Int
+numberOfMarks value =
     case value of
         MarksUnspecified ->
             0
@@ -390,8 +390,8 @@ encodeDocsBinary value =
 
 {-| A [`Marks`](#Marks) from the number protobuf binary carries.
 -}
-decodeMarksBinary : Int -> Marks
-decodeMarksBinary number =
+numberToMarks : Int -> Marks
+numberToMarks number =
     case number of
         1 ->
             MarksList

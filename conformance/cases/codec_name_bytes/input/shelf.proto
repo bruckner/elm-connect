@@ -2,7 +2,10 @@
 // end meets none of its codecs. The JSON codecs of `BookBytes` are
 // `encodeBookBytes` and `decodeBookBytes`, and the binary codecs of `Book`
 // `encodeBookBinary` and `decodeBookBinary`; likewise the enum `ShelfBytes`
-// beside the message `Shelf`.
+// beside the message `Shelf`. An enum has no binary codecs, so even `Binary`
+// meets nothing beside one: the number conversions of the enum `Genre` are
+// `numberOfGenre` and `numberToGenre`, and the JSON codecs of the message
+// `GenreBinary` `encodeGenreBinary` and `decodeGenreBinary`.
 syntax = "proto3";
 
 package shelf.v1;
@@ -23,4 +26,13 @@ message Shelf {
 enum ShelfBytes {
   SHELF_BYTES_UNSPECIFIED = 0;
   SHELF_BYTES_RAW = 1;
+}
+
+enum Genre {
+  GENRE_UNSPECIFIED = 0;
+  GENRE_ESSAY = 1;
+}
+
+message GenreBinary {
+  bytes content = 1;
 }

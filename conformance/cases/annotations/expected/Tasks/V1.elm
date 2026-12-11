@@ -249,7 +249,7 @@ encodeGetTaskRequest value =
 decodeState : Json.Decode.Decoder State
 decodeState =
     Proto.Json.Decode.enum "State"
-        decodeStateBinary
+        numberToState
         [ ( "STATE_UNSPECIFIED", StateUnspecified )
         , ( "STATE_OPEN", StateOpen )
         , ( "STATE_STALE", StateStale )
@@ -261,8 +261,8 @@ decodeState =
 decodeMaybeState : Json.Decode.Decoder (Maybe State)
 decodeMaybeState =
     Proto.Json.Decode.enumMaybe "State"
-        encodeStateBinary
-        decodeStateBinary
+        numberOfState
+        numberToState
         [ ( "STATE_UNSPECIFIED", StateUnspecified )
         , ( "STATE_OPEN", StateOpen )
         , ( "STATE_STALE", StateStale )
@@ -313,8 +313,8 @@ decodeGetTaskRequest =
 
 {-| The number protobuf binary writes a [`State`](#State) as.
 -}
-encodeStateBinary : State -> Int
-encodeStateBinary value =
+numberOfState : State -> Int
+numberOfState value =
     case value of
         StateUnspecified ->
             0
@@ -333,7 +333,7 @@ encodeTaskBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.implicit Proto.Binary.string 1 value.name
         , Proto.Binary.implicit Proto.Binary.string 2 value.title
-        , Proto.Binary.implicit (Proto.Binary.enum encodeStateBinary decodeStateBinary) 3 value.state
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfState numberToState) 3 value.state
         , Proto.Binary.list Proto.Binary.string 4 value.labels
         , Proto.Binary.implicit Proto.Binary.string 5 value.owner
         , Proto.Binary.implicit Proto.Binary.string 6 value.notes
@@ -372,8 +372,8 @@ encodeGetTaskRequestBinary value =
 
 {-| A [`State`](#State) from the number protobuf binary carries.
 -}
-decodeStateBinary : Int -> State
-decodeStateBinary number =
+numberToState : Int -> State
+numberToState number =
     case number of
         1 ->
             StateOpen
@@ -429,7 +429,7 @@ mergeTaskBinary =
 
                 3 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeStateBinary decodeStateBinary)
+                        (Proto.Binary.enum numberOfState numberToState)
                         (\v ->
                             { name = value.name
                             , title = value.title

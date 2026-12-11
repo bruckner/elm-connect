@@ -355,7 +355,7 @@ encodeTrue _ =
 decodeChar : Json.Decode.Decoder Char
 decodeChar =
     Proto.Json.Decode.enum "Char"
-        decodeCharBinary
+        numberToChar
         [ ( "CHAR_UNSPECIFIED", CharUnspecified )
         , ( "CHAR_A", CharA )
         ]
@@ -366,8 +366,8 @@ decodeChar =
 decodeMaybeChar : Json.Decode.Decoder (Maybe Char)
 decodeMaybeChar =
     Proto.Json.Decode.enumMaybe "Char"
-        encodeCharBinary
-        decodeCharBinary
+        numberOfChar
+        numberToChar
         [ ( "CHAR_UNSPECIFIED", CharUnspecified )
         , ( "CHAR_A", CharA )
         ]
@@ -439,8 +439,8 @@ decodeTrue =
 
 {-| The number protobuf binary writes a [`Char`](#Char) as.
 -}
-encodeCharBinary : Char -> Int
-encodeCharBinary value =
+numberOfChar : Char -> Int
+numberOfChar value =
     case value of
         CharUnspecified ->
             0
@@ -465,7 +465,7 @@ encodeResultBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.implicit Proto.Binary.bool 1 value.ok
         , Proto.Binary.optional (Proto.Binary.embedded encodeDictBinary mergeDictBinary defaultDict) 2 value.dict
-        , Proto.Binary.list (Proto.Binary.enum encodeCharBinary decodeCharBinary) 3 value.chars
+        , Proto.Binary.list (Proto.Binary.enum numberOfChar numberToChar) 3 value.chars
         ]
 
 
@@ -512,8 +512,8 @@ encodeTrueBinary _ =
 
 {-| A [`Char`](#Char) from the number protobuf binary carries.
 -}
-decodeCharBinary : Int -> Char
-decodeCharBinary number =
+numberToChar : Int -> Char
+numberToChar number =
     case number of
         1 ->
             CharA
@@ -588,8 +588,8 @@ mergeResultBinary =
 
                 3 ->
                     Proto.Binary.enumRepeated
-                        encodeCharBinary
-                        decodeCharBinary
+                        numberOfChar
+                        numberToChar
                         (\v ->
                             { ok = value.ok
                             , dict = value.dict

@@ -268,7 +268,7 @@ encodeGetNoteRequest value =
 decodeAudience : Json.Decode.Decoder Audience
 decodeAudience =
     Proto.Json.Decode.enum "Visibility"
-        decodeAudienceBinary
+        numberToAudience
         [ ( "VISIBILITY_UNSPECIFIED", AudienceUnspecified )
         , ( "VISIBILITY_PUBLIC", Everyone )
         ]
@@ -279,8 +279,8 @@ decodeAudience =
 decodeMaybeAudience : Json.Decode.Decoder (Maybe Audience)
 decodeMaybeAudience =
     Proto.Json.Decode.enumMaybe "Visibility"
-        encodeAudienceBinary
-        decodeAudienceBinary
+        numberOfAudience
+        numberToAudience
         [ ( "VISIBILITY_UNSPECIFIED", AudienceUnspecified )
         , ( "VISIBILITY_PUBLIC", Everyone )
         ]
@@ -336,8 +336,8 @@ decodeGetNoteRequest =
 
 {-| The number protobuf binary writes an [`Audience`](#Audience) as.
 -}
-encodeAudienceBinary : Audience -> Int
-encodeAudienceBinary value =
+numberOfAudience : Audience -> Int
+numberOfAudience value =
     case value of
         AudienceUnspecified ->
             0
@@ -352,7 +352,7 @@ encodeMemoBinary : Memo -> Bytes.Encode.Encoder
 encodeMemoBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.implicit Proto.Binary.string 1 value.heading
-        , Proto.Binary.implicit (Proto.Binary.enum encodeAudienceBinary decodeAudienceBinary) 2 value.visibility
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfAudience numberToAudience) 2 value.visibility
         , Proto.Binary.list (Proto.Binary.embedded encodeEditBinary mergeEditBinary defaultEdit) 3 value.revisions
         , encodeMemoBodyBinary value.body
         ]
@@ -397,8 +397,8 @@ encodeGetNoteRequestBinary value =
 
 {-| An [`Audience`](#Audience) from the number protobuf binary carries.
 -}
-decodeAudienceBinary : Int -> Audience
-decodeAudienceBinary number =
+numberToAudience : Int -> Audience
+numberToAudience number =
     case number of
         1 ->
             Everyone
@@ -430,7 +430,7 @@ mergeMemoBinary =
 
                 2 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeAudienceBinary decodeAudienceBinary)
+                        (Proto.Binary.enum numberOfAudience numberToAudience)
                         (\v ->
                             { heading = value.heading
                             , visibility = v

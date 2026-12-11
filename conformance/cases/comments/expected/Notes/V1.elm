@@ -517,7 +517,7 @@ encodeCreateNoteRequest value =
 decodeVisibility : Json.Decode.Decoder Visibility
 decodeVisibility =
     Proto.Json.Decode.enum "Visibility"
-        decodeVisibilityBinary
+        numberToVisibility
         [ ( "VISIBILITY_UNSPECIFIED", VisibilityUnspecified )
         , ( "VISIBILITY_PRIVATE", VisibilityPrivate )
         , ( "VISIBILITY_PUBLIC", VisibilityPublic )
@@ -530,8 +530,8 @@ decodeVisibility =
 decodeMaybeVisibility : Json.Decode.Decoder (Maybe Visibility)
 decodeMaybeVisibility =
     Proto.Json.Decode.enumMaybe "Visibility"
-        encodeVisibilityBinary
-        decodeVisibilityBinary
+        numberOfVisibility
+        numberToVisibility
         [ ( "VISIBILITY_UNSPECIFIED", VisibilityUnspecified )
         , ( "VISIBILITY_PRIVATE", VisibilityPrivate )
         , ( "VISIBILITY_PUBLIC", VisibilityPublic )
@@ -544,7 +544,7 @@ decodeMaybeVisibility =
 decodeLegacy : Json.Decode.Decoder Legacy
 decodeLegacy =
     Proto.Json.Decode.enum "Legacy"
-        decodeLegacyBinary
+        numberToLegacy
         [ ( "LEGACY_UNSPECIFIED", LegacyUnspecified )
         ]
 
@@ -554,8 +554,8 @@ decodeLegacy =
 decodeMaybeLegacy : Json.Decode.Decoder (Maybe Legacy)
 decodeMaybeLegacy =
     Proto.Json.Decode.enumMaybe "Legacy"
-        encodeLegacyBinary
-        decodeLegacyBinary
+        numberOfLegacy
+        numberToLegacy
         [ ( "LEGACY_UNSPECIFIED", LegacyUnspecified )
         ]
 
@@ -655,8 +655,8 @@ decodeCreateNoteRequest =
 
 {-| The number protobuf binary writes a [`Visibility`](#Visibility) as.
 -}
-encodeVisibilityBinary : Visibility -> Int
-encodeVisibilityBinary value =
+numberOfVisibility : Visibility -> Int
+numberOfVisibility value =
     case value of
         VisibilityUnspecified ->
             0
@@ -670,8 +670,8 @@ encodeVisibilityBinary value =
 
 {-| The number protobuf binary writes a [`Legacy`](#Legacy) as.
 -}
-encodeLegacyBinary : Legacy -> Int
-encodeLegacyBinary value =
+numberOfLegacy : Legacy -> Int
+numberOfLegacy value =
     case value of
         LegacyUnspecified ->
             0
@@ -684,7 +684,7 @@ encodeNoteBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.implicit Proto.Binary.string 1 value.name
         , Proto.Binary.implicit Proto.Binary.string 2 value.title
-        , Proto.Binary.implicit (Proto.Binary.enum encodeVisibilityBinary decodeVisibilityBinary) 3 value.visibility
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfVisibility numberToVisibility) 3 value.visibility
         , Proto.Binary.list Proto.Binary.string 4 value.tags
         , Proto.Binary.dict Proto.Binary.string Proto.Binary.string 5 value.labels
         , Proto.Binary.optional Proto.Binary.bool 6 value.pinned
@@ -769,8 +769,8 @@ encodeCreateNoteRequestBinary value =
 
 {-| A [`Visibility`](#Visibility) from the number protobuf binary carries.
 -}
-decodeVisibilityBinary : Int -> Visibility
-decodeVisibilityBinary number =
+numberToVisibility : Int -> Visibility
+numberToVisibility number =
     case number of
         1 ->
             VisibilityPrivate
@@ -784,8 +784,8 @@ decodeVisibilityBinary number =
 
 {-| A [`Legacy`](#Legacy) from the number protobuf binary carries.
 -}
-decodeLegacyBinary : Int -> Legacy
-decodeLegacyBinary number =
+numberToLegacy : Int -> Legacy
+numberToLegacy number =
     case number of
         _ ->
             LegacyUnspecified
@@ -837,7 +837,7 @@ mergeNoteBinary =
 
                 3 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeVisibilityBinary decodeVisibilityBinary)
+                        (Proto.Binary.enum numberOfVisibility numberToVisibility)
                         (\v ->
                             { name = value.name
                             , title = value.title

@@ -71,6 +71,23 @@ message NoteBytes { bytes content = 1; }
 }
 
 #[test]
+fn a_type_named_for_an_enum_with_binary_meets_nothing() {
+    // An enum has no binary codecs: `Status`'s number conversions are
+    // `numberOfStatus` and `numberToStatus`, and `StatusBinary`'s JSON
+    // codecs `encodeStatusBinary` and `decodeStatusBinary`.
+    let source = r#"syntax = "proto3";
+package t;
+enum Status { STATUS_UNSPECIFIED = 0; }
+message StatusBinary { bytes content = 1; }
+enum Kind { KIND_UNSPECIFIED = 0; }
+enum KindBinary { KIND_BINARY_UNSPECIFIED = 0; }
+"#;
+    for codec in [Codec::Both, Codec::Json, Codec::Binary] {
+        assert!(build(source, codec, &[]).is_ok());
+    }
+}
+
+#[test]
 fn a_rename_parts_the_codecs() {
     let renames = ["t.NoteBinary:NoteContent", "t.StatusBinary:StatusKind"];
     assert!(build(BESIDE, Codec::Both, &renames).is_ok());

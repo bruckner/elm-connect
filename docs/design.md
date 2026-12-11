@@ -956,7 +956,7 @@ rpc shared call =
   `enum_unknown`'s to drop or keep.
   `Proto.Enum.fromName` and `fromNumber` are lookups, not decodes, and
   give `Nothing` for an undeclared name or number under every option
-  value; the generated conversion from a number, `decodeStatusBinary :
+  value; the generated conversion from a number, `numberToStatus :
   Int -> Status`, is the total one.
 - **`enum_unknown=keep`** holds an unknown number. Every enum gains a
   last constructor, `StatusUnrecognized (Proto.Enum.Unrecognized
@@ -998,7 +998,7 @@ rpc shared call =
   checks it is total. The decoder is one call to the runtime's
   `Proto.Json.Decode.enum` (`Proto.Json.Decode.enumRejecting` under
   `json_unknown=reject`), given the enum's proto name, its conversion
-  from a number, `decodeStatusBinary : Int -> Status`, and a
+  from a number, `numberToStatus : Int -> Status`, and a
   `( "NAME", Constructor )` row per value name. A JSON integer within
   `int32` reads as the conversion gives it, as a binary number does; an
   integer outside `int32` and an unknown name (under `ignore`) read as
@@ -1025,7 +1025,7 @@ rpc shared call =
   and `…Rejecting` the strict one. Under `enum_unknown=keep` the
   encoders' `case` gains a branch writing the held number
   (`Json.Encode.int (Proto.Enum.number unrecognized)`, and the number
-  itself for binary), and `decodeStatusBinary` is
+  itself for binary), and `numberToStatus` is
   `Proto.Enum.orUnrecognized` of a function giving `Just` each declared
   number's constructor and `Nothing` for any other, and of
   `StatusUnrecognized`. Everything else is generated as under `drop`:
@@ -1919,8 +1919,9 @@ As the `naming` and `naming_collision` cases show:
   `PriorityLow`) is not a collision.
 - A package module's top-level values are a prefix and a type name:
   `encodeFoo`, `decodeFoo`, `defaultFoo`, `messageFoo` and `enumFoo`
-  (§3.9), and `queryOfFoo`, a request message's query encoder (§4),
-  with the exceptions the next bullets name. Type
+  (§3.9), `queryOfFoo`, a request message's query encoder (§4), and
+  `numberOfFoo` and `numberToFoo`, an enum's conversions to and from its
+  number (§3.10), with the exceptions the next bullets name. Type
   names are unique in a module and start with an uppercase letter, and
   no prefix is another's, so these never collide. The one other,
   `descriptors`, is all lowercase, so it is none of them, though it
@@ -1928,17 +1929,20 @@ As the `naming` and `naming_collision` cases show:
   service's module; `registry` is kept free on the same terms. The typed values
   take a prefix too, since under a suffix `encodeFooMessage` would be
   both the encoder of `FooMessage` and the typed value of `EncodeFoo`.
-- The binary codecs (§3.10) reserve `encodeFooBinary`, `decodeFooBinary`
-  and `mergeFooBinary`: named for the JSON codecs with a suffix, so that
-  the two sit side by side and read as a pair, at the cost the bullet
-  above names. A type `FooBinary` beside `Foo` has JSON codecs
-  `encodeFooBinary` and `decodeFooBinary`, which are `Foo`'s binary
-  codecs; whatever the `codec` option, since every type has both, that
-  is `naming::codec_collision`, pointing at both types, its help naming
-  the `rename` of the `Binary` one (`codec_name_clash` case). A oneof's
-  binary codec is an encoder alone, so a type named for a oneof's with
-  `Binary` meets only that. `Bytes` is no codec suffix: `FooBytes`
-  beside `Foo` meets nothing (`codec_name_bytes` case). `merge` begins no JSON codec, so a merge
+- A message's binary codecs (§3.10) reserve `encodeFooBinary`,
+  `decodeFooBinary` and `mergeFooBinary`: named for the JSON codecs with
+  a suffix, so that the two sit side by side and read as a pair, at the
+  cost the bullet above names. A type `FooBinary` beside a message `Foo`
+  has JSON codecs `encodeFooBinary` and `decodeFooBinary`, which are
+  `Foo`'s binary codecs; whatever the `codec` option, since every
+  message has both, that is `naming::codec_collision`, pointing at both
+  types, its help naming the `rename` of the `Binary` one
+  (`codec_name_clash` case). A oneof's binary codec is an encoder alone,
+  so a type named for a oneof's with `Binary` meets only that. An enum
+  has no binary codecs, only its number conversions, which are a prefix
+  and its name, so a type `FooBinary` beside an enum `Foo` meets nothing;
+  nor is `Bytes` a codec suffix: `FooBytes` beside `Foo` meets nothing
+  (`codec_name_bytes` case). `merge` begins no JSON codec, so a merge
   never meets one.
 - An enum's second JSON decoder (§3.3) is `decodeMaybeFoo`: the decoder's
   name with `Maybe` before the enum's, so that the two read as a pair
@@ -2378,7 +2382,7 @@ registry =
   written as its number, it has that number and no name (§3.3).
   `fromName` and `fromNumber` stay lookups of what the descriptor
   declares under every option, `Nothing` for anything else; the total
-  conversion from a number is the generated `decodeStatusBinary`.
+  conversion from a number is the generated `numberToStatus`.
   The typed value holds no list of Elm values of its
   own: that would be the descriptor again, and it is sound only while
   the descriptor is always written (§3.9 has no option to leave it
@@ -2473,8 +2477,10 @@ registry =
   (§5.5): per message `encodeFooBinary : Foo -> Bytes.Encode.Encoder`,
   `mergeFooBinary : Foo -> Proto.Binary.Decoder Foo` and
   `decodeFooBinary = mergeFooBinary defaultFoo`; per enum its number
-  conversions, `encodeBarBinary : Bar -> Int` and
-  `decodeBarBinary : Int -> Bar` (an unknown number reads as the zero
+  conversions, `numberOfBar : Bar -> Int` and
+  `numberToBar : Int -> Bar`, which the JSON decoders read a number
+  through too, so they are named as conversions rather than binary
+  codecs (an unknown number reads as the zero
   value, or under `enum_unknown=keep` as the constructor holding it,
   §3.3; a negative number is an `if` in the fallback, since Elm has no
   negative literal patterns); per oneof an encoder of its set member;
@@ -2528,9 +2534,9 @@ registry =
   what reads a method's JSON half or takes its routes is typed at
   `Rpc.Json` (§5.1), so the type alone tells a method built with
   `initBinary`.
-- **Names** are §3.7's: the JSON names with `Binary` at the end, and
-  `naming::codec_collision` where a type's name meets them, under every
-  option. The JSON codecs taking the registry end in `With`, and the same
+- **Names** are §3.7's: a message's or oneof's JSON names with `Binary`
+  at the end, and `naming::codec_collision` where a type's name meets
+  them, under every option; an enum's `numberOfBar` and `numberToBar`. The JSON codecs taking the registry end in `With`, and the same
   diagnostic meets a type named for one (`codec_name_clash_with` case).
 - **`Any` fields** hold binary, read and written with `Proto.Binary.any`,
   which needs no table. Their proto3 JSON goes through a registry (§3.5).

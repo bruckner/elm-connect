@@ -241,7 +241,7 @@ encodeDraftMargin value =
 decodeMood : Json.Decode.Decoder Mood
 decodeMood =
     Proto.Json.Decode.enum "Mood"
-        decodeMoodBinary
+        numberToMood
         [ ( "MOOD_UNSPECIFIED", MoodUnspecified )
         , ( "MOOD_CALM", MoodCalm )
         ]
@@ -252,8 +252,8 @@ decodeMood =
 decodeMaybeMood : Json.Decode.Decoder (Maybe Mood)
 decodeMaybeMood =
     Proto.Json.Decode.enumMaybe "Mood"
-        encodeMoodBinary
-        decodeMoodBinary
+        numberOfMood
+        numberToMood
         [ ( "MOOD_UNSPECIFIED", MoodUnspecified )
         , ( "MOOD_CALM", MoodCalm )
         ]
@@ -301,8 +301,8 @@ decodeDraftMargin =
 
 {-| The number protobuf binary writes a [`Mood`](#Mood) as.
 -}
-encodeMoodBinary : Mood -> Int
-encodeMoodBinary value =
+numberOfMood : Mood -> Int
+numberOfMood value =
     case value of
         MoodUnspecified ->
             0
@@ -325,7 +325,7 @@ encodeDraftBinary value =
         , Proto.Binary.list Proto.Binary.string 2 value.tags
         , Proto.Binary.optional (Proto.Binary.embedded encodeDraftMarginBinary mergeDraftMarginBinary defaultDraftMargin) 3 value.margin
         , Proto.Binary.implicit Proto.Binary.string 4 value.title
-        , Proto.Binary.implicit (Proto.Binary.enum encodeMoodBinary decodeMoodBinary) 6 value.mood
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfMood numberToMood) 6 value.mood
         , case value.body of
             DraftBodyText member ->
                 Proto.Binary.present Proto.Binary.string 8 member
@@ -366,8 +366,8 @@ encodeDraftMarginBinary value =
 
 {-| A [`Mood`](#Mood) from the number protobuf binary carries.
 -}
-decodeMoodBinary : Int -> Mood
-decodeMoodBinary number =
+numberToMood : Int -> Mood
+numberToMood number =
     case number of
         1 ->
             MoodCalm
@@ -444,7 +444,7 @@ mergeDraftBinary =
 
                 6 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeMoodBinary decodeMoodBinary)
+                        (Proto.Binary.enum numberOfMood numberToMood)
                         (\v ->
                             { title = value.title
                             , body = value.body

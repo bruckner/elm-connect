@@ -159,7 +159,7 @@ encodeRemote value =
 decodeShade : Json.Decode.Decoder Shade
 decodeShade =
     Proto.Json.Decode.enum "Shade"
-        decodeShadeBinary
+        numberToShade
         [ ( "SHADE_UNSPECIFIED", ShadeUnspecified )
         , ( "SHADE_LIGHT", ShadeLight )
         , ( "SHADE_DARK", ShadeDark )
@@ -171,8 +171,8 @@ decodeShade =
 decodeMaybeShade : Json.Decode.Decoder (Maybe Shade)
 decodeMaybeShade =
     Proto.Json.Decode.enumMaybe "Shade"
-        encodeShadeBinary
-        decodeShadeBinary
+        numberOfShade
+        numberToShade
         [ ( "SHADE_UNSPECIFIED", ShadeUnspecified )
         , ( "SHADE_LIGHT", ShadeLight )
         , ( "SHADE_DARK", ShadeDark )
@@ -197,8 +197,8 @@ decodeRemote =
 
 {-| The number protobuf binary writes a [`Shade`](#Shade) as.
 -}
-encodeShadeBinary : Shade -> Int
-encodeShadeBinary value =
+numberOfShade : Shade -> Int
+numberOfShade value =
     case value of
         ShadeUnspecified ->
             0
@@ -216,7 +216,7 @@ encodeRemoteBinary : Remote -> Bytes.Encode.Encoder
 encodeRemoteBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.implicit Proto.Binary.string 1 value.id
-        , Proto.Binary.implicit (Proto.Binary.enum encodeShadeBinary decodeShadeBinary) 2 value.shade
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfShade numberToShade) 2 value.shade
         , Proto.Binary.implicit Proto.Binary.int64 3 value.version
         ]
 
@@ -227,8 +227,8 @@ encodeRemoteBinary value =
 
 {-| A [`Shade`](#Shade) from the number protobuf binary carries.
 -}
-decodeShadeBinary : Int -> Shade
-decodeShadeBinary number =
+numberToShade : Int -> Shade
+numberToShade number =
     case number of
         1 ->
             ShadeLight
@@ -262,7 +262,7 @@ mergeRemoteBinary =
 
                 2 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeShadeBinary decodeShadeBinary)
+                        (Proto.Binary.enum numberOfShade numberToShade)
                         (\v ->
                             { id = value.id
                             , shade = v

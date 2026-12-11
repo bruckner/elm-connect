@@ -306,8 +306,8 @@ alone =
                     , \_ -> json Ignore.decodeKind "\"KIND_LATER\"" |> Expect.equal (Ok Ignore.KindUnspecified)
                     ]
                     ()
-        , test "the binary conversion, under either" <|
-            \_ -> Expect.equal ( Reject.decodeKindBinary 7, Ignore.decodeKindBinary 7 ) ( KindUnspecified, Ignore.KindUnspecified )
+        , test "the conversion from a number, under either" <|
+            \_ -> Expect.equal ( Reject.numberToKind 7, Ignore.numberToKind 7 ) ( KindUnspecified, Ignore.KindUnspecified )
         , test "the lookups give Nothing" <|
             \_ ->
                 Expect.all

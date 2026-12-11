@@ -1,13 +1,12 @@
 //! An enum's declarations: its custom type, its encoder, its decoder and,
 //! for an enum a placement can drop a value of, its decoder giving
 //! `Nothing` for that value (design §3.3). The decoders read a JSON number
-//! through the enum's binary conversions, as binary reads one. Under
+//! through the enum's number conversions, as binary reads one. Under
 //! `enum_unknown=keep` the type ends in a constructor holding a number the
 //! enum does not declare (`StatusUnrecognized (Proto.Enum.Unrecognized
 //! Status)`), which the conversion from a number gives and the encoder
 //! writes as a JSON integer.
 
-use super::binary::binary_name;
 use super::{Emitter, JSON_DECODE, JSON_ENCODE, PROTO_ENUM, PROTO_JSON_DECODE, docs};
 use crate::elm::ast::{Decl, Expr, Pattern, Type, Variant};
 use crate::elm::build::{apply, case, list, pctor, pvar, string, ty, var};
@@ -120,8 +119,8 @@ impl Emitter {
 
     /// `decodeStatus : Json.Decode.Decoder Status`:
     /// `Proto.Json.Decode.enum`, or `Proto.Json.Decode.enumRejecting` under
-    /// `json_unknown=reject`, with the enum's proto name, its binary
-    /// conversion from a number (`decodeStatusBinary`) and its [`rows`].
+    /// `json_unknown=reject`, with the enum's proto name, its conversion
+    /// from a number (`numberToStatus`) and its [`rows`].
     pub(super) fn enum_decoder(&mut self, enumeration: &Enum) -> Decl {
         let decoder = match self.json_unknown {
             JsonUnknown::Ignore => "enum",
@@ -132,7 +131,7 @@ impl Emitter {
             decode,
             [
                 string(enumeration.proto_name.clone()),
-                var(binary_name(enumeration.decoder_name())),
+                var(enumeration.number_to_name()),
                 list(rows(enumeration)),
             ],
         );
@@ -157,8 +156,8 @@ impl Emitter {
     /// enum gets:
     /// `Proto.Json.Decode.enumMaybe`, or
     /// `Proto.Json.Decode.enumMaybeRejecting` under `json_unknown=reject`,
-    /// with the enum's proto name, its binary conversions to and from a
-    /// number and its [`rows`]: `Nothing` for a value the decoder drops,
+    /// with the enum's proto name, its conversions to and from a number
+    /// and its [`rows`]: `Nothing` for a value the decoder drops,
     /// which the `optional`, repeated, map and oneof placements leave out.
     /// A number is dropped unless it converts back to itself, which under
     /// `enum_unknown=keep` every number within `int32` does.
@@ -177,8 +176,8 @@ impl Emitter {
             decode,
             [
                 string(enumeration.proto_name.clone()),
-                var(binary_name(enumeration.encoder_name())),
-                var(binary_name(enumeration.decoder_name())),
+                var(enumeration.number_of_name()),
+                var(enumeration.number_to_name()),
                 list(rows(enumeration)),
             ],
         );

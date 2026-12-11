@@ -3,9 +3,10 @@
 //! `mergeFooBinary : Foo -> Proto.Binary.Decoder Foo` (reading into a value
 //! read before, as protobuf merges a message arriving twice) and
 //! `decodeFooBinary : Proto.Binary.Decoder Foo` (`mergeFooBinary` of the
-//! default), per enum its number conversions `encodeBarBinary : Bar -> Int`
-//! and `decodeBarBinary : Int -> Bar`, per oneof an encoder of its set
-//! member, and per recursion wrapper a pair that unwraps and wraps.
+//! default), per enum its number conversions `numberOfBar : Bar -> Int`
+//! and `numberToBar : Int -> Bar` (which the JSON decoders use too), per
+//! oneof an encoder of its set member, and per recursion wrapper a pair
+//! that unwraps and wraps.
 //!
 //! An encoder is `Bytes.Encode.sequence` of one `Proto.Binary` field
 //! helper per field in field-number order, each oneof's encoder where its
@@ -363,11 +364,11 @@ impl Emitter {
         }
     }
 
-    /// The number conversions of the enum `name`, `encodeStatusBinary`
-    /// and `decodeStatusBinary`.
+    /// The number conversions of the enum `name`, `numberOfStatus` and
+    /// `numberToStatus`.
     fn enum_numbers(&mut self, name: &TypeName) -> (Expr, Expr) {
-        let encode = self.generated_value(&name.module, binary_name(name.encoder_name()));
-        let decode = self.generated_value(&name.module, binary_name(name.decoder_name()));
+        let encode = self.generated_value(&name.module, name.number_of_name());
+        let decode = self.generated_value(&name.module, name.number_to_name());
         (encode, decode)
     }
 
@@ -929,10 +930,10 @@ impl Emitter {
         vec![plain, nested_decl]
     }
 
-    /// `encodeStatusBinary : Status -> Int`: each constructor's number, the
+    /// `numberOfStatus : Status -> Int`: each constructor's number, the
     /// first declared for an aliased number, and under `enum_unknown=keep`
     /// the number the unrecognized constructor holds.
-    pub(super) fn enum_encoder_binary(&mut self, enumeration: &Enum) -> Decl {
+    pub(super) fn enum_number_of(&mut self, enumeration: &Enum) -> Decl {
         let mut branches: Vec<(Pattern, Expr)> = enumeration
             .values()
             .map(|value| (pctor(value.elm_ctor.clone(), []), int(value.number.into())))
@@ -943,7 +944,7 @@ impl Emitter {
                 "The number protobuf binary writes {} as.",
                 docs::a_local(&enumeration.elm_name)
             )),
-            name: binary_name(enumeration.encoder_name()),
+            name: enumeration.number_of_name(),
             annotation: Type::Function(
                 Box::new(ty(enumeration.elm_name.clone(), [])),
                 Box::new(ty(self.core("Int"), [])),
@@ -953,13 +954,13 @@ impl Emitter {
         }
     }
 
-    /// `decodeStatusBinary : Int -> Status`: an unknown number reads as the
+    /// `numberToStatus : Int -> Status`: an unknown number reads as the
     /// zero value, as the JSON decoder reads one. Elm has no negative
     /// literal patterns, so negative numbers are tested in the fallback.
-    /// Under `enum_unknown=keep` it is [`Self::enum_decoder_binary_keep`].
-    pub(super) fn enum_decoder_binary(&mut self, enumeration: &Enum) -> Decl {
+    /// Under `enum_unknown=keep` it is [`Self::enum_number_to_keep`].
+    pub(super) fn enum_number_to(&mut self, enumeration: &Enum) -> Decl {
         if self.keeps_numbers() {
-            return self.enum_decoder_binary_keep(enumeration);
+            return self.enum_number_to_keep(enumeration);
         }
         let zero = var(enumeration.zero().elm_ctor.clone());
         let negatives = enumeration
@@ -989,7 +990,7 @@ impl Emitter {
                 "{} from the number protobuf binary carries.",
                 docs::a_local_capital(&enumeration.elm_name)
             )),
-            name: binary_name(enumeration.decoder_name()),
+            name: enumeration.number_to_name(),
             annotation: Type::Function(
                 Box::new(ty(self.core("Int"), [])),
                 Box::new(ty(enumeration.elm_name.clone(), [])),
@@ -999,11 +1000,11 @@ impl Emitter {
         }
     }
 
-    /// `decodeStatusBinary : Int -> Status` under `enum_unknown=keep`:
+    /// `numberToStatus : Int -> Status` under `enum_unknown=keep`:
     /// `Proto.Enum.orUnrecognized` of a function giving `Just` each declared
     /// number's constructor, zero included, and `Nothing` for any other,
     /// and of the unrecognized constructor, which holds that number.
-    fn enum_decoder_binary_keep(&mut self, enumeration: &Enum) -> Decl {
+    fn enum_number_to_keep(&mut self, enumeration: &Enum) -> Decl {
         let just = |emitter: &mut Self, ctor: &str| apply(var(emitter.core("Just")), [var(ctor)]);
         let nothing = var(self.core("Nothing"));
         let negatives = enumeration
@@ -1039,7 +1040,7 @@ impl Emitter {
                 "{} from the number protobuf binary carries.",
                 docs::a_local_capital(&enumeration.elm_name)
             )),
-            name: binary_name(enumeration.decoder_name()),
+            name: enumeration.number_to_name(),
             annotation: Type::Function(
                 Box::new(ty(self.core("Int"), [])),
                 Box::new(ty(enumeration.elm_name.clone(), [])),

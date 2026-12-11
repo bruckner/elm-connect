@@ -111,7 +111,7 @@ encodeLevel value =
 decodeLevel : Json.Decode.Decoder Level
 decodeLevel =
     Proto.Json.Decode.enum "Level"
-        decodeLevelBinary
+        numberToLevel
         [ ( "LEVEL_UNSPECIFIED", LevelUnspecified )
         , ( "LEVEL_LOW", LevelLow )
         , ( "LEVEL_HIGH", LevelHigh )
@@ -123,8 +123,8 @@ decodeLevel =
 decodeMaybeLevel : Json.Decode.Decoder (Maybe Level)
 decodeMaybeLevel =
     Proto.Json.Decode.enumMaybe "Level"
-        encodeLevelBinary
-        decodeLevelBinary
+        numberOfLevel
+        numberToLevel
         [ ( "LEVEL_UNSPECIFIED", LevelUnspecified )
         , ( "LEVEL_LOW", LevelLow )
         , ( "LEVEL_HIGH", LevelHigh )
@@ -137,8 +137,8 @@ decodeMaybeLevel =
 
 {-| The number protobuf binary writes a [`Level`](#Level) as.
 -}
-encodeLevelBinary : Level -> Int
-encodeLevelBinary value =
+numberOfLevel : Level -> Int
+numberOfLevel value =
     case value of
         LevelUnspecified ->
             0
@@ -159,8 +159,8 @@ encodeLevelBinary value =
 
 {-| A [`Level`](#Level) from the number protobuf binary carries.
 -}
-decodeLevelBinary : Int -> Level
-decodeLevelBinary =
+numberToLevel : Int -> Level
+numberToLevel =
     Proto.Enum.orUnrecognized
         (\number ->
             case number of

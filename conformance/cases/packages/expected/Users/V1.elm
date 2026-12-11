@@ -149,7 +149,7 @@ encodeUser value =
 decodeRole : Json.Decode.Decoder Role
 decodeRole =
     Proto.Json.Decode.enum "Role"
-        decodeRoleBinary
+        numberToRole
         [ ( "ROLE_UNSPECIFIED", RoleUnspecified )
         , ( "ROLE_EDITOR", RoleEditor )
         ]
@@ -160,8 +160,8 @@ decodeRole =
 decodeMaybeRole : Json.Decode.Decoder (Maybe Role)
 decodeMaybeRole =
     Proto.Json.Decode.enumMaybe "Role"
-        encodeRoleBinary
-        decodeRoleBinary
+        numberOfRole
+        numberToRole
         [ ( "ROLE_UNSPECIFIED", RoleUnspecified )
         , ( "ROLE_EDITOR", RoleEditor )
         ]
@@ -184,8 +184,8 @@ decodeUser =
 
 {-| The number protobuf binary writes a [`Role`](#Role) as.
 -}
-encodeRoleBinary : Role -> Int
-encodeRoleBinary value =
+numberOfRole : Role -> Int
+numberOfRole value =
     case value of
         RoleUnspecified ->
             0
@@ -200,7 +200,7 @@ encodeUserBinary : User -> Bytes.Encode.Encoder
 encodeUserBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.implicit Proto.Binary.string 1 value.name
-        , Proto.Binary.implicit (Proto.Binary.enum encodeRoleBinary decodeRoleBinary) 2 value.role
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfRole numberToRole) 2 value.role
         ]
 
 
@@ -210,8 +210,8 @@ encodeUserBinary value =
 
 {-| A [`Role`](#Role) from the number protobuf binary carries.
 -}
-decodeRoleBinary : Int -> Role
-decodeRoleBinary number =
+numberToRole : Int -> Role
+numberToRole number =
     case number of
         1 ->
             RoleEditor
@@ -241,7 +241,7 @@ mergeUserBinary =
 
                 2 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeRoleBinary decodeRoleBinary)
+                        (Proto.Binary.enum numberOfRole numberToRole)
                         (\v ->
                             { name = value.name
                             , role = v

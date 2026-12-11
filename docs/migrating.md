@@ -747,10 +747,10 @@ same types, leave that to `Proto.Json.Decode.message`, so a pipeline of
 them is wrapped in it.
 
 An enum decoder written by hand takes the enum's conversion from a
-number (the generated `decodeStatusBinary : Int -> Status`, or any
+number (the generated `numberToStatus : Int -> Status`, or any
 `Int -> a` that gives the zero value for a number it does not know) in
 place of the zero value, and rows of a name and a constructor, without
-the number: `Proto.Json.Decode.enum "Status" decodeStatusBinary
+the number: `Proto.Json.Decode.enum "Status" numberToStatus
 [ ( "STATUS_ACTIVE", StatusActive ) ]`. The bare name is now the
 lenient reading, as for messages (`message`, `messageRejecting`): 0.1's
 `enum`, which failed on an unknown name, is `enumRejecting`, and its
@@ -998,6 +998,7 @@ that changed again before the release:
 | `Rpc.responseBytes client call answer` | `Rpc.readBytesResponse client call answer`, renamed only |
 | a request value with no JSON form, written wrongly and sent | refused before sending: `Rpc.Error.badValue { typeName, path, message }` (`InvalidArgument`) |
 | a route function of a `Value` body, `Free -> Proto.Route.Route` | `Free -> Json.Encode.Value -> Proto.Route.Route`, given to `Proto.Method.withJsonRoutes` (regenerate) |
+| an enum's generated `encodeStatusBinary : Status -> Int` and `decodeStatusBinary : Int -> Status` | `numberOfStatus` and `numberToStatus`, renamed only (regenerate); a message's `encodeNoteBinary`, `decodeNoteBinary` and `mergeNoteBinary` keep their names |
 
 ## Also
 

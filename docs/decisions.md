@@ -1466,7 +1466,9 @@ rust-protobuf 3.7.2, buffa `104716922c66`, prost 0.14.6 and its PR
 #1079; protobuf-go 1.36.12 and protobuf-es 2.17.0, which hold an
 unknown number in every placement and write it back as the number and
 a JSON integer). Where: design §3.3, §3.8, §3.9, §6; generator.md;
-transcoding.md; the roadmap.
+transcoding.md; the roadmap. *2026-12-11:* the conversions this entry
+names `encodeStatusBinary` and `decodeStatusBinary` are `numberOfStatus`
+and `numberToStatus` (An enum's number conversions are `numberOf<Enum>` and `numberTo<Enum>`).
 
 ### Unknown fields kept in the record, by option
 
@@ -1715,6 +1717,31 @@ refusal, coded; the `naming::runtime_namespace` and
 renamed value (before, `foo_` and `get_` were accepted, and a rename to
 `elmConnectVersion_` was `naming::value_collision`). Where: design
 §3.1, §3.3, §3.7.
+
+### An enum's number conversions are `numberOf<Enum>` and `numberTo<Enum>`
+
+*2026-12-11.*
+
+Every enum's two functions between its values and their numbers are
+`numberOfStatus : Status -> Int` and `numberToStatus : Int -> Status`,
+where they were `encodeStatusBinary` and `decodeStatusBinary`. They are
+conversions, not codecs: they read and write no bytes, and the JSON
+decoders call them too (`Proto.Json.Decode.enum` reads a JSON integer
+through `numberToStatus`, `enumMaybe` checks it back with
+`numberOfStatus`), so a program that speaks JSON alone links them, and
+under `enum_unknown=keep` `numberToStatus` is the total conversion a
+program reaches for by hand. A `Binary` suffix named them for one
+codec they are not limited to. `numberOf` and `numberTo` are two plain
+prefixes followed by the type's name, as `encode`, `default` and
+`queryOf` are; neither is another prefix's prefix, so they take no
+exception to the naming rule and need no check of their own. A message
+keeps `encodeNoteBinary`, `decodeNoteBinary` and `mergeNoteBinary`,
+which are codecs. Since an enum has no `…Binary` name any more,
+`naming::codec_collision` no longer reports a type `StatusBinary`
+beside an enum `Status`, which now generates (`codec_name_bytes` case);
+beside a message or oneof it is reported as before (`codec_name_clash`
+case). Generated code changes in these two names alone. Where: design
+§3.3, §3.7, §3.9, §3.10; generator.md; diagnostics.md; migrating.md.
 
 ## The runtime's API
 
@@ -2933,7 +2960,9 @@ there is no alias, and migrating.md lists the names a pre-release build
 of `main` used. Generated code changes in these names and the options
 header alone. Entries dated before this one keep the names they were
 written with. Where: design §3.7, §3.10, §5.1, §5.3; generator.md;
-calling.md.
+calling.md. *2026-12-11:* an enum's number conversions no longer take
+the suffix, so `naming::codec_collision` meets a type `FooBinary` only
+beside a message or oneof `Foo` (An enum's number conversions are `numberOf<Enum>` and `numberTo<Enum>`).
 
 ### The option is `codec=` again
 

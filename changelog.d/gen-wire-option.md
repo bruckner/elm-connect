@@ -13,7 +13,7 @@
   recursion wrapper an encoder (and a merge), all written against
   `Proto.Binary`.
 - `naming::codec_collision`: whatever the `codec` option, a type named
-  for another with `Binary` at the end (`NoteBinary` beside `Note`) has JSON codecs that take the other's binary codecs'
+  for a message or oneof with `Binary` at the end (`NoteBinary` beside `Note`) has JSON codecs that take the other's binary codecs'
   names. It points at both types; `rename` one of them.
 - `Proto.Duration.fromParts` keeps the nanoseconds of a duration at
   protobuf's limit of ±315,576,000,000 seconds, as `fromString` does,
