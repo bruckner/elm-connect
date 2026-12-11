@@ -148,7 +148,7 @@ encodeUser value =
 -}
 decodeRole : Json.Decode.Decoder Role
 decodeRole =
-    Proto.Json.Decode.enum "Role"
+    Proto.Json.Decode.enumOrZero "Role"
         RoleUnspecified
         [ ( "ROLE_UNSPECIFIED", 0, RoleUnspecified )
         , ( "ROLE_EDITOR", 1, RoleEditor )

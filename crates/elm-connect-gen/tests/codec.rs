@@ -124,13 +124,6 @@ const SETS: [OptionSet; 9] = [
         binary: false,
     },
     OptionSet {
-        prefix: "EnumDrop",
-        parameter: "codec=both,enum_unknown=drop",
-        table: "enumDrop",
-        json: true,
-        binary: true,
-    },
-    OptionSet {
         prefix: "BytesBytes",
         parameter: "bytes=bytes",
         table: "bytesBytes",
@@ -169,6 +162,13 @@ const SETS: [OptionSet; 9] = [
         prefix: "Keep",
         parameter: "codec=both,unknown_fields=keep",
         table: "keep",
+        json: true,
+        binary: true,
+    },
+    OptionSet {
+        prefix: "Reject",
+        parameter: "json_unknown=reject",
+        table: "reject",
         json: true,
         binary: true,
     },

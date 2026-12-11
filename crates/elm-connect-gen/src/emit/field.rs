@@ -653,12 +653,16 @@ impl Emitter {
                 }
                 _ if self.deep.is_some() => {
                     let nested = self.reference((PROTO_JSON_DECODE, "nestedAny"));
-                    return apply(
+                    let any = apply(
                         nested,
                         [var(super::recursion::DEPTH), var(REGISTRY_ARGUMENT)],
                     );
+                    return self.any_decoder(any);
                 }
-                _ => self.reference((PROTO_JSON_DECODE, "any")),
+                _ => {
+                    let any = self.reference((PROTO_JSON_DECODE, "any"));
+                    return self.any_decoder(apply(any, [var(REGISTRY_ARGUMENT)]));
+                }
             };
             return apply(decoder, [var(REGISTRY_ARGUMENT)]);
         }
@@ -698,7 +702,7 @@ impl Emitter {
             ValueShape::Present(Present::Any) => {
                 unreachable!("an Any reaches an Any, so its decoder takes the registry")
             }
-            ValueShape::Present(Present::Empty) => self.reference((PROTO_JSON_DECODE, "empty")),
+            ValueShape::Present(Present::Empty) => self.empty_decoder(),
             ValueShape::Zeroed(Zeroed::Null) => self.reference((PROTO_JSON_DECODE, "nullValue")),
             ValueShape::Present(Present::Wrapped(wrapper, _)) => var(wrapper.decoder_name()),
         }

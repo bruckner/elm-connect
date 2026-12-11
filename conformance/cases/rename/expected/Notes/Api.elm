@@ -267,7 +267,7 @@ encodeGetNoteRequest value =
 -}
 decodeAudience : Json.Decode.Decoder Audience
 decodeAudience =
-    Proto.Json.Decode.enum "Visibility"
+    Proto.Json.Decode.enumOrZero "Visibility"
         AudienceUnspecified
         [ ( "VISIBILITY_UNSPECIFIED", 0, AudienceUnspecified )
         , ( "VISIBILITY_PUBLIC", 1, Everyone )

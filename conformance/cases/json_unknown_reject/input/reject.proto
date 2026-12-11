@@ -1,0 +1,77 @@
+// Under json_unknown=reject every message decoder is
+// Proto.Json.Decode.messageRejecting of the message's full name and the keys
+// its fields and oneof members may be written under (the JSON name, then the
+// proto name where it differs, json_name included), a message without fields
+// too; a google.protobuf.Empty field, oneof member or response reads with
+// Proto.Json.Decode.emptyRejecting, and an Any field or response's decoder is
+// given to Proto.Json.Decode.anyRejecting. A message that nests or reaches an
+// Any keeps its depth and registry arguments around the same call. An enum
+// name the enum does not declare fails in every placement
+// (Proto.Json.Decode.enum, and enumMaybe through maybeKind); an unknown
+// number is still left out.
+syntax = "proto3";
+
+package reject.v1;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/empty.proto";
+
+message Note {
+  string title = 1;
+  string display_name = 2;
+  int32 page_count = 3 [json_name = "pages"];
+  repeated Tag tags = 4;
+  map<string, Tag> by_name = 5;
+  oneof origin {
+    string author = 6;
+    Tag copied_from = 7;
+    google.protobuf.Empty anonymous = 8;
+  }
+  google.protobuf.Empty marker = 9;
+  Kind kind = 10;
+}
+
+message Kinds {
+  Kind kind = 1;
+  optional Kind previous = 2;
+  repeated Kind history = 3;
+  map<string, Kind> by_owner = 4;
+  map<bool, Kind> by_flag = 5;
+  oneof state {
+    Kind settled = 6;
+    string memo = 7;
+    Tag tag = 8;
+  }
+}
+
+message Tag {
+  string label = 1;
+}
+
+enum Kind {
+  KIND_UNSPECIFIED = 0;
+  KIND_DRAFT = 1;
+}
+
+message Blank {}
+
+message Choice {
+  oneof pick {
+    string text = 1;
+    int32 number = 2;
+  }
+}
+
+message Node {
+  string name = 1;
+  repeated Node children = 2;
+}
+
+message Envelope {
+  google.protobuf.Any payload = 1;
+}
+
+service Notes {
+  rpc Touch(Tag) returns (google.protobuf.Empty);
+  rpc Wrap(Tag) returns (google.protobuf.Any);
+}

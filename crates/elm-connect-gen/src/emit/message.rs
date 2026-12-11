@@ -13,7 +13,7 @@ use crate::elm::build::{
 };
 use crate::ir::ModuleName;
 use crate::naming::{ENCODER_ARGUMENT, REGISTRY_ARGUMENT, UNKNOWN_FIELDS, nested, with_registry};
-use crate::options::UnknownFields;
+use crate::options::{JsonUnknown, UnknownFields};
 
 impl Emitter {
     /// `type alias Foo = { ... }`, one record field per proto field and per
@@ -315,7 +315,15 @@ impl Emitter {
             // An empty message decodes to the empty record, from a JSON
             // object only, as a message with fields does.
             let empty = self.reference((PROTO_JSON_DECODE, "emptyMessage"));
-            if self.keeps_unknown() {
+            if self.rejects_unknown() {
+                let succeed = self.reference((JSON_DECODE, "succeed"));
+                let value = if self.keeps_unknown() {
+                    var(shape.message.default_name())
+                } else {
+                    record(Vec::<(String, Expr)>::new())
+                };
+                self.message_rejecting(shape, apply(succeed, [value]))
+            } else if self.keeps_unknown() {
                 // The record is not empty: its one field holds no unknown
                 // fields, as JSON carries none.
                 let map = self.reference((JSON_DECODE, "map"));
@@ -388,7 +396,9 @@ impl Emitter {
                 ));
             }
             let decoder = pipeline(apply(succeed, [var(name.clone())]), steps);
-            if shape.fields.is_empty() {
+            if self.rejects_unknown() {
+                self.message_rejecting(shape, decoder)
+            } else if shape.fields.is_empty() {
                 // Each oneof step checks the object itself, so a message of
                 // oneofs alone needs no check of its own.
                 decoder
@@ -450,6 +460,70 @@ impl Emitter {
         let decoder = self.field_decoder(value);
         self.deep_value = false;
         decoder
+    }
+
+    /// Whether message decoders fail on a key naming no field
+    /// (`json_unknown=reject`).
+    pub(super) fn rejects_unknown(&self) -> bool {
+        self.json_unknown == JsonUnknown::Reject
+    }
+
+    /// `Proto.Json.Decode.messageRejecting "<full name>" [ <keys> ] decoder`:
+    /// `decoder` run once the JSON is known to be an object holding no key
+    /// but the JSON name or the proto name of one of the message's fields
+    /// or oneof members.
+    fn message_rejecting(&mut self, shape: &MessageShape, decoder: Expr) -> Expr {
+        let mut names: Vec<Expr> = Vec::new();
+        let mut add = |json: &str, proto: &str| {
+            names.push(string(json));
+            if json != proto {
+                names.push(string(proto));
+            }
+        };
+        for field in shape.record() {
+            match field {
+                RecordField::Field(field, _) => add(&field.json_name, &field.proto_name),
+                RecordField::Oneof(oneof) => {
+                    for (variant, _) in &oneof.variants {
+                        add(&variant.json_name, &variant.proto_name);
+                    }
+                }
+            }
+        }
+        let rejecting = self.reference((PROTO_JSON_DECODE, "messageRejecting"));
+        apply(
+            rejecting,
+            [
+                string(shape.message.proto_full_name.clone()),
+                list(names),
+                decoder,
+            ],
+        )
+    }
+
+    /// The decoder of a `google.protobuf.Empty`: `Proto.Json.Decode.empty`,
+    /// or under `json_unknown=reject` `Proto.Json.Decode.emptyRejecting`,
+    /// which fails on any key.
+    pub(super) fn empty_decoder(&mut self) -> Expr {
+        let name = if self.rejects_unknown() {
+            "emptyRejecting"
+        } else {
+            "empty"
+        };
+        self.reference((PROTO_JSON_DECODE, name))
+    }
+
+    /// `decoder`, an `Any`'s, as it is, or under `json_unknown=reject`
+    /// given to `Proto.Json.Decode.anyRejecting`, which fails on a key
+    /// beside `"@type"` and `"value"` when the `Any` holds a well-known
+    /// type in its `"value"` form.
+    pub(super) fn any_decoder(&mut self, decoder: Expr) -> Expr {
+        if self.rejects_unknown() {
+            let rejecting = self.reference((PROTO_JSON_DECODE, "anyRejecting"));
+            apply(rejecting, [decoder])
+        } else {
+            decoder
+        }
     }
 
     /// Whether messages hold their unknown fields (`unknown_fields=keep`).

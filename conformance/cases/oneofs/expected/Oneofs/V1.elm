@@ -362,18 +362,18 @@ encodeChoiceValue value =
 -}
 decodeColor : Json.Decode.Decoder Color
 decodeColor =
-    Proto.Json.Decode.enum "Color"
+    Proto.Json.Decode.enumOrZero "Color"
         ColorUnspecified
         [ ( "COLOR_UNSPECIFIED", 0, ColorUnspecified )
         , ( "COLOR_RED", 1, ColorRed )
         ]
 
 
-{-| Decodes a [`Color`](#Color) from proto3 JSON, or `Nothing` for a number it does not know.
+{-| Decodes a [`Color`](#Color) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
 maybeColor : Json.Decode.Decoder (Maybe Color)
 maybeColor =
-    Proto.Json.Decode.enumMaybe "Color"
+    Proto.Json.Decode.enumOrNothing "Color"
         [ ( "COLOR_UNSPECIFIED", 0, ColorUnspecified )
         , ( "COLOR_RED", 1, ColorRed )
         ]

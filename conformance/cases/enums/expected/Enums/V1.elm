@@ -5,8 +5,8 @@
 module Enums.V1 exposing (..)
 
 {-| Enums: a custom type per enum, the zero value first; encoded by name,
-decoded by name or number. An unknown number reads as the zero value;
-an unknown name fails.
+decoded by name or number. An unknown number or name reads as the zero
+value in a field without presence and is left out of the others.
 -}
 
 import Bytes.Encode
@@ -211,7 +211,7 @@ encodeTask value =
 -}
 decodeStatus : Json.Decode.Decoder Status
 decodeStatus =
-    Proto.Json.Decode.enum "Status"
+    Proto.Json.Decode.enumOrZero "Status"
         StatusUnspecified
         [ ( "STATUS_UNSPECIFIED", 0, StatusUnspecified )
         , ( "STATUS_ACTIVE", 1, StatusActive )
@@ -219,11 +219,11 @@ decodeStatus =
         ]
 
 
-{-| Decodes a [`Status`](#Status) from proto3 JSON, or `Nothing` for a number it does not know.
+{-| Decodes a [`Status`](#Status) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
 maybeStatus : Json.Decode.Decoder (Maybe Status)
 maybeStatus =
-    Proto.Json.Decode.enumMaybe "Status"
+    Proto.Json.Decode.enumOrNothing "Status"
         [ ( "STATUS_UNSPECIFIED", 0, StatusUnspecified )
         , ( "STATUS_ACTIVE", 1, StatusActive )
         , ( "STATUS_ARCHIVED", 2, StatusArchived )
@@ -234,7 +234,7 @@ maybeStatus =
 -}
 decodePriority : Json.Decode.Decoder Priority
 decodePriority =
-    Proto.Json.Decode.enum "Priority"
+    Proto.Json.Decode.enumOrZero "Priority"
         PriorityNone
         [ ( "NONE", 0, PriorityNone )
         , ( "UNSET", 0, PriorityNone )
@@ -246,11 +246,11 @@ decodePriority =
         ]
 
 
-{-| Decodes a [`Priority`](#Priority) from proto3 JSON, or `Nothing` for a number it does not know.
+{-| Decodes a [`Priority`](#Priority) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
 maybePriority : Json.Decode.Decoder (Maybe Priority)
 maybePriority =
-    Proto.Json.Decode.enumMaybe "Priority"
+    Proto.Json.Decode.enumOrNothing "Priority"
         [ ( "NONE", 0, PriorityNone )
         , ( "UNSET", 0, PriorityNone )
         , ( "LOW", 1, PriorityLow )

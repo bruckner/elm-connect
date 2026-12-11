@@ -1,5 +1,6 @@
 module Proto.Json.Decode exposing
     ( message, field, fieldEither, nullField, nullFieldEither, emptyMessage
+    , messageRejecting, emptyRejecting, anyRejecting
     , memo, deeper, deeperLazy
     , oneof, members, Member, member, memberEither, nullMember, nullMemberEither
     , enum, enumOrZero
@@ -39,6 +40,17 @@ A generated decoder checks once, with [`message`](#message), that the JSON is
 an object, and then reads each field with a step that does not check it again.
 
 @docs message, field, fieldEither, nullField, nullFieldEither, emptyMessage
+
+
+# Rejecting unknown keys
+
+Code generated with `json_unknown=reject` reads each message with
+[`messageRejecting`](#messageRejecting) in place of [`message`](#message),
+each `google.protobuf.Empty` with [`emptyRejecting`](#emptyRejecting) in place
+of [`empty`](#empty), and wraps each `google.protobuf.Any` decoder in
+[`anyRejecting`](#anyRejecting).
+
+@docs messageRejecting, emptyRejecting, anyRejecting
 
 
 # Messages that nest
@@ -220,6 +232,117 @@ message fields =
                 else
                     notAnObject
             )
+
+
+{-| [`message`](#message) that also fails on a key that is none of `names`.
+It takes the message's full name, every key its fields and oneof members may
+be written under (each JSON name and, where it differs, the proto name), and
+the pipeline. The failure is at the key, so the key is in its path, and its
+text names the message: `Expecting only the fields of notes.v1.Note`.
+
+    decodeNote : Json.Decode.Decoder Note
+    decodeNote =
+        messageRejecting "notes.v1.Note"
+            [ "title", "stars", "createTime", "create_time" ]
+            (Json.Decode.succeed Note
+                |> field "title" "" string
+                |> field "stars" 0 int32
+                |> fieldEither "createTime" "create_time" Nothing (Json.Decode.map Just timestamp)
+            )
+
+A message without fields gives no names:
+`messageRejecting "notes.v1.Ping" [] (Json.Decode.succeed {})` reads `{}`
+alone.
+
+-}
+messageRejecting : String -> List String -> Json.Decode.Decoder a -> Json.Decode.Decoder a
+messageRejecting typeName names fields =
+    Json.Decode.value
+        |> Json.Decode.andThen
+            (\json ->
+                case Json.Decode.decodeValue ownKeys json of
+                    Ok keys ->
+                        case firstUnknown names keys of
+                            Nothing ->
+                                fields
+
+                            Just key ->
+                                Json.Decode.field key (Json.Decode.fail ("Expecting only the fields of " ++ typeName))
+
+                    Err _ ->
+                        notAnObject
+            )
+
+
+{-| [`empty`](#empty) that fails on any key: a `google.protobuf.Empty` reads
+from `{}` alone.
+
+    Json.Decode.decodeString emptyRejecting "{}"
+    --> Ok ()
+
+-}
+emptyRejecting : Json.Decode.Decoder ()
+emptyRejecting =
+    messageRejecting "google.protobuf.Empty" [] (Json.Decode.succeed ())
+
+
+{-| An `Any` decoder, such as [`any`](#any) given a registry, that also fails
+when the `Any` holds a well-known type in its `"value"` form and has any key
+but `"@type"` and `"value"`. An `Any` of any other type is left to `decoder`
+and the registry, whose entry for the type decides what its keys may be.
+
+    anyRejecting (any registry)
+
+-}
+anyRejecting : Json.Decode.Decoder Any -> Json.Decode.Decoder Any
+anyRejecting decoder =
+    Json.Decode.value
+        |> Json.Decode.andThen
+            (\json ->
+                case Json.Decode.decodeValue (Json.Decode.keyValuePairs Json.Decode.value) json of
+                    Ok pairs ->
+                        case pairValue "@type" pairs |> Maybe.map (Json.Decode.decodeValue Json.Decode.string) of
+                            Just (Ok url) ->
+                                if InternalAny.hasJsonForm url then
+                                    case firstUnknown [ "@type", "value" ] pairs of
+                                        Nothing ->
+                                            decoder
+
+                                        Just key ->
+                                            Json.Decode.field key (Json.Decode.fail ("Expecting only \"@type\" and \"value\" in an Any of " ++ InternalAny.nameOf url))
+
+                                else
+                                    decoder
+
+                            _ ->
+                                decoder
+
+                    Err _ ->
+                        decoder
+            )
+
+
+{-| An object's own keys, in order; arrays and every other value fail.
+-}
+ownKeys : Json.Decode.Decoder (List ( String, () ))
+ownKeys =
+    Json.Decode.keyValuePairs (Json.Decode.succeed ())
+
+
+{-| The first of `keys` that is not among `names`.
+-}
+firstUnknown : List String -> List ( String, a ) -> Maybe String
+firstUnknown names keys =
+    case keys of
+        [] ->
+            Nothing
+
+        ( key, _ ) :: rest ->
+            if List.member key names then
+                firstUnknown names rest
+
+            else
+                Just key
 
 
 {-| Decode one field of a message inside [`message`](#message). A missing key
@@ -778,6 +901,7 @@ elm/json's failure; for a decoder that reads it as the zero value instead, see
 
 An alias (`allow_alias`) is a second row for the same constructor, so both
 names decode to it. When two rows share a name or a number, the first wins.
+An enum's decoder generated with `json_unknown=reject` calls this one.
 
 -}
 enum : String -> a -> List ( String, Int, a ) -> Json.Decode.Decoder a
@@ -793,7 +917,8 @@ that a name the rows do not hold decodes as the zero value too, as an unknown
 number does. Nothing a JSON string or integer holds fails; anything else (a
 fraction, a boolean, an object) still does, with elm/json's own error. No
 failure names the enum, so its name goes unused; it is taken so the two read
-alike. An enum's decoder generated with `enum_unknown=drop` calls this one.
+alike. An enum's decoder generated with the default, `json_unknown=ignore`,
+calls this one.
 
 The client cannot tell the value it does not know from the zero value, and
 re-encoding sends the zero value's name.
@@ -855,6 +980,9 @@ with `enum`'s failure.
     Json.Decode.decodeString maybeStatus "7"
     -- Ok Nothing
 
+Code generated with `json_unknown=reject` reads an enum in an `optional`,
+repeated, map or oneof field with this one.
+
 -}
 enumMaybe : String -> List ( String, Int, a ) -> Json.Decode.Decoder (Maybe a)
 enumMaybe enumName values =
@@ -872,6 +1000,9 @@ alike.
 
     Json.Decode.decodeString (enumOrNothing "Status" rows) "\"STATUS_LATER\""
     -- Ok Nothing
+
+Code generated with the default, `json_unknown=ignore`, reads an enum in an
+`optional`, repeated, map or oneof field with this one.
 
 -}
 enumOrNothing : String -> List ( String, Int, a ) -> Json.Decode.Decoder (Maybe a)

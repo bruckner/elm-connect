@@ -551,7 +551,7 @@ encodeSum value =
 -}
 decodeOuterInnerKind : Json.Decode.Decoder OuterInnerKind
 decodeOuterInnerKind =
-    Proto.Json.Decode.enum "Outer.Inner.Kind"
+    Proto.Json.Decode.enumOrZero "Outer.Inner.Kind"
         OuterInnerKindUnspecified
         [ ( "KIND_UNSPECIFIED", 0, OuterInnerKindUnspecified )
         , ( "KIND_DRAFT", 1, OuterInnerKindDraft )

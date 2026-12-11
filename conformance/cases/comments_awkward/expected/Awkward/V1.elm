@@ -294,7 +294,7 @@ encodeDocs value =
 -}
 decodeMarks : Json.Decode.Decoder Marks
 decodeMarks =
-    Proto.Json.Decode.enum "Marks"
+    Proto.Json.Decode.enumOrZero "Marks"
         MarksUnspecified
         [ ( "MARKS_UNSPECIFIED", 0, MarksUnspecified )
         , ( "MARKS_LIST", 1, MarksList )

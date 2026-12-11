@@ -13,7 +13,7 @@ just protobuf-conformance
 ```
 proto/google/protobuf/test_messages_proto3.proto   the suite's proto3 test messages
 proto/LICENSE                                      protobuf's license (BSD 3-Clause), which covers it
-generated/                                         the Elm elm-connect generates from it, at each run (gitignored)
+generated/                                         the Elm elm-connect generates from it twice, at each run (gitignored)
 src/Testee.elm                                     the Elm worker that reads and writes each message
 testee.mjs, testee.sh                              the Node driver conformance_test_runner starts
 fetch-runner.sh                                    fetches the runner, checked against its SHA-256
@@ -31,11 +31,24 @@ request to `Testee.elm` over a port, which reads a
 `protobuf_test_messages.proto3.TestAllTypesProto3` from protobuf binary
 or proto3 JSON with the generated decoder and writes it back in the
 format asked for with the generated encoder, or answers that the input
-failed to parse. An `Any` holds its message's binary; its proto3 JSON
-is converted through the testee's registry, the generated package's
-`registry` and `Proto.WellKnown.registry` joined explicitly (a generated
-registry holds its own package's messages alone), and one of a type it
-lacks fails to parse and to serialize.
+failed to parse.
+
+The test messages are generated twice, under `generated/ignore` with the
+default options (module prefix `Ignore`) and under `generated/reject`
+with `json_unknown=reject` (module prefix `Reject`), because the suite's
+JSON cases come in two categories that read a name the schema does not
+have, an object key or an enum value name, in two ways: a plain JSON test
+(`JSON_TEST`) expects a parser's default, which fails on it, and an
+ignore-unknown test (`JSON_IGNORE_UNKNOWN_PARSING_TEST`) expects it
+skipped. `testee.mjs` reads the request's `test_category` and passes it
+on; `Testee.elm` reads and writes a request whose input is proto3 JSON
+with the `Reject` messages unless its category is the ignore-unknown one,
+and every other request with the `Ignore` messages. The encoders of the
+two are the same. An `Any` holds its message's binary; its proto3 JSON
+is converted through the testee's registry for that generation, the
+generated package's `registry` and `Proto.WellKnown.registry` joined
+explicitly (a generated registry holds its own package's messages alone),
+and one of a type it lacks fails to parse and to serialize.
 
 1,468 cases run (1,135 Required, 333 Recommended), counting those that
 must fail to parse or to serialize, by the formats of their request:

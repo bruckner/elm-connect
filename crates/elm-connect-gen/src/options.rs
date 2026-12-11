@@ -22,9 +22,6 @@ pub struct Options {
     /// What a client, server or bidirectional streaming method gets
     /// (`streaming=`, design §3.8).
     pub streaming: Streaming,
-    /// What an enum value the generated decoder does not know reads as
-    /// (`enum_unknown=`, design §3.3).
-    pub enum_unknown: EnumUnknown,
     /// The codec a method's generated `Call` values are typed at
     /// (`codec=`), the `codec` parameter of `Rpc.Call codec req res`, and
     /// so which clients send them: free in it under the default, `both`,
@@ -36,6 +33,10 @@ pub struct Options {
     /// schema does not know, in a record field `unknownFields_`
     /// (`unknown_fields=`).
     pub unknown_fields: UnknownFields,
+    /// Whether a generated proto3 JSON decoder fails on a name its schema
+    /// does not have, an object key naming no field or an enum value name
+    /// the enum does not declare (`json_unknown=`, design §3.3).
+    pub json_unknown: JsonUnknown,
     /// The rename map (`rename=`, design §3.7): Elm names given by proto
     /// full name, each used in place of the name the naming rules would
     /// derive. [`Options::add_rename`] adds one; the IR builder checks
@@ -144,12 +145,12 @@ impl Options {
                 "streaming" => {
                     value_of(key, value, Streaming::VALUES).map(|v| options.streaming = v)
                 }
-                "enum_unknown" => {
-                    value_of(key, value, EnumUnknown::VALUES).map(|v| options.enum_unknown = v)
-                }
                 "codec" => value_of(key, value, Codec::VALUES).map(|v| options.codec = v),
                 "unknown_fields" => {
                     value_of(key, value, UnknownFields::VALUES).map(|v| options.unknown_fields = v)
+                }
+                "json_unknown" => {
+                    value_of(key, value, JsonUnknown::VALUES).map(|v| options.json_unknown = v)
                 }
                 "rename" => options.add_rename(value),
                 _ => parse_module_prefix(value).map(|v| options.module_prefix = Some(v)),
@@ -202,16 +203,16 @@ impl Options {
             UnboundMethods::VALUES,
         );
         set("streaming", self.streaming.as_str(), Streaming::VALUES);
-        set(
-            "enum_unknown",
-            self.enum_unknown.as_str(),
-            EnumUnknown::VALUES,
-        );
         set("codec", self.codec.as_str(), Codec::VALUES);
         set(
             "unknown_fields",
             self.unknown_fields.as_str(),
             UnknownFields::VALUES,
+        );
+        set(
+            "json_unknown",
+            self.json_unknown.as_str(),
+            JsonUnknown::VALUES,
         );
         for (proto, elm) in &self.rename {
             pairs.push(format!("rename={proto}:{elm}"));
@@ -232,9 +233,9 @@ pub fn default_value(key: &str) -> Option<&'static str> {
         "bytes" => Bytes::VALUES,
         "unbound_methods" => UnboundMethods::VALUES,
         "streaming" => Streaming::VALUES,
-        "enum_unknown" => EnumUnknown::VALUES,
         "codec" => Codec::VALUES,
         "unknown_fields" => UnknownFields::VALUES,
+        "json_unknown" => JsonUnknown::VALUES,
         _ => return None,
     };
     values.first().copied()
@@ -246,9 +247,9 @@ pub const KEYS: [&str; 9] = [
     "bytes",
     "unbound_methods",
     "streaming",
-    "enum_unknown",
     "codec",
     "unknown_fields",
+    "json_unknown",
     "rename",
     "module_prefix",
 ];
@@ -432,47 +433,6 @@ impl std::str::FromStr for Streaming {
     }
 }
 
-/// What an enum value name the generated decoders do not know reads as
-/// (design §3.3). An unknown number is dropped either way: read as if the
-/// field, list element, map entry or oneof member holding it had not been
-/// sent.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum EnumUnknown {
-    /// An unknown name fails the decode, as protobuf's own parsers do
-    /// (`Proto.Json.Decode.enum`, `enumMaybe`).
-    #[default]
-    Fail,
-    /// An unknown name is dropped as an unknown number is, so nothing an
-    /// enum receives fails (`Proto.Json.Decode.enumOrZero`,
-    /// `enumOrNothing`): for clients that outlive the server's deploys.
-    Drop,
-}
-
-impl EnumUnknown {
-    /// The values the option takes, as written, the default first.
-    pub const VALUES: &'static [&'static str] = &["fail", "drop"];
-
-    /// The value as written.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            EnumUnknown::Fail => "fail",
-            EnumUnknown::Drop => "drop",
-        }
-    }
-}
-
-impl std::str::FromStr for EnumUnknown {
-    type Err = String;
-
-    fn from_str(value: &str) -> Result<Self, String> {
-        match value {
-            "fail" => Ok(EnumUnknown::Fail),
-            "drop" => Ok(EnumUnknown::Drop),
-            _ => Err(format!("`enum_unknown` is `fail` or `drop`, not `{value}`")),
-        }
-    }
-}
-
 /// The codec a method's generated `Call` values are typed at, which
 /// decides the clients that send them. It sets the `codec` type parameter
 /// of `Rpc.Call codec req res`, so the option takes that word. It says
@@ -571,6 +531,53 @@ impl std::str::FromStr for UnknownFields {
     }
 }
 
+/// What a generated proto3 JSON decoder does with a name its schema does
+/// not have (design §3.3): an object key that is neither the JSON name nor
+/// the proto name of a field of its message, or an enum value name the
+/// enum does not declare. An unknown enum number is dropped under either:
+/// read as if the field, list element, map entry or oneof member holding it
+/// had not been sent.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum JsonUnknown {
+    /// The key is skipped, and the enum name dropped as a number is
+    /// (`Proto.Json.Decode.enumOrZero`, `enumOrNothing`), as proto3 JSON
+    /// readers do under RPC, so that a client reads what a newer server
+    /// writes.
+    #[default]
+    Ignore,
+    /// The decode fails at that key or name, as protobuf's own parsers do
+    /// by default (`Proto.Json.Decode.messageRejecting`, `enum`,
+    /// `enumMaybe`).
+    Reject,
+}
+
+impl JsonUnknown {
+    /// The values the option takes, as written, the default first.
+    pub const VALUES: &'static [&'static str] = &["ignore", "reject"];
+
+    /// The value as written.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            JsonUnknown::Ignore => "ignore",
+            JsonUnknown::Reject => "reject",
+        }
+    }
+}
+
+impl std::str::FromStr for JsonUnknown {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, String> {
+        match value {
+            "ignore" => Ok(JsonUnknown::Ignore),
+            "reject" => Ok(JsonUnknown::Reject),
+            _ => Err(format!(
+                "`json_unknown` is `ignore` or `reject`, not `{value}`"
+            )),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -635,17 +642,18 @@ mod tests {
         assert_eq!(streaming("streaming=error,int64=int"), Ok(Streaming::Error));
         assert!(error("streaming=drop").contains("`error` or `skip`"));
         assert!(error("streaming=skip,streaming=skip").contains("more than once"));
-        let enum_unknown = |parameter| parse(parameter).map(|o| o.enum_unknown);
-        assert_eq!(enum_unknown(""), Ok(EnumUnknown::Fail));
-        assert_eq!(enum_unknown("enum_unknown=drop"), Ok(EnumUnknown::Drop));
+        // `enum_unknown`, which an earlier release took, is no option now:
+        // `json_unknown` decides what an unknown enum name does.
+        assert!(error("enum_unknown=fail").contains("There is no option `enum_unknown`."));
+        let json_unknown = |parameter| parse(parameter).map(|o| o.json_unknown);
+        assert_eq!(json_unknown(""), Ok(JsonUnknown::Ignore));
+        assert_eq!(json_unknown("json_unknown=reject"), Ok(JsonUnknown::Reject));
         assert_eq!(
-            enum_unknown("enum_unknown=fail,streaming=skip"),
-            Ok(EnumUnknown::Fail)
+            json_unknown("json_unknown=ignore,int64=int"),
+            Ok(JsonUnknown::Ignore)
         );
-        assert!(error("enum_unknown=variant").contains("`fail` or `drop`"));
-        // `zero`, which an earlier release took, is no longer a value.
-        assert!(error("enum_unknown=zero").contains("`fail` or `drop`"));
-        assert!(error("enum_unknown=drop,enum_unknown=drop").contains("more than once"));
+        assert!(error("json_unknown=fail").contains("`ignore` or `reject`"));
+        assert!(error("json_unknown=reject,json_unknown=reject").contains("more than once"));
         let codec = |parameter| parse(parameter).map(|o| o.codec);
         assert_eq!(codec(""), Ok(Codec::Both));
         assert_eq!(codec("codec=json"), Ok(Codec::Json));
@@ -664,12 +672,12 @@ mod tests {
         let recorded = |parameter| parse(parameter).map(|o| o.recorded());
         assert_eq!(recorded(""), Ok(Vec::new()));
         assert_eq!(
-            recorded("int64=string,bytes=string,streaming=error,enum_unknown=fail,codec=both"),
+            recorded("int64=string,bytes=string,streaming=error,json_unknown=ignore,codec=both"),
             Ok(Vec::new())
         );
         assert_eq!(
             recorded(
-                "module_prefix=Api,rename=b.C:D,codec=json,enum_unknown=drop,rename=a.B:C,\
+                "module_prefix=Api,rename=b.C:D,json_unknown=reject,codec=json,rename=a.B:C,\
                  unbound_methods=error,streaming=skip,bytes=bytes,int64=int"
             ),
             Ok([
@@ -677,8 +685,8 @@ mod tests {
                 "bytes=bytes",
                 "unbound_methods=error",
                 "streaming=skip",
-                "enum_unknown=drop",
                 "codec=json",
+                "json_unknown=reject",
                 "rename=a.B:C",
                 "rename=b.C:D",
                 "module_prefix=Api",
@@ -691,8 +699,9 @@ mod tests {
             "bytes",
             "unbound_methods",
             "streaming",
-            "enum_unknown",
             "codec",
+            "unknown_fields",
+            "json_unknown",
         ] {
             assert!(default_value(key).is_some(), "{key}");
         }

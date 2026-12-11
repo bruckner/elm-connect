@@ -1,4 +1,4 @@
-module Codec.RoundTrip exposing (Codec, Form, Sample, codec, roundTrip, suite)
+module Codec.RoundTrip exposing (Codec, Form, Sample, codec, rejectingSuite, roundTrip, suite)
 
 {-| Running the generated codecs of `conformance/codec/codec.proto` on JSON
 prost-reflect wrote. `Generated.Codec.Data` and `Generated.Codec.DataInt64Int`
@@ -69,6 +69,47 @@ suite name codecs samples =
             (\sample ->
                 describe sample.name
                     (List.map (formTest (Dict.get sample.message table) sample)
+                        ({ form = "canonical", input = sample.canonical, expected = Nothing } :: sample.forms)
+                    )
+            )
+            samples
+        )
+
+
+{-| [`suite`](#suite) for codecs generated under `json_unknown=reject`: the
+form that adds a key no message declares must fail, and every other form
+round-trips as under `suite`.
+-}
+rejectingSuite : String -> List ( String, Codec ) -> List Sample -> Test
+rejectingSuite name codecs samples =
+    let
+        table =
+            Dict.fromList codecs
+
+        formOf sample form =
+            if String.endsWith "unknown fields" form.form then
+                test form.form <|
+                    \_ ->
+                        case Dict.get sample.message table of
+                            Nothing ->
+                                Expect.fail ("no codec for " ++ sample.message)
+
+                            Just run ->
+                                case run form.input of
+                                    Err _ ->
+                                        Expect.pass
+
+                                    Ok value ->
+                                        Expect.fail ("decodes, and re-encodes as " ++ Json.Encode.encode 0 value)
+
+            else
+                formTest (Dict.get sample.message table) sample form
+    in
+    describe name
+        (List.map
+            (\sample ->
+                describe sample.name
+                    (List.map (formOf sample)
                         ({ form = "canonical", input = sample.canonical, expected = Nothing } :: sample.forms)
                     )
             )

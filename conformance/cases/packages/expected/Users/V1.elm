@@ -148,18 +148,18 @@ encodeUser value =
 -}
 decodeRole : Json.Decode.Decoder Role
 decodeRole =
-    Proto.Json.Decode.enum "Role"
+    Proto.Json.Decode.enumOrZero "Role"
         RoleUnspecified
         [ ( "ROLE_UNSPECIFIED", 0, RoleUnspecified )
         , ( "ROLE_EDITOR", 1, RoleEditor )
         ]
 
 
-{-| Decodes a [`Role`](#Role) from proto3 JSON, or `Nothing` for a number it does not know.
+{-| Decodes a [`Role`](#Role) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
 maybeRole : Json.Decode.Decoder (Maybe Role)
 maybeRole =
-    Proto.Json.Decode.enumMaybe "Role"
+    Proto.Json.Decode.enumOrNothing "Role"
         [ ( "ROLE_UNSPECIFIED", 0, RoleUnspecified )
         , ( "ROLE_EDITOR", 1, RoleEditor )
         ]

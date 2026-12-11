@@ -266,7 +266,7 @@ encodeTagCase value =
 -}
 decodeShape : Json.Decode.Decoder Shape
 decodeShape =
-    Proto.Json.Decode.enum "Shape"
+    Proto.Json.Decode.enumOrZero "Shape"
         ShapeUnspecified
         [ ( "SHAPE_UNSPECIFIED", 0, ShapeUnspecified )
         , ( "SHAPE_2D", 1, Shape2d )
@@ -279,7 +279,7 @@ decodeShape =
 -}
 decodeHttpMethod : Json.Decode.Decoder HttpMethod
 decodeHttpMethod =
-    Proto.Json.Decode.enum "HttpMethod"
+    Proto.Json.Decode.enumOrZero "HttpMethod"
         HttpMethodUnspecified
         [ ( "HTTP_METHOD_UNSPECIFIED", 0, HttpMethodUnspecified )
         , ( "HTTP_METHOD_GET", 1, HttpMethodGet )

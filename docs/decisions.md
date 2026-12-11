@@ -660,7 +660,9 @@ default output stays as it is. Today an unknown number reads as the
 zero value, and an unknown name fails or, under `enum_unknown=zero`,
 reads as the zero value. Where: design §3.3; the roadmap. *2026-12-08:*
 an unknown value is now dropped rather than read as the zero value
-(Unknown enum values are dropped).
+(Unknown enum values are dropped). *2026-12-09:* an unknown name is
+dropped by default too, and fails under `json_unknown=reject` (One
+switch for unknown JSON names: `json_unknown`).
 
 ### Descriptors in a module per type
 
@@ -775,7 +777,9 @@ value of up to 20 digits passed, `"99999999999999999999"` included;
 unsigned types together, and 64-bit keys not at all; an empty
 message's decoder accepted any JSON; and `Proto.Duration`'s builders
 made any span, which `toString` wrote and `fromString` refused. Where:
-design §3.2, §3.4, §3.5.
+design §3.2, §3.4, §3.5. *2026-12-09:* an unknown enum name is dropped
+by default and refused only under `json_unknown=reject`, which refuses
+unknown keys too (One switch for unknown JSON names: `json_unknown`).
 
 ### A 64-bit JSON number read at its exact value
 
@@ -1194,7 +1198,9 @@ The option reads an unknown enum name as the zero value, as an unknown
 number already reads; `fail` stays the default. It came before the
 `<Enum>Unrecognized Int` option because it needs no change to the
 generated types. Where: design §3.3. *2026-12-08:* replaced by
-`enum_unknown=drop` (Unknown enum values are dropped).
+`enum_unknown=drop` (Unknown enum values are dropped). *2026-12-09:*
+`enum_unknown` is removed; an unknown name is dropped by default (One
+switch for unknown JSON names: `json_unknown`).
 
 ### Unknown enum values are dropped
 
@@ -1237,7 +1243,10 @@ gone, an invalid value like any other.
   (4 %); 100 packed enums read faster than before (0.79 binary, 0.57
   JSON), a map of 100 the same from binary and 1.04 from JSON.
 - **Not done yet.** `fail` stays the default; whether `drop` becomes it,
-  and whether `fail` gives way to a strict JSON read, are open. A
+  and whether `fail` gives way to a strict JSON read, are open.
+  *2026-12-09:* both settled: `drop` is the default and `fail` is
+  `json_unknown=reject`, which refuses unknown keys too (One switch for
+  unknown JSON names: `json_unknown`). A
   number dropped from binary is not kept in the unknown fields under
   `unknown_fields=keep`, so it is not written back, as protobuf keeps a
   closed enum's; it is lost under either `unknown_fields` value, as it
@@ -1245,6 +1254,72 @@ gone, an invalid value like any other.
   value is still the roadmap's.
 
 Where: design §3.3, §3.8; the roadmap.
+
+### One switch for unknown JSON names: `json_unknown`
+
+*2026-12-09. Supersedes, for an unknown enum name, "Unknown enum
+values are dropped", "Unrecognised enum values: an option, never the
+default" and "Decoders as strict as protojson".*
+
+A value read from proto3 JSON can name three things the client's schema
+may lack: an object key, an enum value name and an `Any`'s type URL.
+The generator option `json_unknown` (CLI `--json-unknown`) decides the
+first two together:
+
+| `json_unknown` | an object key the message has no field for | an enum name the enum does not declare |
+|---|---|---|
+| `ignore` (default) | skipped | dropped: read as if the field, element, entry or oneof member had not been sent |
+| `reject` | the decode fails | the decode fails |
+
+An unknown enum number is dropped under both, never refused. A type URL
+stays the registry's to judge at run time (`Proto.Registry.lenient`).
+`enum_unknown` is removed: its `fail` is `json_unknown=reject`, its
+`drop` the default, and `enum_unknown=…` is an unknown option like any
+other.
+
+- **One switch.** protojson's `DiscardUnknown` and protobuf-es's
+  `ignoreUnknownFields` are each one switch for both: told to ignore
+  unknown input, protobuf-go 1.36.12 and protobuf-es 2.17.0 skip the key
+  and drop the name (measured). Two options would allow
+  `reject` beside a dropped name, which none of the peers surveyed
+  offers, and a one-value `enum_unknown` would say nothing.
+- **Lenient by default.** This reverses "strict is the default" for
+  enum names: an unknown name failed by default before. connect-go and
+  connect-es set their ignore-unknown flag by default under RPC, so a
+  Connect client in Go or TypeScript drops the name; the generated
+  decoders already skipped unknown keys by default; and a value a newer
+  server adds reaches a JSON client as a name, so failing by default
+  breaks old clients on exactly the change a schema is allowed to make.
+  Numbers were already dropped, and every peer keeps or accepts numbers
+  in both of its modes.
+- **A generator option, not a run-time check.** Both were built, on
+  `main` at `17324479`. The run-time check (a `Proto.Strict.decodeJson`
+  over the package's descriptors) costs every program that uses it the
+  descriptors of every message in its packages; the option costs
+  generated code only for the messages a program decodes. Timed in one
+  window against plain decoding (node 24, A/A within 1.3 %): one note
+  +11 % under the option against +23 % checked, 300 notes +5 % against
+  +14 %. Size, gzipped, on one package of N messages decoding one of
+  them: +98 B at N = 20, 100 and 300 under the option, against +3.4,
+  +8.2 and +18.0 KB checked; on the notes example +245 B against
+  +2,428 B. Under `ignore` the generated code is what it was, and no
+  bundle changes. What the check would still buy: a choice per call,
+  and `Any` contents of any type the descriptors hold. It can be added
+  later beside the option.
+- **What stays lenient.** The Connect error body and
+  `google.rpc.Status`, which the runtime reads; the runtime's own typed
+  values (the well-known types, `Proto.ErrorDetails`), which no
+  generation produces; and an `Any` whose packed type was generated
+  without `reject`, since the registry's entry for the type reads its
+  fields. Under `reject` an `Any` in a well-known type's `"value"` form
+  takes no key but `"@type"` and `"value"`, and an error detail of a
+  type generated under `reject` that holds an unknown key is an `Err`
+  for that detail alone; the error and its other details arrive.
+- **The number, kept.** An option holding the unknown number in the
+  value, so that it is written back, is planned and will bring a choice
+  back to unknown enum values; its name is not chosen.
+
+Where: design §3.2, §3.3, §3.5, §3.8, §6; generator.md; the roadmap.
 
 ### Unknown fields kept in the record, by option
 

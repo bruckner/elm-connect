@@ -158,7 +158,7 @@ encodeRemote value =
 -}
 decodeShade : Json.Decode.Decoder Shade
 decodeShade =
-    Proto.Json.Decode.enum "Shade"
+    Proto.Json.Decode.enumOrZero "Shade"
         ShadeUnspecified
         [ ( "SHADE_UNSPECIFIED", 0, ShadeUnspecified )
         , ( "SHADE_LIGHT", 1, ShadeLight )
@@ -166,11 +166,11 @@ decodeShade =
         ]
 
 
-{-| Decodes a [`Shade`](#Shade) from proto3 JSON, or `Nothing` for a number it does not know.
+{-| Decodes a [`Shade`](#Shade) from proto3 JSON, or `Nothing` for a name or number it does not know.
 -}
 maybeShade : Json.Decode.Decoder (Maybe Shade)
 maybeShade =
-    Proto.Json.Decode.enumMaybe "Shade"
+    Proto.Json.Decode.enumOrNothing "Shade"
         [ ( "SHADE_UNSPECIFIED", 0, ShadeUnspecified )
         , ( "SHADE_LIGHT", 1, ShadeLight )
         , ( "SHADE_DARK", 2, ShadeDark )
