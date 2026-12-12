@@ -13,7 +13,7 @@ use super::Builder;
 use crate::diagnostics::{Problem, closest, tag};
 use crate::ir::rename::{self, Role};
 use crate::ir::{Holding, TypeRef};
-use crate::options::{Int64, TargetKind, Targetable, Targeted};
+use crate::options::{Bytes, Int64, TargetKind, Targetable, Targeted};
 
 /// Whether the package `package` is `name` or extends it by whole
 /// dot-separated parts: `notes.v1` extends `notes`, `notesy` does not.
@@ -196,6 +196,19 @@ impl FieldOption for Int64 {
     fn hold(self, holding: Holding) -> Holding {
         Holding {
             int64: self,
+            ..holding
+        }
+    }
+}
+
+impl FieldOption for Bytes {
+    fn option(builder: &Builder) -> &Targeted<Self> {
+        &builder.bytes
+    }
+
+    fn hold(self, holding: Holding) -> Holding {
+        Holding {
+            bytes: self,
             ..holding
         }
     }

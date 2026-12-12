@@ -1,0 +1,1 @@
+bytes=bytes_targets_default.v1.Upload.content:bytes,int64=bytes_targets_default.v1.Upload.size:int,bytes=bytes_targets_default.v1.Part:bytes,int64=bytes_targets_default.v1.Part:int

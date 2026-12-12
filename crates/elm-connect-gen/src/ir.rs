@@ -568,7 +568,7 @@ impl Holding {
     pub fn of(options: &Options) -> Self {
         Holding {
             int64: options.int64.global(),
-            bytes: options.bytes,
+            bytes: options.bytes.global(),
         }
     }
 }

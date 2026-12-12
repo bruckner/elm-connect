@@ -1273,11 +1273,27 @@ just the form encoders write.
 - Why in the runtime: elm/http, which the runtime requires, already
   depends on elm/bytes, so every application has it and the runtime's
   direct dependency adds nothing to install.
-- A per-field override, as `jstype` is for 64-bit integers, is deferred.
-  Protobuf's `jstype` is valid only on 64-bit integer fields (protoc
-  rejects it elsewhere), so there is no standard field option to read;
-  the override would be `bytes` taking targets (§6), additive later.
-  No custom proto option is defined for it.
+- The option takes targets (§6), as `int64` does:
+  `bytes=notes.v1.Note.digest:bytes` for a field, `bytes=notes.v1.Note:bytes`
+  for a message (its fields and its nested messages') and
+  `bytes=notes:bytes` for a package (`notes` and every package under
+  it). The most specific setting wins, so one record can hold one
+  `bytes` field as `String` and another as `Bytes`; nothing warns about
+  it. Every place a field's value is written or read follows the one
+  setting the IR resolved for it (`Field::holding`): its record type,
+  its default (`""` or `Proto.Bytes.empty`), its JSON encoder (left out
+  at its default by `Proto.Json.Encode.implicit` or by its width,
+  `implicitBytes`) and decoder, its binary codec (`bytes` or
+  `bytesAsBytes`, `bytesValue` or `bytesValueAsBytes` for the wrapper),
+  a route's path segment (`Proto.Route.viaJson` or `bytesText`) and a
+  query encoder (`Proto.Query.string` or `bytes`). A module imports
+  elm/bytes' `Bytes` exactly when one of its values is held so. A
+  `BytesValue` that is a method's request or response, which no target
+  names, follows the value for everything. Descriptors, the registry
+  and the typed values do not depend on the option.
+- Protobuf has no standard field option for `bytes`, as `jstype` is for
+  64-bit integers, so nothing sits between a field's own target and its
+  message's. No custom proto option is defined for it.
 
 **64-bit integers.** The rule:
 
@@ -4672,16 +4688,17 @@ value as two halves with its decimal text.
   one line or several per construct, laid out on a port of elm-format's
   own block model (text, tab stops, prefix, indent), and a corpus test
   holds the output to `elm-format --validate` and `elm make`.
-- Options (`--elm-connect_opt=` or CLI flags): `int64=string|int` (also
-  with targets, below),
-  `bytes=string|bytes`, `unbound_methods=implicit|error`, `streaming_methods=error|skip`,
+- Options (`--elm-connect_opt=` or CLI flags): `int64=string|int` and
+  `bytes=string|bytes` (both also with targets, below),
+  `unbound_methods=implicit|error`, `streaming_methods=error|skip`,
   `codec=both|json|binary`, `unknown_fields=drop|keep`,
   `unknown_json_fields=ignore|reject`, `unknown_enums=drop|keep`,
   `rename=<proto full name>:<Elm name>` (repeatable) and
   `module_prefix=`.
   As the plugin and the CLI take them: `int64` (§3.4; `--elm-connect_opt=int64=int`, or
   `elm-connect gen --int64 int`; repeated with targets), `bytes` (§3.4;
-  `--elm-connect_opt=bytes=bytes`, or `elm-connect gen --bytes bytes`),
+  `--elm-connect_opt=bytes=bytes`, or `elm-connect gen --bytes bytes`;
+  repeated with targets),
   `unbound_methods` (§4;
   `--elm-connect_opt=unbound_methods=error`, or `elm-connect gen
   --unbound-methods error`), `streaming_methods` (§3.8;
@@ -4714,8 +4731,12 @@ value as two halves with its decimal text.
   parameter. An option that takes targets is an
   `options::Targeted<T>`, its value for everything and its targets,
   and `T` declares the option's key, values and the kinds of element
-  its targets name (`Targetable`). `int64` alone takes them, naming a
-  field, a message or a package.
+  its targets name (`Targetable`). `int64` and `bytes` take them, each
+  naming a field, a message or a package. An option that decides how a
+  field holds its values also says where the builder keeps it and how a
+  value sets a field's `Holding` (`FieldOption`, in the IR builder): the
+  builder resolves each such option for each field into the field's
+  one `Holding`, which the emitter reads in place of the options.
   - Coverage: a target covers what is inside its element. A field is
     inside its message, a nested message inside the message declaring
     it, a message inside its package, and a package inside every
@@ -4744,13 +4765,15 @@ value as two halves with its decimal text.
     generated (`options::unknown_target`, naming what it reaches in a
     package that is not generated, or the generated packages and the
     nearest generated name); a kind of element the option does not take
-    (`options::invalid_target`: for `int64` an enum, enum value, oneof,
-    service or method); and a field whose generated code the option does
-    not change, that is whose Elm type and codecs are the same under
-    each of its values (`options::invalid_target`: for `int64` any field
-    whose values are not a 64-bit integer or its wrapper, a map whose
-    keys alone are 64-bit among them). That last check compares what
-    the emitter gives under each value, so it follows the code.
+    (`options::invalid_target`: for `int64` and `bytes` an enum, enum
+    value, oneof, service or method); and a field whose generated code
+    the option does not change, that is whose Elm type and codecs are
+    the same under each of its values (`options::invalid_target`: for
+    `int64` any field whose values are not a 64-bit integer or its
+    wrapper, a map whose keys alone are 64-bit among them; for `bytes`
+    any field whose values are not `bytes` or a `BytesValue`). That
+    last check compares what the emitter gives under each value, so it
+    follows the code.
   - The header records each target after the option's value, in
     proto-name order, as the `rename` entries are recorded
     (`int64=int, int64=notes.v1.Note.revision:string`), and

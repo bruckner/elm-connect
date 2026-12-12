@@ -1,0 +1,22 @@
+options::invalid_target
+
+  × The option `bytes` is `:bytes`, which is neither one of its values nor
+  │ `<proto full name>:<value>`.
+  help: A target names a proto element by its full name and gives the option's
+        value for it, the two separated by `:`, such as
+        `bytes=notes.v1.Note.revision:bytes`; neither may be empty.
+
+options::invalid_target
+
+  × The option `bytes` is `files.v1.File.content:`, which is neither one of
+  │ its values nor `<proto full name>:<value>`.
+  help: A target names a proto element by its full name and gives the option's
+        value for it, the two separated by `:`, such as
+        `bytes=notes.v1.Note.revision:bytes`; neither may be empty.
+
+options::unknown_option
+
+  × The option `bytes` is `base64` for `files.v1.File.content`, which is not
+  │ one of its values.
+  help: `bytes` is `string` or `bytes`, for everything or for one element:
+        `bytes=files.v1.File.content:bytes`.

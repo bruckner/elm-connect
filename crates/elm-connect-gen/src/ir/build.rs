@@ -104,7 +104,7 @@ pub fn build_with_imports(
         spelling: options.spelling,
         unknown_enums: options.unknown_enums,
         int64: options.int64.clone(),
-        bytes: options.bytes,
+        bytes: options.bytes.clone(),
         ..Builder::default()
     };
 
@@ -150,6 +150,7 @@ pub fn build_with_imports(
     }
     builder.check_renames(pool, &options.rename, &by_package);
     builder.check_targets(pool, &options.int64, &by_package);
+    builder.check_targets(pool, &options.bytes, &by_package);
 
     for (package, files) in &by_package {
         let module = match builder.renames.get(package) {
@@ -509,8 +510,8 @@ struct Builder {
     /// How 64-bit integers are held, resolved for each field as it is
     /// built.
     int64: Targeted<Int64>,
-    /// How `bytes` are held.
-    bytes: Bytes,
+    /// How `bytes` are held, resolved for each field as it is built.
+    bytes: Targeted<Bytes>,
 }
 
 impl Builder {
@@ -1596,11 +1597,11 @@ impl Builder {
 
     /// How `field`, whose values are of type `ty`, holds the scalars the
     /// options govern: each option resolved for it, `int64` with its
-    /// `jstype`.
+    /// `jstype`. `bytes` has no proto annotation.
     fn holding_of(&mut self, field: &FieldDescriptor, ty: &TypeRef) -> Holding {
         Holding {
             int64: self.field_setting(field, ty, jstype(field).int64()),
-            bytes: self.bytes,
+            bytes: self.field_setting(field, ty, None),
         }
     }
 

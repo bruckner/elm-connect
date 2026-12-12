@@ -35,7 +35,8 @@
 //! deterministically ([`encode_sorted`] of [`canonical_message`]), which
 //! prost-reflect must read back as the sample, under the binary sets
 //! (`codec=both`, also with `int64=int`, with `int64=int` and targets
-//! holding some fields as strings, and with `bytes=bytes`, and
+//! holding some fields as strings, with `bytes=bytes`, and with
+//! `bytes=bytes` and targets holding some fields as strings, and
 //! `codec=binary`); `tests/Codec/BinaryRoundTripTest.elm` decodes it with
 //! the generated binary decoder and must re-encode the same bytes.
 
@@ -109,7 +110,7 @@ struct OptionSet {
     binary: bool,
 }
 
-const SETS: [OptionSet; 12] = [
+const SETS: [OptionSet; 13] = [
     OptionSet {
         prefix: "Default",
         parameter: "",
@@ -161,6 +162,17 @@ const SETS: [OptionSet; 12] = [
         prefix: "BothBytesBytes",
         parameter: "codec=both,bytes=bytes",
         table: "bothBytesBytes",
+        json: true,
+        binary: true,
+    },
+    // Mixed shapes: `bytes=bytes`, with targets holding a field, a
+    // message, a map's values, a oneof member and a wrapper as strings.
+    OptionSet {
+        prefix: "MixedBytes",
+        parameter: "codec=both,bytes=bytes,bytes=codec.v1.Scalars.bytes:string,\
+                    bytes=codec.v1.Repeated:string,bytes=codec.v1.Maps.sfixed32_bytes:string,\
+                    bytes=codec.v1.Choice.data:string,bytes=codec.v1.Wrappers.bytes:string",
+        table: "mixedBytes",
         json: true,
         binary: true,
     },

@@ -1,0 +1,9 @@
+// No target covers `bytes_plain.v1`: its `bytes` fields are the value for
+// everything, `bytes`.
+syntax = "proto3";
+
+package bytes_plain.v1;
+
+message Packet {
+  bytes payload = 1;
+}

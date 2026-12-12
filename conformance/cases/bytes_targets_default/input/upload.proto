@@ -1,0 +1,25 @@
+// Generated with targets alone (options.txt): the value for everything of
+// both options is the default, `string`. `Upload` takes targets of both
+// `int64` and `bytes`, each resolved on its own; the header records
+// `int64`'s before `bytes`'.
+syntax = "proto3";
+
+package bytes_targets_default.v1;
+
+message Upload {
+  // Targeted `bytes`, against the default `string`.
+  bytes content = 1;
+  // The default.
+  bytes preview = 2;
+  // Targeted `int`, against the default `string`.
+  int64 size = 3;
+  // The default.
+  int64 offset = 4;
+  Part first = 5;
+}
+
+// Targeted `bytes` and `int`: a message target of each option.
+message Part {
+  bytes data = 1;
+  uint64 index = 2;
+}

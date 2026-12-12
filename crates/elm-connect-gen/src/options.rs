@@ -16,8 +16,10 @@ pub struct Options {
     /// `jstype` beats every value but a target naming that field (design
     /// §3.4, §6).
     pub int64: Targeted<Int64>,
-    /// How `bytes` fields are held (`bytes=`, design §3.4).
-    pub bytes: Bytes,
+    /// How `bytes` fields are held (`bytes=`): for everything, and for
+    /// the fields, messages and packages its targets name (design §3.4,
+    /// §6).
+    pub bytes: Targeted<Bytes>,
     /// What a method without a `google.api.http` rule gets
     /// (`unbound_methods=`, design §4).
     pub unbound_methods: UnboundMethods,
@@ -156,7 +158,7 @@ impl Options {
             let set =
                 match key {
                     "int64" => options.int64.add_written(value, Spelling::Parameter),
-                    "bytes" => value_of(key, value, Bytes::VALUES).map(|v| options.bytes = v),
+                    "bytes" => options.bytes.add_written(value, Spelling::Parameter),
                     "unbound_methods" => value_of(key, value, UnboundMethods::VALUES)
                         .map(|v| options.unbound_methods = v),
                     "streaming_methods" => value_of(key, value, StreamingMethods::VALUES)
@@ -208,7 +210,7 @@ impl Options {
     pub fn recorded(&self) -> Vec<String> {
         let mut pairs = [
             self.int64.recorded(),
-            recorded("bytes", self.bytes.as_str(), Bytes::VALUES),
+            self.bytes.recorded(),
             recorded(
                 "unbound_methods",
                 self.unbound_methods.as_str(),
@@ -292,7 +294,7 @@ pub const KEYS: [&str; 10] = [
 
 /// The keys of the options that take targets, `key=<proto full
 /// name>:<value>` beside their `key=value`.
-pub const TAKE_TARGETS: [&str; 1] = [Int64::KEY];
+pub const TAKE_TARGETS: [&str; 2] = [Int64::KEY, Bytes::KEY];
 
 /// Whether the option `key` takes targets.
 fn takes_targets(key: &str) -> bool {
@@ -572,6 +574,17 @@ impl Bytes {
             Bytes::String => "string",
             Bytes::Bytes => "bytes",
         }
+    }
+}
+
+impl Targetable for Bytes {
+    const KEY: &'static str = "bytes";
+    const VALUES: &'static [&'static str] = Bytes::VALUES;
+    const KINDS: &'static [TargetKind] =
+        &[TargetKind::Field, TargetKind::Message, TargetKind::Package];
+
+    fn written(self) -> &'static str {
+        self.as_str()
     }
 }
 
@@ -897,7 +910,7 @@ mod tests {
         assert!(error("int64").contains("`key=value`"));
         assert!(error("colour=red").contains("There is no option `colour`."));
         assert!(error("int64=int,int64=string").contains("more than once"));
-        let bytes = |parameter| parse(parameter).map(|o| o.bytes);
+        let bytes = |parameter| parse(parameter).map(|o| o.bytes.global());
         assert_eq!(bytes(""), Ok(Bytes::String));
         assert_eq!(bytes("bytes=bytes"), Ok(Bytes::Bytes));
         assert_eq!(bytes("bytes=string,int64=int"), Ok(Bytes::String));
@@ -1232,6 +1245,47 @@ mod tests {
     }
 
     #[test]
+    fn bytes_takes_a_value_and_targets_as_int64_does() {
+        let bytes = parse(
+            "bytes=notes.v1.Note.digest:string, bytes=bytes,bytes = notes : bytes,\
+             int64=notes.v1.Note.digest:int",
+        )
+        .expect("valid")
+        .bytes;
+        assert_eq!(bytes.global(), Bytes::Bytes);
+        assert_eq!(
+            bytes.targets().iter().collect::<Vec<_>>(),
+            [
+                (&"notes".to_owned(), &Bytes::Bytes),
+                (&"notes.v1.Note.digest".to_owned(), &Bytes::String)
+            ]
+        );
+        assert_eq!(bytes.resolve("notes.v1.Note.digest", None), Bytes::String);
+        assert_eq!(bytes.resolve("notes.v1.Note.body", None), Bytes::Bytes);
+        assert_eq!(bytes.resolve("other.v1.Note.body", None), Bytes::Bytes);
+        for spelling in [Spelling::Parameter, Spelling::Flags] {
+            assert_eq!(
+                parse_setting::<Bytes>("a.B.c:bytes", spelling).ok(),
+                Some(Setting::Target("a.B.c".into(), Bytes::Bytes))
+            );
+        }
+        assert_eq!(
+            codes("bytes=a.B:bytes,bytes=a.B:string,bytes=:bytes,bytes=a.B:base64"),
+            [
+                Code::DuplicateOption,
+                Code::InvalidTarget,
+                Code::UnknownOption
+            ]
+        );
+        assert_eq!(
+            error("bytes=a.B:base64"),
+            "The option `bytes` is `base64` for `a.B`, which is not one of its values. `bytes` \
+             is `string` or `bytes`, for everything or for one element: `bytes=a.B:bytes`."
+        );
+        assert_eq!(TAKE_TARGETS, ["int64", "bytes"]);
+    }
+
+    #[test]
     fn the_header_records_targets_after_the_value_in_proto_name_order() {
         let recorded = |parameter| parse(parameter).map(|o| o.recorded());
         assert_eq!(
@@ -1241,6 +1295,18 @@ mod tests {
                 "int64=a.B:string",
                 "int64=b.C.d:string",
                 "bytes=bytes"
+            ]
+            .map(str::to_owned)
+            .to_vec())
+        );
+        assert_eq!(
+            recorded("bytes=b.C:string,int64=a.B:int,bytes=a.B:bytes,bytes=bytes,codec=json"),
+            Ok([
+                "int64=a.B:int",
+                "bytes=bytes",
+                "bytes=a.B:bytes",
+                "bytes=b.C:string",
+                "codec=json"
             ]
             .map(str::to_owned)
             .to_vec())

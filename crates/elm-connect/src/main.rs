@@ -103,13 +103,17 @@ struct GenArgs {
     /// beats every value but one naming that field.
     #[arg(long, value_name = "string|int|PROTO:VALUE", value_parser = setting::<Int64>)]
     int64: Vec<Setting<Int64>>,
-    /// How to hold `bytes` fields: `string` (base64) or `bytes`.
+    /// How to hold `bytes` fields: `string` (base64) or `bytes`; for one
+    /// field, message or package, `<proto full name>:<value>`.
     ///
     /// `string` is the base64 text as received. `bytes` is elm/bytes'
     /// `Bytes`; Elm's `==` finds any two `Bytes` equal, so records holding
-    /// them compare equal whatever the bytes.
-    #[arg(long, value_name = "string|bytes", default_value = "string")]
-    bytes: Bytes,
+    /// them compare equal whatever the bytes. Left out, it is `string`.
+    /// Repeatable, as `--int64` is: `--bytes bytes --bytes
+    /// notes.v1.Note.digest:string` holds every `bytes` field as `Bytes` but
+    /// that one.
+    #[arg(long, value_name = "string|bytes|PROTO:VALUE", value_parser = setting::<Bytes>)]
+    bytes: Vec<Setting<Bytes>>,
     /// What a method without a `google.api.http` rule gets: `implicit` or
     /// `error`.
     ///
@@ -202,7 +206,6 @@ impl GenArgs {
     /// The generator's options the flags set.
     fn options(&self) -> miette::Result<Options> {
         let mut options = Options::default();
-        options.bytes = self.bytes;
         options.unbound_methods = self.unbound_methods;
         options.streaming_methods = self.streaming_methods;
         options.codec = self.codec;
@@ -213,6 +216,7 @@ impl GenArgs {
         options.spelling = Spelling::Flags;
         let mut problems = Diagnostics::new();
         add_settings(&mut options.int64, &self.int64, &mut problems);
+        add_settings(&mut options.bytes, &self.bytes, &mut problems);
         for entry in &self.rename {
             if let Err(problem) = options.add_rename(entry) {
                 problems.push(problem);
@@ -444,7 +448,7 @@ mod tests {
         assert_eq!(args.out, PathBuf::from("generated"));
         let options = args.options().expect("valid options");
         assert_eq!(options.int64.global(), Int64::Int);
-        assert_eq!(options.bytes, Bytes::Bytes);
+        assert_eq!(options.bytes.global(), Bytes::Bytes);
         assert_eq!(options.unbound_methods, UnboundMethods::Error);
         assert_eq!(options.streaming_methods, StreamingMethods::Skip);
         assert_eq!(options.unknown_json_fields, UnknownJsonFields::Reject);
@@ -677,8 +681,13 @@ mod tests {
         );
     }
 
-    fn bytes(args: &[&str]) -> Result<Bytes, clap::Error> {
-        gen_args(args).map(|args| args.bytes)
+    /// The `bytes` option the flags `args` set: the value for everything,
+    /// or the message and help of the problems in it.
+    fn bytes(args: &[&str]) -> Result<Bytes, String> {
+        let args = gen_args(args).map_err(|error| error.to_string())?;
+        args.options()
+            .map(|options| options.bytes.global())
+            .map_err(|report| rendered(&report))
     }
 
     #[test]
@@ -686,7 +695,44 @@ mod tests {
         assert_eq!(bytes(&[]).expect("parses"), Bytes::String);
         assert_eq!(bytes(&["--bytes", "bytes"]).expect("parses"), Bytes::Bytes);
         assert!(bytes(&["--bytes", "base64"]).is_err());
-        assert!(bytes(&["--bytes", "bytes", "--bytes", "string"]).is_err());
+        let twice = bytes(&["--bytes", "bytes", "--bytes", "string"]).unwrap_err();
+        assert!(twice.contains("options::duplicate_option"), "{twice}");
+    }
+
+    #[test]
+    fn bytes_repeats_with_targets() {
+        let args = gen_args(&[
+            "--bytes",
+            "notes.v1.Note.digest:string",
+            "--bytes",
+            "bytes",
+            "--bytes",
+            "notes:bytes",
+        ])
+        .expect("parses");
+        let option = args.options().expect("valid options").bytes;
+        assert_eq!(option.global(), Bytes::Bytes);
+        assert_eq!(
+            option.targets().iter().collect::<Vec<_>>(),
+            [
+                (&"notes".to_owned(), &Bytes::Bytes),
+                (&"notes.v1.Note.digest".to_owned(), &Bytes::String)
+            ]
+        );
+        let error = gen_args(&["--bytes", "notes.v1.Note.digest:base64"])
+            .err()
+            .expect("refused");
+        assert!(
+            error
+                .to_string()
+                .contains("`--bytes notes.v1.Note.digest:bytes`"),
+            "{error}"
+        );
+        let target_twice = bytes(&["--bytes", "a.B:bytes", "--bytes", "a.B:string"]).unwrap_err();
+        assert!(
+            target_twice.contains("`--bytes a.B:<value>` once"),
+            "{target_twice}"
+        );
     }
 
     #[test]

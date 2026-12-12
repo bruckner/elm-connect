@@ -1,0 +1,11 @@
+options::duplicate_option
+
+  × The option `bytes` is given more than once for `files.v1.File.content`.
+  help: Give `bytes=files.v1.File.content:<value>` once, with the value you
+        mean: a second would silently replace the first.
+
+options::duplicate_option
+
+  × The option `bytes` is given more than once.
+  help: Every option but `rename` takes one value, and a second would silently
+        replace the first. Keep the one you mean.

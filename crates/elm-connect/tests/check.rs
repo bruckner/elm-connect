@@ -335,6 +335,28 @@ fn a_tree_generated_with_targets_names_them_after_the_value() {
 }
 
 #[test]
+fn a_tree_generated_with_targets_of_both_options_names_each() {
+    let given = "bytes=notes.v1.Note:bytes,int64=int,bytes=bytes,bytes=notes.v1:string";
+    let (out, _) = written_with("check-options-bytes-targets", &options(given));
+    let report = check_tree(&generated(), &out).render(GEN);
+    assert!(
+        report.contains(
+            "  --int64: `int` on disk, `string` (the default) here\n  \
+             --bytes: `bytes` with `notes.v1:string` and `notes.v1.Note:bytes` on disk, \
+             `string` (the default) here\n"
+        ),
+        "{report}"
+    );
+    assert!(
+        report.contains(&format!(
+            "\n  {GEN} --int64 int --bytes bytes --bytes notes.v1:string --bytes \
+             notes.v1.Note:bytes\n"
+        )),
+        "{report}"
+    );
+}
+
+#[test]
 fn a_prefixed_tree_names_its_options_through_its_stale_modules() {
     let (out, _) = written_with(
         "check-options-prefix",

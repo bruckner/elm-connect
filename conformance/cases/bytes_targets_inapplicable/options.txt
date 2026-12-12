@@ -1,0 +1,1 @@
+bytes=files.v1.Kind:bytes,bytes=files.v1.File.source:bytes,bytes=files.v1.Files.GetFile:bytes,bytes=files.v1.File.name:bytes,bytes=files.v1.File.size:bytes,bytes=files.v1.File.label:bytes,bytes=files.v1.File.tags:bytes,bytes=files.v1.File.path:bytes
