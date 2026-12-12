@@ -242,8 +242,8 @@ pub(super) fn oneof_item(oneof: &Oneof) -> String {
     )
 }
 
-/// The item of the record field a message generated under
-/// `unknown_fields=keep` holds its unknown fields in.
+/// The item of the record field a message that keeps its unknown fields
+/// (`unknown_fields=keep`) holds them in.
 pub(super) fn unknown_fields_item() -> String {
     named_item(
         &code(crate::naming::UNKNOWN_FIELDS),

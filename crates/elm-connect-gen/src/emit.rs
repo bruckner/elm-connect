@@ -97,9 +97,10 @@
 //! - A message is a record type alias, a default value (`defaultFoo :
 //!   Foo`, every field at its proto3 default and every oneof unset), an
 //!   encoder (`Foo -> Json.Encode.Value`) and a decoder
-//!   (`Json.Decode.Decoder Foo`). Under `unknown_fields=keep` the record
-//!   ends in `unknownFields_ : Proto.Unknown.Fields`, empty in the default
-//!   and in whatever JSON decodes, and left out of the JSON encoding.
+//!   (`Json.Decode.Decoder Foo`). When `unknown_fields` resolves to
+//!   `keep` for the message the record ends in `unknownFields_ :
+//!   Proto.Unknown.Fields`, empty in the default and in whatever JSON
+//!   decodes, and left out of the JSON encoding.
 //! - Encoders are `Proto.Json.Encode.object` over one `( jsonName, Maybe Value )`
 //!   pair per field, and leave out every field at its default, as
 //!   protobuf-go's `protojson` does: a field without presence at its zero

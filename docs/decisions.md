@@ -1576,6 +1576,12 @@ minimal `wire=json` client 20 B. Proto3 JSON decoding pays one
 generated with the option, and its two unknown-field cases pass. Where:
 design §3.2 and §5.5; generator.md, Options; `Proto.Unknown`.
 
+*2026-12-12:* the option takes targets (Options take targets on the
+command line), naming a message or a package: each message keeps or
+drops its own unknown fields, so a kept message may hold a dropped one
+and the reverse, and an application can keep them only in the messages
+it reads and writes back. With no target the output is what it was.
+
 ### `Timestamp` as `Time.Posix`
 
 *2026-10-10; superseded on 2026-11-26 by `Proto.Timestamp.Timestamp`
@@ -1836,6 +1842,14 @@ Where: design §3.4, §6; generator.md; diagnostics.md.
 levels. It has no proto annotation, so nothing sits between a field's
 own target and its message's; one record may hold one `bytes` field as
 `String` and another as `Bytes`.
+
+*2026-12-12:* `unknown_fields` takes targets, at message and package
+level (and the wildcard). It is the first option that is a property of
+a message rather than of a field, so an option now also declares the
+element it is a property of, and the IR builder resolves each option
+for each such element through one function; a target naming a member
+of that element (a field, for `unknown_fields`) is refused with the
+element that holds it as the target to give instead.
 
 ## The runtime's API
 

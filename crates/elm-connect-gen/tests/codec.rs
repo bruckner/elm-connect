@@ -36,9 +36,11 @@
 //! prost-reflect must read back as the sample, under the binary sets
 //! (`codec=both`, also with `int64=int`, with `int64=int` and targets
 //! holding some fields as strings, with `bytes=bytes`, and with
-//! `bytes=bytes` and targets holding some fields as strings, and
-//! `codec=binary`); `tests/Codec/BinaryRoundTripTest.elm` decodes it with
-//! the generated binary decoder and must re-encode the same bytes.
+//! `bytes=bytes` and targets holding some fields as strings,
+//! `codec=binary`, and `unknown_fields=keep`, also with targets dropping
+//! some messages' unknown fields); `tests/Codec/BinaryRoundTripTest.elm`
+//! decodes it with the generated binary decoder and must re-encode the
+//! same bytes.
 
 use std::fs;
 
@@ -110,7 +112,7 @@ struct OptionSet {
     binary: bool,
 }
 
-const SETS: [OptionSet; 13] = [
+const SETS: [OptionSet; 14] = [
     OptionSet {
         prefix: "Default",
         parameter: "",
@@ -187,6 +189,18 @@ const SETS: [OptionSet; 13] = [
         prefix: "Keep",
         parameter: "codec=both,unknown_fields=keep",
         table: "keep",
+        json: true,
+        binary: true,
+    },
+    // A mixed tree: `unknown_fields=keep`, with targets dropping a
+    // message, a package and a message held by a kept one, and keeping a
+    // message nested in a dropped one.
+    OptionSet {
+        prefix: "MixedKeep",
+        parameter: "codec=both,unknown_fields=keep,unknown_fields=codec.v1.Outer:drop,\
+                    unknown_fields=codec.v1.Outer.Inner:keep,unknown_fields=codec.v1.Leaf:drop,\
+                    unknown_fields=codec.other.v1:drop",
+        table: "mixedKeep",
         json: true,
         binary: true,
     },

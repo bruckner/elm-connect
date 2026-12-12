@@ -1,0 +1,1 @@
+unknown_fields=files.v1.File.name:keep,unknown_fields=files.v1.File.path:keep,unknown_fields=files.v1.File.source:keep,unknown_fields=files.v1.File.Kind:keep,unknown_fields=files.v1.File.Kind.KIND_TEXT:keep,unknown_fields=files.v1.File.LabelsEntry:keep,unknown_fields=files.v1.FileService:keep,unknown_fields=files.v1.FileService.GetFile:keep,unknown_fields=files.v1.Fiel:keep

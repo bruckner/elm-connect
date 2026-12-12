@@ -754,8 +754,8 @@ rpc shared call =
   the default the generated code is what it was, and no bundle changes
   (decisions.md, "One switch for unknown JSON names: `json_unknown`").
 - **Unknown fields, under `unknown_fields=keep`.** The option
-  (`drop|keep`, default `drop`, recorded in the header) gives every
-  record a last field, `unknownFields_ : Proto.Unknown.Fields`, after
+  (`drop|keep`, default `drop`, recorded in the header) gives a
+  message's record a last field, `unknownFields_ : Proto.Unknown.Fields`, after
   the proto's fields and so last in the positional constructor too: the
   fields read from a protobuf binary whose field numbers or types are
   unrecognized (§5.5). The default holds `Proto.Unknown.empty`, the JSON
@@ -767,14 +767,27 @@ rpc shared call =
   `elmConnectVersion_`: the naming rules never end a field's name in
   `_` but to escape a reserved word, and a `rename` cannot, so no
   proto field takes it (a proto field `unknown_fields` is
-  `unknownFields` beside it). Every record literal of a generated
-  message names the field, which is why it is an option and not the
+  `unknownFields` beside it). Every record literal of a message that
+  keeps them names the field, which is why it is an option and not the
   default (decisions: "Unknown fields kept in the record, by option").
+  The option takes targets (§6) naming a message (it and the messages
+  nested in it) or a package: `unknown_fields=notes.v1.Note:keep`.
+  Each message's record, default, doc, JSON decoder, binary encoder
+  and merge follow the one value the IR resolved for it
+  (`Message::unknown_fields`), so a kept message may hold a dropped one
+  and the reverse: a message never consults the value of a message it
+  holds or is held by, a recursion wrapper follows its message, and a
+  module imports `Proto.Unknown` exactly when its code refers to it.
+  Nothing else the generator writes depends on the option: the JSON
+  encoder, the descriptors, the registry, the typed values, a service
+  module's calls and routes are the same under either value.
   `Proto.Unknown` is a runtime module whatever the option says, so a
   package `proto.unknown` is `naming::reserved_module`. The
   `unknown_fields_keep` case pins the output: a message under the merge
   steps' record-literal cap and one over it, a oneof, a nested message,
-  a map and an empty message.
+  a map and an empty message; `unknown_fields_targets` pins a tree of
+  kept and dropped messages across three packages, on one cycle and
+  behind a service.
 - Every message gets `defaultFoo`, so callers write
   `{ defaultFoo | title = "x" }` and
   `Maybe.withDefault defaultFoo.stars msg.stars` without knowing the
@@ -4541,8 +4554,9 @@ value as two halves with its decimal text.
   length past the end of its message, a varint longer than ten bytes
   and a `string` that is not UTF-8 fail the decode, each with its
   `Proto.Error.Reason`, whatever the option.
-- **Unknown fields are kept under `unknown_fields=keep`**, in the
-  record's `unknownFields_` (§3.2), as `Proto.Unknown.Fields`: a list
+- **Unknown fields are kept under `unknown_fields=keep`**, for
+  everything or for the messages its targets cover, in the record's
+  `unknownFields_` (§3.2), as `Proto.Unknown.Fields`: a list
   of (field number, value) pairs, each value by its wire type (a varint
   or a fixed64 as two unsigned 32-bit halves, a fixed32 unsigned, a
   length-delimited value as base64), sorted by field number with
@@ -4691,7 +4705,8 @@ value as two halves with its decimal text.
 - Options (`--elm-connect_opt=` or CLI flags): `int64=string|int` and
   `bytes=string|bytes` (both also with targets, below),
   `unbound_methods=implicit|error`, `streaming_methods=error|skip`,
-  `codec=both|json|binary`, `unknown_fields=drop|keep`,
+  `codec=both|json|binary`, `unknown_fields=drop|keep` (also with
+  targets),
   `unknown_json_fields=ignore|reject`, `unknown_enums=drop|keep`,
   `rename=<proto full name>:<Elm name>` (repeatable) and
   `module_prefix=`.
@@ -4707,7 +4722,7 @@ value as two halves with its decimal text.
   `--elm-connect_opt=codec=json`, or `elm-connect gen --codec json`),
   `unknown_fields` (§3.2, §5.5;
   `--elm-connect_opt=unknown_fields=keep`, or `elm-connect gen
-  --unknown-fields keep`), `unknown_json_fields` (§3.2, §3.3;
+  --unknown-fields keep`; repeated with targets), `unknown_json_fields` (§3.2, §3.3;
   `--elm-connect_opt=unknown_json_fields=reject`, or `elm-connect gen
   --unknown-json-fields reject`), `unknown_enums` (§3.3;
   `--elm-connect_opt=unknown_enums=keep`, or `elm-connect gen
@@ -4730,13 +4745,20 @@ value as two halves with its decimal text.
   parser (`options::parse_setting`) reads both for the flag and the
   parameter. An option that takes targets is an
   `options::Targeted<T>`, its value for everything and its targets,
-  and `T` declares the option's key, values and the kinds of element
-  its targets name (`Targetable`). `int64` and `bytes` take them, each
-  naming a field, a message or a package. An option that decides how a
-  field holds its values also says where the builder keeps it and how a
-  value sets a field's `Holding` (`FieldOption`, in the IR builder): the
-  builder resolves each such option for each field into the field's
-  one `Holding`, which the emitter reads in place of the options.
+  and `T` declares the option's key, values, the kind of element it is
+  a property of (`Targetable::ELEMENT`) and the kinds of element its
+  targets name (`Targetable::KINDS`, that element and the kinds that
+  hold one). `int64` and `bytes` are properties of a field and take
+  targets naming a field, a message or a package; `unknown_fields` is a
+  property of a message and takes targets naming a message or a
+  package. The IR builder resolves every option the same way: as it
+  builds an element of the option's kind it asks one function,
+  `Builder::setting`, for the option's value there, given the element's
+  full name and package (`ElementOption` says where the builder keeps
+  the option), and the IR carries the result, which the emitter reads
+  in place of the options. An option of fields also says how a value
+  sets a field's `Holding` (`FieldOption`), the one slot each field
+  carries for them; a message carries its `unknown_fields`.
   - Coverage: a target covers what is inside its element. A field is
     inside its message, a nested message inside the message declaring
     it, and a message inside its package. A package is inside no other:
@@ -4753,10 +4775,12 @@ value as two halves with its decimal text.
     its message's target, each enclosing message's from the inside
     out, its package's, each wildcard covering the package from the
     longest prefix to the shortest, the value for everything, and the
-    default.
-    `Targeted::resolve` is that order, given the field's full name and
-    its package; the IR builder resolves each field once and the IR
-    carries the result, which every emitter path reads.
+    default. For a message: a target naming it, each enclosing
+    message's from the inside out, then the same from its package's
+    on; `unknown_fields` has no proto annotation.
+    `Targeted::resolve` is that order, given the element's full name
+    and its package; the IR builder resolves each element once and the
+    IR carries the result, which every emitter path reads.
   - Matching: a target is matched as a `rename` is (§3.7), by the same
     resolution of a full name against the same files, reaching only the
     generated packages; a package target names a generated package
@@ -4777,9 +4801,15 @@ value as two halves with its decimal text.
     generated (`options::unknown_target`, naming what it reaches in a
     package that is not generated, or the generated packages and either
     the packages below it by name, when it is a prefix of theirs, or the
-    nearest generated name); a kind of element the option does not take
-    (`options::invalid_target`: for `int64` and `bytes` an enum, enum
-    value, oneof, service or method); and a field whose generated code
+    nearest generated name); a map field's entry message, which is no
+    generated message (`options::unknown_target`, naming the map field,
+    or for an option of messages the message that holds it); a kind of
+    element the option does not take (`options::invalid_target`: for
+    `int64` and `bytes` an enum, enum value, oneof, service or method;
+    for `unknown_fields` also a field, and the help of a target naming
+    a member of the element the option is a property of, a field or
+    oneof of a message here, names the element that holds it); and a
+    field whose generated code
     the option does not change, that is whose Elm type and codecs are
     the same under each of its values (`options::invalid_target`: for
     `int64` any field whose values are not a 64-bit integer or its
@@ -4971,12 +5001,15 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
   `Any`'s packed message re-encoded the same way and a kind-less `Value`
   given `null_value`), and checks that prost-reflect reads each back as
   the sample. The protos are generated under `codec=both` (also with
-  `int64=int`, with `bytes=bytes` and with `unknown_fields=keep`) and
-  `codec=binary`, and
+  `int64=int`, with `bytes=bytes` and with `unknown_fields=keep`, also
+  with targets dropping some messages') and `codec=binary`, and
   `tests/Codec/BinaryRoundTripTest.elm` decodes every sample's binary
   with the generated decoder and re-encodes it to the same bytes, with
-  unknown fields of every wire type appended and without (under
-  `unknown_fields=keep`, re-encoded with them, by field number); where the set
+  unknown fields of every wire type appended and without (where the
+  message keeps them, re-encoded with them, by field number); a tree of
+  kept and dropped messages carrying unknown fields at every level
+  writes back each one's as its own setting says
+  (`tests/Codec/UnknownFieldsTargetsTest.elm`); where the set
   has JSON codecs, the value read from binary writes the JSON the value
   read from JSON writes, and the value read from JSON encodes to the
   same bytes; an `Any` read from JSON and written back from binary is

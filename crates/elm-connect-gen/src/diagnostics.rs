@@ -1670,6 +1670,34 @@ impl Problem {
         )
     }
 
+    /// The option `key`'s target `name`, giving `value`, names the entry
+    /// message protobuf declares for the map field `map`, which is no
+    /// message elm-connect generates. `instead` is the target to give in
+    /// its place, with the noun the help calls it by ("map field").
+    pub fn map_entry_target(
+        key: &str,
+        name: &str,
+        map: &str,
+        instead: (&str, &str),
+        value: &str,
+        spelling: Spelling,
+    ) -> Self {
+        let (instead, noun) = instead;
+        Problem::new(
+            Code::UnknownTarget,
+            format!(
+                "The target `{name}` of `{key}` names the entry of the map field `{map}`, which \
+                 elm-connect does not generate as a message."
+            ),
+            format!(
+                "A map is a `Dict` in its message's record, with no record of its own. For the \
+                 {noun}, give {}.",
+                spelling.option(key, &format!("{instead}:{value}"))
+            ),
+            Vec::new(),
+        )
+    }
+
     /// The option `key`'s wildcard target `name`, giving `value`, covers
     /// no package, and its `prefix` is itself one of `packages`, the
     /// generated packages, with none below it.
@@ -1773,21 +1801,31 @@ impl Problem {
     }
 
     /// The option `key`'s target `name` names `what` ("an enum"), which is
-    /// not among `kinds`, the kinds of element the option takes. `site` is
-    /// its declaration.
+    /// not among `kinds`, the kinds of element the option takes. When
+    /// `holder` is `(element, noun, value)`, `name` is a member of
+    /// `element`, a `noun` ("message") the option takes, and the help
+    /// offers that target with `value`. `site` is its declaration.
     pub fn invalid_target_kind(
         key: &str,
         name: &str,
         what: &str,
         kinds: &str,
+        holder: Option<(&str, &str, &str)>,
         site: Option<Site>,
         spelling: Spelling,
     ) -> Self {
+        let instead = match holder {
+            Some((element, noun, value)) => format!(
+                " For the {noun} that holds it, give {}.",
+                spelling.option(key, &format!("{element}:{value}"))
+            ),
+            None => String::new(),
+        };
         Problem::new(
             Code::InvalidTarget,
             format!("The target `{name}` of `{key}` is {what}, which `{key}` does not take."),
             format!(
-                "A target of {} names a {kinds}, and covers what is inside it.",
+                "A target of {} names a {kinds}, and covers what is inside it.{instead}",
                 spelling.key(key)
             ),
             site.into_iter().collect(),

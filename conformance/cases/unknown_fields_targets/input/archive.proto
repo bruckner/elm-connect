@@ -1,0 +1,18 @@
+// The wildcard target `unknown_fields_targets.*:drop` covers
+// `unknown_fields_targets.archive.v1`: its messages drop unknown fields.
+syntax = "proto3";
+
+package unknown_fields_targets.archive.v1;
+
+import "plain.proto";
+
+message Attachment {
+  string name = 1;
+  bytes data = 2;
+}
+
+// A dropped message holding one of another package, which keeps them.
+message Folder {
+  repeated Attachment attachments = 1;
+  unknown_fields_plain.v1.Card label = 2;
+}

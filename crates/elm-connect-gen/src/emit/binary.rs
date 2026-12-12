@@ -30,7 +30,8 @@
 //! `google.protobuf.NullValue`, conversions to and from `()`),
 //! `Proto.Binary.embedded` of a message's encoder, merge and default.
 //!
-//! Under `unknown_fields=keep` the merge is `Proto.Binary.mergeKeep`, also
+//! For a message that keeps its unknown fields (`unknown_fields=keep`,
+//! resolved for it) the merge is `Proto.Binary.mergeKeep`, also
 //! given which wire types each field number takes and how to get and set
 //! the record's `unknownFields_`, and the encoder's sequence ends in
 //! `Proto.Binary.unknown` of that field.
