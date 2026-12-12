@@ -247,6 +247,7 @@ impl Builder {
             name,
             value.written(),
             &kinds::<T>(),
+            T::ELEMENT,
             &packages,
             &lower,
             suggestion.as_deref(),

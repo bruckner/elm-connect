@@ -25,7 +25,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::options::Spelling;
+use crate::options::{Spelling, TargetKind};
 use miette::{
     Diagnostic, GraphicalReportHandler, GraphicalTheme, LabeledSpan, NamedSource, Severity,
     SourceCode,
@@ -1658,16 +1658,18 @@ impl Problem {
     /// The option `key`'s target `name`, giving `value`, names nothing,
     /// and no prefix of it names an element of a package that is not
     /// generated: `kinds` are the kinds of element the option takes
-    /// ("field, message or package"), `packages` the generated packages,
-    /// `below` the packages below `name` by their names (`notes.v1` below
-    /// `notes`), and `suggestion` the name it most likely meant, if any is
-    /// close.
+    /// ("field, message or package"), the first of them `element`, which
+    /// picks the example of a proto full name; `packages` the generated
+    /// packages, `below` the packages below `name` by their names
+    /// (`notes.v1` below `notes`), and `suggestion` the name it most
+    /// likely meant, if any is close.
     #[allow(clippy::too_many_arguments)]
     pub fn unknown_target(
         key: &str,
         name: &str,
         value: &str,
         kinds: &str,
+        element: TargetKind,
         packages: &[String],
         below: &[&str],
         suggestion: Option<&str>,
@@ -1676,11 +1678,12 @@ impl Problem {
         let wildcard = spelling.option(key, &format!("{name}.*:{value}"));
         let help = match below {
             [] => format!(
-                "{}A target of {} names {} by its proto full name, as declared \
-                 (`notes.v1.Note.page_count`, not `pageCount`), nested names dotted.",
+                "{}A target of {} names {} by its proto full name, as declared ({}), nested \
+                 names dotted.",
                 did_you_mean(suggestion),
                 spelling.key(key),
-                with_article(kinds)
+                with_article(kinds),
+                full_name_example(element)
             ),
             [only] => format!(
                 "No file declares the package `{name}`, and a package target covers only the \
@@ -2154,6 +2157,19 @@ fn rename_escape(renamed: Option<&str>, default: String) -> String {
 const OPTION_KEYS_HELP: &str = "The plugin parameter is comma-separated `key=value` pairs, and \
      its options are `int64`, `bytes`, `unbound_methods`, `streaming_methods`, `codec`, \
      `unknown_fields`, `unknown_json_fields`, `unknown_enums`, `rename` and `module_prefix`.";
+
+/// A proto full name of the kind `kind` beside the Elm name it is not, as
+/// an option problem's help shows how to name an element.
+fn full_name_example(kind: TargetKind) -> &'static str {
+    match kind {
+        TargetKind::Package => "`notes.v1`, not `Notes.V1`",
+        TargetKind::Service => "`notes.v1.NotesService`, not `Notes.V1.NotesService`",
+        TargetKind::Method => "`notes.v1.NotesService.ListNotes`, not `listNotes`",
+        TargetKind::Message => "`notes.v1.Note.Body`, not `NoteBody`",
+        TargetKind::Enum => "`notes.v1.Note.Kind`, not `NoteKind`",
+        TargetKind::Field => "`notes.v1.Note.page_count`, not `pageCount`",
+    }
+}
 
 /// How a rename writes the element it names, as a rename problem's help
 /// ends.
