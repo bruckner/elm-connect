@@ -1636,12 +1636,7 @@ impl Problem {
         suggestion: Option<&str>,
         spelling: Spelling,
     ) -> Self {
-        let quoted: Vec<String> = packages.iter().map(|p| format!("`{p}`")).collect();
-        let generated = match quoted.as_slice() {
-            [] => "no package is generated".to_owned(),
-            [only] => format!("the generated package is {only}"),
-            _ => format!("the generated packages are {}", join_words(&quoted)),
-        };
+        let wildcard = spelling.option(key, &format!("{name}.*:{value}"));
         let help = match below {
             [] => format!(
                 "{}A target of {} names a {kinds} by its proto full name, as declared \
@@ -1651,7 +1646,8 @@ impl Problem {
             ),
             [only] => format!(
                 "No file declares the package `{name}`, and a package target covers only the \
-                 package it names, not the packages below it. For `{only}`, give {}.",
+                 package it names, not the packages below it. For `{only}`, give {}, or give \
+                 {wildcard} for every package below `{name}`.",
                 spelling.option(key, &format!("{only}:{value}"))
             ),
             [first, ..] => {
@@ -1659,7 +1655,8 @@ impl Problem {
                 format!(
                     "No file declares the package `{name}`, and a package target covers only \
                      the package it names, not the packages below it ({}). Give each the \
-                     target you mean, such as {}.",
+                     target you mean, such as {}, or give {wildcard} for every package below \
+                     `{name}`.",
                     join_words(&quoted),
                     spelling.option(key, &format!("{first}:{value}"))
                 )
@@ -1667,18 +1664,74 @@ impl Problem {
         };
         Problem::new(
             Code::UnknownTarget,
-            format!(
-                "The target `{name}` of `{key}` names nothing elm-connect generates; {generated}."
-            ),
+            names_nothing(key, name, packages),
             help,
             Vec::new(),
         )
     }
 
+    /// The option `key`'s wildcard target `name`, giving `value`, covers
+    /// no package, and its `prefix` is itself one of `packages`, the
+    /// generated packages, with none below it.
+    pub fn empty_wildcard(
+        key: &str,
+        name: &str,
+        prefix: &str,
+        value: &str,
+        packages: &[String],
+        spelling: Spelling,
+    ) -> Self {
+        Problem::new(
+            Code::UnknownTarget,
+            names_nothing(key, name, packages),
+            format!(
+                "`{name}` covers the packages below `{prefix}`, not `{prefix}` itself, and none \
+                 is generated. For `{prefix}`, give {}.",
+                spelling.option(key, &format!("{prefix}:{value}"))
+            ),
+            Vec::new(),
+        )
+    }
+
+    /// The option `key`'s target `name`, giving `value`, holds a `*` that
+    /// is not a whole last part of its name or, when `after` is
+    /// `(prefix, what)`, puts the wildcard after `prefix`, which is `what`
+    /// ("a message") rather than a package.
+    pub fn wildcard_form(
+        key: &str,
+        name: &str,
+        value: &str,
+        after: Option<(&str, &str)>,
+        spelling: Spelling,
+    ) -> Self {
+        let wildcard = "A wildcard is the last part of a package name and covers the packages \
+                        below it";
+        let (message, help) = match after {
+            None => (
+                format!(
+                    "The target `{name}` of `{key}` holds a `*` that is not its whole last part."
+                ),
+                format!(
+                    "{wildcard}: {} covers `notes.v1` and `notes.admin.v1`. Name anything else \
+                     by its proto full name.",
+                    spelling.option(key, &format!("notes.*:{value}"))
+                ),
+            ),
+            Some((prefix, what)) => (
+                format!("The target `{name}` of `{key}` puts a wildcard after {what}."),
+                format!(
+                    "{wildcard}, so it cannot follow {what}. To cover `{prefix}`, name it: {}.",
+                    spelling.option(key, &format!("{prefix}:{value}"))
+                ),
+            ),
+        };
+        Problem::new(Code::InvalidTarget, message, help, Vec::new())
+    }
+
     /// The option `key`'s target `name` reaches `element`, which is `what`
     /// ("a message"), of `package`, declared in `file`, and `package` is
-    /// not generated. For a package target, `element` is the target and
-    /// `package` the first package it is or holds.
+    /// not generated. For a package or wildcard target, `element` is the
+    /// target and `package` the first package it names or covers.
     pub fn target_not_generated(
         key: &str,
         name: &str,
@@ -1689,7 +1742,7 @@ impl Problem {
     ) -> Self {
         let of = match package.strip_prefix(element) {
             Some("") => String::new(),
-            Some(rest) if rest.starts_with('.') => format!(" holding `{package}`"),
+            _ if element.ends_with(".*") => format!(" covering `{package}`"),
             _ => format!(" of `{package}`"),
         };
         let target = if element == name {
@@ -2347,6 +2400,18 @@ fn edit_distance(a: &str, b: &str) -> usize {
         previous = current;
     }
     previous[b.len()]
+}
+
+/// The message of a target `name` of the option `key` that names nothing
+/// generated, naming `packages`, the generated packages.
+fn names_nothing(key: &str, name: &str, packages: &[String]) -> String {
+    let quoted: Vec<String> = packages.iter().map(|p| format!("`{p}`")).collect();
+    let generated = match quoted.as_slice() {
+        [] => "no package is generated".to_owned(),
+        [only] => format!("the generated package is {only}"),
+        _ => format!("the generated packages are {}", join_words(&quoted)),
+    };
+    format!("The target `{name}` of `{key}` names nothing elm-connect generates; {generated}.")
 }
 
 /// "Did you mean `x`? ", the start of a help, for a suggestion; empty for

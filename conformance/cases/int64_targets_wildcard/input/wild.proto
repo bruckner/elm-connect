@@ -1,0 +1,14 @@
+// Generated with package targets and wildcards (options.txt):
+// `int64=int64_targets_wildcard:string`,
+// `int64=int64_targets_wildcard.*:int` and
+// `int64=int64_targets_wildcard.admin.*:string`. A package's own target
+// beats a wildcard covering it, and a longer wildcard beats a shorter.
+syntax = "proto3";
+
+package int64_targets_wildcard;
+
+// `string`: the package's own target, which `int64_targets_wildcard.*`
+// does not cover.
+message Root {
+  int64 id = 1;
+}

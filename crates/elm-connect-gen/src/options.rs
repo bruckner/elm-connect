@@ -99,10 +99,15 @@ impl Spelling {
 
     /// The option `key` set to `value`, quoted: `` `streaming_methods=skip` `` or
     /// `` `--streaming-methods skip` ``. A target's `value` is
-    /// `<proto full name>:<value>`.
+    /// `<proto full name>:<value>`; on the command line one holding a
+    /// wildcard is quoted for the shell, which would expand it:
+    /// `` `--int64 'notes.*:int'` ``.
     pub fn option(self, key: &str, value: &str) -> String {
         match self {
             Spelling::Parameter => format!("`{key}={value}`"),
+            Spelling::Flags if value.contains('*') => {
+                format!("`--{} '{value}'`", key.replace('_', "-"))
+            }
             Spelling::Flags => format!("`--{} {value}`", key.replace('_', "-")),
         }
     }
@@ -336,7 +341,9 @@ pub fn parse_module_prefix(value: &str) -> Result<ModuleName, Problem> {
 pub enum TargetKind {
     /// A package, exactly as a file declares it, which covers the
     /// messages declared in it and nothing of another package, one whose
-    /// name extends it included.
+    /// name extends it included. An option that takes packages also takes
+    /// a wildcard, `notes.*`, which covers every package below `notes`
+    /// ([`wildcard`]).
     Package,
     /// A service, which covers its methods.
     Service,
@@ -464,7 +471,10 @@ impl<T: Targetable> Targeted<T> {
     /// annotation, then the target of each message enclosing it from the
     /// inside out, then the package's target, then the value for
     /// everything. A package is not inside the packages its name extends:
-    /// they are separate `package` statements that share a prefix.
+    /// they are separate `package` statements that share a prefix. A
+    /// wildcard covering the package (`notes.*` for `notes.v1`) sits
+    /// between the package's target and the value for everything, the
+    /// longest prefix first.
     pub fn resolve(&self, name: &str, package: &str, annotation: Option<T>) -> T {
         let mut chain = enclosing(name).take_while(|scope| scope.len() > package.len());
         let own = chain.next().and_then(|name| self.targets.get(name));
@@ -472,8 +482,22 @@ impl<T: Targetable> Targeted<T> {
             .or(annotation)
             .or_else(|| chain.find_map(|name| self.targets.get(name).copied()))
             .or_else(|| self.targets.get(package).copied())
+            .or_else(|| {
+                enclosing(package)
+                    .skip(1)
+                    .find_map(|prefix| self.targets.get(&format!("{prefix}.*")).copied())
+            })
             .unwrap_or_else(|| self.global())
     }
+}
+
+/// The package prefix of a wildcard target: `notes` of `notes.*`, which
+/// covers every package whose name is `notes.` and one or more further
+/// parts (`notes.v1`, `notes.admin.v1`), not `notes` itself. As in
+/// `google.api`'s selectors, the wildcard is only ever a whole last part.
+pub fn wildcard(name: &str) -> Option<&str> {
+    name.strip_suffix(".*")
+        .filter(|prefix| !prefix.is_empty() && !prefix.contains('*'))
 }
 
 /// `name` and each of its dot-separated prefixes, longest first:
@@ -498,6 +522,9 @@ pub fn parse_setting<T: Targetable>(text: &str, spelling: Spelling) -> Result<Se
             let (name, value) = (name.trim(), value.trim());
             if name.is_empty() || value.is_empty() {
                 return Err(Problem::target_form(T::KEY, text, T::VALUES, spelling));
+            }
+            if name.contains('*') && wildcard(name).is_none() {
+                return Err(Problem::wildcard_form(T::KEY, name, value, None, spelling));
             }
             parse(value)
                 .map(|parsed| Setting::Target(name.to_owned(), parsed))
@@ -1260,6 +1287,76 @@ mod tests {
         assert_eq!(
             enclosing("a.b.M.f").collect::<Vec<_>>(),
             ["a.b.M.f", "a.b.M", "a.b", "a"]
+        );
+    }
+
+    #[test]
+    fn a_wildcard_covers_the_packages_below_its_prefix() {
+        let option = parse("int64=a.*:int,int64=a.b.*:string,int64=a.c:string,int64=a.b.v1.M:int")
+            .expect("valid")
+            .int64;
+        let resolve = |name, package| option.resolve(name, package, None);
+        // Not the package its prefix names.
+        assert_eq!(resolve("a.M.f", "a"), Int64::String);
+        assert_eq!(resolve("a.v1.M.f", "a.v1"), Int64::Int);
+        assert_eq!(resolve("a.b.M.f", "a.b"), Int64::Int);
+        // A package's own target beats a wildcard, a longer wildcard a
+        // shorter, and a message's target and the annotation any wildcard.
+        assert_eq!(resolve("a.c.M.f", "a.c"), Int64::String);
+        assert_eq!(resolve("a.b.v1.N.f", "a.b.v1"), Int64::String);
+        assert_eq!(resolve("a.b.v1.M.f", "a.b.v1"), Int64::Int);
+        assert_eq!(
+            option.resolve("a.b.v1.N.f", "a.b.v1", Some(Int64::Int)),
+            Int64::Int
+        );
+        // Whole parts only.
+        assert_eq!(resolve("ab.v1.M.f", "ab.v1"), Int64::String);
+        assert_eq!(wildcard("notes.*"), Some("notes"));
+        assert_eq!(wildcard("notes.v1"), None);
+        assert_eq!(wildcard(".*"), None);
+        assert_eq!(wildcard("notes.*.*"), None);
+    }
+
+    #[test]
+    fn a_wildcard_is_a_whole_last_part() {
+        for spelling in [Spelling::Parameter, Spelling::Flags] {
+            assert_eq!(
+                parse_setting::<Int64>("notes.*:int", spelling).ok(),
+                Some(Setting::Target("notes.*".into(), Int64::Int))
+            );
+            for text in [
+                "no*es:int",
+                "notes.*.v1:int",
+                "*:int",
+                ".*:int",
+                "notes.v1*:int",
+            ] {
+                let problem = parse_setting::<Int64>(text, spelling).unwrap_err();
+                assert_eq!(problem.code(), Code::InvalidTarget, "{text}");
+            }
+        }
+        assert_eq!(
+            error("int64=no*es:int"),
+            "The target `no*es` of `int64` holds a `*` that is not its whole last part. A \
+             wildcard is the last part of a package name and covers the packages below it: \
+             `int64=notes.*:int` covers `notes.v1` and `notes.admin.v1`. Name anything else by \
+             its proto full name."
+        );
+        let flags = parse_setting::<Bytes>("*:bytes", Spelling::Flags).unwrap_err();
+        assert!(
+            flags.help_text().contains("`--bytes 'notes.*:bytes'`"),
+            "{}",
+            flags.help_text()
+        );
+        assert_eq!(
+            codes("int64=a.*:int,int64=a.*:string"),
+            [Code::DuplicateOption]
+        );
+        assert_eq!(
+            parse("int64=b.*:int,int64=a.b:string,int64=a.*:string").map(|o| o.recorded()),
+            Ok(["int64=a.*:string", "int64=a.b:string", "int64=b.*:int"]
+                .map(str::to_owned)
+                .to_vec())
         );
     }
 

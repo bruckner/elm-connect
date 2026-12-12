@@ -3,7 +3,8 @@
 //! A target is matched as a `rename` is (`renames.rs`): by the same
 //! resolution of a proto full name (`ir/rename.rs`), reaching only the
 //! generated packages. A package target names a generated package
-//! exactly.
+//! exactly; a wildcard, `notes.*`, matches when a generated package is
+//! below its prefix.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -13,7 +14,7 @@ use super::Builder;
 use crate::diagnostics::{Problem, closest, tag};
 use crate::ir::rename::{self, Role};
 use crate::ir::{Holding, TypeRef};
-use crate::options::{Bytes, Int64, TargetKind, Targetable, Targeted};
+use crate::options::{Bytes, Int64, TargetKind, Targetable, Targeted, wildcard};
 
 /// Whether the package `package` is below `name` by its name: whether it
 /// extends `name` by one or more whole dot-separated parts. `notes.v1` is
@@ -59,6 +60,23 @@ impl Builder {
         by_package: &BTreeMap<String, Vec<FileDescriptor>>,
     ) {
         for (name, value) in option.targets() {
+            if let Some(prefix) = wildcard(name) {
+                match self.wildcard_problem(pool, name, prefix, *value, by_package) {
+                    Some(problem) => self.diagnostics.push(problem),
+                    None if !T::KINDS.contains(&TargetKind::Package) => {
+                        self.diagnostics.push(Problem::invalid_target_kind(
+                            T::KEY,
+                            name,
+                            "a wildcard over packages",
+                            &kinds::<T>(),
+                            None,
+                            self.spelling,
+                        ));
+                    }
+                    None => {}
+                }
+                continue;
+            }
             let (role, site) = match rename::resolve(pool, name) {
                 Some(target) if target.role == Role::Package && by_package.contains_key(name) => {
                     (Role::Package, None)
@@ -87,6 +105,59 @@ impl Builder {
                 ));
             }
         }
+    }
+
+    /// The problem with the wildcard target `name`, of prefix `prefix`
+    /// and giving `value`, if it covers no generated package: that its
+    /// prefix is an element but a package, that the packages below its
+    /// prefix are not generated, that it leaves out the generated package
+    /// its prefix names, or else what [`Self::unknown_target`] says.
+    fn wildcard_problem<T: Targetable>(
+        &mut self,
+        pool: &DescriptorPool,
+        name: &str,
+        prefix: &str,
+        value: T,
+        by_package: &BTreeMap<String, Vec<FileDescriptor>>,
+    ) -> Option<Problem> {
+        if by_package.keys().any(|package| below(package, prefix)) {
+            return None;
+        }
+        if let Some(target) = rename::resolve(pool, prefix)
+            && target.role != Role::Package
+        {
+            let after = Some((prefix, target.role.what()));
+            let problem =
+                Problem::wildcard_form(T::KEY, name, value.written(), after, self.spelling);
+            return Some(problem);
+        }
+        let mut lower: Vec<FileDescriptor> = pool
+            .files()
+            .filter(|file| below(file.package_name(), prefix))
+            .collect();
+        lower.sort_by(|a, b| (a.package_name(), a.name()).cmp(&(b.package_name(), b.name())));
+        if let Some(file) = lower.first() {
+            return Some(Problem::target_not_generated(
+                T::KEY,
+                name,
+                name,
+                "a wildcard",
+                file.package_name(),
+                file.name(),
+            ));
+        }
+        if by_package.contains_key(prefix) {
+            let packages: Vec<String> = by_package.keys().cloned().collect();
+            return Some(Problem::empty_wildcard(
+                T::KEY,
+                name,
+                prefix,
+                value.written(),
+                &packages,
+                self.spelling,
+            ));
+        }
+        Some(self.unknown_target(pool, name, value, by_package))
     }
 
     /// The problem with the target `name`, giving `value`, which names

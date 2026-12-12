@@ -44,7 +44,8 @@ options::unknown_target
   │ generated package is `billing.v1`.
   help: No file declares the package `shared`, and a package target covers
         only the package it names, not the packages below it. For `shared.v1`,
-        give `int64=shared.v1:int`.
+        give `int64=shared.v1:int`, or give `int64=shared.*:int` for every
+        package below `shared`.
 
 options::unknown_target
 

@@ -99,7 +99,8 @@ struct GenArgs {
     /// --int64 notes.v1.Note.revision:string` holds every 64-bit integer as an
     /// `Int` but that field's. A message covers its fields and nested
     /// messages, a package the messages declared in it (`notes` does not
-    /// cover `notes.v1`), and the most specific wins. A field's `jstype` option
+    /// cover `notes.v1`; `'notes.*'` covers the packages below `notes`),
+    /// and the most specific wins. A field's `jstype` option
     /// beats every value but one naming that field.
     #[arg(long, value_name = "string|int|PROTO:VALUE", value_parser = setting::<Int64>)]
     int64: Vec<Setting<Int64>>,

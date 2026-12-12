@@ -1,0 +1,10 @@
+// The package `int64_targets_wildcard.v1` is below
+// `int64_targets_wildcard` and has no target of its own.
+syntax = "proto3";
+
+package int64_targets_wildcard.v1;
+
+// `int`: the wildcard `int64_targets_wildcard.*`.
+message Leaf {
+  int64 id = 1;
+}
