@@ -217,6 +217,40 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Status`](#Status) in its proto.
+-}
+numberOfStatus : Status -> Int
+numberOfStatus value =
+    case value of
+        StatusUnspecified ->
+            0
+
+        StatusSealed ->
+            1
+
+        StatusOpen ->
+            2
+
+
+{-| A [`Status`](#Status) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToStatus : Int -> Status
+numberToStatus number =
+    case number of
+        1 ->
+            StatusSealed
+
+        2 ->
+            StatusOpen
+
+        _ ->
+            StatusUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -290,7 +324,7 @@ encodeListItemsResponse value =
 decodeStatus : Json.Decode.Decoder Status
 decodeStatus =
     Proto.Json.Decode.enum "Status"
-        decodeStatusBinary
+        numberToStatus
         [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
         , ( "STATUS_SEALED", StatusSealed )
         , ( "STATUS_OPEN", StatusOpen )
@@ -302,8 +336,8 @@ decodeStatus =
 decodeMaybeStatus : Json.Decode.Decoder (Maybe Status)
 decodeMaybeStatus =
     Proto.Json.Decode.enumMaybe "Status"
-        encodeStatusBinary
-        decodeStatusBinary
+        numberOfStatus
+        numberToStatus
         [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
         , ( "STATUS_SEALED", StatusSealed )
         , ( "STATUS_OPEN", StatusOpen )
@@ -372,21 +406,6 @@ decodeNestedListItemsResponseWith types depth =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Status`](#Status) as.
--}
-encodeStatusBinary : Status -> Int
-encodeStatusBinary value =
-    case value of
-        StatusUnspecified ->
-            0
-
-        StatusSealed ->
-            1
-
-        StatusOpen ->
-            2
-
-
 {-| Encodes an [`Item`](#Item) as protobuf binary.
 -}
 encodeItemBinary : Item -> Bytes.Encode.Encoder
@@ -394,7 +413,7 @@ encodeItemBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.implicit Proto.Binary.string 1 value.name
         , Proto.Binary.implicit Proto.Binary.int64 2 value.size
-        , Proto.Binary.implicit (Proto.Binary.enum encodeStatusBinary decodeStatusBinary) 3 value.status
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfStatus numberToStatus) 3 value.status
         , Proto.Binary.optional Proto.Binary.any 4 value.payload
         , Proto.Binary.list Proto.Binary.any 5 value.attachments
         ]
@@ -429,21 +448,6 @@ encodeListItemsResponseBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Status`](#Status) from the number protobuf binary carries.
--}
-decodeStatusBinary : Int -> Status
-decodeStatusBinary number =
-    case number of
-        1 ->
-            StatusSealed
-
-        2 ->
-            StatusOpen
-
-        _ ->
-            StatusUnspecified
 
 
 {-| Decodes an [`Item`](#Item) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
@@ -491,7 +495,7 @@ mergeNestedItemBinary depth =
 
                 3 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeStatusBinary decodeStatusBinary)
+                        (Proto.Binary.enum numberOfStatus numberToStatus)
                         (\v ->
                             { name = value.name
                             , size = value.size

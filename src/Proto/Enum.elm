@@ -191,7 +191,7 @@ nameOrNumber =
 
 {-| The value a number stands for, or `Nothing` for a number the descriptor
 does not declare. This is a lookup, not a conversion: the generated
-conversion from a number, such as `Notes.V1.decodeVisibilityBinary : Int ->
+conversion from a number, such as `Notes.V1.numberToVisibility : Int ->
 Visibility`, gives a value for every number, the zero value or, under
 `enum_unknown=keep`, an [`Unrecognized`](#Unrecognized) one for a number the
 proto does not declare.
@@ -252,8 +252,8 @@ for a number the proto does not declare) and its last constructor, which holds
 such a number. The number is read as an `int32`, as protobuf reads an enum's
 number. Generated code writes an enum's conversion from a number with it:
 
-    decodeVisibilityBinary : Int -> Visibility
-    decodeVisibilityBinary =
+    numberToVisibility : Int -> Visibility
+    numberToVisibility =
         Proto.Enum.orUnrecognized
             (\n ->
                 case n of

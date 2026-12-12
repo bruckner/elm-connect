@@ -198,9 +198,9 @@ encodeNoteBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.implicit Proto.Binary.string 1 value.title
         , Proto.Binary.optional (Proto.Binary.embedded Users.V1.encodeUserBinary Users.V1.mergeUserBinary Users.V1.defaultUser) 2 value.author
-        , Proto.Binary.implicit (Proto.Binary.enum Users.V1.encodeRoleBinary Users.V1.decodeRoleBinary) 3 value.requiredRole
+        , Proto.Binary.implicit (Proto.Binary.enum Users.V1.numberOfRole Users.V1.numberToRole) 3 value.requiredRole
         , Proto.Binary.list (Proto.Binary.embedded Users.V1.encodeUserBinary Users.V1.mergeUserBinary Users.V1.defaultUser) 4 value.readers
-        , Proto.Binary.dict Proto.Binary.string (Proto.Binary.enum Users.V1.encodeRoleBinary Users.V1.decodeRoleBinary) 5 value.roles
+        , Proto.Binary.dict Proto.Binary.string (Proto.Binary.enum Users.V1.numberOfRole Users.V1.numberToRole) 5 value.roles
         , encodeNoteOwnerBinary value.owner
         ]
 
@@ -265,7 +265,7 @@ mergeNoteBinary =
 
                 3 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum Users.V1.encodeRoleBinary Users.V1.decodeRoleBinary)
+                        (Proto.Binary.enum Users.V1.numberOfRole Users.V1.numberToRole)
                         (\v ->
                             { title = value.title
                             , author = value.author
@@ -297,8 +297,8 @@ mergeNoteBinary =
                 5 ->
                     Proto.Binary.enumMapEntry
                         Proto.Binary.string
-                        Users.V1.encodeRoleBinary
-                        Users.V1.decodeRoleBinary
+                        Users.V1.numberOfRole
+                        Users.V1.numberToRole
                         (\k v ->
                             { title = value.title
                             , author = value.author

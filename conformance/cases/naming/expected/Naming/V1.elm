@@ -186,6 +186,76 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Shape`](#Shape) in its proto.
+-}
+numberOfShape : Shape -> Int
+numberOfShape value =
+    case value of
+        ShapeUnspecified ->
+            0
+
+        Shape2d ->
+            1
+
+        ShapeCube ->
+            2
+
+        ShapeV3Mesh ->
+            3
+
+
+{-| A [`Shape`](#Shape) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToShape : Int -> Shape
+numberToShape number =
+    case number of
+        1 ->
+            Shape2d
+
+        2 ->
+            ShapeCube
+
+        3 ->
+            ShapeV3Mesh
+
+        _ ->
+            ShapeUnspecified
+
+
+{-| The number of a [`HttpMethod`](#HttpMethod) in its proto.
+-}
+numberOfHttpMethod : HttpMethod -> Int
+numberOfHttpMethod value =
+    case value of
+        HttpMethodUnspecified ->
+            0
+
+        HttpMethodGet ->
+            1
+
+        HttpMethodPost ->
+            2
+
+
+{-| A [`HttpMethod`](#HttpMethod) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToHttpMethod : Int -> HttpMethod
+numberToHttpMethod number =
+    case number of
+        1 ->
+            HttpMethodGet
+
+        2 ->
+            HttpMethodPost
+
+        _ ->
+            HttpMethodUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -267,7 +337,7 @@ encodeTagCase value =
 decodeShape : Json.Decode.Decoder Shape
 decodeShape =
     Proto.Json.Decode.enum "Shape"
-        decodeShapeBinary
+        numberToShape
         [ ( "SHAPE_UNSPECIFIED", ShapeUnspecified )
         , ( "SHAPE_2D", Shape2d )
         , ( "CUBE", ShapeCube )
@@ -280,8 +350,8 @@ decodeShape =
 decodeMaybeShape : Json.Decode.Decoder (Maybe Shape)
 decodeMaybeShape =
     Proto.Json.Decode.enumMaybe "Shape"
-        encodeShapeBinary
-        decodeShapeBinary
+        numberOfShape
+        numberToShape
         [ ( "SHAPE_UNSPECIFIED", ShapeUnspecified )
         , ( "SHAPE_2D", Shape2d )
         , ( "CUBE", ShapeCube )
@@ -294,7 +364,7 @@ decodeMaybeShape =
 decodeHttpMethod : Json.Decode.Decoder HttpMethod
 decodeHttpMethod =
     Proto.Json.Decode.enum "HttpMethod"
-        decodeHttpMethodBinary
+        numberToHttpMethod
         [ ( "HTTP_METHOD_UNSPECIFIED", HttpMethodUnspecified )
         , ( "HTTP_METHOD_GET", HttpMethodGet )
         , ( "POST", HttpMethodPost )
@@ -306,8 +376,8 @@ decodeHttpMethod =
 decodeMaybeHttpMethod : Json.Decode.Decoder (Maybe HttpMethod)
 decodeMaybeHttpMethod =
     Proto.Json.Decode.enumMaybe "HttpMethod"
-        encodeHttpMethodBinary
-        decodeHttpMethodBinary
+        numberOfHttpMethod
+        numberToHttpMethod
         [ ( "HTTP_METHOD_UNSPECIFIED", HttpMethodUnspecified )
         , ( "HTTP_METHOD_GET", HttpMethodGet )
         , ( "POST", HttpMethodPost )
@@ -348,39 +418,6 @@ decodeTagCase =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Shape`](#Shape) as.
--}
-encodeShapeBinary : Shape -> Int
-encodeShapeBinary value =
-    case value of
-        ShapeUnspecified ->
-            0
-
-        Shape2d ->
-            1
-
-        ShapeCube ->
-            2
-
-        ShapeV3Mesh ->
-            3
-
-
-{-| The number protobuf binary writes a [`HttpMethod`](#HttpMethod) as.
--}
-encodeHttpMethodBinary : HttpMethod -> Int
-encodeHttpMethodBinary value =
-    case value of
-        HttpMethodUnspecified ->
-            0
-
-        HttpMethodGet ->
-            1
-
-        HttpMethodPost ->
-            2
-
-
 {-| Encodes a [`Tag`](#Tag) as protobuf binary.
 -}
 encodeTagBinary : Tag -> Bytes.Encode.Encoder
@@ -393,8 +430,8 @@ encodeTagBinary value =
         , Proto.Binary.implicit Proto.Binary.string 5 value.displayName
         , Proto.Binary.implicit Proto.Binary.string 6 value.httpUrl
         , Proto.Binary.implicit Proto.Binary.int32 7 value.v2Count
-        , Proto.Binary.implicit (Proto.Binary.enum encodeShapeBinary decodeShapeBinary) 8 value.shape
-        , Proto.Binary.implicit (Proto.Binary.enum encodeHttpMethodBinary decodeHttpMethodBinary) 9 value.method
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfShape numberToShape) 8 value.shape
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfHttpMethod numberToHttpMethod) 9 value.method
         , encodeTagCaseBinary value.case_
         ]
 
@@ -416,39 +453,6 @@ encodeTagCaseBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Shape`](#Shape) from the number protobuf binary carries.
--}
-decodeShapeBinary : Int -> Shape
-decodeShapeBinary number =
-    case number of
-        1 ->
-            Shape2d
-
-        2 ->
-            ShapeCube
-
-        3 ->
-            ShapeV3Mesh
-
-        _ ->
-            ShapeUnspecified
-
-
-{-| A [`HttpMethod`](#HttpMethod) from the number protobuf binary carries.
--}
-decodeHttpMethodBinary : Int -> HttpMethod
-decodeHttpMethodBinary number =
-    case number of
-        1 ->
-            HttpMethodGet
-
-        2 ->
-            HttpMethodPost
-
-        _ ->
-            HttpMethodUnspecified
 
 
 {-| Decodes a [`Tag`](#Tag) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
@@ -594,7 +598,7 @@ mergeTagBinary =
 
                 8 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeShapeBinary decodeShapeBinary)
+                        (Proto.Binary.enum numberOfShape numberToShape)
                         (\v ->
                             { type_ = value.type_
                             , if_ = value.if_
@@ -613,7 +617,7 @@ mergeTagBinary =
 
                 9 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeHttpMethodBinary decodeHttpMethodBinary)
+                        (Proto.Binary.enum numberOfHttpMethod numberToHttpMethod)
                         (\v ->
                             { type_ = value.type_
                             , if_ = value.if_

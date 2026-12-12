@@ -376,6 +376,34 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Kind`](#Kind) in its proto.
+-}
+numberOfKind : Kind -> Int
+numberOfKind value =
+    case value of
+        KindUnspecified ->
+            0
+
+        KindDraft ->
+            1
+
+
+{-| A [`Kind`](#Kind) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToKind : Int -> Kind
+numberToKind number =
+    case number of
+        1 ->
+            KindDraft
+
+        _ ->
+            KindUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -542,7 +570,7 @@ encodeEnvelope value =
 decodeKind : Json.Decode.Decoder Kind
 decodeKind =
     Proto.Json.Decode.enumRejecting "Kind"
-        decodeKindBinary
+        numberToKind
         [ ( "KIND_UNSPECIFIED", KindUnspecified )
         , ( "KIND_DRAFT", KindDraft )
         ]
@@ -553,8 +581,8 @@ decodeKind =
 decodeMaybeKind : Json.Decode.Decoder (Maybe Kind)
 decodeMaybeKind =
     Proto.Json.Decode.enumMaybeRejecting "Kind"
-        encodeKindBinary
-        decodeKindBinary
+        numberOfKind
+        numberToKind
         [ ( "KIND_UNSPECIFIED", KindUnspecified )
         , ( "KIND_DRAFT", KindDraft )
         ]
@@ -745,18 +773,6 @@ decodeNestedEnvelopeWith types depth =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Kind`](#Kind) as.
--}
-encodeKindBinary : Kind -> Int
-encodeKindBinary value =
-    case value of
-        KindUnspecified ->
-            0
-
-        KindDraft ->
-            1
-
-
 {-| Encodes a [`Note`](#Note) as protobuf binary.
 -}
 encodeNoteBinary : Note -> Bytes.Encode.Encoder
@@ -769,7 +785,7 @@ encodeNoteBinary value =
         , Proto.Binary.dict Proto.Binary.string (Proto.Binary.embedded encodeTagBinary mergeTagBinary defaultTag) 5 value.byName
         , encodeNoteOriginBinary value.origin
         , Proto.Binary.optional Proto.Binary.empty 9 value.marker
-        , Proto.Binary.implicit (Proto.Binary.enum encodeKindBinary decodeKindBinary) 10 value.kind
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfKind numberToKind) 10 value.kind
         ]
 
 
@@ -796,11 +812,11 @@ encodeNoteOriginBinary value =
 encodeKindsBinary : Kinds -> Bytes.Encode.Encoder
 encodeKindsBinary value =
     Bytes.Encode.sequence
-        [ Proto.Binary.implicit (Proto.Binary.enum encodeKindBinary decodeKindBinary) 1 value.kind
-        , Proto.Binary.optional (Proto.Binary.enum encodeKindBinary decodeKindBinary) 2 value.previous
-        , Proto.Binary.list (Proto.Binary.enum encodeKindBinary decodeKindBinary) 3 value.history
-        , Proto.Binary.dict Proto.Binary.string (Proto.Binary.enum encodeKindBinary decodeKindBinary) 4 value.byOwner
-        , Proto.Binary.boolMap (Proto.Binary.enum encodeKindBinary decodeKindBinary) 5 value.byFlag
+        [ Proto.Binary.implicit (Proto.Binary.enum numberOfKind numberToKind) 1 value.kind
+        , Proto.Binary.optional (Proto.Binary.enum numberOfKind numberToKind) 2 value.previous
+        , Proto.Binary.list (Proto.Binary.enum numberOfKind numberToKind) 3 value.history
+        , Proto.Binary.dict Proto.Binary.string (Proto.Binary.enum numberOfKind numberToKind) 4 value.byOwner
+        , Proto.Binary.boolMap (Proto.Binary.enum numberOfKind numberToKind) 5 value.byFlag
         , encodeKindsStateBinary value.state
         ]
 
@@ -814,7 +830,7 @@ encodeKindsStateBinary value =
             Bytes.Encode.sequence []
 
         KindsStateSettled member ->
-            Proto.Binary.present (Proto.Binary.enum encodeKindBinary decodeKindBinary) 6 member
+            Proto.Binary.present (Proto.Binary.enum numberOfKind numberToKind) 6 member
 
         KindsStateMemo member ->
             Proto.Binary.present Proto.Binary.string 7 member
@@ -891,18 +907,6 @@ encodeEnvelopeBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Kind`](#Kind) from the number protobuf binary carries.
--}
-decodeKindBinary : Int -> Kind
-decodeKindBinary number =
-    case number of
-        1 ->
-            KindDraft
-
-        _ ->
-            KindUnspecified
 
 
 {-| Decodes a [`Note`](#Note) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
@@ -1077,7 +1081,7 @@ mergeNoteBinary =
 
                 10 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeKindBinary decodeKindBinary)
+                        (Proto.Binary.enum numberOfKind numberToKind)
                         (\v ->
                             { title = value.title
                             , displayName = value.displayName
@@ -1125,7 +1129,7 @@ mergeKindsBinary =
             case number of
                 1 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeKindBinary decodeKindBinary)
+                        (Proto.Binary.enum numberOfKind numberToKind)
                         (\v ->
                             { kind = v
                             , previous = value.previous
@@ -1140,8 +1144,8 @@ mergeKindsBinary =
 
                 2 ->
                     Proto.Binary.enumField
-                        encodeKindBinary
-                        decodeKindBinary
+                        numberOfKind
+                        numberToKind
                         (\v ->
                             { kind = value.kind
                             , previous = Just v
@@ -1156,8 +1160,8 @@ mergeKindsBinary =
 
                 3 ->
                     Proto.Binary.enumRepeated
-                        encodeKindBinary
-                        decodeKindBinary
+                        numberOfKind
+                        numberToKind
                         (\v ->
                             { kind = value.kind
                             , previous = value.previous
@@ -1174,8 +1178,8 @@ mergeKindsBinary =
                 4 ->
                     Proto.Binary.enumMapEntry
                         Proto.Binary.string
-                        encodeKindBinary
-                        decodeKindBinary
+                        numberOfKind
+                        numberToKind
                         (\k v ->
                             { kind = value.kind
                             , previous = value.previous
@@ -1191,8 +1195,8 @@ mergeKindsBinary =
                 5 ->
                     Proto.Binary.enumMapEntry
                         Proto.Binary.bool
-                        encodeKindBinary
-                        decodeKindBinary
+                        numberOfKind
+                        numberToKind
                         (\k v ->
                             { kind = value.kind
                             , previous = value.previous
@@ -1207,8 +1211,8 @@ mergeKindsBinary =
 
                 6 ->
                     Proto.Binary.enumField
-                        encodeKindBinary
-                        decodeKindBinary
+                        numberOfKind
+                        numberToKind
                         (\v ->
                             { kind = value.kind
                             , previous = value.previous

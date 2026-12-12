@@ -1,6 +1,6 @@
 //! The codec names two types of a package can share although their type
-//! names differ. A type's binary codecs are its JSON codecs' names with
-//! `Binary` at the end, and the JSON decoder of a message or oneof that
+//! names differ. A message's or oneof's binary codecs are its JSON codecs'
+//! names with `Binary` at the end, and the JSON decoder of a message or oneof that
 //! reaches a `google.protobuf.Any` takes the registry and has `With` at
 //! the end, so a type named for another with that suffix can take one of
 //! the other's codec names; an enum's decoder that gives a `Maybe` has
@@ -16,13 +16,17 @@ use crate::ir::{Enum, Message, TypeRef, WellKnown};
 use crate::naming;
 
 impl Builder {
-    /// Reports each type of `package` named for another with `Binary` at
-    /// the end (`NoteBinary` beside `Note`) whose JSON codecs take the
-    /// names of the other's binary codecs (`encodeNoteBinary`,
-    /// `decodeNoteBinary`). A type's binary codecs are its JSON codecs'
-    /// names with `Binary` at the end, and only a message's merge starts
-    /// with `merge`, which no JSON codec does, so these are the only
-    /// generated values the binary codecs can meet.
+    /// Reports each type of `package` named for a message or oneof with
+    /// `Binary` at the end (`NoteBinary` beside `Note`) whose JSON codecs
+    /// take the names of the other's binary codecs (`encodeNoteBinary`,
+    /// `decodeNoteBinary`). A message's or oneof's binary codecs are its
+    /// JSON codecs' names with `Binary` at the end, and only a message's
+    /// merge starts with `merge`, which no JSON codec does, so these are
+    /// the only generated values the binary codecs can meet. An enum has
+    /// no binary codecs, only its number conversions (`numberOfStatus`,
+    /// `numberToStatus`), a prefix and its name like any other generated
+    /// value, so a type named for an enum with `Binary` at the end meets
+    /// nothing.
     pub(super) fn check_codec_names(
         &mut self,
         package: &str,
@@ -39,10 +43,12 @@ impl Builder {
             let Some(first) = types.claimed.get(stem) else {
                 continue;
             };
+            if enums.iter().any(|e| e.elm_name == stem) {
+                continue;
+            }
             let second = &types.claimed[name.as_str()];
-            let is_enum = |elm: &str| enums.iter().any(|e| e.elm_name == elm);
             // A oneof's binary codec is an encoder alone.
-            let decodes = is_enum(stem) || messages.iter().any(|m| m.elm_name == stem);
+            let decodes = messages.iter().any(|m| m.elm_name == stem);
             let mut values = vec![naming::encoder_name(name)];
             if decodes {
                 values.push(naming::decoder_name(name));

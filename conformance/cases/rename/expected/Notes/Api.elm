@@ -196,6 +196,34 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of an [`Audience`](#Audience) in its proto.
+-}
+numberOfAudience : Audience -> Int
+numberOfAudience value =
+    case value of
+        AudienceUnspecified ->
+            0
+
+        Everyone ->
+            1
+
+
+{-| An [`Audience`](#Audience) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToAudience : Int -> Audience
+numberToAudience number =
+    case number of
+        1 ->
+            Everyone
+
+        _ ->
+            AudienceUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -268,7 +296,7 @@ encodeGetNoteRequest value =
 decodeAudience : Json.Decode.Decoder Audience
 decodeAudience =
     Proto.Json.Decode.enum "Visibility"
-        decodeAudienceBinary
+        numberToAudience
         [ ( "VISIBILITY_UNSPECIFIED", AudienceUnspecified )
         , ( "VISIBILITY_PUBLIC", Everyone )
         ]
@@ -279,8 +307,8 @@ decodeAudience =
 decodeMaybeAudience : Json.Decode.Decoder (Maybe Audience)
 decodeMaybeAudience =
     Proto.Json.Decode.enumMaybe "Visibility"
-        encodeAudienceBinary
-        decodeAudienceBinary
+        numberOfAudience
+        numberToAudience
         [ ( "VISIBILITY_UNSPECIFIED", AudienceUnspecified )
         , ( "VISIBILITY_PUBLIC", Everyone )
         ]
@@ -334,25 +362,13 @@ decodeGetNoteRequest =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes an [`Audience`](#Audience) as.
--}
-encodeAudienceBinary : Audience -> Int
-encodeAudienceBinary value =
-    case value of
-        AudienceUnspecified ->
-            0
-
-        Everyone ->
-            1
-
-
 {-| Encodes a [`Memo`](#Memo) as protobuf binary.
 -}
 encodeMemoBinary : Memo -> Bytes.Encode.Encoder
 encodeMemoBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.implicit Proto.Binary.string 1 value.heading
-        , Proto.Binary.implicit (Proto.Binary.enum encodeAudienceBinary decodeAudienceBinary) 2 value.visibility
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfAudience numberToAudience) 2 value.visibility
         , Proto.Binary.list (Proto.Binary.embedded encodeEditBinary mergeEditBinary defaultEdit) 3 value.revisions
         , encodeMemoBodyBinary value.body
         ]
@@ -395,18 +411,6 @@ encodeGetNoteRequestBinary value =
 -- BINARY DECODERS
 
 
-{-| An [`Audience`](#Audience) from the number protobuf binary carries.
--}
-decodeAudienceBinary : Int -> Audience
-decodeAudienceBinary number =
-    case number of
-        1 ->
-            Everyone
-
-        _ ->
-            AudienceUnspecified
-
-
 {-| Decodes a [`Memo`](#Memo) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
 -}
 mergeMemoBinary : Memo -> Proto.Binary.Decoder Memo
@@ -430,7 +434,7 @@ mergeMemoBinary =
 
                 2 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeAudienceBinary decodeAudienceBinary)
+                        (Proto.Binary.enum numberOfAudience numberToAudience)
                         (\v ->
                             { heading = value.heading
                             , visibility = v

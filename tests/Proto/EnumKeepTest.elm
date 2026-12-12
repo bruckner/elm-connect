@@ -140,7 +140,7 @@ minusOne =
 -}
 held : Int -> Kind
 held =
-    Reject.decodeKindBinary
+    Reject.numberToKind
 
 
 heldNumber : Kind -> Maybe Int
@@ -155,7 +155,7 @@ heldNumber kind =
 
 keepHeld : Int -> Keep.Kind
 keepHeld =
-    Keep.decodeKindBinary
+    Keep.numberToKind
 
 
 withoutPresence : Test
@@ -367,7 +367,7 @@ conversion =
                     [ \_ -> List.map (held >> heldNumber) [ 7, -5, 2147483647, -2147483648 ] |> Expect.equal [ Just 7, Just -5, Just 2147483647, Just -2147483648 ]
                     , \_ -> heldNumber (held (7 + 4294967296)) |> Expect.equal (Just 7)
                     , \_ -> held 4294967296 |> Expect.equal KindUnspecified
-                    , \_ -> List.map (held >> Reject.encodeKindBinary) [ 7, -5, 1 ] |> Expect.equal [ 7, -5, 1 ]
+                    , \_ -> List.map (held >> Reject.numberOfKind) [ 7, -5, 1 ] |> Expect.equal [ 7, -5, 1 ]
                     ]
                     ()
         , test "== compares the numbers held" <|

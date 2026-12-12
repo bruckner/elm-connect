@@ -747,8 +747,8 @@ impl Problem {
     }
 
     /// Two types of `package` give codecs the same Elm `values` (`value
-    /// `encodeNoteBinary``): one's binary codecs and the JSON codecs of the
-    /// other, named for it with `Binary` at the end.
+    /// `encodeNoteBinary``): a message's or oneof's binary codecs and the
+    /// JSON codecs of the other, named for it with `Binary` at the end.
     pub fn codec_collision(
         package: &str,
         values: &str,
@@ -764,11 +764,12 @@ impl Problem {
                  {values}."
             ),
             format!(
-                "A type's protobuf binary codecs are named for its JSON codecs with `Binary` at \
-                 the end (`encodeNoteBinary` beside `encodeNote`), so the JSON codecs of a type \
-                 named for another with `Binary` at the end (`NoteBinary` beside `Note`) take the \
-                 same names, and a module cannot define two values with one name. Every type \
-                 has both codecs, whatever the `codec` option says. {}",
+                "A message's protobuf binary codecs are named for its JSON codecs with `Binary` \
+                 at the end (`encodeNoteBinary` beside `encodeNote`), as is a oneof's binary \
+                 encoder, so the JSON codecs of a type named for a message or oneof with \
+                 `Binary` at the end (`NoteBinary` beside `Note`) take the same names, and a \
+                 module cannot define two values with one name. Every message has both codecs, \
+                 whatever the `codec` option says. {}",
                 rename_escape(
                     renamed,
                     format!("Rename one of them in the proto, or rename one with {rename}.")

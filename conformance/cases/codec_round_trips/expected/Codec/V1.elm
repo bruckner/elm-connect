@@ -925,6 +925,77 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Kind`](#Kind) in its proto.
+-}
+numberOfKind : Kind -> Int
+numberOfKind value =
+    case value of
+        KindUnspecified ->
+            0
+
+        KindText ->
+            1
+
+        KindImage ->
+            2
+
+        KindNegative ->
+            -1
+
+
+{-| A [`Kind`](#Kind) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToKind : Int -> Kind
+numberToKind number =
+    case number of
+        1 ->
+            KindText
+
+        2 ->
+            KindImage
+
+        _ ->
+            if number == -1 then
+                KindNegative
+
+            else
+                KindUnspecified
+
+
+{-| The number of an [`OuterMode`](#OuterMode) in its proto.
+-}
+numberOfOuterMode : OuterMode -> Int
+numberOfOuterMode value =
+    case value of
+        OuterModeUnspecified ->
+            0
+
+        OuterModeOn ->
+            1
+
+        OuterModeOff ->
+            2
+
+
+{-| An [`OuterMode`](#OuterMode) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToOuterMode : Int -> OuterMode
+numberToOuterMode number =
+    case number of
+        1 ->
+            OuterModeOn
+
+        2 ->
+            OuterModeOff
+
+        _ ->
+            OuterModeUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -1338,7 +1409,7 @@ encodeEverything_ (Everything_ value) =
 decodeKind : Json.Decode.Decoder Kind
 decodeKind =
     Proto.Json.Decode.enum "Kind"
-        decodeKindBinary
+        numberToKind
         [ ( "KIND_UNSPECIFIED", KindUnspecified )
         , ( "KIND_TEXT", KindText )
         , ( "KIND_IMAGE", KindImage )
@@ -1351,8 +1422,8 @@ decodeKind =
 decodeMaybeKind : Json.Decode.Decoder (Maybe Kind)
 decodeMaybeKind =
     Proto.Json.Decode.enumMaybe "Kind"
-        encodeKindBinary
-        decodeKindBinary
+        numberOfKind
+        numberToKind
         [ ( "KIND_UNSPECIFIED", KindUnspecified )
         , ( "KIND_TEXT", KindText )
         , ( "KIND_IMAGE", KindImage )
@@ -1365,7 +1436,7 @@ decodeMaybeKind =
 decodeOuterMode : Json.Decode.Decoder OuterMode
 decodeOuterMode =
     Proto.Json.Decode.enum "Outer.Mode"
-        decodeOuterModeBinary
+        numberToOuterMode
         [ ( "MODE_UNSPECIFIED", OuterModeUnspecified )
         , ( "MODE_ON", OuterModeOn )
         , ( "MODE_OFF", OuterModeOff )
@@ -1377,8 +1448,8 @@ decodeOuterMode =
 decodeMaybeOuterMode : Json.Decode.Decoder (Maybe OuterMode)
 decodeMaybeOuterMode =
     Proto.Json.Decode.enumMaybe "Outer.Mode"
-        encodeOuterModeBinary
-        decodeOuterModeBinary
+        numberOfOuterMode
+        numberToOuterMode
         [ ( "MODE_UNSPECIFIED", OuterModeUnspecified )
         , ( "MODE_ON", OuterModeOn )
         , ( "MODE_OFF", OuterModeOff )
@@ -1737,39 +1808,6 @@ decodeEverything_With types =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Kind`](#Kind) as.
--}
-encodeKindBinary : Kind -> Int
-encodeKindBinary value =
-    case value of
-        KindUnspecified ->
-            0
-
-        KindText ->
-            1
-
-        KindImage ->
-            2
-
-        KindNegative ->
-            -1
-
-
-{-| The number protobuf binary writes an [`OuterMode`](#OuterMode) as.
--}
-encodeOuterModeBinary : OuterMode -> Int
-encodeOuterModeBinary value =
-    case value of
-        OuterModeUnspecified ->
-            0
-
-        OuterModeOn ->
-            1
-
-        OuterModeOff ->
-            2
-
-
 {-| Encodes a [`Scalars`](#Scalars) as protobuf binary.
 -}
 encodeScalarsBinary : Scalars -> Bytes.Encode.Encoder
@@ -1790,7 +1828,7 @@ encodeScalarsBinary value =
         , Proto.Binary.implicit Proto.Binary.bool 13 value.bool
         , Proto.Binary.implicit Proto.Binary.string 14 value.string
         , Proto.Binary.implicit Proto.Binary.bytes 15 value.bytes
-        , Proto.Binary.implicit (Proto.Binary.enum encodeKindBinary decodeKindBinary) 16 value.kind
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfKind numberToKind) 16 value.kind
         ]
 
 
@@ -1808,7 +1846,7 @@ encodeOptionalsBinary value =
         , Proto.Binary.optional Proto.Binary.bool 7 value.bool
         , Proto.Binary.optional Proto.Binary.string 8 value.string
         , Proto.Binary.optional Proto.Binary.bytes 9 value.bytes
-        , Proto.Binary.optional (Proto.Binary.enum encodeKindBinary decodeKindBinary) 10 value.kind
+        , Proto.Binary.optional (Proto.Binary.enum numberOfKind numberToKind) 10 value.kind
         ]
 
 
@@ -1826,7 +1864,7 @@ encodeRepeatedBinary value =
         , Proto.Binary.list Proto.Binary.bool 7 value.bools
         , Proto.Binary.list Proto.Binary.string 8 value.strings
         , Proto.Binary.list Proto.Binary.bytes 9 value.bytes
-        , Proto.Binary.list (Proto.Binary.enum encodeKindBinary decodeKindBinary) 10 value.kinds
+        , Proto.Binary.list (Proto.Binary.enum numberOfKind numberToKind) 10 value.kinds
         , Proto.Binary.list (Proto.Binary.embedded encodeLeafBinary mergeLeafBinary defaultLeaf) 11 value.leaves
         ]
 
@@ -1837,7 +1875,7 @@ encodeMapsBinary : Maps -> Bytes.Encode.Encoder
 encodeMapsBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.dict Proto.Binary.string Proto.Binary.string 1 value.stringString
-        , Proto.Binary.dict Proto.Binary.int32 (Proto.Binary.enum encodeKindBinary decodeKindBinary) 2 value.int32Kind
+        , Proto.Binary.dict Proto.Binary.int32 (Proto.Binary.enum numberOfKind numberToKind) 2 value.int32Kind
         , Proto.Binary.dict Proto.Binary.int64 Proto.Binary.double 3 value.int64Double
         , Proto.Binary.dict Proto.Binary.uint32 Proto.Binary.int64 4 value.uint32Int64
         , Proto.Binary.dict Proto.Binary.uint64 Proto.Binary.string 5 value.uint64String
@@ -1876,7 +1914,7 @@ encodeChoiceBinary value =
                 Proto.Binary.present Proto.Binary.bytes 6 member
 
             ChoicePickKind member ->
-                Proto.Binary.present (Proto.Binary.enum encodeKindBinary decodeKindBinary) 7 member
+                Proto.Binary.present (Proto.Binary.enum numberOfKind numberToKind) 7 member
 
             ChoicePickLeaf member ->
                 Proto.Binary.present (Proto.Binary.embedded encodeLeafBinary mergeLeafBinary defaultLeaf) 8 member
@@ -1932,7 +1970,7 @@ encodeChoicePickBinary value =
             Proto.Binary.present Proto.Binary.bytes 6 member
 
         ChoicePickKind member ->
-            Proto.Binary.present (Proto.Binary.enum encodeKindBinary decodeKindBinary) 7 member
+            Proto.Binary.present (Proto.Binary.enum numberOfKind numberToKind) 7 member
 
         ChoicePickLeaf member ->
             Proto.Binary.present (Proto.Binary.embedded encodeLeafBinary mergeLeafBinary defaultLeaf) 8 member
@@ -1990,11 +2028,11 @@ encodeNamesNamedBinary value =
 encodeOuterBinary : Outer -> Bytes.Encode.Encoder
 encodeOuterBinary value =
     Bytes.Encode.sequence
-        [ Proto.Binary.implicit (Proto.Binary.enum encodeOuterModeBinary decodeOuterModeBinary) 1 value.mode
+        [ Proto.Binary.implicit (Proto.Binary.enum numberOfOuterMode numberToOuterMode) 1 value.mode
         , Proto.Binary.optional (Proto.Binary.embedded encodeOuterInnerBinary mergeOuterInnerBinary defaultOuterInner) 2 value.inner
         , Proto.Binary.list (Proto.Binary.embedded encodeOuterInnerBinary mergeOuterInnerBinary defaultOuterInner) 3 value.inners
-        , Proto.Binary.list (Proto.Binary.enum encodeOuterModeBinary decodeOuterModeBinary) 4 value.modes
-        , Proto.Binary.dict Proto.Binary.string (Proto.Binary.enum encodeOuterModeBinary decodeOuterModeBinary) 5 value.namedModes
+        , Proto.Binary.list (Proto.Binary.enum numberOfOuterMode numberToOuterMode) 4 value.modes
+        , Proto.Binary.dict Proto.Binary.string (Proto.Binary.enum numberOfOuterMode numberToOuterMode) 5 value.namedModes
         ]
 
 
@@ -2003,7 +2041,7 @@ encodeOuterBinary value =
 encodeOuterInnerBinary : OuterInner -> Bytes.Encode.Encoder
 encodeOuterInnerBinary value =
     Bytes.Encode.sequence
-        [ Proto.Binary.implicit (Proto.Binary.enum encodeOuterModeBinary decodeOuterModeBinary) 1 value.mode
+        [ Proto.Binary.implicit (Proto.Binary.enum numberOfOuterMode numberToOuterMode) 1 value.mode
         , Proto.Binary.implicit Proto.Binary.string 2 value.note
         ]
 
@@ -2094,9 +2132,9 @@ encodeAcrossBinary : Across -> Bytes.Encode.Encoder
 encodeAcrossBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.optional (Proto.Binary.embedded Codec.Other.V1.encodeRemoteBinary Codec.Other.V1.mergeRemoteBinary Codec.Other.V1.defaultRemote) 1 value.remote
-        , Proto.Binary.implicit (Proto.Binary.enum Codec.Other.V1.encodeShadeBinary Codec.Other.V1.decodeShadeBinary) 2 value.shade
+        , Proto.Binary.implicit (Proto.Binary.enum Codec.Other.V1.numberOfShade Codec.Other.V1.numberToShade) 2 value.shade
         , Proto.Binary.list (Proto.Binary.embedded Codec.Other.V1.encodeRemoteBinary Codec.Other.V1.mergeRemoteBinary Codec.Other.V1.defaultRemote) 3 value.remotes
-        , Proto.Binary.dict Proto.Binary.string (Proto.Binary.enum Codec.Other.V1.encodeShadeBinary Codec.Other.V1.decodeShadeBinary) 4 value.shades
+        , Proto.Binary.dict Proto.Binary.string (Proto.Binary.enum Codec.Other.V1.numberOfShade Codec.Other.V1.numberToShade) 4 value.shades
         ]
 
 
@@ -2139,40 +2177,6 @@ encodeEverything_Binary (Everything_ value) =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Kind`](#Kind) from the number protobuf binary carries.
--}
-decodeKindBinary : Int -> Kind
-decodeKindBinary number =
-    case number of
-        1 ->
-            KindText
-
-        2 ->
-            KindImage
-
-        _ ->
-            if number == -1 then
-                KindNegative
-
-            else
-                KindUnspecified
-
-
-{-| An [`OuterMode`](#OuterMode) from the number protobuf binary carries.
--}
-decodeOuterModeBinary : Int -> OuterMode
-decodeOuterModeBinary number =
-    case number of
-        1 ->
-            OuterModeOn
-
-        2 ->
-            OuterModeOff
-
-        _ ->
-            OuterModeUnspecified
 
 
 {-| Decodes a [`Scalars`](#Scalars) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
@@ -2560,7 +2564,7 @@ mergeScalarsBinary =
 
                 16 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeKindBinary decodeKindBinary)
+                        (Proto.Binary.enum numberOfKind numberToKind)
                         (\v ->
                             { double = value.double
                             , float = value.float
@@ -2777,8 +2781,8 @@ mergeOptionalsBinary =
 
                 10 ->
                     Proto.Binary.enumField
-                        encodeKindBinary
-                        decodeKindBinary
+                        numberOfKind
+                        numberToKind
                         (\v ->
                             { double = value.double
                             , float = value.float
@@ -3007,8 +3011,8 @@ mergeRepeatedBinary =
 
                 10 ->
                     Proto.Binary.enumRepeated
-                        encodeKindBinary
-                        decodeKindBinary
+                        numberOfKind
+                        numberToKind
                         (\v ->
                             { doubles = value.doubles
                             , floats = value.floats
@@ -3109,8 +3113,8 @@ mergeMapsBinary =
                 2 ->
                     Proto.Binary.enumMapEntry
                         Proto.Binary.int32
-                        encodeKindBinary
-                        decodeKindBinary
+                        numberOfKind
+                        numberToKind
                         (\k v ->
                             { stringString = value.stringString
                             , int32Kind = Dict.insert k v value.int32Kind
@@ -3537,8 +3541,8 @@ mergeNestedChoiceBinary depth =
 
                 7 ->
                     Proto.Binary.enumField
-                        encodeKindBinary
-                        decodeKindBinary
+                        numberOfKind
+                        numberToKind
                         (\v ->
                             { before = value.before
                             , pick = ChoicePickKind v
@@ -3801,7 +3805,7 @@ mergeOuterBinary =
             case number of
                 1 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeOuterModeBinary decodeOuterModeBinary)
+                        (Proto.Binary.enum numberOfOuterMode numberToOuterMode)
                         (\v ->
                             { mode = v
                             , inner = value.inner
@@ -3845,8 +3849,8 @@ mergeOuterBinary =
 
                 4 ->
                     Proto.Binary.enumRepeated
-                        encodeOuterModeBinary
-                        decodeOuterModeBinary
+                        numberOfOuterMode
+                        numberToOuterMode
                         (\v ->
                             { mode = value.mode
                             , inner = value.inner
@@ -3862,8 +3866,8 @@ mergeOuterBinary =
                 5 ->
                     Proto.Binary.enumMapEntry
                         Proto.Binary.string
-                        encodeOuterModeBinary
-                        decodeOuterModeBinary
+                        numberOfOuterMode
+                        numberToOuterMode
                         (\k v ->
                             { mode = value.mode
                             , inner = value.inner
@@ -3905,7 +3909,7 @@ mergeOuterInnerBinary =
             case number of
                 1 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeOuterModeBinary decodeOuterModeBinary)
+                        (Proto.Binary.enum numberOfOuterMode numberToOuterMode)
                         (\v ->
                             { mode = v
                             , note = value.note
@@ -4907,7 +4911,7 @@ mergeAcrossBinary =
 
                 2 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum Codec.Other.V1.encodeShadeBinary Codec.Other.V1.decodeShadeBinary)
+                        (Proto.Binary.enum Codec.Other.V1.numberOfShade Codec.Other.V1.numberToShade)
                         (\v ->
                             { remote = value.remote
                             , shade = v
@@ -4935,8 +4939,8 @@ mergeAcrossBinary =
                 4 ->
                     Proto.Binary.enumMapEntry
                         Proto.Binary.string
-                        Codec.Other.V1.encodeShadeBinary
-                        Codec.Other.V1.decodeShadeBinary
+                        Codec.Other.V1.numberOfShade
+                        Codec.Other.V1.numberToShade
                         (\k v ->
                             { remote = value.remote
                             , shade = value.shade

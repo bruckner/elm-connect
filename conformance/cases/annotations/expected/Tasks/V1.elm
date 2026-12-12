@@ -179,6 +179,40 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`State`](#State) in its proto.
+-}
+numberOfState : State -> Int
+numberOfState value =
+    case value of
+        StateUnspecified ->
+            0
+
+        StateOpen ->
+            1
+
+        StateStale ->
+            2
+
+
+{-| A [`State`](#State) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToState : Int -> State
+numberToState number =
+    case number of
+        1 ->
+            StateOpen
+
+        2 ->
+            StateStale
+
+        _ ->
+            StateUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -249,7 +283,7 @@ encodeGetTaskRequest value =
 decodeState : Json.Decode.Decoder State
 decodeState =
     Proto.Json.Decode.enum "State"
-        decodeStateBinary
+        numberToState
         [ ( "STATE_UNSPECIFIED", StateUnspecified )
         , ( "STATE_OPEN", StateOpen )
         , ( "STATE_STALE", StateStale )
@@ -261,8 +295,8 @@ decodeState =
 decodeMaybeState : Json.Decode.Decoder (Maybe State)
 decodeMaybeState =
     Proto.Json.Decode.enumMaybe "State"
-        encodeStateBinary
-        decodeStateBinary
+        numberOfState
+        numberToState
         [ ( "STATE_UNSPECIFIED", StateUnspecified )
         , ( "STATE_OPEN", StateOpen )
         , ( "STATE_STALE", StateStale )
@@ -311,21 +345,6 @@ decodeGetTaskRequest =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`State`](#State) as.
--}
-encodeStateBinary : State -> Int
-encodeStateBinary value =
-    case value of
-        StateUnspecified ->
-            0
-
-        StateOpen ->
-            1
-
-        StateStale ->
-            2
-
-
 {-| Encodes a [`Task`](#Task) as protobuf binary.
 -}
 encodeTaskBinary : Task -> Bytes.Encode.Encoder
@@ -333,7 +352,7 @@ encodeTaskBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.implicit Proto.Binary.string 1 value.name
         , Proto.Binary.implicit Proto.Binary.string 2 value.title
-        , Proto.Binary.implicit (Proto.Binary.enum encodeStateBinary decodeStateBinary) 3 value.state
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfState numberToState) 3 value.state
         , Proto.Binary.list Proto.Binary.string 4 value.labels
         , Proto.Binary.implicit Proto.Binary.string 5 value.owner
         , Proto.Binary.implicit Proto.Binary.string 6 value.notes
@@ -368,21 +387,6 @@ encodeGetTaskRequestBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`State`](#State) from the number protobuf binary carries.
--}
-decodeStateBinary : Int -> State
-decodeStateBinary number =
-    case number of
-        1 ->
-            StateOpen
-
-        2 ->
-            StateStale
-
-        _ ->
-            StateUnspecified
 
 
 {-| Decodes a [`Task`](#Task) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
@@ -429,7 +433,7 @@ mergeTaskBinary =
 
                 3 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeStateBinary decodeStateBinary)
+                        (Proto.Binary.enum numberOfState numberToState)
                         (\v ->
                             { name = value.name
                             , title = value.title

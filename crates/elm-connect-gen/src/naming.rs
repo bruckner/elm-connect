@@ -411,7 +411,8 @@ pub fn decoder_name(type_elm_name: &str) -> String {
 ///
 /// The top-level values of a generated module share one namespace, and
 /// each is a prefix (`encode`, `decode`, `default`, `message`, `enum`,
-/// `queryOf` for a query encoder, and `merge` for a binary merge) followed
+/// `queryOf` for a query encoder, `merge` for a binary merge, and
+/// `numberOf` and `numberTo` for an enum's number conversions) followed
 /// by a type name. Type names are
 /// unique within a module and start with an uppercase letter, and no
 /// prefix is another's, so two such names never collide: neither within
@@ -419,12 +420,14 @@ pub fn decoder_name(type_elm_name: &str) -> String {
 /// would be both the encoder of `FooMessage` and the record of
 /// `EncodeFoo`.)
 ///
-/// The binary codecs break that rule once, on purpose: they are named for
-/// the JSON codecs with `Binary` at the end (`encodeFooBinary`,
-/// `decodeFooBinary`, `mergeFooBinary`), so the JSON codecs of a type
-/// `FooBinary` would take the names of `Foo`'s binary codecs. The IR
-/// builder reports that (`naming::codec_collision`) under the options that
-/// generate both. `merge` begins no JSON codec, so a merge never meets one.
+/// A message's binary codecs break that rule once, on purpose: they are
+/// named for its JSON codecs with `Binary` at the end (`encodeFooBinary`,
+/// `decodeFooBinary`, `mergeFooBinary`), as is a oneof's binary encoder, so
+/// the JSON codecs of a type `FooBinary` would take the names of `Foo`'s
+/// binary codecs. The IR builder reports that (`naming::codec_collision`).
+/// `merge` begins no JSON codec, so a merge never meets one. An enum has
+/// no binary codecs, only its number conversions, so a type `FooBinary`
+/// beside an enum `Foo` meets nothing.
 ///
 /// An enum's JSON decoder that gives `Nothing` for a value it drops breaks
 /// the rule too: it is `decodeMaybe` followed by the enum's name
@@ -457,6 +460,28 @@ pub fn enum_value_name(type_elm_name: &str) -> String {
 
 /// The prefix of [`enum_value_name`].
 const ENUM_PREFIX: &str = "enum";
+
+/// An enum's conversion to its number, which protobuf binary writes and a
+/// JSON number reads back through [`number_to_name`]: `numberOf` followed
+/// by the enum's Elm name (`Status` becomes `numberOfStatus`). Like
+/// [`default_name`], a prefix and a type name.
+pub fn number_of_name(type_elm_name: &str) -> String {
+    format!("{NUMBER_OF_PREFIX}{type_elm_name}")
+}
+
+/// The prefix of [`number_of_name`].
+const NUMBER_OF_PREFIX: &str = "numberOf";
+
+/// An enum's conversion from a number, which its binary and JSON decoders
+/// read numbers with: `numberTo` followed by the enum's Elm name (`Status`
+/// becomes `numberToStatus`). Like [`default_name`], a prefix and a type
+/// name.
+pub fn number_to_name(type_elm_name: &str) -> String {
+    format!("{NUMBER_TO_PREFIX}{type_elm_name}")
+}
+
+/// The prefix of [`number_to_name`].
+const NUMBER_TO_PREFIX: &str = "numberTo";
 
 /// The JSON decoder of an enum that gives `Nothing` for a value the
 /// client does not know, which an `optional`, repeated, map or oneof
@@ -595,9 +620,10 @@ pub fn with_registry(codec_name: String) -> String {
 /// The suffix of [`with_registry`].
 pub const WITH_SUFFIX: &str = "With";
 
-/// The suffix that names a type's binary codecs for its JSON codecs
-/// (`encodeNote` becomes `encodeNoteBinary`), for the emitter that names
-/// them and the IR builder that checks no other type's codecs take them.
+/// The suffix that names a message's or oneof's binary codecs for its JSON
+/// codecs (`encodeNote` becomes `encodeNoteBinary`), for the emitter that
+/// names them and the IR builder that checks no other type's codecs take
+/// them.
 pub const BINARY_SUFFIX: &str = "Binary";
 
 /// A recursive message's codec, or its oneof's or wrapper's, given the
@@ -897,6 +923,8 @@ mod tests {
             query_encoder_name("ListNotesRequest"),
             "queryOfListNotesRequest"
         );
+        assert_eq!(number_of_name("Status"), "numberOfStatus");
+        assert_eq!(number_to_name("Status"), "numberToStatus");
         assert!(method_descriptor_name("getNote").starts_with(DESCRIPTOR_PREFIX));
         let prefixes = [
             "encode",
@@ -904,6 +932,8 @@ mod tests {
             DEFAULT_PREFIX,
             MESSAGE_PREFIX,
             ENUM_PREFIX,
+            NUMBER_OF_PREFIX,
+            NUMBER_TO_PREFIX,
             DESCRIPTOR_PREFIX,
         ];
         for local in [ENCODER_ARGUMENT, ONEOF_MEMBER] {

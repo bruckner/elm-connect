@@ -189,7 +189,7 @@ encodeNoteBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.implicit Proto.Binary.string 1 value.name
         , Proto.Binary.optional (Proto.Binary.embedded Api.Example.People.encodeUserBinary Api.Example.People.mergeUserBinary Api.Example.People.defaultUser) 2 value.author
-        , Proto.Binary.implicit (Proto.Binary.enum Api.Example.People.encodeRoleBinary Api.Example.People.decodeRoleBinary) 3 value.requiredRole
+        , Proto.Binary.implicit (Proto.Binary.enum Api.Example.People.numberOfRole Api.Example.People.numberToRole) 3 value.requiredRole
         ]
 
 
@@ -241,7 +241,7 @@ mergeNoteBinary =
 
                 3 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum Api.Example.People.encodeRoleBinary Api.Example.People.decodeRoleBinary)
+                        (Proto.Binary.enum Api.Example.People.numberOfRole Api.Example.People.numberToRole)
                         (\v ->
                             { name = value.name
                             , author = value.author

@@ -173,6 +173,41 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Kind`](#Kind) in its proto.
+-}
+numberOfKind : Kind -> Int
+numberOfKind value =
+    case value of
+        KindUnspecified ->
+            0
+
+        KindCredit ->
+            1
+
+        KindDebit ->
+            -1
+
+
+{-| A [`Kind`](#Kind) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToKind : Int -> Kind
+numberToKind number =
+    case number of
+        1 ->
+            KindCredit
+
+        _ ->
+            if number == -1 then
+                KindDebit
+
+            else
+                KindUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -241,7 +276,7 @@ encodeGetEntryRequest value =
 decodeKind : Json.Decode.Decoder Kind
 decodeKind =
     Proto.Json.Decode.enum "Kind"
-        decodeKindBinary
+        numberToKind
         [ ( "KIND_UNSPECIFIED", KindUnspecified )
         , ( "KIND_CREDIT", KindCredit )
         , ( "KIND_DEBIT", KindDebit )
@@ -253,8 +288,8 @@ decodeKind =
 decodeMaybeKind : Json.Decode.Decoder (Maybe Kind)
 decodeMaybeKind =
     Proto.Json.Decode.enumMaybe "Kind"
-        encodeKindBinary
-        decodeKindBinary
+        numberOfKind
+        numberToKind
         [ ( "KIND_UNSPECIFIED", KindUnspecified )
         , ( "KIND_CREDIT", KindCredit )
         , ( "KIND_DEBIT", KindDebit )
@@ -318,21 +353,6 @@ decodeGetEntryRequest =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Kind`](#Kind) as.
--}
-encodeKindBinary : Kind -> Int
-encodeKindBinary value =
-    case value of
-        KindUnspecified ->
-            0
-
-        KindCredit ->
-            1
-
-        KindDebit ->
-            -1
-
-
 {-| Encodes an [`Entry`](#Entry) as protobuf binary.
 -}
 encodeEntryBinary : Entry -> Bytes.Encode.Encoder
@@ -340,7 +360,7 @@ encodeEntryBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.implicit Proto.Binary.string 1 value.memo
         , Proto.Binary.implicit Proto.Binary.sint64 2 value.amount
-        , Proto.Binary.implicit (Proto.Binary.enum encodeKindBinary decodeKindBinary) 3 value.kind
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfKind numberToKind) 3 value.kind
         , Proto.Binary.dict Proto.Binary.string Proto.Binary.int32 4 value.tags
         , encodeEntrySourceBinary value.source
         , Proto.Binary.listUnpacked Proto.Binary.int32 7 value.marks
@@ -373,22 +393,6 @@ encodeGetEntryRequestBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Kind`](#Kind) from the number protobuf binary carries.
--}
-decodeKindBinary : Int -> Kind
-decodeKindBinary number =
-    case number of
-        1 ->
-            KindCredit
-
-        _ ->
-            if number == -1 then
-                KindDebit
-
-            else
-                KindUnspecified
 
 
 {-| Decodes an [`Entry`](#Entry) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
@@ -440,7 +444,7 @@ mergeNestedEntryBinary =
 
                         3 ->
                             Proto.Binary.field
-                                (Proto.Binary.enum encodeKindBinary decodeKindBinary)
+                                (Proto.Binary.enum numberOfKind numberToKind)
                                 (\v ->
                                     { memo = value.memo
                                     , amount = value.amount

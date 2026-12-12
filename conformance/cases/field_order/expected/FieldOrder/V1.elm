@@ -176,6 +176,34 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Mood`](#Mood) in its proto.
+-}
+numberOfMood : Mood -> Int
+numberOfMood value =
+    case value of
+        MoodUnspecified ->
+            0
+
+        MoodCalm ->
+            1
+
+
+{-| A [`Mood`](#Mood) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToMood : Int -> Mood
+numberToMood number =
+    case number of
+        1 ->
+            MoodCalm
+
+        _ ->
+            MoodUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -241,7 +269,7 @@ encodeDraftMargin value =
 decodeMood : Json.Decode.Decoder Mood
 decodeMood =
     Proto.Json.Decode.enum "Mood"
-        decodeMoodBinary
+        numberToMood
         [ ( "MOOD_UNSPECIFIED", MoodUnspecified )
         , ( "MOOD_CALM", MoodCalm )
         ]
@@ -252,8 +280,8 @@ decodeMood =
 decodeMaybeMood : Json.Decode.Decoder (Maybe Mood)
 decodeMaybeMood =
     Proto.Json.Decode.enumMaybe "Mood"
-        encodeMoodBinary
-        decodeMoodBinary
+        numberOfMood
+        numberToMood
         [ ( "MOOD_UNSPECIFIED", MoodUnspecified )
         , ( "MOOD_CALM", MoodCalm )
         ]
@@ -299,18 +327,6 @@ decodeDraftMargin =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Mood`](#Mood) as.
--}
-encodeMoodBinary : Mood -> Int
-encodeMoodBinary value =
-    case value of
-        MoodUnspecified ->
-            0
-
-        MoodCalm ->
-            1
-
-
 {-| Encodes a [`Draft`](#Draft) as protobuf binary.
 -}
 encodeDraftBinary : Draft -> Bytes.Encode.Encoder
@@ -325,7 +341,7 @@ encodeDraftBinary value =
         , Proto.Binary.list Proto.Binary.string 2 value.tags
         , Proto.Binary.optional (Proto.Binary.embedded encodeDraftMarginBinary mergeDraftMarginBinary defaultDraftMargin) 3 value.margin
         , Proto.Binary.implicit Proto.Binary.string 4 value.title
-        , Proto.Binary.implicit (Proto.Binary.enum encodeMoodBinary decodeMoodBinary) 6 value.mood
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfMood numberToMood) 6 value.mood
         , case value.body of
             DraftBodyText member ->
                 Proto.Binary.present Proto.Binary.string 8 member
@@ -362,18 +378,6 @@ encodeDraftMarginBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Mood`](#Mood) from the number protobuf binary carries.
--}
-decodeMoodBinary : Int -> Mood
-decodeMoodBinary number =
-    case number of
-        1 ->
-            MoodCalm
-
-        _ ->
-            MoodUnspecified
 
 
 {-| Decodes a [`Draft`](#Draft) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
@@ -444,7 +448,7 @@ mergeDraftBinary =
 
                 6 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeMoodBinary decodeMoodBinary)
+                        (Proto.Binary.enum numberOfMood numberToMood)
                         (\v ->
                             { title = value.title
                             , body = value.body

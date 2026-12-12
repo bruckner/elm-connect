@@ -121,6 +121,40 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Shade`](#Shade) in its proto.
+-}
+numberOfShade : Shade -> Int
+numberOfShade value =
+    case value of
+        ShadeUnspecified ->
+            0
+
+        ShadeLight ->
+            1
+
+        ShadeDark ->
+            2
+
+
+{-| A [`Shade`](#Shade) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToShade : Int -> Shade
+numberToShade number =
+    case number of
+        1 ->
+            ShadeLight
+
+        2 ->
+            ShadeDark
+
+        _ ->
+            ShadeUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -159,7 +193,7 @@ encodeRemote value =
 decodeShade : Json.Decode.Decoder Shade
 decodeShade =
     Proto.Json.Decode.enum "Shade"
-        decodeShadeBinary
+        numberToShade
         [ ( "SHADE_UNSPECIFIED", ShadeUnspecified )
         , ( "SHADE_LIGHT", ShadeLight )
         , ( "SHADE_DARK", ShadeDark )
@@ -171,8 +205,8 @@ decodeShade =
 decodeMaybeShade : Json.Decode.Decoder (Maybe Shade)
 decodeMaybeShade =
     Proto.Json.Decode.enumMaybe "Shade"
-        encodeShadeBinary
-        decodeShadeBinary
+        numberOfShade
+        numberToShade
         [ ( "SHADE_UNSPECIFIED", ShadeUnspecified )
         , ( "SHADE_LIGHT", ShadeLight )
         , ( "SHADE_DARK", ShadeDark )
@@ -195,49 +229,19 @@ decodeRemote =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Shade`](#Shade) as.
--}
-encodeShadeBinary : Shade -> Int
-encodeShadeBinary value =
-    case value of
-        ShadeUnspecified ->
-            0
-
-        ShadeLight ->
-            1
-
-        ShadeDark ->
-            2
-
-
 {-| Encodes a [`Remote`](#Remote) as protobuf binary.
 -}
 encodeRemoteBinary : Remote -> Bytes.Encode.Encoder
 encodeRemoteBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.implicit Proto.Binary.string 1 value.id
-        , Proto.Binary.implicit (Proto.Binary.enum encodeShadeBinary decodeShadeBinary) 2 value.shade
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfShade numberToShade) 2 value.shade
         , Proto.Binary.implicit Proto.Binary.int64 3 value.version
         ]
 
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Shade`](#Shade) from the number protobuf binary carries.
--}
-decodeShadeBinary : Int -> Shade
-decodeShadeBinary number =
-    case number of
-        1 ->
-            ShadeLight
-
-        2 ->
-            ShadeDark
-
-        _ ->
-            ShadeUnspecified
 
 
 {-| Decodes a [`Remote`](#Remote) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
@@ -262,7 +266,7 @@ mergeRemoteBinary =
 
                 2 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeShadeBinary decodeShadeBinary)
+                        (Proto.Binary.enum numberOfShade numberToShade)
                         (\v ->
                             { id = value.id
                             , shade = v

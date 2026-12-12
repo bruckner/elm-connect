@@ -315,6 +315,18 @@ impl TypeName {
         crate::naming::maybe_decoder_name(&self.name)
     }
 
+    /// The Elm name of the conversion of the enum this names to its
+    /// number, such as `numberOfStatus`.
+    pub fn number_of_name(&self) -> String {
+        crate::naming::number_of_name(&self.name)
+    }
+
+    /// The Elm name of the conversion of a number to the enum this names,
+    /// such as `numberToStatus`.
+    pub fn number_to_name(&self) -> String {
+        crate::naming::number_to_name(&self.name)
+    }
+
     /// The Elm name of the typed value of the message this names, such
     /// as `messageNote`.
     pub fn message_value_name(&self) -> String {
@@ -933,6 +945,18 @@ impl Enum {
     /// value it does not know, such as `decodeMaybeStatus`.
     pub fn maybe_decoder_name(&self) -> String {
         crate::naming::maybe_decoder_name(&self.elm_name)
+    }
+
+    /// The Elm name of the enum's conversion to its number, such as
+    /// `numberOfStatus`.
+    pub fn number_of_name(&self) -> String {
+        crate::naming::number_of_name(&self.elm_name)
+    }
+
+    /// The Elm name of the enum's conversion from a number, such as
+    /// `numberToStatus`.
+    pub fn number_to_name(&self) -> String {
+        crate::naming::number_to_name(&self.elm_name)
     }
 
     /// The Elm name of the enum's typed value, such as `enumStatus`.

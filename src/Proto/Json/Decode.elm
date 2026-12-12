@@ -92,7 +92,7 @@ the limit a decoder fails with "Expecting messages nested at most 100 deep".
 # Enums
 
 An enum's decoder reads a value's name or its number. It takes the enum's
-generated conversion from a number (`decodeStatusBinary : Int -> Status`),
+generated conversion from a number (`numberToStatus : Int -> Status`),
 the one binary reads with, and a row per value name: a number reads as the
 conversion gives it, a name as its row gives it.
 
@@ -889,7 +889,7 @@ as its value's name, and a parser must also accept the number.
     decodeStatus : Json.Decode.Decoder Status
     decodeStatus =
         enum "Status"
-            decodeStatusBinary
+            numberToStatus
             [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
             , ( "STATUS_ACTIVE", StatusActive )
             , ( "STATUS_LIVE", StatusActive )
@@ -901,7 +901,7 @@ as its value's name, and a parser must also accept the number.
     Json.Decode.decodeString decodeStatus "\"STATUS_LATER\""
     -- Ok StatusUnspecified
 
-The conversion is the enum's generated one (`decodeStatusBinary : Int ->
+The conversion is the enum's generated one (`numberToStatus : Int ->
 Status`), which binary reads with too. A number within `int32` reads as it
 gives it: a number the enum does not declare, such as one added to the
 server's proto after this client was generated, reads as the zero value, or
@@ -928,7 +928,7 @@ that a name the rows do not hold fails, as protobuf's own parsers do:
 `Expecting a value of enum "Status"`, the name it got beside the text in
 elm/json's failure.
 
-    Json.Decode.decodeString (enumRejecting "Status" decodeStatusBinary rows) "\"STATUS_LATER\""
+    Json.Decode.decodeString (enumRejecting "Status" numberToStatus rows) "\"STATUS_LATER\""
     -- Err: Expecting a value of enum "Status"
 
 An enum's decoder generated with `json_unknown=reject` calls this one.
@@ -975,8 +975,8 @@ within `int32`.
     decodeMaybeStatus : Json.Decode.Decoder (Maybe Status)
     decodeMaybeStatus =
         enumMaybe "Status"
-            encodeStatusBinary
-            decodeStatusBinary
+            numberOfStatus
+            numberToStatus
             [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
             , ( "STATUS_ACTIVE", StatusActive )
             ]

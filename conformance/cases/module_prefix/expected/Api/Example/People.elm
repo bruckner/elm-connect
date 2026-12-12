@@ -115,6 +115,34 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Role`](#Role) in its proto.
+-}
+numberOfRole : Role -> Int
+numberOfRole value =
+    case value of
+        RoleUnspecified ->
+            0
+
+        RoleEditor ->
+            1
+
+
+{-| A [`Role`](#Role) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToRole : Int -> Role
+numberToRole number =
+    case number of
+        1 ->
+            RoleEditor
+
+        _ ->
+            RoleUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -149,7 +177,7 @@ encodeUser value =
 decodeRole : Json.Decode.Decoder Role
 decodeRole =
     Proto.Json.Decode.enum "Role"
-        decodeRoleBinary
+        numberToRole
         [ ( "ROLE_UNSPECIFIED", RoleUnspecified )
         , ( "ROLE_EDITOR", RoleEditor )
         ]
@@ -160,8 +188,8 @@ decodeRole =
 decodeMaybeRole : Json.Decode.Decoder (Maybe Role)
 decodeMaybeRole =
     Proto.Json.Decode.enumMaybe "Role"
-        encodeRoleBinary
-        decodeRoleBinary
+        numberOfRole
+        numberToRole
         [ ( "ROLE_UNSPECIFIED", RoleUnspecified )
         , ( "ROLE_EDITOR", RoleEditor )
         ]
@@ -182,42 +210,18 @@ decodeUser =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Role`](#Role) as.
--}
-encodeRoleBinary : Role -> Int
-encodeRoleBinary value =
-    case value of
-        RoleUnspecified ->
-            0
-
-        RoleEditor ->
-            1
-
-
 {-| Encodes a [`User`](#User) as protobuf binary.
 -}
 encodeUserBinary : User -> Bytes.Encode.Encoder
 encodeUserBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.implicit Proto.Binary.string 1 value.name
-        , Proto.Binary.implicit (Proto.Binary.enum encodeRoleBinary decodeRoleBinary) 2 value.role
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfRole numberToRole) 2 value.role
         ]
 
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Role`](#Role) from the number protobuf binary carries.
--}
-decodeRoleBinary : Int -> Role
-decodeRoleBinary number =
-    case number of
-        1 ->
-            RoleEditor
-
-        _ ->
-            RoleUnspecified
 
 
 {-| Decodes a [`User`](#User) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
@@ -241,7 +245,7 @@ mergeUserBinary =
 
                 2 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeRoleBinary decodeRoleBinary)
+                        (Proto.Binary.enum numberOfRole numberToRole)
                         (\v ->
                             { name = value.name
                             , role = v

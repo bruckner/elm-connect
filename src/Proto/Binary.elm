@@ -761,7 +761,7 @@ been sent: an `optional` field read so stays `Nothing`, and a oneof keeps the
 member read before it.
 
     2 ->
-        Proto.Binary.enumField encodePriorityBinary decodePriorityBinary (\v -> { value | priority = Just v }) wire value
+        Proto.Binary.enumField numberOfPriority numberToPriority (\v -> { value | priority = Just v }) wire value
 
 -}
 enumField : (a -> Int) -> (Int -> a) -> (a -> r) -> Int -> r -> Field r

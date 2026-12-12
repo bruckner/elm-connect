@@ -34,7 +34,7 @@ otherwise.
 | `map<K, V>` with a 32-bit integer key | `Dict Int V` |
 | `map<K, V>` with a 64-bit integer key | `Dict String V`, under `int64=int` too |
 | `map<bool, V>` | `List ( Bool, V )`, since `Bool` is not `comparable` |
-| `enum Visibility` | `type Visibility = VisibilityUnspecified \| VisibilityPrivate \| …`: one constructor per value, the type's name in front of the value's with the enum's own prefix dropped (`VISIBILITY_PRIVATE` → `VisibilityPrivate`), an alias folded into its first value; with it `encodeVisibility`, `decodeVisibility` and `enumVisibility : Proto.Enum.Enum Visibility`. A value the client does not know is dropped: a field without presence reads it as the zero value, an `optional` field as `Nothing`, a list or map leaves it out and a oneof is not set by it; an unknown number is dropped unless `enum_unknown=keep`, and an unknown name too, but under `json_unknown=reject`, where it fails the decode. Every enum also gets `decodeMaybeVisibility : Json.Decode.Decoder (Maybe Visibility)`, which `optional`, repeated, map and oneof placements read it with, `Nothing` for a value it drops; a type named `MaybeVisibility` beside it is `naming::codec_collision`. Under `enum_unknown=keep` the type ends in `VisibilityUnrecognized (Proto.Enum.Unrecognized Visibility)`, which holds a number the proto does not declare and is written back as that number; `decodeVisibilityBinary : Int -> Visibility` gives it for any such number, and `Proto.Enum.number` reads the number held |
+| `enum Visibility` | `type Visibility = VisibilityUnspecified \| VisibilityPrivate \| …`: one constructor per value, the type's name in front of the value's with the enum's own prefix dropped (`VISIBILITY_PRIVATE` → `VisibilityPrivate`), an alias folded into its first value; with it `encodeVisibility`, `decodeVisibility`, `enumVisibility : Proto.Enum.Enum Visibility`, and its number conversions `numberOfVisibility : Visibility -> Int` and `numberToVisibility : Int -> Visibility` ([Binary codecs](#binary-codecs)). A value the client does not know is dropped: a field without presence reads it as the zero value, an `optional` field as `Nothing`, a list or map leaves it out and a oneof is not set by it; an unknown number is dropped unless `enum_unknown=keep`, and an unknown name too, but under `json_unknown=reject`, where it fails the decode. Every enum also gets `decodeMaybeVisibility : Json.Decode.Decoder (Maybe Visibility)`, which `optional`, repeated, map and oneof placements read it with, `Nothing` for a value it drops; a type named `MaybeVisibility` beside it is `naming::codec_collision`. Under `enum_unknown=keep` the type ends in `VisibilityUnrecognized (Proto.Enum.Unrecognized Visibility)`, which holds a number the proto does not declare and is written back as that number; `numberToVisibility : Int -> Visibility` gives it for any such number, and `Proto.Enum.number` reads the number held |
 | `oneof kind { string text = 11; string link = 12; }` | a field `kind : NoteKind`, with `type NoteKind = NoteKindNotSet \| NoteKindText String \| NoteKindLink String`; a `google.protobuf.Empty` member has no argument |
 | `google.protobuf.Timestamp` | `Maybe Proto.Timestamp.Timestamp` (bare in a list, map or oneof): seconds and nanoseconds, exact; `Proto.Timestamp.toPosix` and `fromPosix` convert at the edges. One read from protobuf binary is held as the peer wrote it, which may not be a valid timestamp; `Proto.Timestamp.isValid` says, and a proto3 JSON write refuses one that is not. A timestamp is not `comparable`, and its text does not sort by the instant (it has 0, 3, 6 or 9 fractional digits), so code that keyed a `Dict` or sorted by RFC 3339 strings uses the fields `Proto.Timestamp.toSecondsAndNanos` gives |
 | `google.protobuf.Duration` | `Maybe Proto.Duration.Duration` (bare in a list, map or oneof): seconds and nanoseconds, exact. One read from protobuf binary is held as the peer wrote it, which may not be a valid duration; `Proto.Duration.isValid` says, and a proto3 JSON write refuses one that is not |
@@ -158,7 +158,7 @@ speaks binary nor packs an `Any` drops them as dead code.
 | Proto | Elm |
 |---|---|
 | `message Note` | `encodeNoteBinary : Note -> Bytes.Encode.Encoder`; `decodeNoteBinary : Proto.Binary.Decoder Note`; `mergeNoteBinary : Note -> Proto.Binary.Decoder Note`, which reads a `Note` into the one given, as protobuf merges a message that arrives twice (`decodeNoteBinary` is `mergeNoteBinary defaultNote`) |
-| `enum Visibility` | `encodeVisibilityBinary : Visibility -> Int` and `decodeVisibilityBinary : Int -> Visibility`, the number conversions, through which the JSON decoders read a JSON integer too, so a program that speaks JSON alone keeps these two (plain `Int` functions, nothing of elm/bytes); an unknown number reads as the zero value, and the `optional`, repeated, map and oneof placements drop it; under `enum_unknown=keep` it reads as `VisibilityUnrecognized`, holding it, which every placement keeps and `encodeVisibilityBinary` gives back |
+| `enum Visibility` | no codec of its own: binary writes and reads an enum through its number conversions, `numberOfVisibility : Visibility -> Int` and `numberToVisibility : Int -> Visibility`. The JSON decoders read a JSON integer through them too, so they have a section of their own before the encoders, and a program that speaks JSON alone keeps these two (plain `Int` functions, nothing of elm/bytes); an unknown number reads as the zero value, and the `optional`, repeated, map and oneof placements drop it; under `enum_unknown=keep` it reads as `VisibilityUnrecognized`, holding it, which every placement keeps and `numberOfVisibility` gives back |
 | a oneof | an encoder of its set member, `encodeNoteKindBinary` |
 | a recursive message's wrapper | `encodeNode_Binary` and `mergeNode_Binary`, and `mergeNestedNode_Binary` |
 | a message that nests | `mergeNestedNoteBinary : Int -> Note -> Proto.Binary.Decoder Note`, its merge at a nesting depth, which reads at most 100 levels; `mergeNoteBinary` is `mergeNestedNoteBinary 1` |
@@ -224,10 +224,13 @@ give. A 64-bit integer held as `Int` fails to decode outside
 ±(2^53 − 1); `bytes=bytes` reads a `bytes` field without a base64 round
 trip.
 
-The binary names are the JSON ones with `Binary` at the end. A type
-named for another with `Binary` at the end, `NoteBinary` beside `Note`,
-would have JSON codecs of the same names, which is
-`naming::codec_collision` under every option; `rename` one of the two.
+A message's binary names are its JSON ones with `Binary` at the end,
+as is a oneof's encoder. A type named for a message or oneof with
+`Binary` at the end, `NoteBinary` beside `Note`, would have JSON codecs
+of the same names, which is `naming::codec_collision` under every
+option; `rename` one of the two. An enum's number conversions are a
+prefix and its name like its other values, so a type named
+`VisibilityBinary` beside it meets nothing.
 The same holds for an enum's second JSON decoder, `decodeMaybeVisibility`,
 and a type named `MaybeVisibility`.
 

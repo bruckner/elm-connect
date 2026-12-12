@@ -239,6 +239,34 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Color`](#Color) in its proto.
+-}
+numberOfColor : Color -> Int
+numberOfColor value =
+    case value of
+        ColorUnspecified ->
+            0
+
+        ColorRed ->
+            1
+
+
+{-| A [`Color`](#Color) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToColor : Int -> Color
+numberToColor number =
+    case number of
+        1 ->
+            ColorRed
+
+        _ ->
+            ColorUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -363,7 +391,7 @@ encodeChoiceValue value =
 decodeColor : Json.Decode.Decoder Color
 decodeColor =
     Proto.Json.Decode.enum "Color"
-        decodeColorBinary
+        numberToColor
         [ ( "COLOR_UNSPECIFIED", ColorUnspecified )
         , ( "COLOR_RED", ColorRed )
         ]
@@ -374,8 +402,8 @@ decodeColor =
 decodeMaybeColor : Json.Decode.Decoder (Maybe Color)
 decodeMaybeColor =
     Proto.Json.Decode.enumMaybe "Color"
-        encodeColorBinary
-        decodeColorBinary
+        numberOfColor
+        numberToColor
         [ ( "COLOR_UNSPECIFIED", ColorUnspecified )
         , ( "COLOR_RED", ColorRed )
         ]
@@ -454,18 +482,6 @@ decodeChoiceValue =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Color`](#Color) as.
--}
-encodeColorBinary : Color -> Int
-encodeColorBinary value =
-    case value of
-        ColorUnspecified ->
-            0
-
-        ColorRed ->
-            1
-
-
 {-| Encodes a [`Created`](#Created) as protobuf binary.
 -}
 encodeCreatedBinary : Created -> Bytes.Encode.Encoder
@@ -489,7 +505,7 @@ encodeNoteEventBinary value =
                 Proto.Binary.present Proto.Binary.string 3 member
 
             NoteEventKindRecolored member ->
-                Proto.Binary.present (Proto.Binary.enum encodeColorBinary decodeColorBinary) 4 member
+                Proto.Binary.present (Proto.Binary.enum numberOfColor numberToColor) 4 member
 
             NoteEventKindDeletedAt member ->
                 Proto.Binary.present Proto.Binary.int64 5 member
@@ -525,7 +541,7 @@ encodeNoteEventKindBinary value =
             Proto.Binary.present Proto.Binary.string 3 member
 
         NoteEventKindRecolored member ->
-            Proto.Binary.present (Proto.Binary.enum encodeColorBinary decodeColorBinary) 4 member
+            Proto.Binary.present (Proto.Binary.enum numberOfColor numberToColor) 4 member
 
         NoteEventKindDeletedAt member ->
             Proto.Binary.present Proto.Binary.int64 5 member
@@ -581,18 +597,6 @@ encodeChoiceValueBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Color`](#Color) from the number protobuf binary carries.
--}
-decodeColorBinary : Int -> Color
-decodeColorBinary number =
-    case number of
-        1 ->
-            ColorRed
-
-        _ ->
-            ColorUnspecified
 
 
 {-| Decodes a [`Created`](#Created) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
@@ -682,8 +686,8 @@ mergeNoteEventBinary =
 
                 4 ->
                     Proto.Binary.enumField
-                        encodeColorBinary
-                        decodeColorBinary
+                        numberOfColor
+                        numberToColor
                         (\v ->
                             { id = value.id
                             , kind = NoteEventKindRecolored v

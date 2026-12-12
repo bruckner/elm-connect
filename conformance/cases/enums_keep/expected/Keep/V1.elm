@@ -8,7 +8,7 @@ module Keep.V1 exposing (..)
 constructor holding the number of a value the client does not know,
 written back as that number (a JSON integer, a binary varint, decimal
 digits in a URL). Status sits in every placement; every one keeps the
-number, read through decodeStatusBinary, which Proto.Enum.orUnrecognized
+number, read through numberToStatus, which Proto.Enum.orUnrecognized
 builds. An unknown name, which carries no number, is json\_unknown's to
 decide, so the placements still read Status with decodeMaybeStatus. Priority
 has aliases, which read as their one constructor; Task.Mode is nested;
@@ -310,6 +310,125 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Status`](#Status) in its proto.
+-}
+numberOfStatus : Status -> Int
+numberOfStatus value =
+    case value of
+        StatusUnspecified ->
+            0
+
+        StatusActive ->
+            1
+
+        StatusArchived ->
+            2
+
+        StatusRetired ->
+            -1
+
+        StatusUnrecognized unrecognized ->
+            Proto.Enum.number unrecognized
+
+
+{-| A [`Status`](#Status) from its number.
+-}
+numberToStatus : Int -> Status
+numberToStatus =
+    Proto.Enum.orUnrecognized
+        (\number ->
+            case number of
+                0 ->
+                    Just StatusUnspecified
+
+                1 ->
+                    Just StatusActive
+
+                2 ->
+                    Just StatusArchived
+
+                _ ->
+                    if number == -1 then
+                        Just StatusRetired
+
+                    else
+                        Nothing
+        )
+        StatusUnrecognized
+
+
+{-| The number of a [`Priority`](#Priority) in its proto.
+-}
+numberOfPriority : Priority -> Int
+numberOfPriority value =
+    case value of
+        PriorityUnspecified ->
+            0
+
+        PriorityHigh ->
+            1
+
+        PriorityUnrecognized unrecognized ->
+            Proto.Enum.number unrecognized
+
+
+{-| A [`Priority`](#Priority) from its number.
+-}
+numberToPriority : Int -> Priority
+numberToPriority =
+    Proto.Enum.orUnrecognized
+        (\number ->
+            case number of
+                0 ->
+                    Just PriorityUnspecified
+
+                1 ->
+                    Just PriorityHigh
+
+                _ ->
+                    Nothing
+        )
+        PriorityUnrecognized
+
+
+{-| The number of a [`TaskMode`](#TaskMode) in its proto.
+-}
+numberOfTaskMode : TaskMode -> Int
+numberOfTaskMode value =
+    case value of
+        TaskModeUnspecified ->
+            0
+
+        TaskModeQuiet ->
+            1
+
+        TaskModeUnrecognized unrecognized ->
+            Proto.Enum.number unrecognized
+
+
+{-| A [`TaskMode`](#TaskMode) from its number.
+-}
+numberToTaskMode : Int -> TaskMode
+numberToTaskMode =
+    Proto.Enum.orUnrecognized
+        (\number ->
+            case number of
+                0 ->
+                    Just TaskModeUnspecified
+
+                1 ->
+                    Just TaskModeQuiet
+
+                _ ->
+                    Nothing
+        )
+        TaskModeUnrecognized
+
+
+
 -- ENCODERS
 
 
@@ -443,7 +562,7 @@ encodeListTasksResponse value =
 decodeStatus : Json.Decode.Decoder Status
 decodeStatus =
     Proto.Json.Decode.enum "Status"
-        decodeStatusBinary
+        numberToStatus
         [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
         , ( "STATUS_ACTIVE", StatusActive )
         , ( "STATUS_ARCHIVED", StatusArchived )
@@ -456,8 +575,8 @@ decodeStatus =
 decodeMaybeStatus : Json.Decode.Decoder (Maybe Status)
 decodeMaybeStatus =
     Proto.Json.Decode.enumMaybe "Status"
-        encodeStatusBinary
-        decodeStatusBinary
+        numberOfStatus
+        numberToStatus
         [ ( "STATUS_UNSPECIFIED", StatusUnspecified )
         , ( "STATUS_ACTIVE", StatusActive )
         , ( "STATUS_ARCHIVED", StatusArchived )
@@ -470,7 +589,7 @@ decodeMaybeStatus =
 decodePriority : Json.Decode.Decoder Priority
 decodePriority =
     Proto.Json.Decode.enum "Priority"
-        decodePriorityBinary
+        numberToPriority
         [ ( "PRIORITY_UNSPECIFIED", PriorityUnspecified )
         , ( "PRIORITY_HIGH", PriorityHigh )
         , ( "PRIORITY_URGENT", PriorityHigh )
@@ -482,8 +601,8 @@ decodePriority =
 decodeMaybePriority : Json.Decode.Decoder (Maybe Priority)
 decodeMaybePriority =
     Proto.Json.Decode.enumMaybe "Priority"
-        encodePriorityBinary
-        decodePriorityBinary
+        numberOfPriority
+        numberToPriority
         [ ( "PRIORITY_UNSPECIFIED", PriorityUnspecified )
         , ( "PRIORITY_HIGH", PriorityHigh )
         , ( "PRIORITY_URGENT", PriorityHigh )
@@ -495,7 +614,7 @@ decodeMaybePriority =
 decodeTaskMode : Json.Decode.Decoder TaskMode
 decodeTaskMode =
     Proto.Json.Decode.enum "Task.Mode"
-        decodeTaskModeBinary
+        numberToTaskMode
         [ ( "MODE_UNSPECIFIED", TaskModeUnspecified )
         , ( "MODE_QUIET", TaskModeQuiet )
         ]
@@ -506,8 +625,8 @@ decodeTaskMode =
 decodeMaybeTaskMode : Json.Decode.Decoder (Maybe TaskMode)
 decodeMaybeTaskMode =
     Proto.Json.Decode.enumMaybe "Task.Mode"
-        encodeTaskModeBinary
-        decodeTaskModeBinary
+        numberOfTaskMode
+        numberToTaskMode
         [ ( "MODE_UNSPECIFIED", TaskModeUnspecified )
         , ( "MODE_QUIET", TaskModeQuiet )
         ]
@@ -581,57 +700,6 @@ decodeListTasksResponse =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Status`](#Status) as.
--}
-encodeStatusBinary : Status -> Int
-encodeStatusBinary value =
-    case value of
-        StatusUnspecified ->
-            0
-
-        StatusActive ->
-            1
-
-        StatusArchived ->
-            2
-
-        StatusRetired ->
-            -1
-
-        StatusUnrecognized unrecognized ->
-            Proto.Enum.number unrecognized
-
-
-{-| The number protobuf binary writes a [`Priority`](#Priority) as.
--}
-encodePriorityBinary : Priority -> Int
-encodePriorityBinary value =
-    case value of
-        PriorityUnspecified ->
-            0
-
-        PriorityHigh ->
-            1
-
-        PriorityUnrecognized unrecognized ->
-            Proto.Enum.number unrecognized
-
-
-{-| The number protobuf binary writes a [`TaskMode`](#TaskMode) as.
--}
-encodeTaskModeBinary : TaskMode -> Int
-encodeTaskModeBinary value =
-    case value of
-        TaskModeUnspecified ->
-            0
-
-        TaskModeQuiet ->
-            1
-
-        TaskModeUnrecognized unrecognized ->
-            Proto.Enum.number unrecognized
-
-
 {-| Encodes an [`Owner`](#Owner) as protobuf binary.
 -}
 encodeOwnerBinary : Owner -> Bytes.Encode.Encoder
@@ -646,16 +714,16 @@ encodeOwnerBinary value =
 encodeTaskBinary : Task -> Bytes.Encode.Encoder
 encodeTaskBinary value =
     Bytes.Encode.sequence
-        [ Proto.Binary.implicit (Proto.Binary.enum encodeStatusBinary decodeStatusBinary) 1 value.status
-        , Proto.Binary.optional (Proto.Binary.enum encodeStatusBinary decodeStatusBinary) 2 value.previous
-        , Proto.Binary.list (Proto.Binary.enum encodeStatusBinary decodeStatusBinary) 3 value.history
-        , Proto.Binary.dict Proto.Binary.string (Proto.Binary.enum encodeStatusBinary decodeStatusBinary) 4 value.byOwner
-        , Proto.Binary.boolMap (Proto.Binary.enum encodeStatusBinary decodeStatusBinary) 5 value.byFlag
+        [ Proto.Binary.implicit (Proto.Binary.enum numberOfStatus numberToStatus) 1 value.status
+        , Proto.Binary.optional (Proto.Binary.enum numberOfStatus numberToStatus) 2 value.previous
+        , Proto.Binary.list (Proto.Binary.enum numberOfStatus numberToStatus) 3 value.history
+        , Proto.Binary.dict Proto.Binary.string (Proto.Binary.enum numberOfStatus numberToStatus) 4 value.byOwner
+        , Proto.Binary.boolMap (Proto.Binary.enum numberOfStatus numberToStatus) 5 value.byFlag
         , encodeTaskStateBinary value.state
-        , Proto.Binary.implicit (Proto.Binary.enum encodePriorityBinary decodePriorityBinary) 9 value.priority
-        , Proto.Binary.implicit (Proto.Binary.enum encodeTaskModeBinary decodeTaskModeBinary) 10 value.mode
-        , Proto.Binary.implicit (Proto.Binary.enum Shared.V1.encodeLevelBinary Shared.V1.decodeLevelBinary) 11 value.level
-        , Proto.Binary.list (Proto.Binary.enum Shared.V1.encodeLevelBinary Shared.V1.decodeLevelBinary) 12 value.levels
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfPriority numberToPriority) 9 value.priority
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfTaskMode numberToTaskMode) 10 value.mode
+        , Proto.Binary.implicit (Proto.Binary.enum Shared.V1.numberOfLevel Shared.V1.numberToLevel) 11 value.level
+        , Proto.Binary.list (Proto.Binary.enum Shared.V1.numberOfLevel Shared.V1.numberToLevel) 12 value.levels
         ]
 
 
@@ -668,7 +736,7 @@ encodeTaskStateBinary value =
             Bytes.Encode.sequence []
 
         TaskStateSettled member ->
-            Proto.Binary.present (Proto.Binary.enum encodeStatusBinary decodeStatusBinary) 6 member
+            Proto.Binary.present (Proto.Binary.enum numberOfStatus numberToStatus) 6 member
 
         TaskStateNote member ->
             Proto.Binary.present Proto.Binary.string 7 member
@@ -682,10 +750,10 @@ encodeTaskStateBinary value =
 encodeListTasksRequestBinary : ListTasksRequest -> Bytes.Encode.Encoder
 encodeListTasksRequestBinary value =
     Bytes.Encode.sequence
-        [ Proto.Binary.implicit (Proto.Binary.enum encodeStatusBinary decodeStatusBinary) 1 value.status
-        , Proto.Binary.implicit (Proto.Binary.enum encodePriorityBinary decodePriorityBinary) 2 value.priority
-        , Proto.Binary.list (Proto.Binary.enum encodeStatusBinary decodeStatusBinary) 3 value.anyOf
-        , Proto.Binary.optional (Proto.Binary.enum encodeStatusBinary decodeStatusBinary) 4 value.previous
+        [ Proto.Binary.implicit (Proto.Binary.enum numberOfStatus numberToStatus) 1 value.status
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfPriority numberToPriority) 2 value.priority
+        , Proto.Binary.list (Proto.Binary.enum numberOfStatus numberToStatus) 3 value.anyOf
+        , Proto.Binary.optional (Proto.Binary.enum numberOfStatus numberToStatus) 4 value.previous
         ]
 
 
@@ -700,70 +768,6 @@ encodeListTasksResponseBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Status`](#Status) from the number protobuf binary carries.
--}
-decodeStatusBinary : Int -> Status
-decodeStatusBinary =
-    Proto.Enum.orUnrecognized
-        (\number ->
-            case number of
-                0 ->
-                    Just StatusUnspecified
-
-                1 ->
-                    Just StatusActive
-
-                2 ->
-                    Just StatusArchived
-
-                _ ->
-                    if number == -1 then
-                        Just StatusRetired
-
-                    else
-                        Nothing
-        )
-        StatusUnrecognized
-
-
-{-| A [`Priority`](#Priority) from the number protobuf binary carries.
--}
-decodePriorityBinary : Int -> Priority
-decodePriorityBinary =
-    Proto.Enum.orUnrecognized
-        (\number ->
-            case number of
-                0 ->
-                    Just PriorityUnspecified
-
-                1 ->
-                    Just PriorityHigh
-
-                _ ->
-                    Nothing
-        )
-        PriorityUnrecognized
-
-
-{-| A [`TaskMode`](#TaskMode) from the number protobuf binary carries.
--}
-decodeTaskModeBinary : Int -> TaskMode
-decodeTaskModeBinary =
-    Proto.Enum.orUnrecognized
-        (\number ->
-            case number of
-                0 ->
-                    Just TaskModeUnspecified
-
-                1 ->
-                    Just TaskModeQuiet
-
-                _ ->
-                    Nothing
-        )
-        TaskModeUnrecognized
 
 
 {-| Decodes an [`Owner`](#Owner) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
@@ -807,7 +811,7 @@ mergeTaskBinary =
             case number of
                 1 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeStatusBinary decodeStatusBinary)
+                        (Proto.Binary.enum numberOfStatus numberToStatus)
                         (\v ->
                             { status = v
                             , previous = value.previous
@@ -826,8 +830,8 @@ mergeTaskBinary =
 
                 2 ->
                     Proto.Binary.enumField
-                        encodeStatusBinary
-                        decodeStatusBinary
+                        numberOfStatus
+                        numberToStatus
                         (\v ->
                             { status = value.status
                             , previous = Just v
@@ -846,8 +850,8 @@ mergeTaskBinary =
 
                 3 ->
                     Proto.Binary.enumRepeated
-                        encodeStatusBinary
-                        decodeStatusBinary
+                        numberOfStatus
+                        numberToStatus
                         (\v ->
                             { status = value.status
                             , previous = value.previous
@@ -868,8 +872,8 @@ mergeTaskBinary =
                 4 ->
                     Proto.Binary.enumMapEntry
                         Proto.Binary.string
-                        encodeStatusBinary
-                        decodeStatusBinary
+                        numberOfStatus
+                        numberToStatus
                         (\k v ->
                             { status = value.status
                             , previous = value.previous
@@ -889,8 +893,8 @@ mergeTaskBinary =
                 5 ->
                     Proto.Binary.enumMapEntry
                         Proto.Binary.bool
-                        encodeStatusBinary
-                        decodeStatusBinary
+                        numberOfStatus
+                        numberToStatus
                         (\k v ->
                             { status = value.status
                             , previous = value.previous
@@ -909,8 +913,8 @@ mergeTaskBinary =
 
                 6 ->
                     Proto.Binary.enumField
-                        encodeStatusBinary
-                        decodeStatusBinary
+                        numberOfStatus
+                        numberToStatus
                         (\v ->
                             { status = value.status
                             , previous = value.previous
@@ -974,7 +978,7 @@ mergeTaskBinary =
 
                 9 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodePriorityBinary decodePriorityBinary)
+                        (Proto.Binary.enum numberOfPriority numberToPriority)
                         (\v ->
                             { status = value.status
                             , previous = value.previous
@@ -993,7 +997,7 @@ mergeTaskBinary =
 
                 10 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeTaskModeBinary decodeTaskModeBinary)
+                        (Proto.Binary.enum numberOfTaskMode numberToTaskMode)
                         (\v ->
                             { status = value.status
                             , previous = value.previous
@@ -1012,7 +1016,7 @@ mergeTaskBinary =
 
                 11 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum Shared.V1.encodeLevelBinary Shared.V1.decodeLevelBinary)
+                        (Proto.Binary.enum Shared.V1.numberOfLevel Shared.V1.numberToLevel)
                         (\v ->
                             { status = value.status
                             , previous = value.previous
@@ -1031,8 +1035,8 @@ mergeTaskBinary =
 
                 12 ->
                     Proto.Binary.enumRepeated
-                        Shared.V1.encodeLevelBinary
-                        Shared.V1.decodeLevelBinary
+                        Shared.V1.numberOfLevel
+                        Shared.V1.numberToLevel
                         (\v ->
                             { status = value.status
                             , previous = value.previous
@@ -1085,7 +1089,7 @@ mergeListTasksRequestBinary =
             case number of
                 1 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeStatusBinary decodeStatusBinary)
+                        (Proto.Binary.enum numberOfStatus numberToStatus)
                         (\v ->
                             { status = v
                             , priority = value.priority
@@ -1098,7 +1102,7 @@ mergeListTasksRequestBinary =
 
                 2 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodePriorityBinary decodePriorityBinary)
+                        (Proto.Binary.enum numberOfPriority numberToPriority)
                         (\v ->
                             { status = value.status
                             , priority = v
@@ -1111,8 +1115,8 @@ mergeListTasksRequestBinary =
 
                 3 ->
                     Proto.Binary.enumRepeated
-                        encodeStatusBinary
-                        decodeStatusBinary
+                        numberOfStatus
+                        numberToStatus
                         (\v ->
                             { status = value.status
                             , priority = value.priority
@@ -1126,8 +1130,8 @@ mergeListTasksRequestBinary =
 
                 4 ->
                     Proto.Binary.enumField
-                        encodeStatusBinary
-                        decodeStatusBinary
+                        numberOfStatus
+                        numberToStatus
                         (\v ->
                             { status = value.status
                             , priority = value.priority

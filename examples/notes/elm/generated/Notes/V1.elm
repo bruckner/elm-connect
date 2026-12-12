@@ -394,6 +394,40 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Visibility`](#Visibility) in its proto.
+-}
+numberOfVisibility : Visibility -> Int
+numberOfVisibility value =
+    case value of
+        VisibilityUnspecified ->
+            0
+
+        VisibilityPrivate ->
+            1
+
+        VisibilityPublic ->
+            2
+
+
+{-| A [`Visibility`](#Visibility) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToVisibility : Int -> Visibility
+numberToVisibility number =
+    case number of
+        1 ->
+            VisibilityPrivate
+
+        2 ->
+            VisibilityPublic
+
+        _ ->
+            VisibilityUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -545,7 +579,7 @@ encodeArchiveNoteRequest value =
 decodeVisibility : Json.Decode.Decoder Visibility
 decodeVisibility =
     Proto.Json.Decode.enum "Visibility"
-        decodeVisibilityBinary
+        numberToVisibility
         [ ( "VISIBILITY_UNSPECIFIED", VisibilityUnspecified )
         , ( "VISIBILITY_PRIVATE", VisibilityPrivate )
         , ( "VISIBILITY_PUBLIC", VisibilityPublic )
@@ -557,8 +591,8 @@ decodeVisibility =
 decodeMaybeVisibility : Json.Decode.Decoder (Maybe Visibility)
 decodeMaybeVisibility =
     Proto.Json.Decode.enumMaybe "Visibility"
-        encodeVisibilityBinary
-        decodeVisibilityBinary
+        numberOfVisibility
+        numberToVisibility
         [ ( "VISIBILITY_UNSPECIFIED", VisibilityUnspecified )
         , ( "VISIBILITY_PRIVATE", VisibilityPrivate )
         , ( "VISIBILITY_PUBLIC", VisibilityPublic )
@@ -705,21 +739,6 @@ decodeArchiveNoteRequest =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Visibility`](#Visibility) as.
--}
-encodeVisibilityBinary : Visibility -> Int
-encodeVisibilityBinary value =
-    case value of
-        VisibilityUnspecified ->
-            0
-
-        VisibilityPrivate ->
-            1
-
-        VisibilityPublic ->
-            2
-
-
 {-| Encodes a [`Note`](#Note) as protobuf binary.
 -}
 encodeNoteBinary : Note -> Bytes.Encode.Encoder
@@ -729,7 +748,7 @@ encodeNoteBinary value =
         , Proto.Binary.implicit Proto.Binary.string 2 value.title
         , Proto.Binary.implicit Proto.Binary.string 3 value.body
         , Proto.Binary.list Proto.Binary.string 4 value.tags
-        , Proto.Binary.implicit (Proto.Binary.enum encodeVisibilityBinary decodeVisibilityBinary) 5 value.visibility
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfVisibility numberToVisibility) 5 value.visibility
         , Proto.Binary.optional Proto.Binary.timestamp 6 value.createTime
         , Proto.Binary.optional Proto.Binary.timestamp 7 value.updateTime
         , Proto.Binary.optional Proto.Binary.duration 8 value.ttl
@@ -773,7 +792,7 @@ encodeListNotesRequestBinary value =
         [ Proto.Binary.implicit Proto.Binary.int32 1 value.pageSize
         , Proto.Binary.implicit Proto.Binary.string 2 value.pageToken
         , Proto.Binary.implicit Proto.Binary.string 3 value.filter
-        , Proto.Binary.implicit (Proto.Binary.enum encodeVisibilityBinary decodeVisibilityBinary) 4 value.visibility
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfVisibility numberToVisibility) 4 value.visibility
         ]
 
 
@@ -826,21 +845,6 @@ encodeArchiveNoteRequestBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Visibility`](#Visibility) from the number protobuf binary carries.
--}
-decodeVisibilityBinary : Int -> Visibility
-decodeVisibilityBinary number =
-    case number of
-        1 ->
-            VisibilityPrivate
-
-        2 ->
-            VisibilityPublic
-
-        _ ->
-            VisibilityUnspecified
 
 
 {-| Decodes a [`Note`](#Note) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
@@ -949,7 +953,7 @@ mergeNestedNoteBinary depth =
 
                 5 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeVisibilityBinary decodeVisibilityBinary)
+                        (Proto.Binary.enum numberOfVisibility numberToVisibility)
                         (\v ->
                             { name = value.name
                             , title = value.title
@@ -1276,7 +1280,7 @@ mergeListNotesRequestBinary =
 
                 4 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeVisibilityBinary decodeVisibilityBinary)
+                        (Proto.Binary.enum numberOfVisibility numberToVisibility)
                         (\v ->
                             { pageSize = value.pageSize
                             , pageToken = value.pageToken

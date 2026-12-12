@@ -20,7 +20,7 @@
   `message` is: a name the enum does not declare reads as the zero
   value, as `enumOrZero`'s did. The strict one, which `enum` was, is
   `enumRejecting`, and `enumOrZero` is gone. Each enum decoder takes the
-  enum's conversion from a number (`decodeStatusBinary : Int -> Status`)
+  enum's conversion from a number (`numberToStatus : Int -> Status`)
   in place of the zero value, through which it reads a JSON integer as
   binary reads one, and `( name, constructor )` rows without numbers;
   `enumMaybe` and `enumMaybeRejecting` also take the conversion to a

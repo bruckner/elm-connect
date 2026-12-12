@@ -81,6 +81,50 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Level`](#Level) in its proto.
+-}
+numberOfLevel : Level -> Int
+numberOfLevel value =
+    case value of
+        LevelUnspecified ->
+            0
+
+        LevelLow ->
+            1
+
+        LevelHigh ->
+            2
+
+        LevelUnrecognized unrecognized ->
+            Proto.Enum.number unrecognized
+
+
+{-| A [`Level`](#Level) from its number.
+-}
+numberToLevel : Int -> Level
+numberToLevel =
+    Proto.Enum.orUnrecognized
+        (\number ->
+            case number of
+                0 ->
+                    Just LevelUnspecified
+
+                1 ->
+                    Just LevelLow
+
+                2 ->
+                    Just LevelHigh
+
+                _ ->
+                    Nothing
+        )
+        LevelUnrecognized
+
+
+
 -- ENCODERS
 
 
@@ -111,7 +155,7 @@ encodeLevel value =
 decodeLevel : Json.Decode.Decoder Level
 decodeLevel =
     Proto.Json.Decode.enum "Level"
-        decodeLevelBinary
+        numberToLevel
         [ ( "LEVEL_UNSPECIFIED", LevelUnspecified )
         , ( "LEVEL_LOW", LevelLow )
         , ( "LEVEL_HIGH", LevelHigh )
@@ -123,57 +167,9 @@ decodeLevel =
 decodeMaybeLevel : Json.Decode.Decoder (Maybe Level)
 decodeMaybeLevel =
     Proto.Json.Decode.enumMaybe "Level"
-        encodeLevelBinary
-        decodeLevelBinary
+        numberOfLevel
+        numberToLevel
         [ ( "LEVEL_UNSPECIFIED", LevelUnspecified )
         , ( "LEVEL_LOW", LevelLow )
         , ( "LEVEL_HIGH", LevelHigh )
         ]
-
-
-
--- BINARY ENCODERS
-
-
-{-| The number protobuf binary writes a [`Level`](#Level) as.
--}
-encodeLevelBinary : Level -> Int
-encodeLevelBinary value =
-    case value of
-        LevelUnspecified ->
-            0
-
-        LevelLow ->
-            1
-
-        LevelHigh ->
-            2
-
-        LevelUnrecognized unrecognized ->
-            Proto.Enum.number unrecognized
-
-
-
--- BINARY DECODERS
-
-
-{-| A [`Level`](#Level) from the number protobuf binary carries.
--}
-decodeLevelBinary : Int -> Level
-decodeLevelBinary =
-    Proto.Enum.orUnrecognized
-        (\number ->
-            case number of
-                0 ->
-                    Just LevelUnspecified
-
-                1 ->
-                    Just LevelLow
-
-                2 ->
-                    Just LevelHigh
-
-                _ ->
-                    Nothing
-        )
-        LevelUnrecognized

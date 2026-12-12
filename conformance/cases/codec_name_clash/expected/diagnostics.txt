@@ -15,13 +15,14 @@ naming::codec_collision
     ·              ╰── and so do the JSON codecs of message `shelf.v1.BookBinary`
  17 │   bytes content = 1;
     ╰────
-  help: A type's protobuf binary codecs are named for its JSON codecs with
-        `Binary` at the end (`encodeNoteBinary` beside `encodeNote`), so the
-        JSON codecs of a type named for another with `Binary` at the end
-        (`NoteBinary` beside `Note`) take the same names, and a module cannot
-        define two values with one name. Every type has both codecs, whatever
-        the `codec` option says. Rename one of them in the proto, or rename
-        one with `rename=shelf.v1.BookBinary:<Elm name>`.
+  help: A message's protobuf binary codecs are named for its JSON codecs with
+        `Binary` at the end (`encodeNoteBinary` beside `encodeNote`), as is a
+        oneof's binary encoder, so the JSON codecs of a type named for a
+        message or oneof with `Binary` at the end (`NoteBinary` beside `Note`)
+        take the same names, and a module cannot define two values with one
+        name. Every message has both codecs, whatever the `codec` option says.
+        Rename one of them in the proto, or rename one with
+        `rename=shelf.v1.BookBinary:<Elm name>`.
 
 naming::codec_collision
 
@@ -42,13 +43,14 @@ naming::codec_collision
     ·                 ╰── and so does the JSON codec of message `shelf.v1.ChoicePickBinary`
  36 │   bytes raw = 1;
     ╰────
-  help: A type's protobuf binary codecs are named for its JSON codecs with
-        `Binary` at the end (`encodeNoteBinary` beside `encodeNote`), so the
-        JSON codecs of a type named for another with `Binary` at the end
-        (`NoteBinary` beside `Note`) take the same names, and a module cannot
-        define two values with one name. Every type has both codecs, whatever
-        the `codec` option says. Rename one of them in the proto, or rename
-        one with `rename=shelf.v1.ChoicePickBinary:<Elm name>`.
+  help: A message's protobuf binary codecs are named for its JSON codecs with
+        `Binary` at the end (`encodeNoteBinary` beside `encodeNote`), as is a
+        oneof's binary encoder, so the JSON codecs of a type named for a
+        message or oneof with `Binary` at the end (`NoteBinary` beside `Note`)
+        take the same names, and a module cannot define two values with one
+        name. Every message has both codecs, whatever the `codec` option says.
+        Rename one of them in the proto, or rename one with
+        `rename=shelf.v1.ChoicePickBinary:<Elm name>`.
 
 naming::codec_collision
 
@@ -67,10 +69,11 @@ naming::codec_collision
     ·           ╰── and so do the JSON codecs of enum `shelf.v1.ShelfBinary`
  25 │   SHELF_BINARY_UNSPECIFIED = 0;
     ╰────
-  help: A type's protobuf binary codecs are named for its JSON codecs with
-        `Binary` at the end (`encodeNoteBinary` beside `encodeNote`), so the
-        JSON codecs of a type named for another with `Binary` at the end
-        (`NoteBinary` beside `Note`) take the same names, and a module cannot
-        define two values with one name. Every type has both codecs, whatever
-        the `codec` option says. Rename one of them in the proto, or rename
-        one with `rename=shelf.v1.ShelfBinary:<Elm name>`.
+  help: A message's protobuf binary codecs are named for its JSON codecs with
+        `Binary` at the end (`encodeNoteBinary` beside `encodeNote`), as is a
+        oneof's binary encoder, so the JSON codecs of a type named for a
+        message or oneof with `Binary` at the end (`NoteBinary` beside `Note`)
+        take the same names, and a module cannot define two values with one
+        name. Every message has both codecs, whatever the `codec` option says.
+        Rename one of them in the proto, or rename one with
+        `rename=shelf.v1.ShelfBinary:<Elm name>`.

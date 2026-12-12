@@ -495,6 +495,40 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of a [`Kind`](#Kind) in its proto.
+-}
+numberOfKind : Kind -> Int
+numberOfKind value =
+    case value of
+        KindUnspecified ->
+            0
+
+        KindText ->
+            1
+
+        KindImage ->
+            2
+
+
+{-| A [`Kind`](#Kind) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToKind : Int -> Kind
+numberToKind number =
+    case number of
+        1 ->
+            KindText
+
+        2 ->
+            KindImage
+
+        _ ->
+            KindUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -672,7 +706,7 @@ encodeUpdateResourceRequest value =
 decodeKind : Json.Decode.Decoder Kind
 decodeKind =
     Proto.Json.Decode.enum "Kind"
-        decodeKindBinary
+        numberToKind
         [ ( "KIND_UNSPECIFIED", KindUnspecified )
         , ( "KIND_TEXT", KindText )
         , ( "KIND_IMAGE", KindImage )
@@ -684,8 +718,8 @@ decodeKind =
 decodeMaybeKind : Json.Decode.Decoder (Maybe Kind)
 decodeMaybeKind =
     Proto.Json.Decode.enumMaybe "Kind"
-        encodeKindBinary
-        decodeKindBinary
+        numberOfKind
+        numberToKind
         [ ( "KIND_UNSPECIFIED", KindUnspecified )
         , ( "KIND_TEXT", KindText )
         , ( "KIND_IMAGE", KindImage )
@@ -840,21 +874,6 @@ decodeUpdateResourceRequest =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes a [`Kind`](#Kind) as.
--}
-encodeKindBinary : Kind -> Int
-encodeKindBinary value =
-    case value of
-        KindUnspecified ->
-            0
-
-        KindText ->
-            1
-
-        KindImage ->
-            2
-
-
 {-| Encodes a [`GetMessageRequest`](#GetMessageRequest) as protobuf binary.
 -}
 encodeGetMessageRequestBinary : GetMessageRequest -> Bytes.Encode.Encoder
@@ -910,9 +929,9 @@ encodeEverythingBinary value =
         , Proto.Binary.implicit Proto.Binary.double 6 value.ratio
         , Proto.Binary.implicit Proto.Binary.float 7 value.scale
         , Proto.Binary.implicit Proto.Binary.bytes 8 value.data
-        , Proto.Binary.implicit (Proto.Binary.enum encodeKindBinary decodeKindBinary) 9 value.kind
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfKind numberToKind) 9 value.kind
         , Proto.Binary.list Proto.Binary.string 10 value.tags
-        , Proto.Binary.list (Proto.Binary.enum encodeKindBinary decodeKindBinary) 11 value.kinds
+        , Proto.Binary.list (Proto.Binary.enum numberOfKind numberToKind) 11 value.kinds
         , Proto.Binary.list Proto.Binary.int32 12 value.numbers
         , Proto.Binary.optional Proto.Binary.int32 13 value.maybeCount
         , Proto.Binary.optional Proto.Binary.string 14 value.maybeName
@@ -978,7 +997,7 @@ encodeResourceBinary value =
         [ Proto.Binary.implicit Proto.Binary.string 1 value.name
         , Proto.Binary.implicit Proto.Binary.string 2 value.displayName
         , Proto.Binary.dict Proto.Binary.string Proto.Binary.string 3 value.labels
-        , Proto.Binary.dict Proto.Binary.int64 (Proto.Binary.enum encodeKindBinary decodeKindBinary) 4 value.kinds
+        , Proto.Binary.dict Proto.Binary.int64 (Proto.Binary.enum numberOfKind numberToKind) 4 value.kinds
         , Proto.Binary.boolMap Proto.Binary.double 5 value.weights
         ]
 
@@ -995,21 +1014,6 @@ encodeUpdateResourceRequestBinary value =
 
 
 -- BINARY DECODERS
-
-
-{-| A [`Kind`](#Kind) from the number protobuf binary carries.
--}
-decodeKindBinary : Int -> Kind
-decodeKindBinary number =
-    case number of
-        1 ->
-            KindText
-
-        2 ->
-            KindImage
-
-        _ ->
-            KindUnspecified
 
 
 {-| Decodes a [`GetMessageRequest`](#GetMessageRequest) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
@@ -1472,7 +1476,7 @@ mergeEverythingBinary =
 
                 9 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeKindBinary decodeKindBinary)
+                        (Proto.Binary.enum numberOfKind numberToKind)
                         (\v ->
                             { name = value.name
                             , count = value.count
@@ -1533,8 +1537,8 @@ mergeEverythingBinary =
 
                 11 ->
                     Proto.Binary.enumRepeated
-                        encodeKindBinary
-                        decodeKindBinary
+                        numberOfKind
+                        numberToKind
                         (\v ->
                             { name = value.name
                             , count = value.count
@@ -2108,8 +2112,8 @@ mergeResourceBinary =
                 4 ->
                     Proto.Binary.enumMapEntry
                         Proto.Binary.int64
-                        encodeKindBinary
-                        decodeKindBinary
+                        numberOfKind
+                        numberToKind
                         (\k v ->
                             { name = value.name
                             , displayName = value.displayName

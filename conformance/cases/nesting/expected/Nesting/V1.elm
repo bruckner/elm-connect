@@ -402,6 +402,40 @@ registry =
 
 
 
+-- ENUM NUMBERS
+
+
+{-| The number of an [`OuterInnerKind`](#OuterInnerKind) in its proto.
+-}
+numberOfOuterInnerKind : OuterInnerKind -> Int
+numberOfOuterInnerKind value =
+    case value of
+        OuterInnerKindUnspecified ->
+            0
+
+        OuterInnerKindDraft ->
+            1
+
+        OuterInnerKindPublished ->
+            2
+
+
+{-| An [`OuterInnerKind`](#OuterInnerKind) from its number, or the zero value from a number the enum does not declare.
+-}
+numberToOuterInnerKind : Int -> OuterInnerKind
+numberToOuterInnerKind number =
+    case number of
+        1 ->
+            OuterInnerKindDraft
+
+        2 ->
+            OuterInnerKindPublished
+
+        _ ->
+            OuterInnerKindUnspecified
+
+
+
 -- ENCODERS
 
 
@@ -552,7 +586,7 @@ encodeSum value =
 decodeOuterInnerKind : Json.Decode.Decoder OuterInnerKind
 decodeOuterInnerKind =
     Proto.Json.Decode.enum "Outer.Inner.Kind"
-        decodeOuterInnerKindBinary
+        numberToOuterInnerKind
         [ ( "KIND_UNSPECIFIED", OuterInnerKindUnspecified )
         , ( "KIND_DRAFT", OuterInnerKindDraft )
         , ( "OUTER_INNER_KIND_PUBLISHED", OuterInnerKindPublished )
@@ -564,8 +598,8 @@ decodeOuterInnerKind =
 decodeMaybeOuterInnerKind : Json.Decode.Decoder (Maybe OuterInnerKind)
 decodeMaybeOuterInnerKind =
     Proto.Json.Decode.enumMaybe "Outer.Inner.Kind"
-        encodeOuterInnerKindBinary
-        decodeOuterInnerKindBinary
+        numberOfOuterInnerKind
+        numberToOuterInnerKind
         [ ( "KIND_UNSPECIFIED", OuterInnerKindUnspecified )
         , ( "KIND_DRAFT", OuterInnerKindDraft )
         , ( "OUTER_INNER_KIND_PUBLISHED", OuterInnerKindPublished )
@@ -766,28 +800,13 @@ decodeNestedSum =
 -- BINARY ENCODERS
 
 
-{-| The number protobuf binary writes an [`OuterInnerKind`](#OuterInnerKind) as.
--}
-encodeOuterInnerKindBinary : OuterInnerKind -> Int
-encodeOuterInnerKindBinary value =
-    case value of
-        OuterInnerKindUnspecified ->
-            0
-
-        OuterInnerKindDraft ->
-            1
-
-        OuterInnerKindPublished ->
-            2
-
-
 {-| Encodes an [`Outer`](#Outer) as protobuf binary.
 -}
 encodeOuterBinary : Outer -> Bytes.Encode.Encoder
 encodeOuterBinary value =
     Bytes.Encode.sequence
         [ Proto.Binary.optional (Proto.Binary.embedded encodeOuterInnerBinary mergeOuterInnerBinary defaultOuterInner) 1 value.inner
-        , Proto.Binary.implicit (Proto.Binary.enum encodeOuterInnerKindBinary decodeOuterInnerKindBinary) 2 value.kind
+        , Proto.Binary.implicit (Proto.Binary.enum numberOfOuterInnerKind numberToOuterInnerKind) 2 value.kind
         , Proto.Binary.list (Proto.Binary.embedded encodeOuterInnerDeepestBinary mergeOuterInnerDeepestBinary defaultOuterInnerDeepest) 3 value.all
         ]
 
@@ -806,7 +825,7 @@ encodeOuterInnerBinary value =
 encodeOuterInnerDeepestBinary : OuterInnerDeepest -> Bytes.Encode.Encoder
 encodeOuterInnerDeepestBinary value =
     Bytes.Encode.sequence
-        [ Proto.Binary.implicit (Proto.Binary.enum encodeOuterInnerKindBinary decodeOuterInnerKindBinary) 1 value.kind
+        [ Proto.Binary.implicit (Proto.Binary.enum numberOfOuterInnerKind numberToOuterInnerKind) 1 value.kind
         ]
 
 
@@ -908,21 +927,6 @@ encodeSumBinary value =
 -- BINARY DECODERS
 
 
-{-| An [`OuterInnerKind`](#OuterInnerKind) from the number protobuf binary carries.
--}
-decodeOuterInnerKindBinary : Int -> OuterInnerKind
-decodeOuterInnerKindBinary number =
-    case number of
-        1 ->
-            OuterInnerKindDraft
-
-        2 ->
-            OuterInnerKindPublished
-
-        _ ->
-            OuterInnerKindUnspecified
-
-
 {-| Decodes an [`Outer`](#Outer) from protobuf binary into the one given, as protobuf merges a message that arrives twice.
 -}
 mergeOuterBinary : Outer -> Proto.Binary.Decoder Outer
@@ -946,7 +950,7 @@ mergeOuterBinary =
 
                 2 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeOuterInnerKindBinary decodeOuterInnerKindBinary)
+                        (Proto.Binary.enum numberOfOuterInnerKind numberToOuterInnerKind)
                         (\v ->
                             { inner = value.inner
                             , kind = v
@@ -1029,7 +1033,7 @@ mergeOuterInnerDeepestBinary =
             case number of
                 1 ->
                     Proto.Binary.field
-                        (Proto.Binary.enum encodeOuterInnerKindBinary decodeOuterInnerKindBinary)
+                        (Proto.Binary.enum numberOfOuterInnerKind numberToOuterInnerKind)
                         (\v ->
                             { kind = v
                             }
