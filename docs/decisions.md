@@ -1803,11 +1803,12 @@ option that already named proto elements: a full name holds no `:` and
 no `,`, so neither form is ambiguous, and a user who knows one knows
 the other. A target covers what is inside its element, and the most
 specific setting wins: a field's own target, then its message's and
-each enclosing message's from the inside out, then its package's and
-each enclosing package's, then the value for everything. Packages nest
-as protobuf's name resolution has them: `notes.v1` is inside `notes`,
-so a target `notes` covers every package whose name extends it by whole
-dot-separated parts, the longer name the more specific. A proto
+each enclosing message's from the inside out, then its package's, then
+the value for everything. Packages are distinct: `notes` and `notes.v1`
+are separate `package` statements that only share a prefix of their
+names, while a nested message is inside its parent's braces, so a
+target `notes` covers what is declared in `notes` and nothing in
+`notes.v1`. A proto
 annotation that sets the same thing, `jstype` for `int64`, loses only
 to a target naming that very field, and beats a message or package
 target and the value for everything, as it beat the value for

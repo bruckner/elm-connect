@@ -1618,16 +1618,21 @@ impl Problem {
         )
     }
 
-    /// The option `key`'s target `name` names nothing, and no prefix of it
-    /// names an element of a package that is not generated: `kinds` are
-    /// the kinds of element the option takes ("field, message or
-    /// package"), `packages` the generated packages, and `suggestion` the
-    /// name it most likely meant, if any is close.
+    /// The option `key`'s target `name`, giving `value`, names nothing,
+    /// and no prefix of it names an element of a package that is not
+    /// generated: `kinds` are the kinds of element the option takes
+    /// ("field, message or package"), `packages` the generated packages,
+    /// `below` the packages below `name` by their names (`notes.v1` below
+    /// `notes`), and `suggestion` the name it most likely meant, if any is
+    /// close.
+    #[allow(clippy::too_many_arguments)]
     pub fn unknown_target(
         key: &str,
         name: &str,
+        value: &str,
         kinds: &str,
         packages: &[String],
+        below: &[&str],
         suggestion: Option<&str>,
         spelling: Spelling,
     ) -> Self {
@@ -1637,17 +1642,35 @@ impl Problem {
             [only] => format!("the generated package is {only}"),
             _ => format!("the generated packages are {}", join_words(&quoted)),
         };
-        Problem::new(
-            Code::UnknownTarget,
-            format!(
-                "The target `{name}` of `{key}` names nothing elm-connect generates; {generated}."
-            ),
-            format!(
+        let help = match below {
+            [] => format!(
                 "{}A target of {} names a {kinds} by its proto full name, as declared \
                  (`notes.v1.Note.page_count`, not `pageCount`), nested names dotted.",
                 did_you_mean(suggestion),
                 spelling.key(key)
             ),
+            [only] => format!(
+                "No file declares the package `{name}`, and a package target covers only the \
+                 package it names, not the packages below it. For `{only}`, give {}.",
+                spelling.option(key, &format!("{only}:{value}"))
+            ),
+            [first, ..] => {
+                let quoted: Vec<String> = below.iter().map(|p| format!("`{p}`")).collect();
+                format!(
+                    "No file declares the package `{name}`, and a package target covers only \
+                     the package it names, not the packages below it ({}). Give each the \
+                     target you mean, such as {}.",
+                    join_words(&quoted),
+                    spelling.option(key, &format!("{first}:{value}"))
+                )
+            }
+        };
+        Problem::new(
+            Code::UnknownTarget,
+            format!(
+                "The target `{name}` of `{key}` names nothing elm-connect generates; {generated}."
+            ),
+            help,
             Vec::new(),
         )
     }

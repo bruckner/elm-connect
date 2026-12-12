@@ -2,10 +2,10 @@
 //! anything is built, and resolving the option for each field as it is.
 //! A target is matched as a `rename` is (`renames.rs`): by the same
 //! resolution of a proto full name (`ir/rename.rs`), reaching only the
-//! generated packages; and a package target also matches every package
-//! whose name extends it by whole dot-separated parts.
+//! generated packages. A package target names a generated package
+//! exactly.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use prost_reflect::{DescriptorPool, FieldDescriptor, FileDescriptor};
 
@@ -15,12 +15,13 @@ use crate::ir::rename::{self, Role};
 use crate::ir::{Holding, TypeRef};
 use crate::options::{Bytes, Int64, TargetKind, Targetable, Targeted};
 
-/// Whether the package `package` is `name` or extends it by whole
-/// dot-separated parts: `notes.v1` extends `notes`, `notesy` does not.
-fn within(package: &str, name: &str) -> bool {
+/// Whether the package `package` is below `name` by its name: whether it
+/// extends `name` by one or more whole dot-separated parts. `notes.v1` is
+/// below `notes`; `notes` and `notesy` are not.
+fn below(package: &str, name: &str) -> bool {
     package
         .strip_prefix(name)
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+        .is_some_and(|rest| rest.starts_with('.'))
 }
 
 /// The kind of target an element of `role` is, if it can be one.
@@ -57,10 +58,9 @@ impl Builder {
         option: &Targeted<T>,
         by_package: &BTreeMap<String, Vec<FileDescriptor>>,
     ) {
-        for name in option.targets().keys() {
-            let generated_within = by_package.keys().any(|package| within(package, name));
+        for (name, value) in option.targets() {
             let (role, site) = match rename::resolve(pool, name) {
-                Some(target) if target.role == Role::Package && generated_within => {
+                Some(target) if target.role == Role::Package && by_package.contains_key(name) => {
                     (Role::Package, None)
                 }
                 Some(target)
@@ -70,9 +70,8 @@ impl Builder {
                     let site = self.site(&target.file, &target.path, label);
                     (target.role, Some(site))
                 }
-                _ if generated_within => (Role::Package, None),
                 _ => {
-                    let problem = self.unknown_target::<T>(pool, name, by_package);
+                    let problem = self.unknown_target(pool, name, *value, by_package);
                     self.diagnostics.push(problem);
                     continue;
                 }
@@ -90,31 +89,18 @@ impl Builder {
         }
     }
 
-    /// The problem with the target `name`, which names nothing generated:
-    /// what it names in a package that is not generated, if it or a prefix
-    /// of it names anything there, or else that it names nothing, with
-    /// the generated name it most nearly spells.
+    /// The problem with the target `name`, giving `value`, which names
+    /// nothing generated: what it names in a package that is not
+    /// generated, if it or a prefix of it names anything there, or else
+    /// that it names nothing, with the packages below it by name when it
+    /// is a prefix of theirs, or the generated name it most nearly spells.
     fn unknown_target<T: Targetable>(
         &mut self,
         pool: &DescriptorPool,
         name: &str,
+        value: T,
         by_package: &BTreeMap<String, Vec<FileDescriptor>>,
     ) -> Problem {
-        let mut held: Vec<FileDescriptor> = pool
-            .files()
-            .filter(|file| within(file.package_name(), name))
-            .collect();
-        held.sort_by(|a, b| (a.package_name(), a.name()).cmp(&(b.package_name(), b.name())));
-        if let Some(file) = held.first() {
-            return Problem::target_not_generated(
-                T::KEY,
-                name,
-                name,
-                "a package",
-                file.package_name(),
-                file.name(),
-            );
-        }
         if let Some((element, target)) = rename::resolve_prefix(pool, name)
             && !by_package.contains_key(&target.package)
         {
@@ -127,20 +113,26 @@ impl Builder {
                 target.file.name(),
             );
         }
+        let lower: BTreeSet<String> = pool
+            .files()
+            .map(|file| file.package_name().to_owned())
+            .filter(|package| below(package, name))
+            .collect();
+        let lower: Vec<&str> = lower.iter().map(String::as_str).collect();
         let names = rename::names(by_package.values().flatten());
-        let prefixes = by_package
-            .keys()
-            .flat_map(|package| crate::options::enclosing(package).skip(1));
-        let mut candidates: Vec<&str> = names.iter().map(String::as_str).chain(prefixes).collect();
-        candidates.sort_unstable();
-        candidates.dedup();
-        let suggestion = closest(name, candidates);
+        let suggestion = if lower.is_empty() {
+            closest(name, names.iter().map(String::as_str))
+        } else {
+            None
+        };
         let packages: Vec<String> = by_package.keys().cloned().collect();
         Problem::unknown_target(
             T::KEY,
             name,
+            value.written(),
             &kinds::<T>(),
             &packages,
+            &lower,
             suggestion.as_deref(),
             self.spelling,
         )
@@ -158,7 +150,8 @@ impl Builder {
         annotation: Option<T>,
     ) -> T {
         let option = T::option(self);
-        let value = option.resolve(field.full_name(), annotation);
+        let package = field.parent_file().package_name().to_owned();
+        let value = option.resolve(field.full_name(), &package, annotation);
         if let Some(given) = option.targets().get(field.full_name()).copied()
             && !changes::<T>(ty)
         {

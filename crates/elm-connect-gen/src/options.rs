@@ -334,8 +334,9 @@ pub fn parse_module_prefix(value: &str) -> Result<ModuleName, Problem> {
 /// A kind of proto element an option's target can name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TargetKind {
-    /// A package, which covers every package whose name extends it by
-    /// whole dot-separated parts, and what they declare.
+    /// A package, exactly as a file declares it, which covers the
+    /// messages declared in it and nothing of another package, one whose
+    /// name extends it included.
     Package,
     /// A service, which covers its methods.
     Service,
@@ -457,27 +458,27 @@ impl<T: Targetable> Targeted<T> {
         self.add(parse_setting(text, spelling)?, spelling)
     }
 
-    /// The value for the element named `name`, whose proto annotation for
-    /// the option, if it has one, is `annotation`: the target naming the
-    /// element itself, then the annotation, then the target of each
-    /// element enclosing it from the inside out ([`enclosing`]), then the
-    /// value for everything.
-    pub fn resolve(&self, name: &str, annotation: Option<T>) -> T {
-        let mut chain = enclosing(name);
+    /// The value for the element named `name`, declared in the package
+    /// `package`, whose proto annotation for the option, if it has one,
+    /// is `annotation`: the target naming the element itself, then the
+    /// annotation, then the target of each message enclosing it from the
+    /// inside out, then the package's target, then the value for
+    /// everything. A package is not inside the packages its name extends:
+    /// they are separate `package` statements that share a prefix.
+    pub fn resolve(&self, name: &str, package: &str, annotation: Option<T>) -> T {
+        let mut chain = enclosing(name).take_while(|scope| scope.len() > package.len());
         let own = chain.next().and_then(|name| self.targets.get(name));
         own.copied()
             .or(annotation)
             .or_else(|| chain.find_map(|name| self.targets.get(name).copied()))
+            .or_else(|| self.targets.get(package).copied())
             .unwrap_or_else(|| self.global())
     }
 }
 
-/// `name` and the name of each element enclosing it, innermost first:
+/// `name` and each of its dot-separated prefixes, longest first:
 /// `notes.v1.Note.Body.id`, `notes.v1.Note.Body`, `notes.v1.Note`,
-/// `notes.v1`, `notes`. A field is inside its message, a nested message
-/// inside the one declaring it, a message inside its package, and a
-/// package inside each package its name extends, as protobuf scopes
-/// names.
+/// `notes.v1`, `notes`.
 pub fn enclosing(name: &str) -> impl Iterator<Item = &str> {
     std::iter::successors(Some(name), |name| {
         name.rsplit_once('.').map(|(outer, _)| outer)
@@ -1222,26 +1223,40 @@ mod tests {
             "int64=int,int64=a:string,int64=a.b.v1:int,int64=a.b.v1.M:string,\
              int64=a.b.v1.M.N:int,int64=a.b.v1.M.N.f:string",
         );
-        let resolve = |name, annotation| option.resolve(name, annotation);
+        let resolve = |name, package, annotation| option.resolve(name, package, annotation);
         // A field's own target, then its message's, then each enclosing
-        // message's from the inside out, then its package's, then each
-        // enclosing package's, then the value for everything.
-        assert_eq!(resolve("a.b.v1.M.N.f", None), Int64::String);
-        assert_eq!(resolve("a.b.v1.M.N.g", None), Int64::Int);
-        assert_eq!(resolve("a.b.v1.M.g", None), Int64::String);
-        assert_eq!(resolve("a.b.v1.O.g", None), Int64::Int);
-        assert_eq!(resolve("a.b.v2.O.g", None), Int64::String);
-        assert_eq!(resolve("ab.v1.O.g", None), Int64::Int);
-        assert_eq!(resolve("c.O.g", None), Int64::Int);
+        // message's from the inside out, then its package's, then the
+        // value for everything.
+        assert_eq!(resolve("a.b.v1.M.N.f", "a.b.v1", None), Int64::String);
+        assert_eq!(resolve("a.b.v1.M.N.g", "a.b.v1", None), Int64::Int);
+        assert_eq!(resolve("a.b.v1.M.g", "a.b.v1", None), Int64::String);
+        assert_eq!(resolve("a.b.v1.O.g", "a.b.v1", None), Int64::Int);
+        assert_eq!(resolve("a.O.g", "a", None), Int64::String);
+        assert_eq!(resolve("c.O.g", "c", None), Int64::Int);
+        // A package is not inside the packages its name extends: `a`
+        // covers neither `a.b.v2` nor `ab.v1`.
+        assert_eq!(resolve("a.b.v2.O.g", "a.b.v2", None), Int64::Int);
+        assert_eq!(resolve("ab.v1.O.g", "ab.v1", None), Int64::Int);
+        // Without a package, a field is inside its messages alone.
+        assert_eq!(resolve("O.g", "", None), Int64::Int);
         // The proto's annotation loses only to a target naming the field.
-        assert_eq!(resolve("a.b.v1.M.N.f", Some(Int64::Int)), Int64::String);
-        assert_eq!(resolve("a.b.v1.M.N.g", Some(Int64::String)), Int64::String);
-        assert_eq!(resolve("a.b.v1.M.g", Some(Int64::Int)), Int64::Int);
-        assert_eq!(resolve("c.O.g", Some(Int64::String)), Int64::String);
+        assert_eq!(
+            resolve("a.b.v1.M.N.f", "a.b.v1", Some(Int64::Int)),
+            Int64::String
+        );
+        assert_eq!(
+            resolve("a.b.v1.M.N.g", "a.b.v1", Some(Int64::String)),
+            Int64::String
+        );
+        assert_eq!(
+            resolve("a.b.v1.M.g", "a.b.v1", Some(Int64::Int)),
+            Int64::Int
+        );
+        assert_eq!(resolve("c.O.g", "c", Some(Int64::String)), Int64::String);
         // With nothing given: the default, or the annotation.
         let default = Targeted::<Int64>::default();
-        assert_eq!(default.resolve("a.M.f", None), Int64::String);
-        assert_eq!(default.resolve("a.M.f", Some(Int64::Int)), Int64::Int);
+        assert_eq!(default.resolve("a.M.f", "a", None), Int64::String);
+        assert_eq!(default.resolve("a.M.f", "a", Some(Int64::Int)), Int64::Int);
         assert_eq!(
             enclosing("a.b.M.f").collect::<Vec<_>>(),
             ["a.b.M.f", "a.b.M", "a.b", "a"]
@@ -1264,9 +1279,17 @@ mod tests {
                 (&"notes.v1.Note.digest".to_owned(), &Bytes::String)
             ]
         );
-        assert_eq!(bytes.resolve("notes.v1.Note.digest", None), Bytes::String);
-        assert_eq!(bytes.resolve("notes.v1.Note.body", None), Bytes::Bytes);
-        assert_eq!(bytes.resolve("other.v1.Note.body", None), Bytes::Bytes);
+        let resolve = |name| bytes.resolve(name, "notes.v1", None);
+        assert_eq!(resolve("notes.v1.Note.digest"), Bytes::String);
+        assert_eq!(resolve("notes.v1.Note.body"), Bytes::Bytes);
+        assert_eq!(
+            bytes.resolve("notes.Note.body", "notes", None),
+            Bytes::Bytes
+        );
+        assert_eq!(
+            bytes.resolve("other.v1.Note.body", "other.v1", None),
+            Bytes::Bytes
+        );
         for spelling in [Spelling::Parameter, Spelling::Flags] {
             assert_eq!(
                 parse_setting::<Bytes>("a.B.c:bytes", spelling).ok(),

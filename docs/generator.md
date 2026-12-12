@@ -106,12 +106,12 @@ one, and a target may be given once per element, any number of times;
 the value for everything is given once. On the CLI the flag repeats
 and takes either form. A target covers what is inside its element: a
 message its fields and the messages nested in it, and a package the
-messages it declares and every package whose name extends it by whole
-dot-separated parts (`notes` covers `notes.v1`). Where several settings
+messages declared in it. A package target names a package that a
+generated file declares, exactly: `notes` covers `notes`, not
+`notes.v1`, which is a package of its own. Where several settings
 cover a field, the most specific wins: a target naming the field, then
 its message's, then each enclosing message's from the inside out, then
-its package's, then each enclosing package's from the longest name to
-the shortest, then the value for everything, then the default. Today
+its package's, then the value for everything, then the default. Today
 `int64` and `bytes` take targets, each naming a field, a message or a
 package.
 
