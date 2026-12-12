@@ -4,9 +4,8 @@
 
 module Int64Targets.Ledger.V1 exposing (..)
 
-{-| The package `int64_targets.ledger.v1` is under the target of the
-shorter package name `int64_targets`, `string`, and has no target of
-its own.
+{-| The package `int64_targets.ledger.v1` is under the wildcard target
+`int64_targets.*`, `string`, and has no target of its own.
 -}
 
 import Bytes.Encode

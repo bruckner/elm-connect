@@ -45,8 +45,8 @@ elmConnectVersion_ =
 -- TYPES
 
 
-{-| `bytes_targets.v1` is targeted `bytes`, which overrides the shorter
-package target `bytes_targets:string`.
+{-| `bytes_targets.v1` is targeted `bytes`, which overrides the wildcard
+target `bytes_targets.*:string`.
 
 [`message bytes_targets.v1.Blob`](BytesTargets-V1-Blob#descriptor)
 

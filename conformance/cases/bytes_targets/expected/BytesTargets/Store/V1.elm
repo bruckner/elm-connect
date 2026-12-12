@@ -4,8 +4,8 @@
 
 module BytesTargets.Store.V1 exposing (..)
 
-{-| The package `bytes_targets.store.v1` is under the target of the shorter
-package name `bytes_targets`, `string`, and has no target of its own.
+{-| The package `bytes_targets.store.v1` is under the wildcard target
+`bytes_targets.*`, `string`, and has no target of its own.
 Its messages' one `Bytes` comes from a field target.
 -}
 

@@ -19,8 +19,8 @@ elmConnectVersion_ =
     Proto.Version.v0_2
 
 
-{-| `int64_targets.v1` is targeted `int`, which overrides the shorter
-package target `int64_targets:string`.
+{-| `int64_targets.v1` is targeted `int`, which overrides the wildcard
+target `int64_targets.*:string`.
 
 `message int64_targets.v1.Account`
 

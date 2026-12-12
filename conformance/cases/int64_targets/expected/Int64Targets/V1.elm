@@ -43,8 +43,8 @@ elmConnectVersion_ =
 -- TYPES
 
 
-{-| `int64_targets.v1` is targeted `int`, which overrides the shorter
-package target `int64_targets:string`.
+{-| `int64_targets.v1` is targeted `int`, which overrides the wildcard
+target `int64_targets.*:string`.
 
 [`message int64_targets.v1.Account`](Int64Targets-V1-Account#descriptor)
 

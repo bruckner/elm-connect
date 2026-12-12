@@ -10,8 +10,8 @@ package int64_targets.v1;
 import "google/api/annotations.proto";
 import "google/protobuf/wrappers.proto";
 
-// `int64_targets.v1` is targeted `int`, which overrides the shorter
-// package target `int64_targets:string`.
+// `int64_targets.v1` is targeted `int`, which overrides the wildcard
+// target `int64_targets.*:string`.
 message Account {
   // Targeted `string`, against the package's `int`.
   int64 id = 1;
