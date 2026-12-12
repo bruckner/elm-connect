@@ -74,24 +74,16 @@ application keeps the number only where it reads the enum with a
 that choice in the proto, through the proto options above. A minor
 (output changes only where a proto asks).
 
-## Targets for the other options
+## Targets in the proto
 
-`int64` and `bytes` take targets, such as `int64=<proto full
-name>:<value>`, for a field, a message or a package, `unknown_fields`
-for a message or a package, `unknown_enums` for an enum or a package,
-and `streaming_methods` and `unbound_methods` for a method, a service
-or a package (generator.md, "Options"; decisions.md, "Options take
-targets on the command line").
-The others would take them on the same mechanism, each at the levels
-where its choice means something:
-
-| Option | Targets |
-|---|---|
-| `codec` | service, package |
-| `unknown_json_fields` | none |
-| `module_prefix` | none |
-
-Each is a minor: output changes only where a target is given.
+Every option but `unknown_json_fields`, `rename` and `module_prefix`
+takes targets on the command line, such as `int64=<proto full
+name>:<value>`, each at the levels where its choice means something
+(generator.md, "Options"; decisions.md, "Options take targets on the
+command line"). Giving those settings in the proto files, beside the
+elements they set, through the proto options above, is a later
+question, as is which of a proto option and a command-line target wins
+then. A minor: output changes only where a proto asks.
 
 ## Well-known `Google.*` modules
 

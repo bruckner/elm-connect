@@ -1,0 +1,12 @@
+// A package target: every service of audit.v1 is typed at JSON.
+syntax = "proto3";
+
+package audit.v1;
+
+message Event {
+  string what = 1;
+}
+
+service Trail {
+  rpc Record(Event) returns (Event);
+}

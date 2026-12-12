@@ -1,0 +1,13 @@
+// The wildcard media.* covers media.v2 too, but its exact package target
+// wins: JSON.
+syntax = "proto3";
+
+package media.v2;
+
+message Frame {
+  bytes data = 1;
+}
+
+service Player {
+  rpc Next(Frame) returns (Frame);
+}

@@ -2901,7 +2901,14 @@ binding whose rule names a `response_body`:
   builder fixes the method's codec, the first type parameter of
   `Proto.Method.Method` and of its calls: `Rpc.Call Rpc.Json` under
   `json`, `Rpc.Call Rpc.Binary` under `binary`, free in it under `both`,
-  so that a client of either codec sends it.
+  so that a client of either codec sends it. The codec is the method's
+  service's: `codec` is a property of a service (§6), each service's
+  module follows its own, and one package may hold a service typed at
+  JSON beside one typed at binary. What a package module holds only for
+  routes follows the services that have them: a request message has a
+  query encoder when a service whose codec carries JSON has a route
+  putting its fields in the query, and only such a service's methods
+  claim their route functions' names (`naming::value_collision`).
   No `Proto.Method.Method` value is generated; `Rpc.Call.method` reads
   the method back from any call of it, and `Rpc.Call.serviceName`,
   `methodName`, `procedure` (`/notes.v1.NotesService/GetNote`, the path
@@ -4733,8 +4740,8 @@ value as two halves with its decimal text.
 - Options (`--elm-connect_opt=` or CLI flags): `int64=string|int` and
   `bytes=string|bytes` (both also with targets, below),
   `unbound_methods=implicit|error`, `streaming_methods=error|skip`
-  (both also with targets), `codec=both|json|binary`,
-  `unknown_fields=drop|keep` (also with targets),
+  (both also with targets), `codec=both|json|binary` (also with
+  targets), `unknown_fields=drop|keep` (also with targets),
   `unknown_json_fields=ignore|reject`, `unknown_enums=drop|keep` (also
   with targets),
   `rename=<proto full name>:<Elm name>` (repeatable) and
@@ -4747,8 +4754,9 @@ value as two halves with its decimal text.
   `--elm-connect_opt=unbound_methods=error`, or `elm-connect gen
   --unbound-methods error`; repeated with targets), `streaming_methods`
   (§3.8; `--elm-connect_opt=streaming_methods=skip`, or `elm-connect gen
-  --streaming-methods skip`; repeated with targets), `codec` (§3.10;
-  `--elm-connect_opt=codec=json`, or `elm-connect gen --codec json`),
+  --streaming-methods skip`; repeated with targets), `codec` (§3.10, §4;
+  `--elm-connect_opt=codec=json`, or `elm-connect gen --codec json`;
+  repeated with targets),
   `unknown_fields` (§3.2, §5.5;
   `--elm-connect_opt=unknown_fields=keep`, or `elm-connect gen
   --unknown-fields keep`; repeated with targets), `unknown_json_fields` (§3.2, §3.3;
@@ -4784,7 +4792,10 @@ value as two halves with its decimal text.
   naming an enum or a package, not a message, whose fields hold enums
   without keeping their numbers; `streaming_methods` and
   `unbound_methods` are properties of a method and take targets naming
-  a method, a service or a package. The IR builder resolves every option the same way: as it
+  a method, a service or a package; `codec` is a property of a service
+  and takes targets naming a service or a package, nothing finer, since
+  a service's module is typed at one codec. Every option but
+  `unknown_json_fields`, `rename` and `module_prefix` takes targets. The IR builder resolves every option the same way: as it
   builds an element of the option's kind it asks one function,
   `Builder::setting`, for the option's value there, given the element's
   full name and package (`ElementOption` says where the builder keeps
@@ -4792,7 +4803,8 @@ value as two halves with its decimal text.
   in place of the options. An option of fields also says how a value
   sets a field's `Holding` (`FieldOption`), the one slot each field
   carries for them; a message carries its `unknown_fields`, an enum its
-  `unknown_enums`, a method its `unbound_methods`. A streaming method's
+  `unknown_enums`, a method its `unbound_methods`, a service its
+  `codec`. A streaming method's
   `streaming_methods` is used where it is resolved: the method is
   reported, or left out with a warning, and built no further. An option
   of methods also says which methods it decides anything for
@@ -4820,7 +4832,9 @@ value as two halves with its decimal text.
     naming it, then the same from its package's on; `unknown_enums` has
     no proto annotation either. For a method: a target naming it, its
     service's, then the same from its package's on; neither option of
-    methods has a proto annotation.
+    methods has a proto annotation. For a service: a target naming it,
+    then the same from its package's on; `codec` has no proto
+    annotation.
     `Targeted::resolve` is that order, given the element's full name
     and its package; the IR builder resolves each element once and the
     IR carries the result, which every emitter path reads.
@@ -4829,7 +4843,8 @@ value as two halves with its decimal text.
     generated packages; a package target names a generated package
     exactly, and a wildcard matches when a generated package is below
     its prefix. A message, service, package or wildcard target is a
-    scope, accepted whether or not it holds anything the option changes.
+    scope, accepted whether or not it holds anything the option changes;
+    so is a `codec` target on a service left with no generated method.
   - Errors, all reported together with the parameter's other problems:
     an empty name or value, a `*` anywhere but as the whole last part,
     or a value the option does not take (`options::invalid_target`,
@@ -4859,7 +4874,8 @@ value as two halves with its decimal text.
     help the enum of its values; for `streaming_methods` and
     `unbound_methods` a message, field, oneof, enum or enum value, a
     message's help naming the generated methods that take or return
-    it); a method the option decides nothing for
+    it; for `codec` a method, field, message, oneof, enum or enum value,
+    a method's help naming the service that holds it); a method the option decides nothing for
     (`options::invalid_target`: a unary method for `streaming_methods`,
     one with a `google.api.http` rule for `unbound_methods`); and a
     field whose generated code

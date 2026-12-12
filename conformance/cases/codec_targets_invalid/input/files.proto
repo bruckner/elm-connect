@@ -1,0 +1,14 @@
+// codec is a property of a service: a target names a service or a
+// package, and anything else is refused (options.txt). A method target
+// points at the service that holds it.
+syntax = "proto3";
+
+package files.v1;
+
+message File {
+  string name = 1;
+}
+
+service Files {
+  rpc GetFile(File) returns (File);
+}

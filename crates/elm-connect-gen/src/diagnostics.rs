@@ -1620,11 +1620,18 @@ impl Problem {
     }
 
     /// The option `key`, which takes `values`, is given `text`, which has
-    /// `:` but an empty name or value on one side of it.
-    pub fn target_form(key: &str, text: &str, values: &[&str], spelling: Spelling) -> Self {
+    /// `:` but an empty name or value on one side of it; the help's
+    /// example names an `element`, the kind the option is a property of.
+    pub fn target_form(
+        key: &str,
+        text: &str,
+        values: &[&str],
+        element: TargetKind,
+        spelling: Spelling,
+    ) -> Self {
         let example = spelling.option(
             key,
-            &format!("notes.v1.Note.revision:{}", example_value(values)),
+            &format!("{}:{}", target_example(element), example_value(values)),
         );
         Problem::new(
             Code::InvalidTarget,
@@ -2235,6 +2242,19 @@ fn full_name_example(kind: TargetKind) -> &'static str {
         TargetKind::Message => "`notes.v1.Note.Body`, not `NoteBody`",
         TargetKind::Enum => "`notes.v1.Note.Kind`, not `NoteKind`",
         TargetKind::Field => "`notes.v1.Note.page_count`, not `pageCount`",
+    }
+}
+
+/// A proto full name of the kind `kind`, as an option problem's help
+/// shows a target.
+fn target_example(kind: TargetKind) -> &'static str {
+    match kind {
+        TargetKind::Package => "notes.v1",
+        TargetKind::Service => "notes.v1.NotesService",
+        TargetKind::Method => "notes.v1.NotesService.ListNotes",
+        TargetKind::Message => "notes.v1.Note",
+        TargetKind::Enum => "notes.v1.Note.Kind",
+        TargetKind::Field => "notes.v1.Note.revision",
     }
 }
 

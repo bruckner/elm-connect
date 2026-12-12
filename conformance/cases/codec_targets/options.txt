@@ -1,0 +1,1 @@
+codec=shop.v1.Catalog:json,codec=shop.v1.Ledger:binary,codec=audit.v1:json,codec=media.*:binary,codec=media.v2:json

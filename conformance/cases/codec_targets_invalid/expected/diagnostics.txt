@@ -1,0 +1,50 @@
+options::invalid_target
+
+  × The target `files.v1.File` of `codec` is a message, which `codec` does not
+  │ take.
+   ╭─[files.proto:8:9]
+ 7 │
+ 8 │ message File {
+   ·         ──┬─
+   ·           ╰── the message here
+ 9 │   string name = 1;
+   ╰────
+  help: A target of `codec` names a service or package, and covers what is
+        inside it.
+
+options::invalid_target
+
+  × The target `files.v1.File.name` of `codec` is a field, which `codec` does
+  │ not take.
+    ╭─[files.proto:9:10]
+  8 │ message File {
+  9 │   string name = 1;
+    ·          ──┬─
+    ·            ╰── the field here
+ 10 │ }
+    ╰────
+  help: A target of `codec` names a service or package, and covers what is
+        inside it.
+
+options::invalid_target
+
+  × The target `files.v1.Files.GetFile` of `codec` is a method, which `codec`
+  │ does not take.
+    ╭─[files.proto:13:7]
+ 12 │ service Files {
+ 13 │   rpc GetFile(File) returns (File);
+    ·       ───┬───
+    ·          ╰── the method here
+ 14 │ }
+    ╰────
+  help: A target of `codec` names a service or package, and covers what is
+        inside it. For the service that holds it, give
+        `codec=files.v1.Files:json`.
+
+options::unknown_target
+
+  × The target `files.v1.Flies` of `codec` names nothing elm-connect
+  │ generates; the generated package is `files.v1`.
+  help: Did you mean `files.v1.Files`? A target of `codec` names a service or
+        package by its proto full name, as declared (`notes.v1.NotesService`,
+        not `Notes.V1.NotesService`), nested names dotted.

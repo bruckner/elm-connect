@@ -17,7 +17,7 @@ enum StatusBinary { STATUS_BINARY_UNSPECIFIED = 0; }
 
 fn build(source: &str, codec: Codec, renames: &[&str]) -> Result<Vec<Package>, Diagnostics> {
     let mut options = Options::default();
-    options.codec = codec;
+    options.codec = elm_connect_gen::Targeted::new(codec);
     for entry in renames {
         options.add_rename(entry).expect("a rename");
     }

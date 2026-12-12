@@ -75,8 +75,8 @@ pub struct Built {
 
 /// [`build`], under the options that shape the IR: `streaming_methods`
 /// leaves out of its service each streaming method it skips, each a
-/// warning, `unbound_methods` is resolved for each method, and
-/// the rename map gives Elm names in place of derived ones, each checked
+/// warning, `unbound_methods` is resolved for each method, `codec` for
+/// each service, and the rename map gives Elm names in place of derived ones, each checked
 /// against what it renames (design §3.7), and `module_prefix` puts every
 /// generated module inside it (design §3.1).
 ///
@@ -111,7 +111,7 @@ pub fn build_with_imports(
         unknown_fields: options.unknown_fields.clone(),
         int64: options.int64.clone(),
         bytes: options.bytes.clone(),
-        codec: options.codec,
+        codec: options.codec.clone(),
         ..Builder::default()
     };
 
@@ -162,6 +162,7 @@ pub fn build_with_imports(
     builder.check_targets(pool, &options.unknown_enums, &by_package);
     builder.check_targets(pool, &options.streaming_methods, &by_package);
     builder.check_targets(pool, &options.unbound_methods, &by_package);
+    builder.check_targets(pool, &options.codec, &by_package);
 
     for (package, files) in &by_package {
         let module = match builder.renames.get(package) {
@@ -533,9 +534,9 @@ struct Builder {
     /// Whether messages keep the unknown fields binary carries, resolved
     /// for each message as it is built.
     unknown_fields: Targeted<UnknownFields>,
-    /// The codec services' calls are typed at, given to each service as
-    /// it is built.
-    codec: Codec,
+    /// The codec services' calls are typed at, resolved for each service
+    /// as it is built.
+    codec: Targeted<Codec>,
 }
 
 impl Builder {
@@ -844,10 +845,11 @@ impl Builder {
                         None
                     }
                 };
+                let codec: Codec = self.setting(full_name, proto_name, None);
                 let mut values = ServiceValues::default();
                 let mut methods = Vec::new();
                 for method in service.methods() {
-                    if let Some(built) = self.method(file, &method, &mut values) {
+                    if let Some(built) = self.method(file, &method, codec, &mut values) {
                         methods.push(built);
                     }
                 }
@@ -868,7 +870,7 @@ impl Builder {
                         module,
                         methods,
                         doc,
-                        codec: self.codec,
+                        codec,
                     });
                 }
             }
@@ -951,11 +953,13 @@ impl Builder {
     /// A unary method, named and with its types resolved; `None` after
     /// reporting why it has no Elm form. Its call's and its descriptor's
     /// Elm values are claimed in `values`, the namespace of its service's
-    /// module.
+    /// module, and its route functions' too when `codec`, its service's,
+    /// gives it routes.
     fn method(
         &mut self,
         file: &FileDescriptor,
         method: &MethodDescriptor,
+        codec: Codec,
         values: &mut ServiceValues,
     ) -> Option<Method> {
         let full_name = method.full_name();
@@ -1090,7 +1094,10 @@ impl Builder {
                 ));
             }
             values.descriptors.insert(descriptor);
-            for index in 0..built.routes.len() {
+            // A route takes the request's JSON: a method whose calls carry
+            // protobuf binary alone has no route functions.
+            let routes = if codec.json() { built.routes.len() } else { 0 };
+            for index in 0..routes {
                 let route = crate::naming::route_name(&built.elm_name, index);
                 let what = format!("route function {index} of method `{full_name}`");
                 let origin = self.origin(file, path, tag::METHOD_NAME, what, Some(full_name));

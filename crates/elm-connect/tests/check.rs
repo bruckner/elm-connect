@@ -424,6 +424,27 @@ fn a_tree_generated_with_method_targets_names_them() {
 }
 
 #[test]
+fn a_tree_generated_with_codec_targets_names_them() {
+    let given = "codec=notes.*:both,codec=json,codec=notes.v1.NotesService:binary";
+    let (out, _) = written_with("check-options-codec-targets", &options(given));
+    let report = check_tree(&generated(), &out).render(GEN);
+    assert!(
+        report.contains(
+            "  --codec: `json` with `notes.*:both` and `notes.v1.NotesService:binary` on disk, \
+             `both` (the default) here\n"
+        ),
+        "{report}"
+    );
+    assert!(
+        report.contains(&format!(
+            "\n  {GEN} --codec json --codec 'notes.*:both' --codec \
+             notes.v1.NotesService:binary\n"
+        )),
+        "{report}"
+    );
+}
+
+#[test]
 fn a_wildcard_target_is_quoted_for_the_shell() {
     let (out, _) = written_with("check-options-wildcard", &options("int64=notes.*:int"));
     let report = check_tree(&generated(), &out).render(GEN);

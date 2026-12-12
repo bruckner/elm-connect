@@ -31,10 +31,11 @@ pub struct Options {
     /// The codec a method's generated `Call` values are typed at
     /// (`codec=`), the `codec` parameter of `Rpc.Call codec req res`, and
     /// so which clients send them: free in it under the default, `both`,
-    /// so that any client does, or proto3 JSON or protobuf binary alone.
-    /// It does not decide which codecs exist: every message gets both
-    /// whatever it says.
-    pub codec: Codec,
+    /// so that any client does, or proto3 JSON or protobuf binary alone;
+    /// for everything, and for the services and packages its targets
+    /// name. It does not decide which codecs exist: every message gets
+    /// both whatever it says.
+    pub codec: Targeted<Codec>,
     /// Whether a message read from protobuf binary keeps the fields its
     /// schema does not know, in a record field `unknownFields_`
     /// (`unknown_fields=`): for everything, and for the messages and
@@ -173,7 +174,7 @@ impl Options {
                 "streaming_methods" => options
                     .streaming_methods
                     .add_written(value, Spelling::Parameter),
-                "codec" => value_of(key, value, Codec::VALUES).map(|v| options.codec = v),
+                "codec" => options.codec.add_written(value, Spelling::Parameter),
                 "unknown_fields" => options
                     .unknown_fields
                     .add_written(value, Spelling::Parameter),
@@ -225,7 +226,7 @@ impl Options {
             self.bytes.recorded(),
             self.unbound_methods.recorded(),
             self.streaming_methods.recorded(),
-            recorded("codec", self.codec.as_str(), Codec::VALUES),
+            self.codec.recorded(),
             self.unknown_fields.recorded(),
             recorded(
                 "unknown_json_fields",
@@ -290,11 +291,12 @@ pub const KEYS: [&str; 10] = [
 
 /// The keys of the options that take targets, `key=<proto full
 /// name>:<value>` beside their `key=value`.
-pub const TAKE_TARGETS: [&str; 6] = [
+pub const TAKE_TARGETS: [&str; 7] = [
     Int64::KEY,
     Bytes::KEY,
     UnboundMethods::KEY,
     StreamingMethods::KEY,
+    Codec::KEY,
     UnknownFields::KEY,
     UnknownEnums::KEY,
 ];
@@ -526,7 +528,13 @@ pub fn parse_setting<T: Targetable>(text: &str, spelling: Spelling) -> Result<Se
         Some((name, value)) => {
             let (name, value) = (name.trim(), value.trim());
             if name.is_empty() || value.is_empty() {
-                return Err(Problem::target_form(T::KEY, text, T::VALUES, spelling));
+                return Err(Problem::target_form(
+                    T::KEY,
+                    text,
+                    T::VALUES,
+                    T::ELEMENT,
+                    spelling,
+                ));
             }
             if name.contains('*') && wildcard(name).is_none() {
                 return Err(Problem::wildcard_form(T::KEY, name, value, None, spelling));
@@ -784,6 +792,17 @@ impl Codec {
     /// Whether methods carry their protobuf binary codecs.
     pub fn binary(self) -> bool {
         matches!(self, Codec::Binary | Codec::Both)
+    }
+}
+
+impl Targetable for Codec {
+    const KEY: &'static str = "codec";
+    const VALUES: &'static [&'static str] = Codec::VALUES;
+    const ELEMENT: TargetKind = TargetKind::Service;
+    const KINDS: &'static [TargetKind] = &[TargetKind::Service, TargetKind::Package];
+
+    fn written(self) -> &'static str {
+        self.as_str()
     }
 }
 
@@ -1052,7 +1071,7 @@ mod tests {
             error("unknown_json_fields=reject,unknown_json_fields=reject")
                 .contains("more than once")
         );
-        let codec = |parameter| parse(parameter).map(|o| o.codec);
+        let codec = |parameter| parse(parameter).map(|o| o.codec.global());
         assert_eq!(codec(""), Ok(Codec::Both));
         assert_eq!(codec("codec=json"), Ok(Codec::Json));
         assert_eq!(codec("codec=binary,int64=int"), Ok(Codec::Binary));
@@ -1521,6 +1540,7 @@ mod tests {
                 "bytes",
                 "unbound_methods",
                 "streaming_methods",
+                "codec",
                 "unknown_fields",
                 "unknown_enums"
             ]
@@ -1673,22 +1693,86 @@ mod tests {
     }
 
     #[test]
+    fn codec_takes_a_value_and_service_and_package_targets() {
+        let option = parse(
+            "codec=json,codec=a.v1.S:binary,codec=a.v1:both,codec=b.*:binary,\
+             codec=b.admin.*:both,codec=b.admin.v1:json",
+        )
+        .expect("valid")
+        .codec;
+        assert_eq!(option.global(), Codec::Json);
+        let resolve = |name, package| option.resolve(name, package, None);
+        // A service's own target, then its package's exact target, then
+        // wildcards from the longest prefix to the shortest, then the
+        // value for everything.
+        assert_eq!(resolve("a.v1.S", "a.v1"), Codec::Binary);
+        assert_eq!(resolve("a.v1.T", "a.v1"), Codec::Both);
+        // A service covers itself, not a service whose name it begins.
+        assert_eq!(resolve("a.v1.Sx", "a.v1"), Codec::Both);
+        assert_eq!(resolve("a.v2.S", "a.v2"), Codec::Json);
+        assert_eq!(resolve("b.v1.S", "b.v1"), Codec::Binary);
+        assert_eq!(resolve("b.admin.v2.S", "b.admin.v2"), Codec::Both);
+        assert_eq!(resolve("b.admin.v1.S", "b.admin.v1"), Codec::Json);
+        assert_eq!(resolve("b.S", "b"), Codec::Json);
+        assert_eq!(resolve("S", ""), Codec::Json);
+        assert_eq!(
+            Targeted::<Codec>::default().resolve("a.v1.S", "a.v1", None),
+            Codec::Both
+        );
+
+        for spelling in [Spelling::Parameter, Spelling::Flags] {
+            assert_eq!(
+                parse_setting::<Codec>("notes.v1.NotesService:binary", spelling).ok(),
+                Some(Setting::Target(
+                    "notes.v1.NotesService".into(),
+                    Codec::Binary
+                ))
+            );
+            assert_eq!(
+                parse_setting::<Codec>("json", spelling).ok(),
+                Some(Setting::Global(Codec::Json))
+            );
+        }
+        assert_eq!(
+            codes("codec=a.S:json,codec=a.S:binary,codec=a.T:proto,codec=json,codec=both"),
+            [
+                Code::DuplicateOption,
+                Code::UnknownOption,
+                Code::DuplicateOption
+            ]
+        );
+        assert_eq!(
+            error("codec=:json"),
+            "The option `codec` is `:json`, which is neither one of its values nor `<proto full \
+             name>:<value>`. A target names a proto element by its full name and gives the \
+             option's value for it, the two separated by `:`, such as \
+             `codec=notes.v1.NotesService:json`; neither may be empty."
+        );
+        assert_eq!(
+            parse("codec=b.S:json,unknown_fields=keep,codec=a.*:binary,codec=both,bytes=bytes")
+                .map(|o| o.recorded()),
+            Ok([
+                "bytes=bytes",
+                "codec=a.*:binary",
+                "codec=b.S:json",
+                "unknown_fields=keep"
+            ]
+            .map(str::to_owned)
+            .to_vec())
+        );
+    }
+
+    #[test]
     fn an_option_that_takes_no_targets_says_so() {
         assert_eq!(
-            error("codec=a.B:json"),
-            "The option `codec` is `a.B:json`, a target, but `codec` takes none. `codec` is \
-             `both`, `json` or `binary` for everything; left out, it is `both`. A target, \
-             `<proto full name>:<value>`, is for an option that takes them: `int64`, `bytes`, \
-             `unbound_methods`, `streaming_methods`, `unknown_fields` or `unknown_enums`."
+            error("unknown_json_fields=notes.v1:reject"),
+            "The option `unknown_json_fields` is `notes.v1:reject`, a target, but \
+             `unknown_json_fields` takes none. `unknown_json_fields` is `ignore` or `reject` for \
+             everything; left out, it is `ignore`. A target, `<proto full name>:<value>`, is for \
+             an option that takes them: `int64`, `bytes`, `unbound_methods`, \
+             `streaming_methods`, `codec`, `unknown_fields` or `unknown_enums`."
         );
-        assert!(
-            error("unknown_json_fields=notes.v1:reject")
-                .starts_with("The option `unknown_json_fields` is `notes.v1:reject`, a target")
-        );
-        assert_eq!(
-            codes("codec=a.B:json,unknown_json_fields=a:reject"),
-            [Code::UnknownOption, Code::UnknownOption]
-        );
+        assert_eq!(codes("unknown_json_fields=a:reject"), [Code::UnknownOption]);
     }
 
     #[test]
