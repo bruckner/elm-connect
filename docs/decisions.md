@@ -1487,6 +1487,13 @@ and `numberToStatus` (An enum's number conversions are `numberOf<Enum>` and `num
 `unknown_json_fields`
 (Options about unknown data start with `unknown_`).
 
+*2026-12-12:* the option takes targets (Options take targets on the
+command line), naming an enum or a package: each enum keeps or drops
+its own unknown numbers, and so does every field, oneof member, path
+segment and query parameter that holds it, so an application keeps
+them only for the enums it reads with a `case` that can answer them.
+With no target the output is what it was.
+
 ### Unknown fields kept in the record, by option
 
 *2026-11-19.*
@@ -1850,6 +1857,18 @@ element it is a property of, and the IR builder resolves each option
 for each such element through one function; a target naming a member
 of that element (a field, for `unknown_fields`) is refused with the
 element that holds it as the target to give instead.
+
+*2026-12-12:* `unknown_enums` takes targets, at enum and package level
+(and the wildcard), as a property of an enum. It takes no message
+target, not even for the enums nested in a message: keeping a number
+gives the enum's type a constructor, which every field holding the
+enum then has, so it cannot be a choice of the message that holds a
+field, and a message target read as "the enums nested here" would be a
+second meaning for the same name, against what a message target covers
+for every other option. A nested enum is named by its own full name
+(`notes.v1.Note.Kind`) or covered by its package, and a target naming a
+message is refused with the enums it nests named in the help; one
+naming a field, with the enum it holds.
 
 ## The runtime's API
 

@@ -9,13 +9,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use prost_reflect::{DescriptorPool, FieldDescriptor, FileDescriptor};
+use prost_reflect::{DescriptorPool, FieldDescriptor, FileDescriptor, Kind, MessageDescriptor};
 
 use super::Builder;
-use crate::diagnostics::{Problem, closest, tag};
+use crate::diagnostics::{Instead, Problem, closest, tag};
 use crate::ir::rename::{self, Role};
 use crate::ir::{Holding, TypeRef};
-use crate::options::{Bytes, Int64, TargetKind, Targetable, Targeted, UnknownFields, wildcard};
+use crate::options::{
+    Bytes, Int64, TargetKind, Targetable, Targeted, UnknownEnums, UnknownFields, wildcard,
+};
 
 /// Whether the package `package` is below `name` by its name: whether it
 /// extends `name` by one or more whole dot-separated parts. `notes.v1` is
@@ -109,18 +111,13 @@ impl Builder {
                 }
             };
             if !kind_of(role).is_some_and(|kind| T::KINDS.contains(&kind)) {
-                // A member of the element the option is a property of
-                // points at the element that holds it.
-                let holder = (holder_of(role) == Some(T::ELEMENT))
-                    .then(|| name.rsplit_once('.').map(|(outer, _)| outer))
-                    .flatten()
-                    .map(|outer| (outer, T::ELEMENT.noun(), value.written()));
+                let suggestion = Suggestion::of::<T>(pool, name, role);
                 self.diagnostics.push(Problem::invalid_target_kind(
                     T::KEY,
                     name,
                     role.what(),
                     &kinds::<T>(),
-                    holder,
+                    suggestion.as_ref().map(|it| it.instead(*value)),
                     site,
                     self.spelling,
                 ));
@@ -214,16 +211,20 @@ impl Builder {
                 .fields()
                 .find(|field| field.is_map() && field.kind().as_message() == Some(&entry))
         {
-            let (instead, noun) = if T::KINDS.contains(&TargetKind::Field) {
-                (map.full_name(), "map field")
+            let instead = if T::KINDS.contains(&TargetKind::Field) {
+                Some((map.full_name().to_owned(), "map field"))
+            } else if T::KINDS.contains(&TargetKind::Message) {
+                Some((holder.full_name().to_owned(), "message that holds it"))
+            } else if T::KINDS.contains(&TargetKind::Enum) {
+                held_enum(&map).map(|held| (held, "enum of its values"))
             } else {
-                (holder.full_name(), "message that holds it")
+                None
             };
             return Problem::map_entry_target(
                 T::KEY,
                 name,
                 map.full_name(),
-                (instead, noun),
+                instead.as_ref().map(|(name, noun)| (name.as_str(), *noun)),
                 value.written(),
                 self.spelling,
             );
@@ -299,6 +300,106 @@ impl Builder {
     }
 }
 
+/// What to name in place of a target that names a kind of element its
+/// option does not take, when that is plain: the element holding it, when
+/// that is what the option is a property of (a message for a field, under
+/// an option of messages; an enum for an enum value, under an option of
+/// enums); and for an option of enums, the enum a field holds or the enums
+/// a message nests.
+enum Suggestion {
+    /// The full name of the element holding the one named.
+    Holder(String),
+    /// The full name of the element the field named holds.
+    Held(String),
+    /// The full name of the first element the one named nests, and how
+    /// many it nests.
+    Nested(String, usize),
+}
+
+impl Suggestion {
+    /// The suggestion for the target `name` of the option `T`, which names
+    /// an element of `role`.
+    fn of<T: Targetable>(pool: &DescriptorPool, name: &str, role: Role) -> Option<Self> {
+        if holder_of(role) == Some(T::ELEMENT) {
+            return name
+                .rsplit_once('.')
+                .map(|(outer, _)| Suggestion::Holder(outer.to_owned()));
+        }
+        if T::ELEMENT != TargetKind::Enum {
+            return None;
+        }
+        match role {
+            Role::Field | Role::OneofMember => {
+                let (message, field) = name.rsplit_once('.')?;
+                let field = pool
+                    .get_message_by_name(message)?
+                    .get_field_by_name(field)?;
+                held_enum(&field).map(Suggestion::Held)
+            }
+            Role::Message => {
+                let nested = nested_enums(&pool.get_message_by_name(name)?);
+                let first = nested.first()?.clone();
+                Some(Suggestion::Nested(first, nested.len()))
+            }
+            _ => None,
+        }
+    }
+
+    /// The suggestion as the problem takes it, for the option `T` and the
+    /// value `value` the target gave.
+    fn instead<T: Targetable>(&self, value: T) -> Instead<'_> {
+        let noun = T::ELEMENT.noun();
+        let value = value.written();
+        match self {
+            Suggestion::Holder(element) => Instead::Holder {
+                element,
+                noun,
+                value,
+            },
+            Suggestion::Held(element) => Instead::Held {
+                element,
+                noun,
+                value,
+            },
+            Suggestion::Nested(first, count) => Instead::Nested {
+                first,
+                count: *count,
+                noun,
+            },
+        }
+    }
+}
+
+/// The full name of the enum `field` holds: its type, or for a map field
+/// its values' type.
+fn held_enum(field: &FieldDescriptor) -> Option<String> {
+    let kind = if field.is_map() {
+        match field.kind() {
+            Kind::Message(entry) => entry.map_entry_value_field().kind(),
+            other => other,
+        }
+    } else {
+        field.kind()
+    };
+    kind.as_enum().map(|held| held.full_name().to_owned())
+}
+
+/// The full names of the enums `message` nests, at any depth, each
+/// message's own before those of the messages nested in it, in
+/// declaration order.
+fn nested_enums(message: &MessageDescriptor) -> Vec<String> {
+    message
+        .child_enums()
+        .map(|nested| nested.full_name().to_owned())
+        .chain(
+            message
+                .child_messages()
+                .filter(|child| !child.is_map_entry())
+                .flat_map(|child| nested_enums(&child)),
+        )
+        .collect()
+}
+
 /// An option that takes targets, as the builder was given it, so that
 /// [`Builder::setting`] resolves it for each element it is a property of.
 pub(super) trait ElementOption: Targetable {
@@ -328,6 +429,12 @@ impl ElementOption for Bytes {
 impl ElementOption for UnknownFields {
     fn option(builder: &Builder) -> &Targeted<Self> {
         &builder.unknown_fields
+    }
+}
+
+impl ElementOption for UnknownEnums {
+    fn option(builder: &Builder) -> &Targeted<Self> {
+        &builder.unknown_enums
     }
 }
 

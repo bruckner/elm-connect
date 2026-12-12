@@ -41,6 +41,11 @@
 //! some messages' unknown fields); `tests/Codec/BinaryRoundTripTest.elm`
 //! decodes it with the generated binary decoder and must re-encode the
 //! same bytes.
+//!
+//! It also writes the corpus case `unknown_enums_targets_default`, a kept
+//! and a dropped enum in every placement, under its options and the module
+//! prefix `Generated.EnumTargets`, for
+//! `tests/Codec/UnknownEnumsTargetsTest.elm`.
 
 use std::fs;
 
@@ -57,7 +62,7 @@ use prost_reflect::{
 use serde_json::Value as Json;
 
 mod common;
-use common::{files_under, repo_root};
+use common::{files_under, repo_root, write_case};
 #[path = "common/sample.rs"]
 mod sample;
 use sample::{Profile, Rng, sample_message, sample_value};
@@ -1239,6 +1244,11 @@ fn table(name: String, module: &str, rows: Expr) -> Decl {
         params: Vec::new(),
         body: rows,
     }
+}
+
+#[test]
+fn the_unknown_enums_targets_are_written() {
+    write_case("unknown_enums_targets_default", "Generated.EnumTargets");
 }
 
 #[test]

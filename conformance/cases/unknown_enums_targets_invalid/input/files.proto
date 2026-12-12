@@ -1,0 +1,35 @@
+// unknown_enums is a property of an enum: a target names an enum or a
+// package, and anything else is refused (options.txt), with the enum to
+// name where that is plain.
+syntax = "proto3";
+
+package files.v1;
+
+message File {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_TEXT = 1;
+  }
+  message Meta {
+    enum Source {
+      SOURCE_UNSPECIFIED = 0;
+    }
+    Source source = 1;
+  }
+  string name = 1;
+  Kind kind = 2;
+  map<string, Kind> kinds_by_label = 3;
+  oneof origin {
+    Kind derived = 4;
+    string path = 5;
+  }
+  Meta meta = 6;
+}
+
+message Plain {
+  string text = 1;
+}
+
+service FileService {
+  rpc GetFile(File) returns (File);
+}

@@ -219,6 +219,43 @@ impl fmt::Display for Referrer {
     }
 }
 
+/// What the help of an `options::invalid_target` offers in place of a
+/// target naming a kind of element the option does not take.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Instead<'a> {
+    /// The target named a member of `element`, a `noun` ("message") the
+    /// option takes: that target, giving `value`.
+    Holder {
+        /// The holding element's full name.
+        element: &'a str,
+        /// What the holding element is.
+        noun: &'a str,
+        /// The value the target gave.
+        value: &'a str,
+    },
+    /// The target named a field holding `element`, a `noun` ("enum") the
+    /// option takes: that target, giving `value`.
+    Held {
+        /// The held element's full name.
+        element: &'a str,
+        /// What the held element is.
+        noun: &'a str,
+        /// The value the target gave.
+        value: &'a str,
+    },
+    /// The target named an element nesting `count` elements, each a
+    /// `noun` ("enum") the option takes, the first `first`, each a
+    /// target of its own.
+    Nested {
+        /// The first nested element's full name.
+        first: &'a str,
+        /// How many elements it nests.
+        count: usize,
+        /// What each nested element is.
+        noun: &'a str,
+    },
+}
+
 /// A place in a proto file a problem points at.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Site {
@@ -411,7 +448,7 @@ impl Problem {
     }
 
     /// A definition of `package` becomes `elm_name`, the constructor that
-    /// holds an enum's unrecognized numbers under `unknown_enums=keep`.
+    /// holds the unrecognized numbers of an enum kept by `unknown_enums`.
     pub fn unrecognized_collision(
         package: &str,
         elm_name: &str,
@@ -431,7 +468,7 @@ impl Problem {
                  constructor `{elm_name}`."
             ),
             format!(
-                "Under `unknown_enums=keep` every enum gains a last constructor, its Elm name \
+                "An enum that `unknown_enums` keeps gains a last constructor, its Elm name \
                  followed by `Unrecognized`, which holds the number of a value the client does \
                  not know. It shares one constructor namespace in the Elm module with enum \
                  values, oneof cases and the record constructor of every message. {escape}"
@@ -1639,10 +1676,11 @@ impl Problem {
         let wildcard = spelling.option(key, &format!("{name}.*:{value}"));
         let help = match below {
             [] => format!(
-                "{}A target of {} names a {kinds} by its proto full name, as declared \
+                "{}A target of {} names {} by its proto full name, as declared \
                  (`notes.v1.Note.page_count`, not `pageCount`), nested names dotted.",
                 did_you_mean(suggestion),
-                spelling.key(key)
+                spelling.key(key),
+                with_article(kinds)
             ),
             [only] => format!(
                 "No file declares the package `{name}`, and a package target covers only the \
@@ -1672,17 +1710,24 @@ impl Problem {
 
     /// The option `key`'s target `name`, giving `value`, names the entry
     /// message protobuf declares for the map field `map`, which is no
-    /// message elm-connect generates. `instead` is the target to give in
-    /// its place, with the noun the help calls it by ("map field").
+    /// message elm-connect generates. `instead`, if the option takes one,
+    /// is the target to give in its place, with the noun the help calls it
+    /// by ("map field").
     pub fn map_entry_target(
         key: &str,
         name: &str,
         map: &str,
-        instead: (&str, &str),
+        instead: Option<(&str, &str)>,
         value: &str,
         spelling: Spelling,
     ) -> Self {
-        let (instead, noun) = instead;
+        let instead = match instead {
+            Some((instead, noun)) => format!(
+                " For the {noun}, give {}.",
+                spelling.option(key, &format!("{instead}:{value}"))
+            ),
+            None => String::new(),
+        };
         Problem::new(
             Code::UnknownTarget,
             format!(
@@ -1690,9 +1735,7 @@ impl Problem {
                  elm-connect does not generate as a message."
             ),
             format!(
-                "A map is a `Dict` in its message's record, with no record of its own. For the \
-                 {noun}, give {}.",
-                spelling.option(key, &format!("{instead}:{value}"))
+                "A map is a `Dict` in its message's record, with no record of its own.{instead}"
             ),
             Vec::new(),
         )
@@ -1801,23 +1844,42 @@ impl Problem {
     }
 
     /// The option `key`'s target `name` names `what` ("an enum"), which is
-    /// not among `kinds`, the kinds of element the option takes. When
-    /// `holder` is `(element, noun, value)`, `name` is a member of
-    /// `element`, a `noun` ("message") the option takes, and the help
-    /// offers that target with `value`. `site` is its declaration.
+    /// not among `kinds`, the kinds of element the option takes. The help
+    /// offers `instead`, if given. `site` is its declaration.
     pub fn invalid_target_kind(
         key: &str,
         name: &str,
         what: &str,
         kinds: &str,
-        holder: Option<(&str, &str, &str)>,
+        instead: Option<Instead<'_>>,
         site: Option<Site>,
         spelling: Spelling,
     ) -> Self {
-        let instead = match holder {
-            Some((element, noun, value)) => format!(
+        let instead = match instead {
+            Some(Instead::Holder {
+                element,
+                noun,
+                value,
+            }) => format!(
                 " For the {noun} that holds it, give {}.",
                 spelling.option(key, &format!("{element}:{value}"))
+            ),
+            Some(Instead::Held {
+                element,
+                noun,
+                value,
+            }) => format!(
+                " For the {noun} it holds, give {}.",
+                spelling.option(key, &format!("{element}:{value}"))
+            ),
+            Some(Instead::Nested {
+                first,
+                count: 1,
+                noun,
+            }) => format!(" The {noun} nested in it, `{first}`, is a target of its own."),
+            Some(Instead::Nested { first, count, noun }) => format!(
+                " The {noun}s nested in it are targets of their own: `{first}` and {} more.",
+                count - 1
             ),
             None => String::new(),
         };
@@ -1825,8 +1887,9 @@ impl Problem {
             Code::InvalidTarget,
             format!("The target `{name}` of `{key}` is {what}, which `{key}` does not take."),
             format!(
-                "A target of {} names a {kinds}, and covers what is inside it.{instead}",
-                spelling.key(key)
+                "A target of {} names {}, and covers what is inside it.{instead}",
+                spelling.key(key),
+                with_article(kinds)
             ),
             site.into_iter().collect(),
         )
@@ -2153,6 +2216,14 @@ fn capitalized(text: &str) -> String {
     match chars.next() {
         Some(first) => first.to_uppercase().chain(chars).collect(),
         None => String::new(),
+    }
+}
+
+/// `noun` after its indefinite article: "a message", "an enum".
+fn with_article(noun: &str) -> String {
+    match noun.chars().next() {
+        Some('a' | 'e' | 'i' | 'o' | 'u') => format!("an {noun}"),
+        _ => format!("a {noun}"),
     }
 }
 

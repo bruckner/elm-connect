@@ -49,7 +49,7 @@ mod rename;
 
 use std::fmt;
 
-use crate::options::{Bytes, Int64, Options, UnknownFields};
+use crate::options::{Bytes, Int64, Options, UnknownEnums, UnknownFields};
 
 pub(crate) use build::declared_fields;
 pub use build::{Built, build, build_with, build_with_imports, name_site, unbound_methods};
@@ -877,6 +877,10 @@ pub struct Enum {
     pub elm_name: String,
     /// What the proto says about the enum.
     pub doc: Doc,
+    /// Whether the enum holds the number of a value it does not declare,
+    /// in a last constructor `<Enum>Unrecognized` (`unknown_enums`,
+    /// resolved for the enum). Every place the enum is used follows it.
+    pub unknown_enums: UnknownEnums,
     zero: EnumValue,
     rest: Vec<EnumValue>,
     /// Every value name in declaration order, aliases included.
@@ -907,6 +911,7 @@ impl Enum {
             proto_name,
             elm_name,
             doc: Doc::default(),
+            unknown_enums: UnknownEnums::Drop,
             zero,
             rest,
             declared,
@@ -982,6 +987,12 @@ impl Enum {
 }
 
 impl Enum {
+    /// Whether the enum holds a number it does not declare
+    /// ([`Enum::unknown_enums`]).
+    pub fn keeps_numbers(&self) -> bool {
+        self.unknown_enums == UnknownEnums::Keep
+    }
+
     /// The Elm name of the enum's JSON encoder, such as `encodeStatus`.
     pub fn encoder_name(&self) -> String {
         crate::naming::encoder_name(&self.elm_name)

@@ -23,8 +23,9 @@
 //! (`Proto.Binary.fieldInto`). An enum's `optional` field, repeated field,
 //! map values and oneof member are read by `Proto.Binary.enumField`,
 //! `enumRepeated` and `enumMapEntry` from its number conversions, which
-//! drop a number the enum does not declare; under `unknown_enums=keep` the
-//! conversion from a number holds every number, so they drop none. Every value's codec is a
+//! drop a number the enum does not declare; for an enum that keeps unknown
+//! numbers (`unknown_enums=keep`, resolved for it) the conversion from a
+//! number holds every number, so they drop none. Every value's codec is a
 //! `Proto.Binary.Codec`: the runtime's for a scalar or well-known type,
 //! `Proto.Binary.enum` of an enum's conversions (for
 //! `google.protobuf.NullValue`, conversions to and from `()`),
@@ -942,8 +943,8 @@ impl Emitter {
     }
 
     /// `numberOfStatus : Status -> Int`: each constructor's number, the
-    /// first declared for an aliased number, and under `unknown_enums=keep`
-    /// the number the unrecognized constructor holds.
+    /// first declared for an aliased number, and for an enum that keeps
+    /// unknown numbers the number the unrecognized constructor holds.
     pub(super) fn enum_number_of(&mut self, enumeration: &Enum) -> Decl {
         let mut branches: Vec<(Pattern, Expr)> = enumeration
             .values()
@@ -968,9 +969,10 @@ impl Emitter {
     /// `numberToStatus : Int -> Status`: an unknown number reads as the
     /// zero value, as the JSON decoder reads one. Elm has no negative
     /// literal patterns, so negative numbers are tested in the fallback.
-    /// Under `unknown_enums=keep` it is [`Self::enum_number_to_keep`].
+    /// For an enum that keeps unknown numbers it is
+    /// [`Self::enum_number_to_keep`].
     pub(super) fn enum_number_to(&mut self, enumeration: &Enum) -> Decl {
-        if self.keeps_numbers() {
+        if enumeration.keeps_numbers() {
             return self.enum_number_to_keep(enumeration);
         }
         let zero = var(enumeration.zero().elm_ctor.clone());
@@ -1011,7 +1013,8 @@ impl Emitter {
         }
     }
 
-    /// `numberToStatus : Int -> Status` under `unknown_enums=keep`:
+    /// `numberToStatus : Int -> Status` for an enum that keeps unknown
+    /// numbers:
     /// `Proto.Enum.orUnrecognized` of a function giving `Just` each declared
     /// number's constructor, zero included, and `Nothing` for any other,
     /// and of the unrecognized constructor, which holds that number.

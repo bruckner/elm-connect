@@ -254,7 +254,8 @@ int64, bytes, unbound_methods, streaming_methods, codec, unknown_fields,
 unknown_json_fields, unknown_enums, rename (repeatable) and module_prefix.
 int64 and bytes also take targets, such as `int64=<proto full name>:<value>`
 (repeatable), for one field, message or package; unknown_fields for one
-message or package. To generate without protoc, use the `elm-connect` CLI.
+message or package; unknown_enums for one enum or package. To generate
+without protoc, use the `elm-connect` CLI.
 To work with the generated code, run `elm-connect guide` or read
 {REPOSITORY_FILES}docs/guide.md.
 

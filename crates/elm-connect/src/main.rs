@@ -171,17 +171,22 @@ struct GenArgs {
     #[arg(long, value_name = "ignore|reject", default_value = "ignore")]
     unknown_json_fields: UnknownJsonFields,
     /// What the number of an enum value the schema does not declare does,
-    /// from protobuf binary or a proto3 JSON integer: `drop` or `keep`.
+    /// from protobuf binary or a proto3 JSON integer: `drop` or `keep`;
+    /// for one enum or package, `<proto full name>:<value>`.
     ///
     /// `drop`: read as if the field, list element, map entry or oneof
     /// member holding it had not been sent, which a field without presence
-    /// reads as the zero value. `keep`: every enum gains a last
-    /// constructor, `<Enum>Unrecognized`, holding the number, which every
-    /// placement keeps and every codec writes back as the number. An
-    /// unknown name carries no number and stays `--unknown-json-fields`'s. It
-    /// applies to every enum the invocation generates.
-    #[arg(long, value_name = "drop|keep", default_value = "drop")]
-    unknown_enums: UnknownEnums,
+    /// reads as the zero value. `keep`: the enum gains a last constructor,
+    /// `<Enum>Unrecognized`, holding the number, which every placement
+    /// keeps and every codec writes back as the number. An unknown name
+    /// carries no number and stays `--unknown-json-fields`'s. Left out, it
+    /// is `drop`. Repeatable: `--unknown-enums drop --unknown-enums
+    /// notes.v1.Visibility:keep` keeps the numbers of `notes.v1.Visibility`
+    /// alone, wherever it is used. A package covers the enums declared in
+    /// it (`'notes.*'` covers the packages below `notes`), and the most
+    /// specific wins.
+    #[arg(long, value_name = "drop|keep|PROTO:VALUE", value_parser = setting::<UnknownEnums>)]
+    unknown_enums: Vec<Setting<UnknownEnums>>,
     /// An Elm name for a proto element, such as `notes.v1.Note:Memo`.
     ///
     /// The value is `<proto full name>:<Elm name>`, and the Elm name
@@ -217,7 +222,6 @@ impl GenArgs {
         options.streaming_methods = self.streaming_methods;
         options.codec = self.codec;
         options.unknown_json_fields = self.unknown_json_fields;
-        options.unknown_enums = self.unknown_enums;
         options.module_prefix = self.module_prefix.clone();
         options.spelling = Spelling::Flags;
         let mut problems = Diagnostics::new();
@@ -226,6 +230,11 @@ impl GenArgs {
         add_settings(
             &mut options.unknown_fields,
             &self.unknown_fields,
+            &mut problems,
+        );
+        add_settings(
+            &mut options.unknown_enums,
+            &self.unknown_enums,
             &mut problems,
         );
         for entry in &self.rename {
@@ -463,7 +472,7 @@ mod tests {
         assert_eq!(options.unbound_methods, UnboundMethods::Error);
         assert_eq!(options.streaming_methods, StreamingMethods::Skip);
         assert_eq!(options.unknown_json_fields, UnknownJsonFields::Reject);
-        assert_eq!(options.unknown_enums, UnknownEnums::Keep);
+        assert_eq!(options.unknown_enums.global(), UnknownEnums::Keep);
         assert_eq!(options.spelling, Spelling::Flags);
         assert!(args.include_imports);
         assert!(Cli::try_parse_from(["elm-connect", "check", "a.proto"]).is_err());
@@ -541,20 +550,38 @@ mod tests {
         assert!(unknown_json_fields(&["--unknown-json-fields", "fail"]).is_err());
     }
 
-    fn unknown_enums(args: &[&str]) -> Result<UnknownEnums, clap::Error> {
-        gen_args(args).map(|args| args.unknown_enums)
+    fn unknown_enums(args: &[&str]) -> Result<Targeted<UnknownEnums>, String> {
+        let args = gen_args(args).map_err(|error| error.to_string())?;
+        args.options()
+            .map(|options| options.unknown_enums)
+            .map_err(|report| rendered(&report))
     }
 
     #[test]
-    fn unknown_enums_defaults_to_drop_and_takes_keep() {
-        assert_eq!(unknown_enums(&[]).expect("parses"), UnknownEnums::Drop);
-        assert_eq!(
-            unknown_enums(&["--unknown-enums", "keep"]).expect("parses"),
-            UnknownEnums::Keep
-        );
+    fn unknown_enums_defaults_to_drop_and_takes_keep_and_targets() {
+        let global = |args: &[&str]| unknown_enums(args).map(|option| option.global());
+        assert_eq!(global(&[]), Ok(UnknownEnums::Drop));
+        assert_eq!(global(&["--unknown-enums", "keep"]), Ok(UnknownEnums::Keep));
         // An earlier release's values are not this flag's.
-        assert!(unknown_enums(&["--unknown-enums", "fail"]).is_err());
-        assert!(unknown_enums(&["--unknown-enums", "zero"]).is_err());
+        assert!(global(&["--unknown-enums", "fail"]).is_err());
+        assert!(global(&["--unknown-enums", "zero"]).is_err());
+        let option = unknown_enums(&[
+            "--unknown-enums",
+            "drop",
+            "--unknown-enums",
+            "notes.v1.Visibility:keep",
+            "--unknown-enums",
+            "notes.*:keep",
+        ])
+        .expect("valid");
+        assert_eq!(option.global(), UnknownEnums::Drop);
+        assert_eq!(
+            option.targets().keys().collect::<Vec<_>>(),
+            ["notes.*", "notes.v1.Visibility"]
+        );
+        let twice = unknown_enums(&["--unknown-enums", "keep", "--unknown-enums", "drop"])
+            .expect_err("given twice");
+        assert!(twice.contains("options::duplicate_option"), "{twice}");
     }
 
     fn rename(args: &[&str]) -> Result<Vec<String>, clap::Error> {

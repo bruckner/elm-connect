@@ -378,6 +378,27 @@ fn a_tree_generated_with_unknown_fields_targets_names_them() {
 }
 
 #[test]
+fn a_tree_generated_with_unknown_enums_targets_names_them() {
+    let given =
+        "unknown_enums=notes.v1.Visibility:keep,unknown_enums=drop,unknown_enums=notes.*:keep";
+    let (out, _) = written_with("check-options-unknown-enums-targets", &options(given));
+    let report = check_tree(&generated(), &out).render(GEN);
+    assert!(
+        report.contains(
+            "  --unknown-enums: `drop` (the default) with `notes.*:keep` and \
+             `notes.v1.Visibility:keep` on disk, `drop` (the default) here\n"
+        ),
+        "{report}"
+    );
+    assert!(
+        report.contains(&format!(
+            "\n  {GEN} --unknown-enums 'notes.*:keep' --unknown-enums notes.v1.Visibility:keep\n"
+        )),
+        "{report}"
+    );
+}
+
+#[test]
 fn a_wildcard_target_is_quoted_for_the_shell() {
     let (out, _) = written_with("check-options-wildcard", &options("int64=notes.*:int"));
     let report = check_tree(&generated(), &out).render(GEN);
