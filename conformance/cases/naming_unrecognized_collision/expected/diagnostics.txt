@@ -13,10 +13,10 @@ naming::constructor_collision
     ·            ╰── enum value `STATUS_UNRECOGNIZED` becomes `StatusUnrecognized`
  11 │ }
     ╰────
-  help: Under `unknown_enums=keep` every enum gains a last constructor, its
-        Elm name followed by `Unrecognized`, which holds the number of a value
-        the client does not know. It shares one constructor namespace in the
-        Elm module with enum values, oneof cases and the record constructor of
+  help: An enum that `unknown_enums` keeps gains a last constructor, its Elm
+        name followed by `Unrecognized`, which holds the number of a value the
+        client does not know. It shares one constructor namespace in the Elm
+        module with enum values, oneof cases and the record constructor of
         every message. Rename the other one with
         `rename=clash.v1.Status.STATUS_UNRECOGNIZED:<Elm name>`, or in the
         proto.

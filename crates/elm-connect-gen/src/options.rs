@@ -43,8 +43,9 @@ pub struct Options {
     /// the enum does not declare (`unknown_json_fields=`, design §3.3).
     pub unknown_json_fields: UnknownJsonFields,
     /// Whether an enum holds the number of a value its proto does not
-    /// declare, in a last constructor (`unknown_enums=`, design §3.3).
-    pub unknown_enums: UnknownEnums,
+    /// declare, in a last constructor (`unknown_enums=`, design §3.3): for
+    /// everything, and for the enums and packages its targets name.
+    pub unknown_enums: Targeted<UnknownEnums>,
     /// The rename map (`rename=`, design §3.7): Elm names given by proto
     /// full name, each used in place of the name the naming rules would
     /// derive. [`Options::add_rename`] adds one; the IR builder checks
@@ -174,9 +175,9 @@ impl Options {
                     .add_written(value, Spelling::Parameter),
                 "unknown_json_fields" => value_of(key, value, UnknownJsonFields::VALUES)
                     .map(|v| options.unknown_json_fields = v),
-                "unknown_enums" => {
-                    value_of(key, value, UnknownEnums::VALUES).map(|v| options.unknown_enums = v)
-                }
+                "unknown_enums" => options
+                    .unknown_enums
+                    .add_written(value, Spelling::Parameter),
                 "rename" => options.add_rename(value),
                 _ => parse_module_prefix(value).map(|v| options.module_prefix = Some(v)),
             };
@@ -235,11 +236,7 @@ impl Options {
                 self.unknown_json_fields.as_str(),
                 UnknownJsonFields::VALUES,
             ),
-            recorded(
-                "unknown_enums",
-                self.unknown_enums.as_str(),
-                UnknownEnums::VALUES,
-            ),
+            self.unknown_enums.recorded(),
         ]
         .concat();
         for (proto, elm) in &self.rename {
@@ -297,7 +294,12 @@ pub const KEYS: [&str; 10] = [
 
 /// The keys of the options that take targets, `key=<proto full
 /// name>:<value>` beside their `key=value`.
-pub const TAKE_TARGETS: [&str; 3] = [Int64::KEY, Bytes::KEY, UnknownFields::KEY];
+pub const TAKE_TARGETS: [&str; 4] = [
+    Int64::KEY,
+    Bytes::KEY,
+    UnknownFields::KEY,
+    UnknownEnums::KEY,
+];
 
 /// Whether the option `key` takes targets.
 fn takes_targets(key: &str) -> bool {
@@ -884,7 +886,7 @@ pub enum UnknownEnums {
     /// it as the zero value.
     #[default]
     Drop,
-    /// Held: every enum gains a last constructor, `<Enum>Unrecognized`,
+    /// Held: the enum gains a last constructor, `<Enum>Unrecognized`,
     /// holding the number in a `Proto.Enum.Unrecognized`, which every
     /// placement keeps and every codec writes back as the number.
     Keep,
@@ -900,6 +902,17 @@ impl UnknownEnums {
             UnknownEnums::Drop => "drop",
             UnknownEnums::Keep => "keep",
         }
+    }
+}
+
+impl Targetable for UnknownEnums {
+    const KEY: &'static str = "unknown_enums";
+    const VALUES: &'static [&'static str] = UnknownEnums::VALUES;
+    const ELEMENT: TargetKind = TargetKind::Enum;
+    const KINDS: &'static [TargetKind] = &[TargetKind::Enum, TargetKind::Package];
+
+    fn written(self) -> &'static str {
+        self.as_str()
     }
 }
 
@@ -990,7 +1003,7 @@ mod tests {
         );
         assert!(error("streaming_methods=drop").contains("`error` or `skip`"));
         assert!(error("streaming_methods=skip,streaming_methods=skip").contains("more than once"));
-        let unknown_enums = |parameter| parse(parameter).map(|o| o.unknown_enums);
+        let unknown_enums = |parameter| parse(parameter).map(|o| o.unknown_enums.global());
         assert_eq!(unknown_enums(""), Ok(UnknownEnums::Drop));
         assert_eq!(unknown_enums("unknown_enums=keep"), Ok(UnknownEnums::Keep));
         assert_eq!(
@@ -1479,7 +1492,61 @@ mod tests {
             .map(str::to_owned)
             .to_vec())
         );
-        assert_eq!(TAKE_TARGETS, ["int64", "bytes", "unknown_fields"]);
+        assert_eq!(
+            TAKE_TARGETS,
+            ["int64", "bytes", "unknown_fields", "unknown_enums"]
+        );
+    }
+
+    #[test]
+    fn unknown_enums_takes_a_value_and_enum_and_package_targets() {
+        let option = parse(
+            "unknown_enums=drop,unknown_enums=a.v1.Status:keep,unknown_enums=a.v1.M.Kind:keep,\
+             unknown_enums=b.v1:keep,unknown_enums=b.*:drop,unknown_enums=c.*:keep,\
+             unknown_enums=c.v1.Mode:drop",
+        )
+        .expect("valid")
+        .unknown_enums;
+        assert_eq!(option.global(), UnknownEnums::Drop);
+        let resolve = |name, package| option.resolve(name, package, None);
+        // An enum's own target, then its package's exact target, then
+        // wildcards, then the value for everything.
+        assert_eq!(resolve("a.v1.Status", "a.v1"), UnknownEnums::Keep);
+        assert_eq!(resolve("a.v1.M.Kind", "a.v1"), UnknownEnums::Keep);
+        assert_eq!(resolve("a.v1.Other", "a.v1"), UnknownEnums::Drop);
+        assert_eq!(resolve("b.v1.Status", "b.v1"), UnknownEnums::Keep);
+        assert_eq!(resolve("b.v2.Status", "b.v2"), UnknownEnums::Drop);
+        assert_eq!(resolve("c.v1.Mode", "c.v1"), UnknownEnums::Drop);
+        assert_eq!(resolve("c.v1.Status", "c.v1"), UnknownEnums::Keep);
+        assert_eq!(
+            Targeted::<UnknownEnums>::new(UnknownEnums::Keep).resolve("a.v1.E", "a.v1", None),
+            UnknownEnums::Keep
+        );
+        for spelling in [Spelling::Parameter, Spelling::Flags] {
+            assert_eq!(
+                parse_setting::<UnknownEnums>("notes.v1.Visibility:keep", spelling).ok(),
+                Some(Setting::Target(
+                    "notes.v1.Visibility".into(),
+                    UnknownEnums::Keep
+                ))
+            );
+        }
+        assert_eq!(
+            codes("unknown_enums=a.B:keep,unknown_enums=a.B:drop,unknown_enums=a.C:maybe"),
+            [Code::DuplicateOption, Code::UnknownOption]
+        );
+        assert_eq!(
+            parse("unknown_enums=b.C:drop,unknown_enums=keep,unknown_fields=keep,unknown_enums=a.*:drop")
+                .map(|o| o.recorded()),
+            Ok([
+                "unknown_fields=keep",
+                "unknown_enums=keep",
+                "unknown_enums=a.*:drop",
+                "unknown_enums=b.C:drop"
+            ]
+            .map(str::to_owned)
+            .to_vec())
+        );
     }
 
     #[test]
@@ -1488,15 +1555,15 @@ mod tests {
             error("codec=a.B:json"),
             "The option `codec` is `a.B:json`, a target, but `codec` takes none. `codec` is \
              `both`, `json` or `binary` for everything; left out, it is `both`. A target, \
-             `<proto full name>:<value>`, is for an option that takes them: `int64`, `bytes` or \
-             `unknown_fields`."
+             `<proto full name>:<value>`, is for an option that takes them: `int64`, `bytes`, \
+             `unknown_fields` or `unknown_enums`."
         );
         assert!(
             error("unknown_json_fields=notes.v1:reject")
                 .starts_with("The option `unknown_json_fields` is `notes.v1:reject`, a target")
         );
         assert_eq!(
-            codes("codec=a.B:json,unknown_enums=a:keep"),
+            codes("codec=a.B:json,unknown_json_fields=a:reject"),
             [Code::UnknownOption, Code::UnknownOption]
         );
     }

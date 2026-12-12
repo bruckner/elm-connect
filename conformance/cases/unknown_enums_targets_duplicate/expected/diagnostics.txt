@@ -1,0 +1,5 @@
+options::duplicate_option
+
+  × The option `unknown_enums` is given more than once for `files.v1.Kind`.
+  help: Give `unknown_enums=files.v1.Kind:<value>` once, with the value you
+        mean: a second would silently replace the first.

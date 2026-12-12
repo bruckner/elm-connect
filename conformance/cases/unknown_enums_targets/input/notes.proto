@@ -1,0 +1,80 @@
+// Generated with `unknown_enums=keep` and targets (options.txt): an enum
+// holds the number of a value the client does not know in a last
+// constructor, `<Enum>Unrecognized`, but where a target says `drop`. The
+// most specific setting wins: an enum's own target, its package's, the
+// wildcards covering its package, then the value for everything. Each
+// enum's code follows its own value, and so does every field, oneof
+// member, path segment and query parameter holding it, in whatever message
+// or package that is.
+syntax = "proto3";
+
+package unknown_enums_targets.v1;
+
+import "google/api/annotations.proto";
+import "plain.proto";
+
+// Kept: `unknown_enums_targets.v1` is targeted `keep`, which overrides the
+// wildcard target `unknown_enums_targets.*:drop`.
+enum Visibility {
+  VISIBILITY_UNSPECIFIED = 0;
+  VISIBILITY_PUBLIC = 1;
+  VISIBILITY_PRIVATE = 2;
+}
+
+// Dropped: targeted `drop`, against its package's `keep`.
+enum Priority {
+  PRIORITY_UNSPECIFIED = 0;
+  PRIORITY_LOW = 1;
+  PRIORITY_HIGH = 2;
+}
+
+// A kept and a dropped enum in every placement.
+message Note {
+  // Nested, and targeted `drop` by its own name.
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_TEXT = 1;
+  }
+  // Nested and not targeted: kept, as its package is.
+  enum Mode {
+    MODE_UNSPECIFIED = 0;
+    MODE_DRAFT = 1;
+  }
+  Visibility visibility = 1;
+  Priority priority = 2;
+  optional Visibility last_visibility = 3;
+  optional Priority last_priority = 4;
+  repeated Visibility visibilities = 5;
+  repeated Priority priorities = 6;
+  map<string, Visibility> visibility_by_owner = 7;
+  map<string, Priority> priority_by_owner = 8;
+  oneof pick {
+    Visibility picked_visibility = 9;
+    Priority picked_priority = 10;
+  }
+  Kind kind = 11;
+  Mode mode = 12;
+  // Of another package, targeted `drop`: a dropped enum held by a message
+  // of a kept package.
+  unknown_enums_plain.v1.Tone tone = 13;
+}
+
+// A kept and a dropped enum in a route's path and in its query.
+message ListNotesRequest {
+  Visibility visibility = 1;
+  Priority priority = 2;
+  repeated Visibility visibility_filter = 3;
+  optional Priority priority_filter = 4;
+}
+
+message ListNotesResponse {
+  repeated Note notes = 1;
+}
+
+service NoteService {
+  rpc ListNotes(ListNotesRequest) returns (ListNotesResponse) {
+    option (google.api.http) = {
+      get: "/v1/notes/{visibility}/{priority}"
+    };
+  }
+}

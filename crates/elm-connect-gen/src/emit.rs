@@ -1242,7 +1242,7 @@ mod tests {
         let options = Options::from_parameter(parameter).expect("valid");
         let mut package = package.clone();
         for enumeration in &mut package.enums {
-            enumeration.unknown_enums = options.unknown_enums;
+            enumeration.unknown_enums = options.unknown_enums.global();
         }
         crate::elm::print::print_module(&emit(&package, &options).expect("emits"))
     }

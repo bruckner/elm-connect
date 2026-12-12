@@ -1,0 +1,43 @@
+// Generated with a target alone (options.txt): the value for everything is
+// the default, `drop`, and one enum target keeps the numbers of values the
+// client does not know. `tests/Codec/UnknownEnumsTargetsTest.elm` reads
+// `Note` from protobuf binary and proto3 JSON carrying numbers neither
+// enum declares, in every placement.
+syntax = "proto3";
+
+package unknown_enums_targets_default.v1;
+
+// Targeted `keep`, against the default `drop`.
+enum Visibility {
+  VISIBILITY_UNSPECIFIED = 0;
+  VISIBILITY_PUBLIC = 1;
+}
+
+// The default: dropped.
+enum Priority {
+  PRIORITY_UNSPECIFIED = 0;
+  PRIORITY_HIGH = 1;
+}
+
+// A kept and a dropped enum in every placement.
+message Note {
+  Visibility visibility = 1;
+  Priority priority = 2;
+  optional Visibility last_visibility = 3;
+  optional Priority last_priority = 4;
+  repeated Visibility visibilities = 5;
+  repeated Priority priorities = 6;
+  map<string, Visibility> visibility_by_owner = 7;
+  map<string, Priority> priority_by_owner = 8;
+  oneof pick {
+    Visibility picked_visibility = 9;
+    Priority picked_priority = 10;
+  }
+}
+
+// The record constructor `PriorityUnrecognized` would collide with the
+// unrecognized constructor of a kept `Priority`; `Priority` is dropped, so
+// it has none.
+message PriorityUnrecognized {
+  string note = 1;
+}
