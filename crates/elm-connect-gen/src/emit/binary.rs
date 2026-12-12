@@ -30,7 +30,8 @@
 //! `google.protobuf.NullValue`, conversions to and from `()`),
 //! `Proto.Binary.embedded` of a message's encoder, merge and default.
 //!
-//! Under `unknown_fields=keep` the merge is `Proto.Binary.mergeKeep`, also
+//! For a message that keeps its unknown fields (`unknown_fields=keep`,
+//! resolved for it) the merge is `Proto.Binary.mergeKeep`, also
 //! given which wire types each field number takes and how to get and set
 //! the record's `unknownFields_`, and the encoder's sequence ends in
 //! `Proto.Binary.unknown` of that field.
@@ -486,7 +487,7 @@ impl Emitter {
             }
         }
         items.sort_by_key(|(number, _)| *number);
-        if self.keeps_unknown() {
+        if shape.message.keeps_unknown() {
             // After the known fields, as protobuf's runtimes write them.
             let unknown = apply(
                 self.binary("unknown"),
@@ -561,7 +562,7 @@ impl Emitter {
         let mut wires: Vec<(u32, u32)> = Vec::new();
         let mut reversed: Vec<String> = Vec::new();
         let deep = self.counts(shape.message);
-        let setter = Setter::new(shape, self.keeps_unknown());
+        let setter = Setter::new(shape, shape.message.keeps_unknown());
         let update = |name: &str, value: Expr| setter.update(name, value);
         let wire = || var(WIRE);
         let record = || var(ENCODER_ARGUMENT);
@@ -739,7 +740,7 @@ impl Emitter {
         };
         let annotation = self.bytes_merge_type(ty(shape.message.elm_name.clone(), []));
         let full_name = string(shape.message.proto_full_name.clone());
-        let body = if self.keeps_unknown() {
+        let body = if shape.message.keeps_unknown() {
             // The wire types each field number takes, as bits; 0 for a
             // number the message does not declare.
             wires.sort_by_key(|(number, _)| *number);

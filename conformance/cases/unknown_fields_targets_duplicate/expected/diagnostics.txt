@@ -1,0 +1,5 @@
+options::duplicate_option
+
+  × The option `unknown_fields` is given more than once for `files.v1.File`.
+  help: Give `unknown_fields=files.v1.File:<value>` once, with the value you
+        mean: a second would silently replace the first.

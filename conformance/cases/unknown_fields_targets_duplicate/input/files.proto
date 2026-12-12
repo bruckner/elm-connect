@@ -1,0 +1,8 @@
+// A message given two targets of unknown_fields (options.txt).
+syntax = "proto3";
+
+package files.v1;
+
+message File {
+  string name = 1;
+}
