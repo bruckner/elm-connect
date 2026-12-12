@@ -1505,13 +1505,14 @@ impl Problem {
         )
     }
 
-    /// The option `key`, which takes one value, is given more than once.
+    /// The option `key`'s value for everything is given more than once.
     pub fn duplicate_option(key: &str) -> Self {
         Problem::new(
             Code::DuplicateOption,
             format!("The option `{key}` is given more than once."),
-            "Every option but `rename` takes one value, and a second would silently replace \
-             the first. Keep the one you mean.",
+            "An option's value for everything is given once: a second would silently replace \
+             the first, so keep the one you mean. `rename`, and an option that takes targets, \
+             may also be given once for each proto element they name.",
             Vec::new(),
         )
     }

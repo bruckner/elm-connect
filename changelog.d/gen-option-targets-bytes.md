@@ -9,3 +9,7 @@
   holds no `bytes` or `BytesValue` is `options::invalid_target`.
 - `elm-connect gen --bytes` given twice is `options::duplicate_option`
   rather than an argument error.
+- `options::duplicate_option`'s help for an option given twice says
+  that its value for everything is given once and that `rename` and an
+  option that takes targets may be given once per proto element, where
+  it said every option but `rename` takes one value.
