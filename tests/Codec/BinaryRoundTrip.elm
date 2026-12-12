@@ -1,4 +1,4 @@
-module Codec.BinaryRoundTrip exposing (Codec, binaryOnly, both, suite, suiteKeeping)
+module Codec.BinaryRoundTrip exposing (Codec, binaryOnly, both, suite, suiteKeeping, suiteKeepingIn)
 
 {-| Running the generated binary codecs of `conformance/codec/codec.proto` on
 the protobuf binary of each sample, written by
@@ -89,7 +89,7 @@ unknownFieldsByNumber =
 
 suite : String -> List ( String, Codec ) -> List Sample -> Test
 suite =
-    suiteWith False
+    suiteWith (\_ -> False)
 
 
 {-| [`suite`](#suite) for codecs generated under `unknown_fields=keep`: the
@@ -98,10 +98,19 @@ number.
 -}
 suiteKeeping : String -> List ( String, Codec ) -> List Sample -> Test
 suiteKeeping =
-    suiteWith True
+    suiteWith (\_ -> True)
 
 
-suiteWith : Bool -> String -> List ( String, Codec ) -> List Sample -> Test
+{-| [`suite`](#suite) for codecs generated under `unknown_fields` with
+targets: the messages, by proto full name, for which `keeps` is true write
+back the unknown fields appended, the others drop them.
+-}
+suiteKeepingIn : (String -> Bool) -> String -> List ( String, Codec ) -> List Sample -> Test
+suiteKeepingIn =
+    suiteWith
+
+
+suiteWith : (String -> Bool) -> String -> List ( String, Codec ) -> List Sample -> Test
 suiteWith keeps name codecs samples =
     let
         table =
@@ -115,7 +124,7 @@ suiteWith keeps name codecs samples =
                         test sample.name (\_ -> Expect.fail ("no codec for " ++ sample.message))
 
                     Just codec ->
-                        describe sample.name (sampleTests keeps codec sample)
+                        describe sample.name (sampleTests (keeps sample.message) codec sample)
             )
             samples
         )

@@ -26,4 +26,5 @@ suite =
         , Codec.BinaryRoundTrip.suite "codec=both, unknown_enums=keep" Generated.Codec.Codecs.enumKeepBinary Generated.Codec.Data.samples
         , Codec.BinaryRoundTrip.suite "unknown_enums=keep, unknown_json_fields=reject" Generated.Codec.Codecs.enumKeepRejectBinary Generated.Codec.Data.samples
         , Codec.BinaryRoundTrip.suiteKeeping "codec=both, unknown_fields=keep" Generated.Codec.Codecs.keepBinary Generated.Codec.Data.samples
+        , Codec.BinaryRoundTrip.suiteKeepingIn (\message -> not (List.member message [ "codec.v1.Outer", "codec.v1.Leaf" ])) "codec=both, unknown_fields=keep with targets" Generated.Codec.Codecs.mixedKeepBinary Generated.Codec.Data.samples
         ]

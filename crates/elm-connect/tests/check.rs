@@ -357,6 +357,27 @@ fn a_tree_generated_with_targets_of_both_options_names_each() {
 }
 
 #[test]
+fn a_tree_generated_with_unknown_fields_targets_names_them() {
+    let given = "unknown_fields=notes.v1.Note:drop,unknown_fields=keep,unknown_fields=notes.*:drop";
+    let (out, _) = written_with("check-options-unknown-fields-targets", &options(given));
+    let report = check_tree(&generated(), &out).render(GEN);
+    assert!(
+        report.contains(
+            "  --unknown-fields: `keep` with `notes.*:drop` and `notes.v1.Note:drop` on disk, \
+             `drop` (the default) here\n"
+        ),
+        "{report}"
+    );
+    assert!(
+        report.contains(&format!(
+            "\n  {GEN} --unknown-fields keep --unknown-fields 'notes.*:drop' --unknown-fields \
+             notes.v1.Note:drop\n"
+        )),
+        "{report}"
+    );
+}
+
+#[test]
 fn a_wildcard_target_is_quoted_for_the_shell() {
     let (out, _) = written_with("check-options-wildcard", &options("int64=notes.*:int"));
     let report = check_tree(&generated(), &out).render(GEN);

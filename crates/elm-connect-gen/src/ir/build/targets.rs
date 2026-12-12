@@ -1,5 +1,6 @@
 //! Checking an option's targets (design §6) against the descriptors before
-//! anything is built, and resolving the option for each field as it is.
+//! anything is built, and resolving the option for each element it is a
+//! property of as that element is built.
 //! A target is matched as a `rename` is (`renames.rs`): by the same
 //! resolution of a proto full name (`ir/rename.rs`), reaching only the
 //! generated packages. A package target names a generated package
@@ -14,7 +15,7 @@ use super::Builder;
 use crate::diagnostics::{Problem, closest, tag};
 use crate::ir::rename::{self, Role};
 use crate::ir::{Holding, TypeRef};
-use crate::options::{Bytes, Int64, TargetKind, Targetable, Targeted, wildcard};
+use crate::options::{Bytes, Int64, TargetKind, Targetable, Targeted, UnknownFields, wildcard};
 
 /// Whether the package `package` is below `name` by its name: whether it
 /// extends `name` by one or more whole dot-separated parts. `notes.v1` is
@@ -35,6 +36,18 @@ fn kind_of(role: Role) -> Option<TargetKind> {
         Role::Enum => Some(TargetKind::Enum),
         Role::Field | Role::OneofMember => Some(TargetKind::Field),
         Role::Oneof | Role::EnumValue | Role::EnumAlias => None,
+    }
+}
+
+/// The kind of element that holds an element of `role`, when it is a
+/// member of one: a message holds its fields and oneofs, an enum its
+/// values, a service its methods.
+fn holder_of(role: Role) -> Option<TargetKind> {
+    match role {
+        Role::Field | Role::OneofMember | Role::Oneof => Some(TargetKind::Message),
+        Role::EnumValue | Role::EnumAlias => Some(TargetKind::Enum),
+        Role::Method => Some(TargetKind::Service),
+        Role::Package | Role::Service | Role::Message | Role::Enum => None,
     }
 }
 
@@ -70,6 +83,7 @@ impl Builder {
                             "a wildcard over packages",
                             &kinds::<T>(),
                             None,
+                            None,
                             self.spelling,
                         ));
                     }
@@ -95,11 +109,18 @@ impl Builder {
                 }
             };
             if !kind_of(role).is_some_and(|kind| T::KINDS.contains(&kind)) {
+                // A member of the element the option is a property of
+                // points at the element that holds it.
+                let holder = (holder_of(role) == Some(T::ELEMENT))
+                    .then(|| name.rsplit_once('.').map(|(outer, _)| outer))
+                    .flatten()
+                    .map(|outer| (outer, T::ELEMENT.noun(), value.written()));
                 self.diagnostics.push(Problem::invalid_target_kind(
                     T::KEY,
                     name,
                     role.what(),
                     &kinds::<T>(),
+                    holder,
                     site,
                     self.spelling,
                 ));
@@ -184,6 +205,29 @@ impl Builder {
                 target.file.name(),
             );
         }
+        // A map field's entry message is protobuf's, not one elm-connect
+        // generates: a map is a `Dict` in its message's record.
+        if let Some(entry) = pool.get_message_by_name(name)
+            && entry.is_map_entry()
+            && let Some(holder) = entry.parent_message()
+            && let Some(map) = holder
+                .fields()
+                .find(|field| field.is_map() && field.kind().as_message() == Some(&entry))
+        {
+            let (instead, noun) = if T::KINDS.contains(&TargetKind::Field) {
+                (map.full_name(), "map field")
+            } else {
+                (holder.full_name(), "message that holds it")
+            };
+            return Problem::map_entry_target(
+                T::KEY,
+                name,
+                map.full_name(),
+                (instead, noun),
+                value.written(),
+                self.spelling,
+            );
+        }
         let lower: BTreeSet<String> = pool
             .files()
             .map(|file| file.package_name().to_owned())
@@ -209,9 +253,23 @@ impl Builder {
         )
     }
 
+    /// The value of the option `T` for the element of the kind
+    /// [`Targetable::ELEMENT`] whose proto full name is `name`, declared in
+    /// the package `package`, with `annotation` its proto annotation for
+    /// the option, if it has one: the most specific setting covering it
+    /// ([`Targeted::resolve`]). Every option resolves its elements here.
+    pub(super) fn setting<T: ElementOption>(
+        &self,
+        name: &str,
+        package: &str,
+        annotation: Option<T>,
+    ) -> T {
+        T::option(self).resolve(name, package, annotation)
+    }
+
     /// The value of the option `T` for `field`, whose values are of type
     /// `ty` and whose proto annotation for the option is `annotation`
-    /// ([`Targeted::resolve`]). A target naming the field is reported when
+    /// ([`Self::setting`]). A target naming the field is reported when
     /// the option does not change the field's generated code
     /// ([`changes`]).
     pub(super) fn field_setting<T: FieldOption>(
@@ -220,10 +278,9 @@ impl Builder {
         ty: &TypeRef,
         annotation: Option<T>,
     ) -> T {
-        let option = T::option(self);
-        let package = field.parent_file().package_name().to_owned();
-        let value = option.resolve(field.full_name(), &package, annotation);
-        if let Some(given) = option.targets().get(field.full_name()).copied()
+        let file = field.parent_file();
+        let value = self.setting(field.full_name(), file.package_name(), annotation);
+        if let Some(given) = T::option(self).targets().get(field.full_name()).copied()
             && !changes::<T>(ty)
         {
             let path = [field.path(), &[tag::FIELD_NAME]].concat();
@@ -242,22 +299,39 @@ impl Builder {
     }
 }
 
-/// An option that takes field targets and decides how a field holds its
-/// values, so that the IR resolves it for each field into the field's
-/// [`Holding`].
-pub(super) trait FieldOption: Targetable {
+/// An option that takes targets, as the builder was given it, so that
+/// [`Builder::setting`] resolves it for each element it is a property of.
+pub(super) trait ElementOption: Targetable {
     /// The option as the builder was given it.
     fn option(builder: &Builder) -> &Targeted<Self>;
+}
 
+/// An option of fields that decides how a field holds its values, so that
+/// the IR resolves it for each field into the field's [`Holding`].
+pub(super) trait FieldOption: ElementOption {
     /// `holding` with the option's value `self`.
     fn hold(self, holding: Holding) -> Holding;
 }
 
-impl FieldOption for Int64 {
+impl ElementOption for Int64 {
     fn option(builder: &Builder) -> &Targeted<Self> {
         &builder.int64
     }
+}
 
+impl ElementOption for Bytes {
+    fn option(builder: &Builder) -> &Targeted<Self> {
+        &builder.bytes
+    }
+}
+
+impl ElementOption for UnknownFields {
+    fn option(builder: &Builder) -> &Targeted<Self> {
+        &builder.unknown_fields
+    }
+}
+
+impl FieldOption for Int64 {
     fn hold(self, holding: Holding) -> Holding {
         Holding {
             int64: self,
@@ -267,10 +341,6 @@ impl FieldOption for Int64 {
 }
 
 impl FieldOption for Bytes {
-    fn option(builder: &Builder) -> &Targeted<Self> {
-        &builder.bytes
-    }
-
     fn hold(self, holding: Holding) -> Holding {
         Holding {
             bytes: self,

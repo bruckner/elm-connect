@@ -1,0 +1,16 @@
+// No package target covers `unknown_fields_plain.v1`: its messages keep
+// unknown fields, the value for everything, but where a message target
+// says otherwise.
+syntax = "proto3";
+
+package unknown_fields_plain.v1;
+
+message Card {
+  string title = 1;
+}
+
+// Targeted `drop`, against the value for everything.
+message Scratch {
+  string text = 1;
+  Card card = 2;
+}

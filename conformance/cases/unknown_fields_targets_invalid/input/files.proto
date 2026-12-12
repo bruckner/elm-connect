@@ -1,0 +1,23 @@
+// unknown_fields is a property of a message: a target names a message or
+// a package, and anything else is refused (options.txt).
+syntax = "proto3";
+
+package files.v1;
+
+message File {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_TEXT = 1;
+  }
+  string name = 1;
+  map<string, string> labels = 2;
+  oneof source {
+    string path = 3;
+    string url = 4;
+  }
+  Kind kind = 5;
+}
+
+service FileService {
+  rpc GetFile(File) returns (File);
+}

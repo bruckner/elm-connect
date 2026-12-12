@@ -1,0 +1,1 @@
+unknown_fields=keep,unknown_fields=unknown_fields_targets.*:drop,unknown_fields=unknown_fields_targets.v1:keep,unknown_fields=unknown_fields_targets.v1.Draft:drop,unknown_fields=unknown_fields_targets.v1.Draft.Revision:keep,unknown_fields=unknown_fields_targets.v1.Note.Body:drop,unknown_fields=unknown_fields_plain.v1.Scratch:drop

@@ -35,8 +35,9 @@ pub struct Options {
     pub codec: Codec,
     /// Whether a message read from protobuf binary keeps the fields its
     /// schema does not know, in a record field `unknownFields_`
-    /// (`unknown_fields=`).
-    pub unknown_fields: UnknownFields,
+    /// (`unknown_fields=`): for everything, and for the messages and
+    /// packages its targets name.
+    pub unknown_fields: Targeted<UnknownFields>,
     /// Whether a generated proto3 JSON decoder fails on a name its schema
     /// does not have, an object key naming no field or an enum value name
     /// the enum does not declare (`unknown_json_fields=`, design §3.3).
@@ -160,24 +161,25 @@ impl Options {
                 problems.push(Problem::duplicate_option(key));
                 continue;
             }
-            let set =
-                match key {
-                    "int64" => options.int64.add_written(value, Spelling::Parameter),
-                    "bytes" => options.bytes.add_written(value, Spelling::Parameter),
-                    "unbound_methods" => value_of(key, value, UnboundMethods::VALUES)
-                        .map(|v| options.unbound_methods = v),
-                    "streaming_methods" => value_of(key, value, StreamingMethods::VALUES)
-                        .map(|v| options.streaming_methods = v),
-                    "codec" => value_of(key, value, Codec::VALUES).map(|v| options.codec = v),
-                    "unknown_fields" => value_of(key, value, UnknownFields::VALUES)
-                        .map(|v| options.unknown_fields = v),
-                    "unknown_json_fields" => value_of(key, value, UnknownJsonFields::VALUES)
-                        .map(|v| options.unknown_json_fields = v),
-                    "unknown_enums" => value_of(key, value, UnknownEnums::VALUES)
-                        .map(|v| options.unknown_enums = v),
-                    "rename" => options.add_rename(value),
-                    _ => parse_module_prefix(value).map(|v| options.module_prefix = Some(v)),
-                };
+            let set = match key {
+                "int64" => options.int64.add_written(value, Spelling::Parameter),
+                "bytes" => options.bytes.add_written(value, Spelling::Parameter),
+                "unbound_methods" => value_of(key, value, UnboundMethods::VALUES)
+                    .map(|v| options.unbound_methods = v),
+                "streaming_methods" => value_of(key, value, StreamingMethods::VALUES)
+                    .map(|v| options.streaming_methods = v),
+                "codec" => value_of(key, value, Codec::VALUES).map(|v| options.codec = v),
+                "unknown_fields" => options
+                    .unknown_fields
+                    .add_written(value, Spelling::Parameter),
+                "unknown_json_fields" => value_of(key, value, UnknownJsonFields::VALUES)
+                    .map(|v| options.unknown_json_fields = v),
+                "unknown_enums" => {
+                    value_of(key, value, UnknownEnums::VALUES).map(|v| options.unknown_enums = v)
+                }
+                "rename" => options.add_rename(value),
+                _ => parse_module_prefix(value).map(|v| options.module_prefix = Some(v)),
+            };
             if let Err(problem) = set {
                 problems.push(problem);
             }
@@ -227,11 +229,7 @@ impl Options {
                 StreamingMethods::VALUES,
             ),
             recorded("codec", self.codec.as_str(), Codec::VALUES),
-            recorded(
-                "unknown_fields",
-                self.unknown_fields.as_str(),
-                UnknownFields::VALUES,
-            ),
+            self.unknown_fields.recorded(),
             recorded(
                 "unknown_json_fields",
                 self.unknown_json_fields.as_str(),
@@ -299,7 +297,7 @@ pub const KEYS: [&str; 10] = [
 
 /// The keys of the options that take targets, `key=<proto full
 /// name>:<value>` beside their `key=value`.
-pub const TAKE_TARGETS: [&str; 2] = [Int64::KEY, Bytes::KEY];
+pub const TAKE_TARGETS: [&str; 3] = [Int64::KEY, Bytes::KEY, UnknownFields::KEY];
 
 /// Whether the option `key` takes targets.
 fn takes_targets(key: &str) -> bool {
@@ -372,13 +370,20 @@ impl TargetKind {
 }
 
 /// The value of an option that takes targets: what the option is called,
-/// the values it takes, and the kinds of element its targets name.
+/// the values it takes, the kind of element it is a property of, and the
+/// kinds of element its targets name.
 pub trait Targetable: Copy + Default + std::str::FromStr + 'static {
     /// The option's key, as the plugin parameter writes it.
     const KEY: &'static str;
     /// The values the option takes, as written, the default first.
     const VALUES: &'static [&'static str];
-    /// The kinds of element a target of the option can name.
+    /// The kind of element the option is a property of: the IR resolves
+    /// the option once for each element of this kind, and a target naming
+    /// something inside one (a field of a message, say, for an option of
+    /// messages) points at the element that holds it.
+    const ELEMENT: TargetKind;
+    /// The kinds of element a target of the option can name: its
+    /// [`Self::ELEMENT`] and the kinds that hold one.
     const KINDS: &'static [TargetKind];
 
     /// The value as written.
@@ -564,6 +569,7 @@ impl Int64 {
 impl Targetable for Int64 {
     const KEY: &'static str = "int64";
     const VALUES: &'static [&'static str] = Int64::VALUES;
+    const ELEMENT: TargetKind = TargetKind::Field;
     const KINDS: &'static [TargetKind] =
         &[TargetKind::Field, TargetKind::Message, TargetKind::Package];
 
@@ -612,6 +618,7 @@ impl Bytes {
 impl Targetable for Bytes {
     const KEY: &'static str = "bytes";
     const VALUES: &'static [&'static str] = Bytes::VALUES;
+    const ELEMENT: TargetKind = TargetKind::Field;
     const KINDS: &'static [TargetKind] =
         &[TargetKind::Field, TargetKind::Message, TargetKind::Package];
 
@@ -793,6 +800,17 @@ impl UnknownFields {
             UnknownFields::Drop => "drop",
             UnknownFields::Keep => "keep",
         }
+    }
+}
+
+impl Targetable for UnknownFields {
+    const KEY: &'static str = "unknown_fields";
+    const VALUES: &'static [&'static str] = UnknownFields::VALUES;
+    const ELEMENT: TargetKind = TargetKind::Message;
+    const KINDS: &'static [TargetKind] = &[TargetKind::Message, TargetKind::Package];
+
+    fn written(self) -> &'static str {
+        self.as_str()
     }
 }
 
@@ -1413,7 +1431,55 @@ mod tests {
             "The option `bytes` is `base64` for `a.B`, which is not one of its values. `bytes` \
              is `string` or `bytes`, for everything or for one element: `bytes=a.B:bytes`."
         );
-        assert_eq!(TAKE_TARGETS, ["int64", "bytes"]);
+    }
+
+    #[test]
+    fn unknown_fields_takes_a_value_and_message_and_package_targets() {
+        let option = parse(
+            "unknown_fields=keep,unknown_fields=a.v1.M:drop,unknown_fields=a.v1.M.N:keep,\
+             unknown_fields=b.v1:drop,unknown_fields=b.*:keep",
+        )
+        .expect("valid")
+        .unknown_fields;
+        assert_eq!(option.global(), UnknownFields::Keep);
+        let resolve = |name, package| option.resolve(name, package, None);
+        // A message's own target, then each enclosing message's from the
+        // inside out, then its package's, then wildcards, then the value
+        // for everything.
+        assert_eq!(resolve("a.v1.M", "a.v1"), UnknownFields::Drop);
+        assert_eq!(resolve("a.v1.M.N", "a.v1"), UnknownFields::Keep);
+        assert_eq!(resolve("a.v1.M.O", "a.v1"), UnknownFields::Drop);
+        assert_eq!(resolve("a.v1.M.N.P", "a.v1"), UnknownFields::Keep);
+        assert_eq!(resolve("a.v1.Other", "a.v1"), UnknownFields::Keep);
+        assert_eq!(resolve("b.v1.M", "b.v1"), UnknownFields::Drop);
+        assert_eq!(resolve("b.v2.M", "b.v2"), UnknownFields::Keep);
+        assert_eq!(
+            Targeted::<UnknownFields>::default().resolve("a.v1.M", "a.v1", None),
+            UnknownFields::Drop
+        );
+        for spelling in [Spelling::Parameter, Spelling::Flags] {
+            assert_eq!(
+                parse_setting::<UnknownFields>("notes.v1.Note:keep", spelling).ok(),
+                Some(Setting::Target("notes.v1.Note".into(), UnknownFields::Keep))
+            );
+        }
+        assert_eq!(
+            codes("unknown_fields=a.B:keep,unknown_fields=a.B:drop,unknown_fields=a.C:maybe"),
+            [Code::DuplicateOption, Code::UnknownOption]
+        );
+        assert_eq!(
+            parse("unknown_fields=b.C:drop,unknown_fields=keep,int64=int,unknown_fields=a.B:drop")
+                .map(|o| o.recorded()),
+            Ok([
+                "int64=int",
+                "unknown_fields=keep",
+                "unknown_fields=a.B:drop",
+                "unknown_fields=b.C:drop"
+            ]
+            .map(str::to_owned)
+            .to_vec())
+        );
+        assert_eq!(TAKE_TARGETS, ["int64", "bytes", "unknown_fields"]);
     }
 
     #[test]
@@ -1422,7 +1488,8 @@ mod tests {
             error("codec=a.B:json"),
             "The option `codec` is `a.B:json`, a target, but `codec` takes none. `codec` is \
              `both`, `json` or `binary` for everything; left out, it is `both`. A target, \
-             `<proto full name>:<value>`, is for an option that takes them: `int64` or `bytes`."
+             `<proto full name>:<value>`, is for an option that takes them: `int64`, `bytes` or \
+             `unknown_fields`."
         );
         assert!(
             error("unknown_json_fields=notes.v1:reject")

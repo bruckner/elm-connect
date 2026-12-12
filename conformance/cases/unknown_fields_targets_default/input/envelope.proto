@@ -1,0 +1,16 @@
+// Generated with a target alone (options.txt): the value for everything is
+// the default, `drop`, and one message target keeps unknown fields.
+syntax = "proto3";
+
+package unknown_fields_targets_default.v1;
+
+// Targeted `keep`, against the default `drop`.
+message Envelope {
+  string id = 1;
+  Payload payload = 2;
+}
+
+// The default: dropped, though a kept message holds it.
+message Payload {
+  bytes data = 1;
+}

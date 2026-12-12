@@ -11,3 +11,4 @@ mod rename;
 mod render;
 mod routes;
 mod services;
+mod targets;

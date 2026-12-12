@@ -143,12 +143,18 @@ struct GenArgs {
     #[arg(long, value_name = "both|json|binary", default_value = "both")]
     codec: Codec,
     /// What a field protobuf binary carries and the schema does not know
-    /// becomes: `drop` or `keep`.
+    /// becomes: `drop` or `keep`; for one message or package,
+    /// `<proto full name>:<value>`.
     ///
-    /// `drop`: skipped. `keep`: kept in each message's `unknownFields_`
+    /// `drop`: skipped. `keep`: kept in the message's `unknownFields_`
     /// record field, written back after the known fields, seen by `==`.
-    #[arg(long, value_name = "drop|keep", default_value = "drop")]
-    unknown_fields: UnknownFields,
+    /// Left out, it is `drop`. Repeatable: `--unknown-fields keep
+    /// --unknown-fields notes.v1.Note:drop` keeps them in every message
+    /// but `notes.v1.Note` and the messages nested in it. A package covers
+    /// the messages declared in it (`'notes.*'` covers the packages below
+    /// `notes`), and the most specific wins.
+    #[arg(long, value_name = "drop|keep|PROTO:VALUE", value_parser = setting::<UnknownFields>)]
+    unknown_fields: Vec<Setting<UnknownFields>>,
     /// What a name the schema does not have does in proto3 JSON, an object
     /// key naming no field or an unknown enum value name: `ignore` or
     /// `reject`.
@@ -210,7 +216,6 @@ impl GenArgs {
         options.unbound_methods = self.unbound_methods;
         options.streaming_methods = self.streaming_methods;
         options.codec = self.codec;
-        options.unknown_fields = self.unknown_fields;
         options.unknown_json_fields = self.unknown_json_fields;
         options.unknown_enums = self.unknown_enums;
         options.module_prefix = self.module_prefix.clone();
@@ -218,6 +223,11 @@ impl GenArgs {
         let mut problems = Diagnostics::new();
         add_settings(&mut options.int64, &self.int64, &mut problems);
         add_settings(&mut options.bytes, &self.bytes, &mut problems);
+        add_settings(
+            &mut options.unknown_fields,
+            &self.unknown_fields,
+            &mut problems,
+        );
         for entry in &self.rename {
             if let Err(problem) = options.add_rename(entry) {
                 problems.push(problem);

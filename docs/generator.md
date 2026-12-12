@@ -20,7 +20,7 @@ otherwise.
 
 | Proto | Elm |
 |---|---|
-| `message Note` | `type alias Note = { … }`, a record with a field per proto field in declaration order, named in lowerCamelCase (`create_time` → `createTime`); with it `defaultNote`, `encodeNote`, `decodeNote` and `messageNote : Proto.Message.Message Note`, its typed value. Build a message from its default by record update, `{ defaultNote | title = "x" }`, rather than as a record literal: the update keeps compiling when the message gains a field. Elm's record update takes an unqualified name, so `{ Notes.V1.defaultNote | … }` does not compile; bind the default first, `let note = Notes.V1.defaultNote in { note | title = "x" }` ([quick start](quickstart.md#4-send-a-call)). Under `unknown_fields=keep` the record ends in `unknownFields_ : Proto.Unknown.Fields`, the fields read from a protobuf binary whose field numbers or types are unrecognized |
+| `message Note` | `type alias Note = { … }`, a record with a field per proto field in declaration order, named in lowerCamelCase (`create_time` → `createTime`); with it `defaultNote`, `encodeNote`, `decodeNote` and `messageNote : Proto.Message.Message Note`, its typed value. Build a message from its default by record update, `{ defaultNote | title = "x" }`, rather than as a record literal: the update keeps compiling when the message gains a field. Elm's record update takes an unqualified name, so `{ Notes.V1.defaultNote | … }` does not compile; bind the default first, `let note = Notes.V1.defaultNote in { note | title = "x" }` ([quick start](quickstart.md#4-send-a-call)). When the message keeps unknown fields (`unknown_fields=keep`, for everything or by target) the record ends in `unknownFields_ : Proto.Unknown.Fields`, the fields read from a protobuf binary whose field numbers or types are unrecognized |
 | `string`, `bool` | `String`, `Bool` |
 | `int32`, `uint32`, `sint32`, `fixed32`, `sfixed32` | `Int` |
 | `double`, `float` | `Float` |
@@ -113,13 +113,16 @@ a name, end it in a wildcard: `notes.*` covers `notes.v1` and
 `notes.admin.v1`, every package whose name is `notes.` and one or more
 further parts, but not `notes` itself. The wildcard is only ever the
 whole last part, as in `google.api`'s selectors, and an option that
-takes package targets takes it. Where several settings cover a field,
-the most specific wins: a target naming the field, then its message's,
-then each enclosing message's from the inside out, then its package's,
-then each wildcard covering its package from the longest prefix to the
-shortest, then the value for everything, then the default. Today
-`int64` and `bytes` take targets, each naming a field, a message, a
-package or the packages below a name.
+takes package targets takes it. Where several settings cover an
+element, the most specific wins: a target naming the element, then the
+target of each message enclosing it from the inside out (a field's own
+message first), then its package's, then each wildcard covering its
+package from the longest prefix to the shortest, then the value for
+everything, then the default. Today `int64` and `bytes`, which decide
+how a field holds its values, take targets naming a field, a message, a
+package or the packages below a name; `unknown_fields`, which a message
+decides for itself, takes targets naming a message, a package or the
+packages below a name.
 
 | Option | CLI flag | Values | Effect |
 |---|---|---|---|
@@ -128,7 +131,7 @@ package or the packages below a name.
 | `unbound_methods` | `--unbound-methods` | `implicit` (default), `error` | What a method without a `google.api.http` rule gets. `implicit`: a call like any other, sent over transcoding on the implicit route ([transcoding.md](transcoding.md#methods-without-an-http-rule)). `error`: a `services::unbound_method` diagnostic, for servers that serve rules alone. |
 | `streaming_methods` | `--streaming-methods` | `error` (default), `skip` | What a client, server or bidirectional streaming method gets. `error`: a `services::streaming` diagnostic. `skip`: left out of its service's module, with a warning on stderr, and the rest generated. |
 | `codec` | `--codec` | `both` (default), `json`, `binary` | The codec each method's calls are typed at, the `codec` in `Rpc.Call codec req res`, and so which clients send them. It does not decide which codecs exist: every message gets both, its typed value and its package's `registry` whatever it says. `both`: free in the codec; calls are `Rpc.Call codec req res`, which any client sends. `json`: proto3 JSON alone, which Connect's JSON codec and transcoding speak; calls are `Rpc.Call Rpc.Json req res`. `binary`: protobuf binary alone, which Connect's binary codec (its `application/proto`) and gRPC-Web speak; calls are `Rpc.Call Rpc.Binary req res`. `json` and `binary` are for an application that speaks one codec: narrower call types, and the other codec's code behind each call left out of its bundle; a minimal JSON client is 7.2 KB gzipped (40 %) smaller and starts 1.3 ms sooner under `json` than under the default. See [Binary codecs](#binary-codecs) and [calling.md](calling.md#choosing-the-codec). |
-| `unknown_fields` | `--unknown-fields` | `drop` (default), `keep` | What becomes of a field that protobuf binary carries and the message's schema does not know, such as one a newer server added. `drop`: skipped, so a message read and written back loses it. `keep`: every message record gains a last field, `unknownFields_ : Proto.Unknown.Fields`, in which a binary read keeps such fields (and a declared field in a wire type its declaration does not take); a binary write puts them back after the known fields, and `==` sees them. Proto3 JSON carries none: a JSON read gives none and a JSON write leaves them out. Every record literal of a generated message then names the field, `unknownFields_ = Proto.Unknown.empty`; a record built from the default (`{ note \| title = "x" }`) needs nothing. Messages the runtime holds as its own types (the well-known types) and map entries keep nothing. The `Proto.Unknown` module documents the field and what `==` calls equal. The cost: about 0.7 KB gzipped on the notes example and 0.5 KB on a minimal binary client; a binary decode 1 to 2 % slower with no unknown fields to keep, and slower as more arrive (decisions.md, "Unknown fields kept in the record, by option"). |
+| `unknown_fields` | `--unknown-fields` | `drop` (default), `keep`; targets: message, package | What becomes of a field that protobuf binary carries and the message's schema does not know, such as one a newer server added. `drop`: skipped, so a message read and written back loses it. `keep`: the message's record gains a last field, `unknownFields_ : Proto.Unknown.Fields`, in which a binary read keeps such fields (and a declared field in a wire type its declaration does not take); a binary write puts them back after the known fields, and `==` sees them. Proto3 JSON carries none: a JSON read gives none and a JSON write leaves them out. Every record literal of a message that keeps them then names the field, `unknownFields_ = Proto.Unknown.empty`; a record built from the default (`{ note \| title = "x" }`) needs nothing. Each message follows its own setting, its record, default and codecs alike: a kept message may hold a dropped one and the reverse, and each keeps or drops its own. A target naming a field, oneof, enum, service or method is `options::invalid_target`: name the message. Messages the runtime holds as its own types (the well-known types) and map entries keep nothing. The `Proto.Unknown` module documents the field and what `==` calls equal. The cost: about 0.7 KB gzipped on the notes example and 0.5 KB on a minimal binary client; a binary decode 1 to 2 % slower with no unknown fields to keep, and slower as more arrive (decisions.md, "Unknown fields kept in the record, by option"). |
 | `unknown_json_fields` | `--unknown-json-fields` | `ignore` (default), `reject` | What proto3 JSON does with a name the client's schema does not have: an object key its message has no field for, and an enum value name its enum does not declare. `ignore`: the key is skipped and the enum name dropped, read as if the field, list element, map entry or oneof member holding it had not been sent (a field without presence reads it as the zero value), so a field or value a newer server adds does not fail the message it is in, as protobuf-go and protobuf-es read JSON when told to ignore unknown input, which connect-go and connect-es do by default. `reject`: the decode fails at that key or name, as protobuf's own parsers do by default; a key fails naming the message (`Expecting only the fields of notes.v1.Note`), a name naming the enum (`Expecting a value of enum "Visibility"`), each at its place in the failure's path. A field is known under its JSON name and its proto name. Under `reject` a `google.protobuf.Empty` reads from `{}` alone, and an `Any` holding a well-known type in its `"value"` form takes no key but `"@type"` and `"value"`. An unknown enum number is not a name: `unknown_enums` decides it. What stays lenient under `reject`: a Connect error body and `google.rpc.Status`, the runtime's own typed values (the well-known types, `Proto.ErrorDetails`), and an `Any` whose packed type was generated without the option, since the registry's entry for the type reads its fields. An error detail of a type generated under `reject` that holds an unknown key reads as an `Err` for that detail alone; the error and its other details still arrive. It applies to every message and enum of the invocation. Packages can take different values only from separate invocations, each into its own out directory and checked the same way, and only when no message of one refers to a type of another, since a reference to a package the invocation does not generate is `generate::not_generated`. |
 | `unknown_enums` | `--unknown-enums` | `drop` (default), `keep` | What becomes of the number of an enum value the proto does not declare, read from protobuf binary or as a proto3 JSON integer, such as one a newer server added. `drop`: read as if the field, list element, map entry or oneof member holding it had not been sent; a field without presence reads it as the zero value. `keep`: every enum gains a last constructor, `VisibilityUnrecognized (Proto.Enum.Unrecognized Visibility)`, holding the number: the field holds it, a list keeps it in its place, a map keeps the entry, an `optional` field is `Just` it and a oneof is set to that member; it is written back as the number, in binary, as a bare JSON integer, and as decimal digits in a URL path or query ([transcoding.md](transcoding.md#what-a-call-sends)). `Proto.Enum.number` reads the number and `==` compares it; only the generated conversion from a number makes one. An unknown name carries no number, so it stays `unknown_json_fields`'s, and a JSON integer outside `int32` reads as under `drop`. Every `case` on an enum then needs a branch for the new constructor, and a declared value whose constructor would take its name is `naming::constructor_collision` (rename the value). The cost: 222 B minified, 82 B gzipped on the notes example, and decoding 100 packed enums about 5 % slower from binary and up to 11 % from JSON (decisions.md, "Unknown enum numbers kept by option, in an opaque payload"). It applies to every enum of the invocation, which can differ between packages only as `unknown_json_fields` can. |
 | `rename` | `--rename` | `<proto full name>:<Elm name>`, repeatable | An Elm name in place of the one the naming rules derive, for a package (its module), service, method, message, enum, field, oneof or enum value. The escape for names that collide or have no Elm form. |
@@ -175,6 +178,18 @@ the plugin parameter, or `--bytes <proto full name>:bytes` on the CLI,
 holds the `bytes` values of that field, message or package as `Bytes`
 and every other as the base64 `String`.
 
+`unknown_fields` takes targets naming a message or a package. To keep
+the unknown fields of `notes.v1.Note`, and of the messages nested in
+it, and drop every other message's:
+
+```sh
+protoc -I proto -I googleapis --elm-connect_out=generated \
+  --elm-connect_opt=unknown_fields=notes.v1.Note:keep \
+  notes/v1/notes.proto
+elm-connect gen -I proto notes/v1/notes.proto --out generated \
+  --unknown-fields notes.v1.Note:keep
+```
+
 A record then holds each field as its setting says; here a message
 targeted `string` under `int64=int`, its `balance` declared
 `[jstype = JS_NUMBER]` and its `tallies` targeted `int`:
@@ -213,9 +228,11 @@ googleapis files it carries ([install.md](install.md#googleapis)).
 `rename` and targets take the proto's names as declared
 (`notes.v1.Note.page_count`, not `pageCount`). A target that names
 nothing generated, or a wildcard that covers no generated package, is
-`options::unknown_target`; one naming a kind of element the option
-does not take, a field whose code it does not change, or a `*`
-anywhere but as the whole last part of a package name, is
+`options::unknown_target`, as is a map field's entry message
+(`notes.v1.Note.LabelsEntry`), which is a `Dict` in its message's
+record rather than a message of its own; one naming a kind of element
+the option does not take, a field whose code it does not change, or a
+`*` anywhere but as the whole last part of a package name, is
 `options::invalid_target`.
 
 The second line of every generated module records the options it was

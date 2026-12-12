@@ -142,6 +142,7 @@ mod tests {
             oneofs,
             wrapper: None,
             recursive: false,
+            unknown_fields: crate::options::UnknownFields::Drop,
             doc: Doc::default(),
         }
     }

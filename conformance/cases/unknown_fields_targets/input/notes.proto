@@ -1,0 +1,83 @@
+// Generated with `unknown_fields=keep` and targets (options.txt): a
+// message keeps the fields protobuf binary carries and its schema does not
+// know, in `unknownFields_`, but where a target says `drop`. The most
+// specific setting wins: a message's own target, each enclosing message's,
+// its package's, the wildcards covering its package, then the value for
+// everything. Each message's record, default and codecs follow its own
+// value, whatever the messages holding it or held by it keep.
+syntax = "proto3";
+
+package unknown_fields_targets.v1;
+
+import "google/api/annotations.proto";
+import "archive.proto";
+import "plain.proto";
+
+// `unknown_fields_targets.v1` is targeted `keep`, which overrides the
+// wildcard target `unknown_fields_targets.*:drop`.
+message Note {
+  // Nested and targeted `drop`: a kept message holding a dropped one.
+  message Body {
+    // Nested: inherits `drop` from the message holding it.
+    message Span {
+      int32 start = 1;
+      int32 end = 2;
+    }
+    string text = 1;
+    repeated Span spans = 2;
+  }
+  // Nested: inherits the package's `keep`.
+  message Meta {
+    string author = 1;
+  }
+  string id = 1;
+  Body body = 2;
+  Meta meta = 3;
+  // Of another package, which the wildcard drops.
+  map<string, unknown_fields_targets.archive.v1.Attachment> attachments = 4;
+  // Of a package no target covers, which keeps them.
+  unknown_fields_plain.v1.Card card = 5;
+  oneof origin {
+    Body quoted = 6;
+    string source = 7;
+  }
+}
+
+// Targeted `drop`, against the package's `keep`.
+message Draft {
+  // Nested and targeted `keep`: a dropped message holding a kept one. It
+  // holds a `Draft` in turn, so the two are on one cycle with different
+  // values.
+  message Revision {
+    int32 number = 1;
+    Draft based_on = 2;
+  }
+  // Nested and recursive: inherits `drop`, and so does its wrapper.
+  message Outline {
+    string heading = 1;
+    repeated Outline children = 2;
+  }
+  string title = 1;
+  repeated Revision revisions = 2;
+  Outline outline = 3;
+}
+
+// The route's request: the package's `keep`. The route reads its path
+// parameter from the record, whichever value the record follows.
+message GetNoteRequest {
+  string id = 1;
+}
+
+// A request and a response that differ: the call's codecs are each
+// message's own.
+service NoteService {
+  rpc SaveDraft(Draft) returns (Note) {
+    option (google.api.http) = {
+      post: "/v1/drafts"
+      body: "*"
+    };
+  }
+  rpc GetNoteBody(GetNoteRequest) returns (Note.Body) {
+    option (google.api.http) = {get: "/v1/notes/{id}/body"};
+  }
+}

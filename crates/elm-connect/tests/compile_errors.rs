@@ -245,7 +245,11 @@ fn a_missing_import_names_the_include_paths_searched() {
         std::slice::from_ref(&absent),
     )
     .expect_err("the include path does not exist");
-    let flat = render_at(&report, 400);
+    // Two absolute paths can outrun any width, so read the help flat.
+    let flat = render_at(&report, 400)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
     assert!(
         flat.contains(&format!("`{}` does not exist.", absent.display())),
         "{flat}"

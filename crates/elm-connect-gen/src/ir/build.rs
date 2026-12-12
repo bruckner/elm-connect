@@ -30,7 +30,9 @@ use super::{
 use super::{Counted, declaration, nesting};
 use crate::diagnostics::{Diagnostics, LineColSpan, Problem, Referrer, Site, Spans, tag};
 use crate::naming::{self, NameError};
-use crate::options::{Bytes, Int64, Options, Spelling, StreamingMethods, Targeted, UnknownEnums};
+use crate::options::{
+    Bytes, Int64, Options, Spelling, StreamingMethods, Targeted, UnknownEnums, UnknownFields,
+};
 
 /// What a rename's help names in place of the proto element's full name.
 const RENAME_PLACEHOLDER: &str = "<proto full name>";
@@ -103,6 +105,7 @@ pub fn build_with_imports(
         streaming_methods: options.streaming_methods,
         spelling: options.spelling,
         unknown_enums: options.unknown_enums,
+        unknown_fields: options.unknown_fields.clone(),
         int64: options.int64.clone(),
         bytes: options.bytes.clone(),
         ..Builder::default()
@@ -151,6 +154,7 @@ pub fn build_with_imports(
     builder.check_renames(pool, &options.rename, &by_package);
     builder.check_targets(pool, &options.int64, &by_package);
     builder.check_targets(pool, &options.bytes, &by_package);
+    builder.check_targets(pool, &options.unknown_fields, &by_package);
 
     for (package, files) in &by_package {
         let module = match builder.renames.get(package) {
@@ -512,6 +516,9 @@ struct Builder {
     int64: Targeted<Int64>,
     /// How `bytes` are held, resolved for each field as it is built.
     bytes: Targeted<Bytes>,
+    /// Whether messages keep the unknown fields binary carries, resolved
+    /// for each message as it is built.
+    unknown_fields: Targeted<UnknownFields>,
 }
 
 impl Builder {
@@ -1591,6 +1598,7 @@ impl Builder {
             oneofs,
             wrapper: None,
             recursive: false,
+            unknown_fields: self.setting(full_name, package, None),
             doc,
         })
     }
