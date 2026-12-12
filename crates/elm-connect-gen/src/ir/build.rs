@@ -1254,7 +1254,8 @@ impl Builder {
                 aliases: Vec::new(),
             });
         }
-        if self.unknown_enums == UnknownEnums::Keep {
+        let unknown_enums = self.unknown_enums;
+        if unknown_enums == UnknownEnums::Keep {
             let unrecognized = naming::enum_unrecognized_constructor(&elm_name);
             let origin = self.origin(
                 file,
@@ -1310,6 +1311,7 @@ impl Builder {
         )
         .map(|built| Enum {
             doc,
+            unknown_enums,
             ..built
                 .with_declaration_order(declared)
                 .with_deprecated(deprecated)

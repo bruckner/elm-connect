@@ -154,7 +154,8 @@
 //!   (`Proto.Json.Decode.filteredMembers`, every member's value in a
 //!   `Maybe`). Their binary reads do the same for a number the enum does
 //!   not declare (`Proto.Binary.enumField`, `enumRepeated`,
-//!   `enumMapEntry`). Under `unknown_enums=keep` the type ends in
+//!   `enumMapEntry`). For an enum that keeps unknown numbers
+//!   (`unknown_enums=keep`, resolved for the enum) the type ends in
 //!   `FooUnrecognized (Proto.Enum.Unrecognized Foo)`, `numberToFoo`
 //!   is `Proto.Enum.orUnrecognized` of the declared numbers and that
 //!   constructor, so it holds any other number, and the JSON decoders,
@@ -247,7 +248,7 @@ use crate::ir::{
     OneofVariant, Package, Service, TypeName,
 };
 use crate::naming::VERSION_VALUE;
-use crate::options::{Codec, Options, UnknownEnums, UnknownJsonFields};
+use crate::options::{Codec, Options, UnknownJsonFields};
 use crate::{DEFAULT_OPTIONS, HEADER_PREFIX, OPTIONS_PREFIX, SENTINEL, VERSION};
 
 pub(crate) use self::field::changes;
@@ -682,9 +683,6 @@ struct Emitter {
     /// Whether JSON decoders fail on an object key naming no field and an
     /// enum value name the enum does not declare.
     unknown_json_fields: UnknownJsonFields,
-    /// Whether every enum holds a number it does not declare, in a last
-    /// constructor.
-    unknown_enums: UnknownEnums,
     /// The codec the `codec` option types methods' calls at, and so which
     /// codecs they carry; package modules emit both whatever it says.
     codec: Codec,
@@ -735,7 +733,6 @@ impl Emitter {
             unqualified: BTreeMap::new(),
             holding: Holding::of(options),
             unknown_json_fields: options.unknown_json_fields,
-            unknown_enums: options.unknown_enums,
             codec: options.codec,
             reach: AnyReach::default(),
             counted: Counted::default(),
@@ -1239,9 +1236,15 @@ mod tests {
         )
     }
 
+    /// `package` emitted under `parameter`, each enum given the parameter's
+    /// `unknown_enums`, as the IR builder gives it.
     fn printed(package: &Package, parameter: &str) -> String {
         let options = Options::from_parameter(parameter).expect("valid");
-        crate::elm::print::print_module(&emit(package, &options).expect("emits"))
+        let mut package = package.clone();
+        for enumeration in &mut package.enums {
+            enumeration.unknown_enums = options.unknown_enums;
+        }
+        crate::elm::print::print_module(&emit(&package, &options).expect("emits"))
     }
 
     #[test]
