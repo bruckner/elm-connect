@@ -1,0 +1,12 @@
+// Targets that name nothing generated, matched as for every option that
+// takes targets: what the name reaches in a package that is not generated,
+// or the generated packages and the name it most nearly spells.
+syntax = "proto3";
+
+package files.v1;
+
+import "shared/v1/blob.proto";
+
+message File {
+  bytes content = 1;
+}

@@ -1,0 +1,13 @@
+options::duplicate_option
+
+  × The option `bytes` is given more than once for `files.v1.File.content`.
+  help: Give `bytes=files.v1.File.content:<value>` once, with the value you
+        mean: a second would silently replace the first.
+
+options::duplicate_option
+
+  × The option `bytes` is given more than once.
+  help: An option's value for everything is given once: a second would
+        silently replace the first, so keep the one you mean. `rename`, and an
+        option that takes targets, may also be given once for each proto
+        element they name.

@@ -16,8 +16,10 @@ pub struct Options {
     /// `jstype` beats every value but a target naming that field (design
     /// §3.4, §6).
     pub int64: Targeted<Int64>,
-    /// How `bytes` fields are held (`bytes=`, design §3.4).
-    pub bytes: Bytes,
+    /// How `bytes` fields are held (`bytes=`): for everything, and for
+    /// the fields, messages and packages its targets name (design §3.4,
+    /// §6).
+    pub bytes: Targeted<Bytes>,
     /// What a method without a `google.api.http` rule gets
     /// (`unbound_methods=`, design §4).
     pub unbound_methods: UnboundMethods,
@@ -155,9 +157,8 @@ impl Options {
             }
             let set =
                 match key {
-                    "int64" => parse_setting(value, Spelling::Parameter)
-                        .and_then(|setting| options.int64.add(setting, Spelling::Parameter)),
-                    "bytes" => value_of(key, value, Bytes::VALUES).map(|v| options.bytes = v),
+                    "int64" => options.int64.add_written(value, Spelling::Parameter),
+                    "bytes" => options.bytes.add_written(value, Spelling::Parameter),
                     "unbound_methods" => value_of(key, value, UnboundMethods::VALUES)
                         .map(|v| options.unbound_methods = v),
                     "streaming_methods" => value_of(key, value, StreamingMethods::VALUES)
@@ -207,39 +208,37 @@ impl Options {
     /// option given its default is left out, so a header written before
     /// an option existed still reads as that option's default.
     pub fn recorded(&self) -> Vec<String> {
-        let mut pairs = self.int64.recorded();
-        let mut set = |key: &str, value: &str, default: &[&str]| {
-            if default.first() != Some(&value) {
-                pairs.push(format!("{key}={value}"));
-            }
-        };
-        set("bytes", self.bytes.as_str(), Bytes::VALUES);
-        set(
-            "unbound_methods",
-            self.unbound_methods.as_str(),
-            UnboundMethods::VALUES,
-        );
-        set(
-            "streaming_methods",
-            self.streaming_methods.as_str(),
-            StreamingMethods::VALUES,
-        );
-        set("codec", self.codec.as_str(), Codec::VALUES);
-        set(
-            "unknown_fields",
-            self.unknown_fields.as_str(),
-            UnknownFields::VALUES,
-        );
-        set(
-            "unknown_json_fields",
-            self.unknown_json_fields.as_str(),
-            UnknownJsonFields::VALUES,
-        );
-        set(
-            "unknown_enums",
-            self.unknown_enums.as_str(),
-            UnknownEnums::VALUES,
-        );
+        let mut pairs = [
+            self.int64.recorded(),
+            self.bytes.recorded(),
+            recorded(
+                "unbound_methods",
+                self.unbound_methods.as_str(),
+                UnboundMethods::VALUES,
+            ),
+            recorded(
+                "streaming_methods",
+                self.streaming_methods.as_str(),
+                StreamingMethods::VALUES,
+            ),
+            recorded("codec", self.codec.as_str(), Codec::VALUES),
+            recorded(
+                "unknown_fields",
+                self.unknown_fields.as_str(),
+                UnknownFields::VALUES,
+            ),
+            recorded(
+                "unknown_json_fields",
+                self.unknown_json_fields.as_str(),
+                UnknownJsonFields::VALUES,
+            ),
+            recorded(
+                "unknown_enums",
+                self.unknown_enums.as_str(),
+                UnknownEnums::VALUES,
+            ),
+        ]
+        .concat();
         for (proto, elm) in &self.rename {
             pairs.push(format!("rename={proto}:{elm}"));
         }
@@ -247,6 +246,17 @@ impl Options {
             pairs.push(format!("module_prefix={prefix}"));
         }
         pairs
+    }
+}
+
+/// The option `key`, which takes one value and `values`, the default
+/// first, as the header records it at `value`: `key=value`, or nothing at
+/// the default.
+fn recorded(key: &str, value: &str, values: &[&str]) -> Vec<String> {
+    if values.first() == Some(&value) {
+        Vec::new()
+    } else {
+        vec![format!("{key}={value}")]
     }
 }
 
@@ -282,18 +292,25 @@ pub const KEYS: [&str; 10] = [
     "module_prefix",
 ];
 
-/// Whether the option `key` takes targets: `key=<proto full name>:<value>`
-/// beside its `key=value`.
+/// The keys of the options that take targets, `key=<proto full
+/// name>:<value>` beside their `key=value`.
+pub const TAKE_TARGETS: [&str; 2] = [Int64::KEY, Bytes::KEY];
+
+/// Whether the option `key` takes targets.
 fn takes_targets(key: &str) -> bool {
-    key == Int64::KEY
+    TAKE_TARGETS.contains(&key)
 }
 
-/// The value of the option `key`, which takes `values`, parsed from
-/// `value`.
+/// The value of the option `key`, which takes `values` and no targets,
+/// parsed from `value`.
 fn value_of<T: std::str::FromStr>(key: &str, value: &str, values: &[&str]) -> Result<T, Problem> {
-    value
-        .parse()
-        .map_err(|_| Problem::unknown_option_value(key, value, values))
+    value.parse().map_err(|_| {
+        if value.contains(':') {
+            Problem::untargeted_option(key, value, values)
+        } else {
+            Problem::unknown_option_value(key, value, values)
+        }
+    })
 }
 
 /// One entry of the rename map, `<proto full name>:<Elm name>`, as its two
@@ -405,9 +422,7 @@ impl<T: Targetable> Targeted<T> {
     /// when that is not the default, then each target as
     /// `key=<proto full name>:<value>` in proto-name order.
     pub fn recorded(&self) -> Vec<String> {
-        let global = self.global().written();
-        let global = (T::VALUES.first() != Some(&global)).then(|| format!("{}={global}", T::KEY));
-        global
+        recorded(T::KEY, self.global().written(), T::VALUES)
             .into_iter()
             .chain(
                 self.targets
@@ -434,6 +449,12 @@ impl<T: Targetable> Targeted<T> {
                 Ok(())
             }
         }
+    }
+
+    /// Adds one setting as written where it was given ([`parse_setting`],
+    /// [`Self::add`]).
+    pub fn add_written(&mut self, text: &str, spelling: Spelling) -> Result<(), Problem> {
+        self.add(parse_setting(text, spelling)?, spelling)
     }
 
     /// The value for the element named `name`, whose proto annotation for
@@ -557,6 +578,17 @@ impl Bytes {
             Bytes::String => "string",
             Bytes::Bytes => "bytes",
         }
+    }
+}
+
+impl Targetable for Bytes {
+    const KEY: &'static str = "bytes";
+    const VALUES: &'static [&'static str] = Bytes::VALUES;
+    const KINDS: &'static [TargetKind] =
+        &[TargetKind::Field, TargetKind::Message, TargetKind::Package];
+
+    fn written(self) -> &'static str {
+        self.as_str()
     }
 }
 
@@ -882,7 +914,7 @@ mod tests {
         assert!(error("int64").contains("`key=value`"));
         assert!(error("colour=red").contains("There is no option `colour`."));
         assert!(error("int64=int,int64=string").contains("more than once"));
-        let bytes = |parameter| parse(parameter).map(|o| o.bytes);
+        let bytes = |parameter| parse(parameter).map(|o| o.bytes.global());
         assert_eq!(bytes(""), Ok(Bytes::String));
         assert_eq!(bytes("bytes=bytes"), Ok(Bytes::Bytes));
         assert_eq!(bytes("bytes=string,int64=int"), Ok(Bytes::String));
@@ -1217,6 +1249,65 @@ mod tests {
     }
 
     #[test]
+    fn bytes_takes_a_value_and_targets_as_int64_does() {
+        let bytes = parse(
+            "bytes=notes.v1.Note.digest:string, bytes=bytes,bytes = notes : bytes,\
+             int64=notes.v1.Note.digest:int",
+        )
+        .expect("valid")
+        .bytes;
+        assert_eq!(bytes.global(), Bytes::Bytes);
+        assert_eq!(
+            bytes.targets().iter().collect::<Vec<_>>(),
+            [
+                (&"notes".to_owned(), &Bytes::Bytes),
+                (&"notes.v1.Note.digest".to_owned(), &Bytes::String)
+            ]
+        );
+        assert_eq!(bytes.resolve("notes.v1.Note.digest", None), Bytes::String);
+        assert_eq!(bytes.resolve("notes.v1.Note.body", None), Bytes::Bytes);
+        assert_eq!(bytes.resolve("other.v1.Note.body", None), Bytes::Bytes);
+        for spelling in [Spelling::Parameter, Spelling::Flags] {
+            assert_eq!(
+                parse_setting::<Bytes>("a.B.c:bytes", spelling).ok(),
+                Some(Setting::Target("a.B.c".into(), Bytes::Bytes))
+            );
+        }
+        assert_eq!(
+            codes("bytes=a.B:bytes,bytes=a.B:string,bytes=:bytes,bytes=a.B:base64"),
+            [
+                Code::DuplicateOption,
+                Code::InvalidTarget,
+                Code::UnknownOption
+            ]
+        );
+        assert_eq!(
+            error("bytes=a.B:base64"),
+            "The option `bytes` is `base64` for `a.B`, which is not one of its values. `bytes` \
+             is `string` or `bytes`, for everything or for one element: `bytes=a.B:bytes`."
+        );
+        assert_eq!(TAKE_TARGETS, ["int64", "bytes"]);
+    }
+
+    #[test]
+    fn an_option_that_takes_no_targets_says_so() {
+        assert_eq!(
+            error("codec=a.B:json"),
+            "The option `codec` is `a.B:json`, a target, but `codec` takes none. `codec` is \
+             `both`, `json` or `binary` for everything; left out, it is `both`. A target, \
+             `<proto full name>:<value>`, is for an option that takes them: `int64` or `bytes`."
+        );
+        assert!(
+            error("unknown_json_fields=notes.v1:reject")
+                .starts_with("The option `unknown_json_fields` is `notes.v1:reject`, a target")
+        );
+        assert_eq!(
+            codes("codec=a.B:json,unknown_enums=a:keep"),
+            [Code::UnknownOption, Code::UnknownOption]
+        );
+    }
+
+    #[test]
     fn the_header_records_targets_after_the_value_in_proto_name_order() {
         let recorded = |parameter| parse(parameter).map(|o| o.recorded());
         assert_eq!(
@@ -1226,6 +1317,18 @@ mod tests {
                 "int64=a.B:string",
                 "int64=b.C.d:string",
                 "bytes=bytes"
+            ]
+            .map(str::to_owned)
+            .to_vec())
+        );
+        assert_eq!(
+            recorded("bytes=b.C:string,int64=a.B:int,bytes=a.B:bytes,bytes=bytes,codec=json"),
+            Ok([
+                "int64=a.B:int",
+                "bytes=bytes",
+                "bytes=a.B:bytes",
+                "bytes=b.C:string",
+                "codec=json"
             ]
             .map(str::to_owned)
             .to_vec())

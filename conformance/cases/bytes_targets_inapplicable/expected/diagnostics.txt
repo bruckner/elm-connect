@@ -1,0 +1,116 @@
+options::invalid_target
+
+  × The target `files.v1.File.source` of `bytes` is a oneof, which `bytes`
+  │ does not take.
+    ╭─[files.proto:22:9]
+ 21 │   Kind kind = 5;
+ 22 │   oneof source {
+    ·         ───┬──
+    ·            ╰── the oneof here
+ 23 │     string path = 6;
+    ╰────
+  help: A target of `bytes` names a field, message or package, and covers what
+        is inside it.
+
+options::invalid_target
+
+  × The target `files.v1.Files.GetFile` of `bytes` is a method, which `bytes`
+  │ does not take.
+    ╭─[files.proto:29:7]
+ 28 │ service Files {
+ 29 │   rpc GetFile(File) returns (File);
+    ·       ───┬───
+    ·          ╰── the method here
+ 30 │ }
+    ╰────
+  help: A target of `bytes` names a field, message or package, and covers what
+        is inside it.
+
+options::invalid_target
+
+  × The target `files.v1.Kind` of `bytes` is an enum, which `bytes` does not
+  │ take.
+    ╭─[files.proto:10:6]
+  9 │
+ 10 │ enum Kind {
+    ·      ──┬─
+    ·        ╰── the enum here
+ 11 │   KIND_UNSPECIFIED = 0;
+    ╰────
+  help: A target of `bytes` names a field, message or package, and covers what
+        is inside it.
+
+options::invalid_target
+
+  × The target `files.v1.File.name` of `bytes` is a field whose generated code
+  │ `bytes` does not change.
+    ╭─[files.proto:16:10]
+ 15 │ message File {
+ 16 │   string name = 1;
+    ·          ──┬─
+    ·            ╰── the field here
+ 17 │   int64 size = 2;
+    ╰────
+  help: The field's Elm type and codecs are the same whether `bytes` is
+        `string` or `bytes`, so `bytes=files.v1.File.name:bytes` does nothing.
+        Remove it, or name the field, message or package you meant.
+
+options::invalid_target
+
+  × The target `files.v1.File.size` of `bytes` is a field whose generated code
+  │ `bytes` does not change.
+    ╭─[files.proto:17:9]
+ 16 │   string name = 1;
+ 17 │   int64 size = 2;
+    ·         ──┬─
+    ·           ╰── the field here
+ 18 │   google.protobuf.StringValue label = 3;
+    ╰────
+  help: The field's Elm type and codecs are the same whether `bytes` is
+        `string` or `bytes`, so `bytes=files.v1.File.size:bytes` does nothing.
+        Remove it, or name the field, message or package you meant.
+
+options::invalid_target
+
+  × The target `files.v1.File.label` of `bytes` is a field whose generated
+  │ code `bytes` does not change.
+    ╭─[files.proto:18:31]
+ 17 │   int64 size = 2;
+ 18 │   google.protobuf.StringValue label = 3;
+    ·                               ──┬──
+    ·                                 ╰── the field here
+ 19 │   // A map's keys are never `bytes`; a map of other values is held alike.
+    ╰────
+  help: The field's Elm type and codecs are the same whether `bytes` is
+        `string` or `bytes`, so `bytes=files.v1.File.label:bytes` does
+        nothing. Remove it, or name the field, message or package you meant.
+
+options::invalid_target
+
+  × The target `files.v1.File.tags` of `bytes` is a field whose generated code
+  │ `bytes` does not change.
+    ╭─[files.proto:20:23]
+ 19 │   // A map's keys are never `bytes`; a map of other values is held alike.
+ 20 │   map<string, string> tags = 4;
+    ·                       ──┬─
+    ·                         ╰── the field here
+ 21 │   Kind kind = 5;
+    ╰────
+  help: The field's Elm type and codecs are the same whether `bytes` is
+        `string` or `bytes`, so `bytes=files.v1.File.tags:bytes` does nothing.
+        Remove it, or name the field, message or package you meant.
+
+options::invalid_target
+
+  × The target `files.v1.File.path` of `bytes` is a field whose generated code
+  │ `bytes` does not change.
+    ╭─[files.proto:23:12]
+ 22 │   oneof source {
+ 23 │     string path = 6;
+    ·            ──┬─
+    ·              ╰── the field here
+ 24 │     bytes inline = 7;
+    ╰────
+  help: The field's Elm type and codecs are the same whether `bytes` is
+        `string` or `bytes`, so `bytes=files.v1.File.path:bytes` does nothing.
+        Remove it, or name the field, message or package you meant.

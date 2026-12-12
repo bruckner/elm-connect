@@ -1,0 +1,69 @@
+// Generated with `bytes=bytes` and targets (options.txt): `bytes` fields
+// are elm/bytes' `Bytes` but where a target says otherwise. The most
+// specific setting wins: a field's own target, its message's target and
+// each enclosing message's, its package's and each enclosing package's,
+// then the value for everything. `bytes` has no proto annotation.
+syntax = "proto3";
+
+package bytes_targets.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/wrappers.proto";
+
+// `bytes_targets.v1` is targeted `bytes`, which overrides the shorter
+// package target `bytes_targets:string`.
+message Blob {
+  // Targeted `string`, against the package's `bytes`.
+  bytes digest = 1;
+  // The package's `bytes`.
+  bytes body = 2;
+  string name = 3;
+}
+
+// Targeted `string`: its fields, and those of the messages nested in it.
+message Archive {
+  // Nested: inherits `string` from the message holding it.
+  message Entry {
+    bytes data = 1;
+  }
+  // Nested and targeted `bytes`, which overrides its parent's target.
+  message Chunk {
+    bytes data = 1;
+    optional bytes tail = 2;
+  }
+
+  // The message's `string`.
+  bytes header = 1;
+  // A field's own target, `bytes`, in a message targeted `string`.
+  bytes checksum = 2;
+  repeated bytes parts = 3;
+  // Targeted `bytes`: a repeated field.
+  repeated bytes frames = 4;
+  // Targeted `bytes`: a map's values.
+  map<string, bytes> by_name = 5;
+  google.protobuf.BytesValue label = 6;
+  // Targeted `bytes`: the wrapper.
+  google.protobuf.BytesValue signature = 7;
+  oneof content {
+    bytes raw = 8;
+    // A field's own target, inside a oneof.
+    bytes packed = 9;
+    string note = 10;
+  }
+  Entry first = 11;
+  Chunk last = 12;
+}
+
+// `key` is the route's path and targeted `string`; `token` is a query
+// parameter under the package's `bytes`. The route and its query encoder
+// hold each as the record does.
+message GetBlobRequest {
+  bytes key = 1;
+  bytes token = 2;
+}
+
+service BlobService {
+  rpc GetBlob(GetBlobRequest) returns (Blob) {
+    option (google.api.http) = {get: "/v1/blobs/{key}"};
+  }
+}

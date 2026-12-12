@@ -19,5 +19,7 @@ options::duplicate_option
 options::duplicate_option
 
   × The option `int64` is given more than once.
-  help: Every option but `rename` takes one value, and a second would silently
-        replace the first. Keep the one you mean.
+  help: An option's value for everything is given once: a second would
+        silently replace the first, so keep the one you mean. `rename`, and an
+        option that takes targets, may also be given once for each proto
+        element they name.

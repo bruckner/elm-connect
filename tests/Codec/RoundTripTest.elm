@@ -10,6 +10,7 @@ sets change, by hand.
 -}
 
 import Codec.RoundTrip exposing (Codec, codec, roundTrip)
+import Dict
 import Expect
 import Generated.Codec.BytesBytes.Codec.V1 as BytesBytes
 import Generated.Codec.Codecs
@@ -18,6 +19,7 @@ import Generated.Codec.DataInt64Int
 import Generated.Codec.Default.Codec.V1 as Default
 import Generated.Codec.Int64Int.Codec.V1 as Int64Int
 import Generated.Codec.Mixed.Codec.V1 as Mixed
+import Generated.Codec.MixedBytes.Codec.V1 as MixedBytes
 import Generated.Codec.Reject.Codec.V1 as Reject
 import Json.Decode
 import Json.Encode
@@ -32,6 +34,7 @@ suite =
         , Codec.RoundTrip.suite "int64=int" Generated.Codec.Codecs.int64Int Generated.Codec.DataInt64Int.samples
         , Codec.RoundTrip.suite "int64=int with targets" Generated.Codec.Codecs.mixed Generated.Codec.DataInt64Int.samples
         , Codec.RoundTrip.suite "bytes=bytes" Generated.Codec.Codecs.bytesBytes Generated.Codec.Data.samples
+        , Codec.RoundTrip.suite "bytes=bytes with targets" Generated.Codec.Codecs.mixedBytes Generated.Codec.Data.samples
         , Codec.RoundTrip.suite "unknown_fields=keep" Generated.Codec.Codecs.keep Generated.Codec.Data.samples
         , Codec.RoundTrip.rejectingSuite "unknown_json_fields=reject" Generated.Codec.Codecs.reject Generated.Codec.Data.samples
         , Codec.RoundTrip.suite "unknown_enums=keep" Generated.Codec.Codecs.enumKeep Generated.Codec.Data.samples
@@ -143,4 +146,21 @@ options =
                         ]
                         ()
             ]
+        , describe "bytes targets"
+            [ test "hold one field of a record as a String and another as Bytes" <|
+                \_ ->
+                    Json.Decode.decodeString MixedBytes.decodeWrappers """{"bytes":"-_8","bytesMap":{"a":"-_8"}}"""
+                        |> Result.map (\value -> ( value.bytes, Dict.keys value.bytesMap ))
+                        |> Expect.equal (Ok ( Just "-_8", [ "a" ] ))
+            , test "keep the text received where the target says String, and write the standard alphabet where the value for everything says Bytes" <|
+                \_ ->
+                    roundTrip wrappersMixedBytes
+                        """{"bytes":"-_8","bytesMap":{"a":"-_8"}}"""
+                        """{"bytes":"-_8","bytesMap":{"a":"+/8="}}"""
+            ]
         ]
+
+
+wrappersMixedBytes : Codec
+wrappersMixedBytes =
+    codec MixedBytes.decodeWrappers (Proto.Json.Encode.encodeTotal << MixedBytes.encodeWrappers)

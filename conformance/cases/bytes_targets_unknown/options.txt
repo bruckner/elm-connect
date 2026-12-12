@@ -1,0 +1,1 @@
+bytes=files.v1.File.contnt:bytes,bytes=shared.v1.Blob.data:bytes,bytes=google.protobuf.BytesValue:bytes

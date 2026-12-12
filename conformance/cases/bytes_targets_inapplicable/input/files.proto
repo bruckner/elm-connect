@@ -1,0 +1,30 @@
+// Targets `bytes` cannot apply to: an element that is not a field, a
+// message or a package, and a field whose generated code is the same
+// whichever value `bytes` takes.
+syntax = "proto3";
+
+package files.v1;
+
+import "google/protobuf/wrappers.proto";
+
+enum Kind {
+  KIND_UNSPECIFIED = 0;
+  KIND_TEXT = 1;
+}
+
+message File {
+  string name = 1;
+  int64 size = 2;
+  google.protobuf.StringValue label = 3;
+  // A map's keys are never `bytes`; a map of other values is held alike.
+  map<string, string> tags = 4;
+  Kind kind = 5;
+  oneof source {
+    string path = 6;
+    bytes inline = 7;
+  }
+}
+
+service Files {
+  rpc GetFile(File) returns (File);
+}

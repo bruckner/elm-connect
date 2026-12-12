@@ -49,7 +49,7 @@ mod rename;
 
 use std::fmt;
 
-use crate::options::Int64;
+use crate::options::{Bytes, Int64, Options};
 
 pub(crate) use build::declared_fields;
 pub use build::{Built, build, build_with, build_with_imports, name_site, unbound_methods};
@@ -444,11 +444,10 @@ pub struct Field {
     /// as the message holding it, through fields or oneof members: a read
     /// of it counts one level of nesting.
     pub recursive: bool,
-    /// How the field holds 64-bit integers: the `int64` option resolved
-    /// for it, from its targets, its `jstype` and the option's value for
-    /// everything (design §6). It matters only to a field whose values
-    /// hold 64-bit integers.
-    pub int64: Int64,
+    /// How the field holds the scalars the options govern: each such
+    /// option resolved for it, from its targets, a proto annotation and the
+    /// option's value for everything (design §6).
+    pub holding: Holding,
     /// Whether the field is a repeated scalar or enum declared
     /// `[packed = false]`, whose elements protobuf binary writes one per
     /// field key rather than as one packed run.
@@ -546,6 +545,30 @@ impl JsType {
             JsType::Normal => None,
             JsType::String => Some(Int64::String),
             JsType::Number => Some(Int64::Int),
+        }
+    }
+}
+
+/// How a field holds the scalars the generator's options govern, each
+/// option resolved for the field (design §6); outside any field, such as a
+/// method's request or response type, each option's value for everything.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Holding {
+    /// How 64-bit integers are held (`int64`). It matters only where the
+    /// values hold 64-bit integers.
+    pub int64: Int64,
+    /// How `bytes` are held (`bytes`). It matters only where the values
+    /// hold `bytes`.
+    pub bytes: Bytes,
+}
+
+impl Holding {
+    /// Each option's value for everything: how a value outside any field,
+    /// which no target names, is held.
+    pub fn of(options: &Options) -> Self {
+        Holding {
+            int64: options.int64.global(),
+            bytes: options.bytes.global(),
         }
     }
 }
@@ -817,8 +840,9 @@ pub struct OneofVariant {
     /// types need nothing (a oneof is a custom type), but the decoders
     /// would define each other directly, so this member decodes lazily.
     pub cyclic: bool,
-    /// How the member holds 64-bit integers, as for [`Field::int64`].
-    pub int64: Int64,
+    /// How the member holds the scalars the options govern, as for
+    /// [`Field::holding`].
+    pub holding: Holding,
     /// What the member's options say about it, as for
     /// [`Field::annotations`].
     pub annotations: Annotations,

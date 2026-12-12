@@ -249,7 +249,7 @@ use crate::naming::VERSION_VALUE;
 use crate::options::{Codec, Options, UnknownEnums, UnknownFields, UnknownJsonFields};
 use crate::{DEFAULT_OPTIONS, HEADER_PREFIX, OPTIONS_PREFIX, SENTINEL, VERSION};
 
-pub(crate) use self::field::int64_changes;
+pub(crate) use self::field::changes;
 use self::field::{FieldShape, ValueShape};
 use self::scalar::Holding;
 
@@ -469,7 +469,7 @@ pub fn emit_descriptor_modules(package: &Package, options: &Options) -> Vec<Modu
         modules.push(module);
     }
     for message in &package.messages {
-        let shape = message_shape(message, &by_name, Holding::of(options));
+        let shape = message_shape(message, &by_name);
         let mut emitter = Emitter::new(&message.descriptor_module(&package.module), options);
         let decls = emitter.message_descriptor_module(&package.module, &shape);
         let mut module = emitter.module(package, decls);
@@ -636,16 +636,15 @@ struct OneofShape<'m> {
 
 /// `message` with the shape of each of its fields and oneof members.
 /// `by_name` holds every message of the package, for the wrappers of
-/// cyclic fields; `holding` is what the generator's options say.
+/// cyclic fields.
 fn message_shape<'m>(
     message: &'m Message,
     by_name: &HashMap<&str, &'m Message>,
-    holding: Holding,
 ) -> MessageShape<'m> {
     let fields = message
         .fields
         .iter()
-        .map(|field| (field, field::field_shape(field, by_name, holding)))
+        .map(|field| (field, field::field_shape(field, by_name)))
         .collect();
     let oneofs = message
         .oneofs
@@ -655,10 +654,7 @@ fn message_shape<'m>(
             variants: oneof
                 .variants
                 .iter()
-                .map(|variant| {
-                    let holding = field::field_holding(variant.int64, holding);
-                    (variant, field::value_shape(&variant.ty, holding))
-                })
+                .map(|variant| (variant, field::value_shape(&variant.ty, variant.holding)))
                 .collect(),
         })
         .collect();
@@ -803,7 +799,7 @@ impl Emitter {
         let messages: Vec<_> = package
             .messages
             .iter()
-            .map(|message| message_shape(message, &by_name, self.holding))
+            .map(|message| message_shape(message, &by_name))
             .collect();
         let mut registry = vec![Decl::Comment("REGISTRY".into()), self.descriptors(package)];
         if !messages.is_empty() || !package.enums.is_empty() {
@@ -1097,7 +1093,7 @@ mod tests {
             ty,
             cyclic: false,
             recursive: false,
-            int64: crate::options::Int64::String,
+            holding: crate::ir::Holding::default(),
             unpacked: false,
             annotations: crate::ir::Annotations::default(),
             doc: crate::ir::Doc::default(),
@@ -1194,7 +1190,7 @@ mod tests {
                 elm_name: name.into(),
                 ty,
                 cyclic: false,
-                int64: crate::options::Int64::String,
+                holding: crate::ir::Holding::default(),
                 annotations: crate::ir::Annotations::default(),
                 doc: crate::ir::Doc::default(),
             };

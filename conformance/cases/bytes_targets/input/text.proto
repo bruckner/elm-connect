@@ -1,0 +1,11 @@
+// Every `bytes` field of `bytes_text.v1` is targeted `string`, against the
+// value for everything, `bytes`: its modules hold no `Bytes` and import
+// no elm/bytes.
+syntax = "proto3";
+
+package bytes_text.v1;
+
+message Note {
+  bytes body = 1;
+  repeated bytes attachments = 2;
+}

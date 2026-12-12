@@ -1505,13 +1505,34 @@ impl Problem {
         )
     }
 
-    /// The option `key`, which takes one value, is given more than once.
+    /// The option `key`, which takes no targets and `values`, its default
+    /// first, is given `text`, a target.
+    pub fn untargeted_option(key: &str, text: &str, values: &[&str]) -> Self {
+        let quoted = |words: &[&str]| -> Vec<String> {
+            words.iter().map(|word| format!("`{word}`")).collect()
+        };
+        let default = quoted(values).first().cloned().unwrap_or_default();
+        Problem::new(
+            Code::UnknownOption,
+            format!("The option `{key}` is `{text}`, a target, but `{key}` takes none."),
+            format!(
+                "`{key}` is {} for everything; left out, it is {default}. A target, \
+                 `<proto full name>:<value>`, is for an option that takes them: {}.",
+                join_alternatives(&quoted(values)),
+                join_alternatives(&quoted(&crate::options::TAKE_TARGETS))
+            ),
+            Vec::new(),
+        )
+    }
+
+    /// The option `key`'s value for everything is given more than once.
     pub fn duplicate_option(key: &str) -> Self {
         Problem::new(
             Code::DuplicateOption,
             format!("The option `{key}` is given more than once."),
-            "Every option but `rename` takes one value, and a second would silently replace \
-             the first. Keep the one you mean.",
+            "An option's value for everything is given once: a second would silently replace \
+             the first, so keep the one you mean. `rename`, and an option that takes targets, \
+             may also be given once for each proto element they name.",
             Vec::new(),
         )
     }

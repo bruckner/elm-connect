@@ -112,12 +112,13 @@ cover a field, the most specific wins: a target naming the field, then
 its message's, then each enclosing message's from the inside out, then
 its package's, then each enclosing package's from the longest name to
 the shortest, then the value for everything, then the default. Today
-`int64` alone takes targets, naming a field, a message or a package.
+`int64` and `bytes` take targets, each naming a field, a message or a
+package.
 
 | Option | CLI flag | Values | Effect |
 |---|---|---|---|
 | `int64` | `--int64` | `string` (default), `int`; targets: field, message, package | How 64-bit integers are held, map values and the `Int64Value` and `UInt64Value` wrappers included; a map's keys are text under either. `string` is exact; `int` gives Elm `Int`s, and a value outside ±(2^53 − 1) fails to decode. A field's `jstype` option (`JS_NUMBER`, `JS_STRING`) beats every value but a target naming that field. A target naming a field whose code it does not change (a `string` field, a message field) is `options::invalid_target`: name the message instead. One record may hold one field as `Int` and another as `String`. |
-| `bytes` | `--bytes` | `string` (default), `bytes` | How `bytes` fields are held. `string` is the base64 text as received; `bytes` gives elm/bytes' `Bytes` (add elm/bytes to your `elm.json`), the `BytesValue` wrapper too. `Proto.Bytes` converts either way under both. Beware: Elm's `==` does not look inside a `Bytes`, so any two compare equal: a record differing only in a `Bytes` field equals the other, `Expect.equal` passes when the bytes differ, and a check for whether your model changed misses a change to them. |
+| `bytes` | `--bytes` | `string` (default), `bytes`; targets: field, message, package | How `bytes` fields are held, map values and the `BytesValue` wrapper included. `string` is the base64 text as received; `bytes` gives elm/bytes' `Bytes` (add elm/bytes to your `elm.json`). `Proto.Bytes` converts either way under both. A target naming a field whose code it does not change (a `string` field, a message field) is `options::invalid_target`: name the message instead. One record may hold one field as `String` and another as `Bytes`. Beware: Elm's `==` does not look inside a `Bytes`, so any two compare equal: a record differing only in a `Bytes` field equals the other, `Expect.equal` passes when the bytes differ, and a check for whether your model changed misses a change to them. |
 | `unbound_methods` | `--unbound-methods` | `implicit` (default), `error` | What a method without a `google.api.http` rule gets. `implicit`: a call like any other, sent over transcoding on the implicit route ([transcoding.md](transcoding.md#methods-without-an-http-rule)). `error`: a `services::unbound_method` diagnostic, for servers that serve rules alone. |
 | `streaming_methods` | `--streaming-methods` | `error` (default), `skip` | What a client, server or bidirectional streaming method gets. `error`: a `services::streaming` diagnostic. `skip`: left out of its service's module, with a warning on stderr, and the rest generated. |
 | `codec` | `--codec` | `both` (default), `json`, `binary` | The codec each method's calls are typed at, the `codec` in `Rpc.Call codec req res`, and so which clients send them. It does not decide which codecs exist: every message gets both, its typed value and its package's `registry` whatever it says. `both`: free in the codec; calls are `Rpc.Call codec req res`, which any client sends. `json`: proto3 JSON alone, which Connect's JSON codec and transcoding speak; calls are `Rpc.Call Rpc.Json req res`. `binary`: protobuf binary alone, which Connect's binary codec (its `application/proto`) and gRPC-Web speak; calls are `Rpc.Call Rpc.Binary req res`. `json` and `binary` are for an application that speaks one codec: narrower call types, and the other codec's code behind each call left out of its bundle; a minimal JSON client is 7.2 KB gzipped (40 %) smaller and starts 1.3 ms sooner under `json` than under the default. See [Binary codecs](#binary-codecs) and [calling.md](calling.md#choosing-the-codec). |
@@ -148,6 +149,11 @@ protoc -I proto -I googleapis --elm-connect_out=generated \
 elm-connect gen -I proto notes/v1/notes.proto --out generated \
   --int64 int --int64 notes.v1.Note.revision:string
 ```
+
+`bytes` takes targets the same way: `bytes=<proto full name>:bytes` in
+the plugin parameter, or `--bytes <proto full name>:bytes` on the CLI,
+holds the `bytes` values of that field, message or package as `Bytes`
+and every other as the base64 `String`.
 
 A record then holds each field as its setting says; here a message
 targeted `string` under `int64=int`, its `balance` declared

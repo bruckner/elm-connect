@@ -1824,6 +1824,11 @@ wins. `int64` takes targets now, at field, message and package level;
 the others are listed in the roadmap ("Targets for the other options").
 Where: design §3.4, §6; generator.md; diagnostics.md.
 
+*2026-12-11, later:* `bytes` takes targets too, at the same three
+levels. It has no proto annotation, so nothing sits between a field's
+own target and its message's; one record may hold one `bytes` field as
+`String` and another as `Bytes`.
+
 ## The runtime's API
 
 ### Calls are data, with pure halves
