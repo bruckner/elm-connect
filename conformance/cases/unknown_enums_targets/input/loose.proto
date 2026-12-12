@@ -1,0 +1,10 @@
+// A package no target covers: its enums take the value for everything,
+// `keep`, though the package `unknown_enums_plain.v1` is targeted `drop`.
+syntax = "proto3";
+
+package unknown_enums_loose.v1;
+
+enum Color {
+  COLOR_UNSPECIFIED = 0;
+  COLOR_RED = 1;
+}

@@ -1,0 +1,9 @@
+// The same enum targeted twice (options.txt).
+syntax = "proto3";
+
+package files.v1;
+
+enum Kind {
+  KIND_UNSPECIFIED = 0;
+  KIND_TEXT = 1;
+}

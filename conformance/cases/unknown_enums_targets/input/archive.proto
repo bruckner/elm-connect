@@ -1,0 +1,29 @@
+// A package the wildcard target `unknown_enums_targets.*:drop` covers.
+syntax = "proto3";
+
+package unknown_enums_targets.archive.v1;
+
+import "notes.proto";
+import "loose.proto";
+
+// Kept: targeted `keep`, against the wildcard's `drop`.
+enum Shelf {
+  SHELF_UNSPECIFIED = 0;
+  SHELF_TOP = 1;
+}
+
+// Dropped, as the wildcard says.
+enum Box {
+  BOX_UNSPECIFIED = 0;
+  BOX_SMALL = 1;
+}
+
+message Folder {
+  Shelf shelf = 1;
+  Box box = 2;
+  // Of another package, kept: a kept enum held by a message of a package
+  // whose enums are dropped.
+  unknown_enums_targets.v1.Visibility visibility = 3;
+  // Of a package no target covers, kept by the value for everything.
+  unknown_enums_loose.v1.Color color = 4;
+}

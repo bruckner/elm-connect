@@ -1,0 +1,176 @@
+options::invalid_target
+
+  × The target `files.v1.File` of `unknown_enums` is a message, which
+  │ `unknown_enums` does not take.
+   ╭─[files.proto:8:9]
+ 7 │
+ 8 │ message File {
+   ·         ──┬─
+   ·           ╰── the message here
+ 9 │   enum Kind {
+   ╰────
+  help: A target of `unknown_enums` names an enum or package, and covers what
+        is inside it. The enums nested in it are targets of their own:
+        `files.v1.File.Kind` and 1 more.
+
+options::invalid_target
+
+  × The target `files.v1.File.Kind.KIND_TEXT` of `unknown_enums` is an enum
+  │ value, which `unknown_enums` does not take.
+    ╭─[files.proto:11:5]
+ 10 │     KIND_UNSPECIFIED = 0;
+ 11 │     KIND_TEXT = 1;
+    ·     ────┬────
+    ·         ╰── the enum value here
+ 12 │   }
+    ╰────
+  help: A target of `unknown_enums` names an enum or package, and covers what
+        is inside it. For the enum that holds it, give
+        `unknown_enums=files.v1.File.Kind:keep`.
+
+options::unknown_target
+
+  × The target `files.v1.File.KindsByLabelEntry` of `unknown_enums` names the
+  │ entry of the map field `files.v1.File.kinds_by_label`, which elm-connect
+  │ does not generate as a message.
+  help: A map is a `Dict` in its message's record, with no record of its own.
+        For the enum of its values, give
+        `unknown_enums=files.v1.File.Kind:keep`.
+
+options::unknown_target
+
+  × The target `files.v1.File.Knd` of `unknown_enums` names nothing elm-
+  │ connect generates; the generated package is `files.v1`.
+  help: Did you mean `files.v1.File.Kind`? A target of `unknown_enums` names
+        an enum or package by its proto full name, as declared
+        (`notes.v1.Note.page_count`, not `pageCount`), nested names dotted.
+
+options::invalid_target
+
+  × The target `files.v1.File.Meta` of `unknown_enums` is a message, which
+  │ `unknown_enums` does not take.
+    ╭─[files.proto:13:11]
+ 12 │   }
+ 13 │   message Meta {
+    ·           ──┬─
+    ·             ╰── the message here
+ 14 │     enum Source {
+    ╰────
+  help: A target of `unknown_enums` names an enum or package, and covers what
+        is inside it. The enum nested in it, `files.v1.File.Meta.Source`, is a
+        target of its own.
+
+options::invalid_target
+
+  × The target `files.v1.File.derived` of `unknown_enums` is a field of a
+  │ oneof, which `unknown_enums` does not take.
+    ╭─[files.proto:23:10]
+ 22 │   oneof origin {
+ 23 │     Kind derived = 4;
+    ·          ───┬───
+    ·             ╰── the field of a oneof here
+ 24 │     string path = 5;
+    ╰────
+  help: A target of `unknown_enums` names an enum or package, and covers what
+        is inside it. For the enum it holds, give
+        `unknown_enums=files.v1.File.Kind:keep`.
+
+options::invalid_target
+
+  × The target `files.v1.File.kind` of `unknown_enums` is a field, which
+  │ `unknown_enums` does not take.
+    ╭─[files.proto:20:8]
+ 19 │   string name = 1;
+ 20 │   Kind kind = 2;
+    ·        ──┬─
+    ·          ╰── the field here
+ 21 │   map<string, Kind> kinds_by_label = 3;
+    ╰────
+  help: A target of `unknown_enums` names an enum or package, and covers what
+        is inside it. For the enum it holds, give
+        `unknown_enums=files.v1.File.Kind:keep`.
+
+options::invalid_target
+
+  × The target `files.v1.File.kinds_by_label` of `unknown_enums` is a field,
+  │ which `unknown_enums` does not take.
+    ╭─[files.proto:21:21]
+ 20 │   Kind kind = 2;
+ 21 │   map<string, Kind> kinds_by_label = 3;
+    ·                     ───────┬──────
+    ·                            ╰── the field here
+ 22 │   oneof origin {
+    ╰────
+  help: A target of `unknown_enums` names an enum or package, and covers what
+        is inside it. For the enum it holds, give
+        `unknown_enums=files.v1.File.Kind:keep`.
+
+options::invalid_target
+
+  × The target `files.v1.File.name` of `unknown_enums` is a field, which
+  │ `unknown_enums` does not take.
+    ╭─[files.proto:19:10]
+ 18 │   }
+ 19 │   string name = 1;
+    ·          ──┬─
+    ·            ╰── the field here
+ 20 │   Kind kind = 2;
+    ╰────
+  help: A target of `unknown_enums` names an enum or package, and covers what
+        is inside it.
+
+options::invalid_target
+
+  × The target `files.v1.File.origin` of `unknown_enums` is a oneof, which
+  │ `unknown_enums` does not take.
+    ╭─[files.proto:22:9]
+ 21 │   map<string, Kind> kinds_by_label = 3;
+ 22 │   oneof origin {
+    ·         ───┬──
+    ·            ╰── the oneof here
+ 23 │     Kind derived = 4;
+    ╰────
+  help: A target of `unknown_enums` names an enum or package, and covers what
+        is inside it.
+
+options::invalid_target
+
+  × The target `files.v1.FileService` of `unknown_enums` is a service, which
+  │ `unknown_enums` does not take.
+    ╭─[files.proto:33:9]
+ 32 │
+ 33 │ service FileService {
+    ·         ─────┬─────
+    ·              ╰── the service here
+ 34 │   rpc GetFile(File) returns (File);
+    ╰────
+  help: A target of `unknown_enums` names an enum or package, and covers what
+        is inside it.
+
+options::invalid_target
+
+  × The target `files.v1.FileService.GetFile` of `unknown_enums` is a method,
+  │ which `unknown_enums` does not take.
+    ╭─[files.proto:34:7]
+ 33 │ service FileService {
+ 34 │   rpc GetFile(File) returns (File);
+    ·       ───┬───
+    ·          ╰── the method here
+ 35 │ }
+    ╰────
+  help: A target of `unknown_enums` names an enum or package, and covers what
+        is inside it.
+
+options::invalid_target
+
+  × The target `files.v1.Plain` of `unknown_enums` is a message, which
+  │ `unknown_enums` does not take.
+    ╭─[files.proto:29:9]
+ 28 │
+ 29 │ message Plain {
+    ·         ──┬──
+    ·           ╰── the message here
+ 30 │   string text = 1;
+    ╰────
+  help: A target of `unknown_enums` names an enum or package, and covers what
+        is inside it.

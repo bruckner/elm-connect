@@ -971,7 +971,7 @@ rpc shared call =
   give `Nothing` for an undeclared name or number under every option
   value; the generated conversion from a number, `numberToStatus :
   Int -> Status`, is the total one.
-- **`unknown_enums=keep`** holds an unknown number. Every enum gains a
+- **`unknown_enums=keep`** holds an unknown number. A kept enum gains a
   last constructor, `StatusUnrecognized (Proto.Enum.Unrecognized
   Status)`, whose payload holds the number. A number read from binary,
   or as a JSON integer within `int32`, is held in every placement: the
@@ -997,15 +997,29 @@ rpc shared call =
   reads it, and `==` compares the numbers. This closes the door to
   accident, not to intent: Elm cannot limit a function to generated
   code, so a program can call `orUnrecognized` with a mapping that
-  gives nothing and wrap a declared number. The option is global to the
-  invocation; a per-enum choice is for targeted options (roadmap). It
-  is never the default: every `case` on an enum gains a branch, and a
+  gives nothing and wrap a declared number. The option takes targets
+  (§6) naming an enum or a package: `unknown_enums=notes.v1.Visibility:keep`.
+  Keeping is a property of the enum's type, so each enum follows the one
+  value the IR resolved for it (`Enum::unknown_enums`), and so does
+  every use of it: one message may hold a kept enum and a dropped one in
+  every placement, and an enum of one package keeps or drops its numbers
+  in a message of another as its own setting says. Only the enum's own
+  declarations depend on the option, its type and its doc, its number
+  conversions, its JSON encoder's branch and the doc of its decoder
+  giving `Nothing`; every field codec, route, typed value, descriptor,
+  registry and import refers to the enum through those by name and is
+  the same under either value, so a use site never consults the option
+  (`unknown_enums_targets` case). A message is no target, even for the
+  enums nested in it: a field holds an enum, it does not keep its
+  numbers. It
+  is never the default: every `case` on a kept enum gains a branch, and a
   JSON client meets a value a newer server adds as a name, which
   nothing holds ([decisions.md](decisions.md), "Unknown enum numbers
-  kept by option, in an opaque payload"). A declared value whose
-  constructor would be `StatusUnrecognized` is
+  kept by option, in an opaque payload"). In a kept enum, a declared
+  value whose constructor would be `StatusUnrecognized` is
   `naming::constructor_collision`, with renaming the value the escape
-  (`naming_unrecognized_collision` case).
+  (`naming_unrecognized_collision` case); a dropped enum claims no such
+  name.
 - Generated shape: the encoder is a `case` with one
   `Json.Encode.string "NAME"` branch per constructor, so the compiler
   checks it is total. The decoder is one call to the runtime's
@@ -1035,7 +1049,7 @@ rpc shared call =
   same conversions. In both codecs a number is declared when the value
   it reads as is written as that number again, so they need no more
   generated code. As for messages, the bare name is the lenient reading
-  and `…Rejecting` the strict one. Under `unknown_enums=keep` the
+  and `…Rejecting` the strict one. For a kept enum the
   encoders' `case` gains a branch writing the held number
   (`Json.Encode.int (Proto.Enum.number unrecognized)`, and the number
   itself for binary), and `numberToStatus` is
@@ -4707,7 +4721,8 @@ value as two halves with its decimal text.
   `unbound_methods=implicit|error`, `streaming_methods=error|skip`,
   `codec=both|json|binary`, `unknown_fields=drop|keep` (also with
   targets),
-  `unknown_json_fields=ignore|reject`, `unknown_enums=drop|keep`,
+  `unknown_json_fields=ignore|reject`, `unknown_enums=drop|keep` (also
+  with targets),
   `rename=<proto full name>:<Elm name>` (repeatable) and
   `module_prefix=`.
   As the plugin and the CLI take them: `int64` (§3.4; `--elm-connect_opt=int64=int`, or
@@ -4726,7 +4741,7 @@ value as two halves with its decimal text.
   `--elm-connect_opt=unknown_json_fields=reject`, or `elm-connect gen
   --unknown-json-fields reject`), `unknown_enums` (§3.3;
   `--elm-connect_opt=unknown_enums=keep`, or `elm-connect gen
-  --unknown-enums keep`), `rename` (§3.7; `--elm-connect_opt=rename=notes.v1.Note:Memo`,
+  --unknown-enums keep`; repeated with targets), `rename` (§3.7; `--elm-connect_opt=rename=notes.v1.Note:Memo`,
   repeated, or `elm-connect gen --rename notes.v1.Note:Memo`, repeated),
   `module_prefix` (§3.1; `--elm-connect_opt=module_prefix=Api.Notes`, or
   `elm-connect gen --module-prefix Api.Notes`).
@@ -4751,14 +4766,17 @@ value as two halves with its decimal text.
   hold one). `int64` and `bytes` are properties of a field and take
   targets naming a field, a message or a package; `unknown_fields` is a
   property of a message and takes targets naming a message or a
-  package. The IR builder resolves every option the same way: as it
+  package; `unknown_enums` is a property of an enum and takes targets
+  naming an enum or a package, not a message, whose fields hold enums
+  without keeping their numbers. The IR builder resolves every option the same way: as it
   builds an element of the option's kind it asks one function,
   `Builder::setting`, for the option's value there, given the element's
   full name and package (`ElementOption` says where the builder keeps
   the option), and the IR carries the result, which the emitter reads
   in place of the options. An option of fields also says how a value
   sets a field's `Holding` (`FieldOption`), the one slot each field
-  carries for them; a message carries its `unknown_fields`.
+  carries for them; a message carries its `unknown_fields`, an enum its
+  `unknown_enums`.
   - Coverage: a target covers what is inside its element. A field is
     inside its message, a nested message inside the message declaring
     it, and a message inside its package. A package is inside no other:
@@ -4777,7 +4795,9 @@ value as two halves with its decimal text.
     longest prefix to the shortest, the value for everything, and the
     default. For a message: a target naming it, each enclosing
     message's from the inside out, then the same from its package's
-    on; `unknown_fields` has no proto annotation.
+    on; `unknown_fields` has no proto annotation. For an enum: a target
+    naming it, then the same from its package's on; `unknown_enums` has
+    no proto annotation either.
     `Targeted::resolve` is that order, given the element's full name
     and its package; the IR builder resolves each element once and the
     IR carries the result, which every emitter path reads.
@@ -4803,12 +4823,17 @@ value as two halves with its decimal text.
     the packages below it by name, when it is a prefix of theirs, or the
     nearest generated name); a map field's entry message, which is no
     generated message (`options::unknown_target`, naming the map field,
-    or for an option of messages the message that holds it); a kind of
+    or for an option of messages the message that holds it, or for an
+    option of enums the enum of its values, if any); a kind of
     element the option does not take (`options::invalid_target`: for
     `int64` and `bytes` an enum, enum value, oneof, service or method;
     for `unknown_fields` also a field, and the help of a target naming
     a member of the element the option is a property of, a field or
-    oneof of a message here, names the element that holds it); and a
+    oneof of a message here, names the element that holds it; for
+    `unknown_enums` anything but an enum or package, a message too,
+    the help naming the enum that holds a value, the enum a field or
+    oneof member holds, or the enums a message nests, and a map entry's
+    help the enum of its values); and a
     field whose generated code
     the option does not change, that is whose Elm type and codecs are
     the same under each of its values (`options::invalid_target`: for
@@ -5009,7 +5034,11 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
   message keeps them, re-encoded with them, by field number); a tree of
   kept and dropped messages carrying unknown fields at every level
   writes back each one's as its own setting says
-  (`tests/Codec/UnknownFieldsTargetsTest.elm`); where the set
+  (`tests/Codec/UnknownFieldsTargetsTest.elm`); a message holding a
+  kept and a dropped enum in every placement, read from binary and
+  from JSON with a number neither declares, writes back the kept
+  enum's numbers alone (`tests/Codec/UnknownEnumsTargetsTest.elm`, on
+  the corpus case `unknown_enums_targets_default`); where the set
   has JSON codecs, the value read from binary writes the JSON the value
   read from JSON writes, and the value read from JSON encodes to the
   same bytes; an `Any` read from JSON and written back from binary is

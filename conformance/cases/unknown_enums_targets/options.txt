@@ -1,0 +1,1 @@
+unknown_enums=keep,unknown_enums=unknown_enums_targets.*:drop,unknown_enums=unknown_enums_targets.v1:keep,unknown_enums=unknown_enums_targets.v1.Priority:drop,unknown_enums=unknown_enums_targets.v1.Note.Kind:drop,unknown_enums=unknown_enums_targets.archive.v1.Shelf:keep,unknown_enums=unknown_enums_plain.v1:drop

@@ -5,11 +5,11 @@ module Proto.Unknown exposing
 
 {-| The fields of a protobuf binary message that its schema does not know.
 
-Code generated with the option `unknown_fields=keep` gives every message
-record a last field, `unknownFields_ : Proto.Unknown.Fields`, so that a
-message read from protobuf binary and written back keeps the fields a newer
-schema added, and `==` sees them. Without the option the field is not there
-and such fields are dropped.
+A message that keeps unknown fields, as the generator option `unknown_fields`
+decides for each message, has a last record field, `unknownFields_ :
+Proto.Unknown.Fields`, so that a message read from protobuf binary and written
+back keeps the fields a newer schema added, and `==` sees them. A message that
+drops them has no such field.
 
 The fields are non-empty only in a message read from protobuf binary
 (`Proto.Binary.decode Notes.V1.decodeNoteBinary`, or the answer to a call over
@@ -29,7 +29,7 @@ keeps its payload's bytes as they arrived.
 
 ## Building a message
 
-A record literal of a generated message names the field:
+A record literal of a message that keeps them names the field:
 
     request : Notes.V1.GetNoteRequest
     request =

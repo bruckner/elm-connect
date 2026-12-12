@@ -104,7 +104,7 @@ pub fn build_with_imports(
     let mut builder = Builder {
         streaming_methods: options.streaming_methods,
         spelling: options.spelling,
-        unknown_enums: options.unknown_enums,
+        unknown_enums: options.unknown_enums.clone(),
         unknown_fields: options.unknown_fields.clone(),
         int64: options.int64.clone(),
         bytes: options.bytes.clone(),
@@ -155,6 +155,7 @@ pub fn build_with_imports(
     builder.check_targets(pool, &options.int64, &by_package);
     builder.check_targets(pool, &options.bytes, &by_package);
     builder.check_targets(pool, &options.unknown_fields, &by_package);
+    builder.check_targets(pool, &options.unknown_enums, &by_package);
 
     for (package, files) in &by_package {
         let module = match builder.renames.get(package) {
@@ -502,9 +503,10 @@ struct Builder {
     references: Vec<Reference>,
     /// What a streaming method gets.
     streaming_methods: StreamingMethods,
-    /// Whether every enum gains a constructor holding a number it does not
-    /// declare, which claims its name.
-    unknown_enums: UnknownEnums,
+    /// Whether enums gain a constructor holding a number they do not
+    /// declare, which claims its name, resolved for each enum as it is
+    /// built.
+    unknown_enums: Targeted<UnknownEnums>,
     /// The rename map's entries that name a generated element and suit it:
     /// Elm names by proto full name (an enum value's under its enum's).
     renames: HashMap<String, String>,
@@ -1254,7 +1256,8 @@ impl Builder {
                 aliases: Vec::new(),
             });
         }
-        if self.unknown_enums == UnknownEnums::Keep {
+        let unknown_enums: UnknownEnums = self.setting(enumeration.full_name(), package, None);
+        if unknown_enums == UnknownEnums::Keep {
             let unrecognized = naming::enum_unrecognized_constructor(&elm_name);
             let origin = self.origin(
                 file,
@@ -1310,6 +1313,7 @@ impl Builder {
         )
         .map(|built| Enum {
             doc,
+            unknown_enums,
             ..built
                 .with_declaration_order(declared)
                 .with_deprecated(deprecated)

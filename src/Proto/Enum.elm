@@ -29,9 +29,10 @@ the descriptor in a module of the enum's own
 
 # Numbers the client does not know
 
-Code generated with `unknown_enums=keep` gives every enum a last constructor
-holding the number of a value its proto does not declare, such as one the
-server's proto added after this client was generated:
+An enum that keeps unknown numbers, as the generator option `unknown_enums`
+decides for each enum, has a last constructor holding the number of a value its
+proto does not declare, such as one the server's proto added after this client
+was generated:
 
     type Visibility
         = VisibilityUnspecified

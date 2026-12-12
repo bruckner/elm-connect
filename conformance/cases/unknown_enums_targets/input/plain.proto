@@ -1,0 +1,10 @@
+// A package targeted `drop` (unknown_enums_plain.v1:drop); the package
+// `unknown_enums_loose.v1` beside it is left alone.
+syntax = "proto3";
+
+package unknown_enums_plain.v1;
+
+enum Tone {
+  TONE_UNSPECIFIED = 0;
+  TONE_WARM = 1;
+}

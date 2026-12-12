@@ -68,24 +68,24 @@ proto uses them.
 `unknown_enums=keep` holds the number of an enum value the client does
 not know, in the enum's last constructor, and writes it back (design
 §3.3; decisions.md, "Unknown enum numbers kept by option, in an opaque
-payload"). It is global to an invocation. What remains is the choice
-per enum, through targets (the next entry) or the proto options
-above, so that an application keeps the number only where it reads
-the enum with a `case` that can answer it. A minor (output changes
-only where a proto or an option asks).
+payload"). It takes targets naming an enum or a package, so an
+application keeps the number only where it reads the enum with a
+`case` that can answer it (generator.md, "Options"). What remains is
+that choice in the proto, through the proto options above. A minor
+(output changes only where a proto asks).
 
 ## Targets for the other options
 
 `int64` and `bytes` take targets, such as `int64=<proto full
-name>:<value>`, for a field, a message or a package, and
-`unknown_fields` for a message or a package (generator.md, "Options";
-decisions.md, "Options take targets on the command line").
+name>:<value>`, for a field, a message or a package, `unknown_fields`
+for a message or a package, and `unknown_enums` for an enum or a
+package (generator.md, "Options"; decisions.md, "Options take targets
+on the command line").
 The others would take them on the same mechanism, each at the levels
 where its choice means something:
 
 | Option | Targets |
 |---|---|
-| `unknown_enums` | enum, package |
 | `streaming_methods` | method, service, package |
 | `unbound_methods` | method, service, package |
 | `codec` | service, package |
