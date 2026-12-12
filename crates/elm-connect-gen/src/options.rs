@@ -155,8 +155,7 @@ impl Options {
             }
             let set =
                 match key {
-                    "int64" => parse_setting(value, Spelling::Parameter)
-                        .and_then(|setting| options.int64.add(setting, Spelling::Parameter)),
+                    "int64" => options.int64.add_written(value, Spelling::Parameter),
                     "bytes" => value_of(key, value, Bytes::VALUES).map(|v| options.bytes = v),
                     "unbound_methods" => value_of(key, value, UnboundMethods::VALUES)
                         .map(|v| options.unbound_methods = v),
@@ -207,39 +206,37 @@ impl Options {
     /// option given its default is left out, so a header written before
     /// an option existed still reads as that option's default.
     pub fn recorded(&self) -> Vec<String> {
-        let mut pairs = self.int64.recorded();
-        let mut set = |key: &str, value: &str, default: &[&str]| {
-            if default.first() != Some(&value) {
-                pairs.push(format!("{key}={value}"));
-            }
-        };
-        set("bytes", self.bytes.as_str(), Bytes::VALUES);
-        set(
-            "unbound_methods",
-            self.unbound_methods.as_str(),
-            UnboundMethods::VALUES,
-        );
-        set(
-            "streaming_methods",
-            self.streaming_methods.as_str(),
-            StreamingMethods::VALUES,
-        );
-        set("codec", self.codec.as_str(), Codec::VALUES);
-        set(
-            "unknown_fields",
-            self.unknown_fields.as_str(),
-            UnknownFields::VALUES,
-        );
-        set(
-            "unknown_json_fields",
-            self.unknown_json_fields.as_str(),
-            UnknownJsonFields::VALUES,
-        );
-        set(
-            "unknown_enums",
-            self.unknown_enums.as_str(),
-            UnknownEnums::VALUES,
-        );
+        let mut pairs = [
+            self.int64.recorded(),
+            recorded("bytes", self.bytes.as_str(), Bytes::VALUES),
+            recorded(
+                "unbound_methods",
+                self.unbound_methods.as_str(),
+                UnboundMethods::VALUES,
+            ),
+            recorded(
+                "streaming_methods",
+                self.streaming_methods.as_str(),
+                StreamingMethods::VALUES,
+            ),
+            recorded("codec", self.codec.as_str(), Codec::VALUES),
+            recorded(
+                "unknown_fields",
+                self.unknown_fields.as_str(),
+                UnknownFields::VALUES,
+            ),
+            recorded(
+                "unknown_json_fields",
+                self.unknown_json_fields.as_str(),
+                UnknownJsonFields::VALUES,
+            ),
+            recorded(
+                "unknown_enums",
+                self.unknown_enums.as_str(),
+                UnknownEnums::VALUES,
+            ),
+        ]
+        .concat();
         for (proto, elm) in &self.rename {
             pairs.push(format!("rename={proto}:{elm}"));
         }
@@ -247,6 +244,17 @@ impl Options {
             pairs.push(format!("module_prefix={prefix}"));
         }
         pairs
+    }
+}
+
+/// The option `key`, which takes one value and `values`, the default
+/// first, as the header records it at `value`: `key=value`, or nothing at
+/// the default.
+fn recorded(key: &str, value: &str, values: &[&str]) -> Vec<String> {
+    if values.first() == Some(&value) {
+        Vec::new()
+    } else {
+        vec![format!("{key}={value}")]
     }
 }
 
@@ -282,10 +290,13 @@ pub const KEYS: [&str; 10] = [
     "module_prefix",
 ];
 
-/// Whether the option `key` takes targets: `key=<proto full name>:<value>`
-/// beside its `key=value`.
+/// The keys of the options that take targets, `key=<proto full
+/// name>:<value>` beside their `key=value`.
+pub const TAKE_TARGETS: [&str; 1] = [Int64::KEY];
+
+/// Whether the option `key` takes targets.
 fn takes_targets(key: &str) -> bool {
-    key == Int64::KEY
+    TAKE_TARGETS.contains(&key)
 }
 
 /// The value of the option `key`, which takes `values`, parsed from
@@ -405,9 +416,7 @@ impl<T: Targetable> Targeted<T> {
     /// when that is not the default, then each target as
     /// `key=<proto full name>:<value>` in proto-name order.
     pub fn recorded(&self) -> Vec<String> {
-        let global = self.global().written();
-        let global = (T::VALUES.first() != Some(&global)).then(|| format!("{}={global}", T::KEY));
-        global
+        recorded(T::KEY, self.global().written(), T::VALUES)
             .into_iter()
             .chain(
                 self.targets
@@ -434,6 +443,12 @@ impl<T: Targetable> Targeted<T> {
                 Ok(())
             }
         }
+    }
+
+    /// Adds one setting as written where it was given ([`parse_setting`],
+    /// [`Self::add`]).
+    pub fn add_written(&mut self, text: &str, spelling: Spelling) -> Result<(), Problem> {
+        self.add(parse_setting(text, spelling)?, spelling)
     }
 
     /// The value for the element named `name`, whose proto annotation for

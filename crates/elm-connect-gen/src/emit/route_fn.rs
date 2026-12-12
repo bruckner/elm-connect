@@ -199,7 +199,7 @@ impl Emitter {
                 else {
                     return false;
                 };
-                match body_shape(messages, field, self.holding) {
+                match body_shape(messages, field) {
                     Some(FieldShape::Maybe(value)) => self.write_reaches(value),
                     Some(FieldShape::Json) => true,
                     _ => false,
@@ -362,7 +362,7 @@ impl Emitter {
                             .iter()
                             .find(|f| f.proto_name == top.field.proto[0])
                     })
-                    .and_then(|field| body_shape(messages, field, self.holding));
+                    .and_then(|field| body_shape(messages, field));
                 let helper = match value {
                     Some(FieldShape::Json) => "jsonValueField",
                     _ => "jsonField",
@@ -399,7 +399,7 @@ impl Emitter {
                     .fields
                     .iter()
                     .find(|f| f.proto_name == top.field.proto[0])?;
-                let shape = match body_shape(messages, field, self.holding)? {
+                let shape = match body_shape(messages, field)? {
                     FieldShape::Maybe(value) if !self.write_reaches(value) => value,
                     // A `Value` body reads the request's JSON
                     // (`body_reaches`).
@@ -587,7 +587,7 @@ impl Emitter {
                     read.expr = self.unwrap(messages, &field.ty, read.expr)?;
                 }
                 Step::Field(field) => {
-                    let shape = field::field_shape(field, &HashMap::new(), self.holding);
+                    let shape = field::field_shape(field, &HashMap::new());
                     let (presence, value, repeated) = match shape {
                         FieldShape::Plain(zeroed) => (false, ValueShape::Zeroed(zeroed), false),
                         FieldShape::Maybe(value) => (true, value, false),
@@ -612,8 +612,7 @@ impl Emitter {
                     leaf = Some((value, repeated, presence));
                 }
                 Step::Member(oneof, variant, module) => {
-                    let holding = field::field_holding(variant.int64, self.holding);
-                    let value = field::value_shape(&variant.ty, holding);
+                    let value = field::value_shape(&variant.ty, variant.holding);
                     let own = *module == self.module;
                     let ctor = |name: &str| -> Pattern {
                         Pattern::Ctor {
@@ -918,13 +917,9 @@ fn body_paths(route: &Route) -> Vec<Expr> {
 
 /// The shape of a body field, a top-level message field of the request:
 /// its wrapper when it is on a cycle.
-fn body_shape<'p>(
-    messages: &Messages<'p>,
-    field: &'p Field,
-    holding: super::scalar::Holding,
-) -> Option<FieldShape<'p>> {
+fn body_shape<'p>(messages: &Messages<'p>, field: &'p Field) -> Option<FieldShape<'p>> {
     if !field.cyclic {
-        return Some(field::field_shape(field, &HashMap::new(), holding));
+        return Some(field::field_shape(field, &HashMap::new()));
     }
     let TypeRef::Message(name) = &field.ty else {
         return None;

@@ -24,13 +24,13 @@ use super::comments::Comments;
 use super::cycles::mark_cycles;
 use super::graph::strongly_connected;
 use super::{
-    Annotations, Cardinality, Doc, Element, Enum, EnumValue, Field, Message, Method, ModuleName,
-    Oneof, OneofVariant, Package, ScalarKind, Service, TypeName, TypeRef, WellKnown,
+    Annotations, Cardinality, Doc, Element, Enum, EnumValue, Field, Holding, Message, Method,
+    ModuleName, Oneof, OneofVariant, Package, ScalarKind, Service, TypeName, TypeRef, WellKnown,
 };
 use super::{Counted, declaration, nesting};
 use crate::diagnostics::{Diagnostics, LineColSpan, Problem, Referrer, Site, Spans, tag};
 use crate::naming::{self, NameError};
-use crate::options::{Int64, Options, Spelling, StreamingMethods, Targeted, UnknownEnums};
+use crate::options::{Bytes, Int64, Options, Spelling, StreamingMethods, Targeted, UnknownEnums};
 
 /// What a rename's help names in place of the proto element's full name.
 const RENAME_PLACEHOLDER: &str = "<proto full name>";
@@ -104,6 +104,7 @@ pub fn build_with_imports(
         spelling: options.spelling,
         unknown_enums: options.unknown_enums,
         int64: options.int64.clone(),
+        bytes: options.bytes,
         ..Builder::default()
     };
 
@@ -508,6 +509,8 @@ struct Builder {
     /// How 64-bit integers are held, resolved for each field as it is
     /// built.
     int64: Targeted<Int64>,
+    /// How `bytes` are held.
+    bytes: Bytes,
 }
 
 impl Builder {
@@ -1475,7 +1478,7 @@ impl Builder {
                     let origin = self.origin(file, member.path(), tag::FIELD_NAME, what, None);
                     self.claim_field_value(&mut values, full_name, &elm_name, origin);
                     if let Some(ty) = self.resolve(file, message, &member, member.kind()) {
-                        let int64 = self.int64_of(&member, &ty);
+                        let holding = self.holding_of(&member, &ty);
                         let annotations = annotations(&member);
                         let doc = self.field_doc(file, &member, &annotations);
                         variants.push(OneofVariant {
@@ -1486,7 +1489,7 @@ impl Builder {
                             elm_name,
                             ty,
                             cyclic: false,
-                            int64,
+                            holding,
                             annotations,
                             doc,
                         });
@@ -1549,7 +1552,7 @@ impl Builder {
                 }
             }
             if let Some((cardinality, ty)) = self.field_type(file, message, &field) {
-                let int64 = self.int64_of(&field, &ty);
+                let holding = self.holding_of(&field, &ty);
                 let annotations = annotations(&field);
                 let doc = self.field_doc(file, &field, &annotations);
                 fields.push(Field {
@@ -1561,7 +1564,7 @@ impl Builder {
                     ty,
                     cyclic: false,
                     recursive: false,
-                    int64,
+                    holding,
                     unpacked: unpacked(&field),
                     annotations,
                     doc,
@@ -1591,16 +1594,14 @@ impl Builder {
         })
     }
 
-    /// How `field`, whose values are of type `ty`, holds 64-bit integers:
-    /// the `int64` option resolved for it, with its `jstype`.
-    fn int64_of(&mut self, field: &FieldDescriptor, ty: &TypeRef) -> Int64 {
-        let applies = crate::emit::int64_changes(ty);
-        self.field_setting(
-            |builder| &builder.int64,
-            field,
-            jstype(field).int64(),
-            applies,
-        )
+    /// How `field`, whose values are of type `ty`, holds the scalars the
+    /// options govern: each option resolved for it, `int64` with its
+    /// `jstype`.
+    fn holding_of(&mut self, field: &FieldDescriptor, ty: &TypeRef) -> Holding {
+        Holding {
+            int64: self.field_setting(field, ty, jstype(field).int64()),
+            bytes: self.bytes,
+        }
     }
 
     /// The Elm record field name for a field or oneof, or `None` after

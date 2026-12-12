@@ -1299,7 +1299,7 @@ just the form encoders write.
   another as `String`; nothing warns about it. Every place a field's
   value is written or read (its record type, its JSON and binary
   codecs, a route's path segment and a query encoder) follows the one
-  setting the IR resolved for it (`Field::int64`).
+  setting the IR resolved for it (`Field::holding`).
 - The standard field option `jstype` overrides the option per field:
   `[jstype = JS_NUMBER]` makes the field `Int` (range-checked) under
   `int64=string`, `[jstype = JS_STRING]` keeps it `String` under

@@ -13,8 +13,6 @@ use crate::naming::{MAP_VALUE, REGISTRY_ARGUMENT, with_registry};
 
 use std::collections::HashMap;
 
-use crate::options::{Bytes, Int64};
-
 use crate::ir::{
     Cardinality, Field, MapKey, Message, ScalarKind, TypeName, TypeRef, WellKnown, Wrapper,
 };
@@ -713,14 +711,13 @@ impl Emitter {
     }
 }
 
-/// The shape of `field`. `by_name` holds the messages of the field's
-/// package, where a field that closes a cycle finds its target's wrapper;
-/// `holding` is what the generator's options say, which the field's own
-/// settings override.
+/// The shape of `field`, holding its scalars as the IR resolved the
+/// options for it ([`Field::holding`]). `by_name` holds the messages of
+/// the field's package, where a field that closes a cycle finds its
+/// target's wrapper.
 pub(super) fn field_shape<'m>(
     field: &'m Field,
     by_name: &HashMap<&str, &'m Message>,
-    holding: Holding,
 ) -> FieldShape<'m> {
     let value = match &field.ty {
         TypeRef::Message(name) if field.cyclic => {
@@ -732,7 +729,7 @@ pub(super) fn field_shape<'m>(
                 .expect("a message on a cycle has a wrapper");
             ValueShape::Present(Present::Wrapped(wrapper, &name.proto_full_name))
         }
-        ty => value_shape(ty, field_holding(field.int64, holding)),
+        ty => value_shape(ty, field.holding),
     };
     match (field.cardinality, value) {
         // `NullValue` has one value, so `optional` has nothing to tell
@@ -755,26 +752,14 @@ pub(super) fn field_shape<'m>(
     }
 }
 
-/// How a field holds its scalars: its 64-bit integers as `int64`, the
-/// `int64` option as the IR resolved it for the field ([`Field::int64`]),
-/// and the rest as `holding`, what the generator's options say, says.
-pub(super) fn field_holding(int64: Int64, holding: Holding) -> Holding {
-    Holding { int64, ..holding }
-}
-
-/// Whether the `int64` option changes the generated code of a field whose
-/// values are of type `ty`: the values' Elm type, their proto3 JSON
-/// codecs or their binary codec differ between its values. A map's keys
-/// are held alike under either (their shape and codec take no
-/// [`Holding`]), so a map field's values alone decide.
-pub(crate) fn int64_changes(ty: &TypeRef) -> bool {
-    let under = |int64| Holding {
-        int64,
-        bytes: Bytes::default(),
-    };
-    let (string, int) = (under(Int64::String), under(Int64::Int));
-    value_shape(ty, string) != value_shape(ty, int)
-        || binary::value_codec(ty, string) != binary::value_codec(ty, int)
+/// Whether a field whose values are of type `ty` has different generated
+/// code held as `a` and as `b`: the values' Elm type, their proto3 JSON
+/// codecs or their binary codec differ. A map's keys take no [`Holding`]
+/// (their shape and codec are the same under any), so a map field's values
+/// alone decide.
+pub(crate) fn changes(ty: &TypeRef, a: Holding, b: Holding) -> bool {
+    value_shape(ty, a) != value_shape(ty, b)
+        || binary::value_codec(ty, a) != binary::value_codec(ty, b)
 }
 
 /// The shape of one value of type `ty`, holding its scalars as `holding`

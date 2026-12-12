@@ -12,7 +12,8 @@ use prost_reflect::{DescriptorPool, FieldDescriptor, FileDescriptor};
 use super::Builder;
 use crate::diagnostics::{Problem, closest, tag};
 use crate::ir::rename::{self, Role};
-use crate::options::{TargetKind, Targetable, Targeted};
+use crate::ir::{Holding, TypeRef};
+use crate::options::{Int64, TargetKind, Targetable, Targeted};
 
 /// Whether the package `package` is `name` or extends it by whole
 /// dot-separated parts: `notes.v1` extends `notes`, `notesy` does not.
@@ -145,20 +146,21 @@ impl Builder {
         )
     }
 
-    /// The value of `option` for `field`, whose proto annotation for it is
-    /// `annotation` ([`Targeted::resolve`]). A target naming the field when
-    /// `applies` is false, when the option does not change the field's
-    /// generated code, is reported.
-    pub(super) fn field_setting<T: Targetable>(
+    /// The value of the option `T` for `field`, whose values are of type
+    /// `ty` and whose proto annotation for the option is `annotation`
+    /// ([`Targeted::resolve`]). A target naming the field is reported when
+    /// the option does not change the field's generated code
+    /// ([`changes`]).
+    pub(super) fn field_setting<T: FieldOption>(
         &mut self,
-        option: fn(&Self) -> &Targeted<T>,
         field: &FieldDescriptor,
+        ty: &TypeRef,
         annotation: Option<T>,
-        applies: bool,
     ) -> T {
-        let value = option(self).resolve(field.full_name(), annotation);
-        if let Some(given) = option(self).targets().get(field.full_name()).copied()
-            && !applies
+        let option = T::option(self);
+        let value = option.resolve(field.full_name(), annotation);
+        if let Some(given) = option.targets().get(field.full_name()).copied()
+            && !changes::<T>(ty)
         {
             let path = [field.path(), &[tag::FIELD_NAME]].concat();
             let site = self.site(&field.parent_file(), &path, "the field here".into());
@@ -173,4 +175,40 @@ impl Builder {
         }
         value
     }
+}
+
+/// An option that takes field targets and decides how a field holds its
+/// values, so that the IR resolves it for each field into the field's
+/// [`Holding`].
+pub(super) trait FieldOption: Targetable {
+    /// The option as the builder was given it.
+    fn option(builder: &Builder) -> &Targeted<Self>;
+
+    /// `holding` with the option's value `self`.
+    fn hold(self, holding: Holding) -> Holding;
+}
+
+impl FieldOption for Int64 {
+    fn option(builder: &Builder) -> &Targeted<Self> {
+        &builder.int64
+    }
+
+    fn hold(self, holding: Holding) -> Holding {
+        Holding {
+            int64: self,
+            ..holding
+        }
+    }
+}
+
+/// Whether the option `T` changes the generated code of a field whose
+/// values are of type `ty`: whether the code differs between any two of
+/// its values ([`crate::emit::changes`]).
+fn changes<T: FieldOption>(ty: &TypeRef) -> bool {
+    let mut held = T::VALUES
+        .iter()
+        .filter_map(|value| value.parse::<T>().ok())
+        .map(|value| value.hold(Holding::default()));
+    let first = held.next().expect("an option takes a value");
+    held.any(|other| crate::emit::changes(ty, first, other))
 }

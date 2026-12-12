@@ -35,7 +35,7 @@
 //! the record's `unknownFields_`, and the encoder's sequence ends in
 //! `Proto.Binary.unknown` of that field.
 
-use super::field::{FieldShape, Present, ValueShape, field_holding};
+use super::field::{FieldShape, Present, ValueShape};
 use super::oneof;
 use super::scalar::Holding;
 use super::{Emitter, MessageShape, OneofShape, RecordField, docs};
@@ -388,9 +388,8 @@ impl Emitter {
     /// The codec of a field's values; `deep` when its message's merge
     /// takes the depth.
     fn field_codec(&mut self, field: &Field, shape: FieldShape, deep: bool) -> Expr {
-        let holding = field_holding(field.int64, self.holding);
         let counted = field.recursive || self.counted.type_ref(&field.ty);
-        self.binary_codec(&field.ty, holding, wrapper_of(shape), deep && counted)
+        self.binary_codec(&field.ty, field.holding, wrapper_of(shape), deep && counted)
     }
 
     fn bytes_encoder_type(&mut self) -> Type {
@@ -667,9 +666,8 @@ impl Emitter {
         for oneof in &shape.oneofs {
             let name = oneof.oneof.elm_field_name.as_str();
             for &(variant, value) in &oneof.variants {
-                let holding = field_holding(variant.int64, self.holding);
                 let counted = variant.cyclic || self.counted.type_ref(&variant.ty);
-                let codec = self.binary_codec(&variant.ty, holding, None, deep && counted);
+                let codec = self.binary_codec(&variant.ty, variant.holding, None, deep && counted);
                 let set = if oneof::is_empty(value) {
                     lambda(
                         [Pattern::Wildcard],
@@ -821,8 +819,7 @@ impl Emitter {
         variant: &OneofVariant,
         value: ValueShape,
     ) -> (Pattern, Expr) {
-        let holding = field_holding(variant.int64, self.holding);
-        let codec = self.binary_codec(&variant.ty, holding, None, false);
+        let codec = self.binary_codec(&variant.ty, variant.holding, None, false);
         let number = int(variant.number.into());
         let present = self.binary("present");
         if oneof::is_empty(value) {

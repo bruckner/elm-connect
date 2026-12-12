@@ -6,7 +6,7 @@ use elm_connect_gen::diagnostics::Diagnostics;
 use elm_connect_gen::naming::REPOSITORY_FILES;
 use elm_connect_gen::{
     Bytes, Codec, Generated, Int64, ModuleName, Options, Setting, Spelling, StreamingMethods,
-    UnboundMethods, UnknownEnums, UnknownFields, UnknownJsonFields,
+    Targetable, Targeted, UnboundMethods, UnknownEnums, UnknownFields, UnknownJsonFields,
 };
 use miette::Report;
 
@@ -101,7 +101,7 @@ struct GenArgs {
     /// messages, a package the packages under it (`notes` covers
     /// `notes.v1`), and the most specific wins. A field's `jstype` option
     /// beats every value but one naming that field.
-    #[arg(long, value_name = "string|int|PROTO:VALUE", value_parser = int64_setting)]
+    #[arg(long, value_name = "string|int|PROTO:VALUE", value_parser = setting::<Int64>)]
     int64: Vec<Setting<Int64>>,
     /// How to hold `bytes` fields: `string` (base64) or `bytes`.
     ///
@@ -212,11 +212,7 @@ impl GenArgs {
         options.module_prefix = self.module_prefix.clone();
         options.spelling = Spelling::Flags;
         let mut problems = Diagnostics::new();
-        for setting in &self.int64 {
-            if let Err(problem) = options.int64.add(setting.clone(), Spelling::Flags) {
-                problems.push(problem);
-            }
-        }
+        add_settings(&mut options.int64, &self.int64, &mut problems);
         for entry in &self.rename {
             if let Err(problem) = options.add_rename(entry) {
                 problems.push(problem);
@@ -269,10 +265,25 @@ fn rename_entry(value: &str) -> Result<String, String> {
         .map_err(|problem| format!("{} {}", problem.message(), problem.help_text()))
 }
 
-/// An `--int64` value: a value, or `<proto full name>:<value>`.
-fn int64_setting(value: &str) -> Result<Setting<Int64>, String> {
+/// The value of a flag of an option that takes targets: a value, or
+/// `<proto full name>:<value>`.
+fn setting<T: Targetable>(value: &str) -> Result<Setting<T>, String> {
     elm_connect_gen::parse_setting(value, Spelling::Flags)
         .map_err(|problem| format!("{} {}", problem.message(), problem.help_text()))
+}
+
+/// Adds the settings a repeated flag gave to `option`, each problem to
+/// `problems`.
+fn add_settings<T: Targetable>(
+    option: &mut Targeted<T>,
+    settings: &[Setting<T>],
+    problems: &mut Diagnostics,
+) {
+    for setting in settings {
+        if let Err(problem) = option.add(setting.clone(), Spelling::Flags) {
+            problems.push(problem);
+        }
+    }
 }
 
 /// A `--module-prefix` value: dot-separated Elm module segments.

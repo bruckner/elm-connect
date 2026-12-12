@@ -6,29 +6,9 @@ use super::{
 };
 use crate::elm::ast::{Expr, Type};
 use crate::elm::build::{int, string, ty, var};
+pub(super) use crate::ir::Holding;
 use crate::ir::ScalarKind;
-use crate::options::{Bytes, Int64, Options};
-
-/// How the scalars the generator's options govern are held where a value
-/// appears: 64-bit integers as the `int64` option resolved for the field
-/// says, or its value for everything outside any field, `bytes` as the
-/// `bytes` option says.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Holding {
-    pub(super) int64: Int64,
-    pub(super) bytes: Bytes,
-}
-
-impl Holding {
-    /// What the options say outside any field: a method's request or
-    /// response type, which is never a target.
-    pub(super) fn of(options: &Options) -> Self {
-        Holding {
-            int64: options.int64.global(),
-            bytes: options.bytes,
-        }
-    }
-}
+use crate::options::{Bytes, Int64};
 
 /// How Elm holds a scalar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
