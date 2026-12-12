@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use crate::options::Int64;
 
 use crate::ir::{
-    Cardinality, Field, JsType, MapKey, Message, ScalarKind, TypeName, TypeRef, WellKnown, Wrapper,
+    Cardinality, Field, MapKey, Message, ScalarKind, TypeName, TypeRef, WellKnown, Wrapper,
 };
 
 /// A field as the emitter supports it: what [`field_shape`] classifies an
@@ -714,8 +714,8 @@ impl Emitter {
 
 /// The shape of `field`. `by_name` holds the messages of the field's
 /// package, where a field that closes a cycle finds its target's wrapper;
-/// `holding` is what the generator's options say, which the field's
-/// `jstype` may override.
+/// `holding` is what the generator's options say, which the field's own
+/// settings override.
 pub(super) fn field_shape<'m>(
     field: &'m Field,
     by_name: &HashMap<&str, &'m Message>,
@@ -731,7 +731,7 @@ pub(super) fn field_shape<'m>(
                 .expect("a message on a cycle has a wrapper");
             ValueShape::Present(Present::Wrapped(wrapper, &name.proto_full_name))
         }
-        ty => value_shape(ty, field_holding(field.jstype, holding)),
+        ty => value_shape(ty, field_holding(field.int64, holding)),
     };
     match (field.cardinality, value) {
         // `NullValue` has one value, so `optional` has nothing to tell
@@ -754,15 +754,10 @@ pub(super) fn field_shape<'m>(
     }
 }
 
-/// How a field with this `jstype` holds its scalars, under what the
-/// generator's options say: `jstype` decides 64-bit integers unless it is
-/// `JS_NORMAL`.
-pub(super) fn field_holding(jstype: JsType, holding: Holding) -> Holding {
-    let int64 = match jstype {
-        JsType::Normal => holding.int64,
-        JsType::String => Int64::String,
-        JsType::Number => Int64::Int,
-    };
+/// How a field holds its scalars: its 64-bit integers as `int64`, the
+/// `int64` option as the IR resolved it for the field ([`Field::int64`]),
+/// and the rest as `holding`, what the generator's options say, says.
+pub(super) fn field_holding(int64: Int64, holding: Holding) -> Holding {
     Holding { int64, ..holding }
 }
 

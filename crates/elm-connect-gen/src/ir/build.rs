@@ -29,7 +29,7 @@ use super::{
 use super::{Counted, declaration, nesting};
 use crate::diagnostics::{Diagnostics, LineColSpan, Problem, Referrer, Site, Spans, tag};
 use crate::naming::{self, NameError};
-use crate::options::{Options, Spelling, StreamingMethods, UnknownEnums};
+use crate::options::{Int64, Options, Spelling, StreamingMethods, UnknownEnums};
 
 /// What a rename's help names in place of the proto element's full name.
 const RENAME_PLACEHOLDER: &str = "<proto full name>";
@@ -102,6 +102,7 @@ pub fn build_with_imports(
         streaming_methods: options.streaming_methods,
         spelling: options.spelling,
         unknown_enums: options.unknown_enums,
+        int64: options.int64,
         ..Builder::default()
     };
 
@@ -502,6 +503,9 @@ struct Builder {
     /// Whether a route failed for a field without an Elm name, which only
     /// the field's own problem reports.
     unnamed_route: bool,
+    /// How 64-bit integers are held where a field's `jstype` does not
+    /// say.
+    int64: Int64,
 }
 
 impl Builder {
@@ -1469,6 +1473,7 @@ impl Builder {
                     let origin = self.origin(file, member.path(), tag::FIELD_NAME, what, None);
                     self.claim_field_value(&mut values, full_name, &elm_name, origin);
                     if let Some(ty) = self.resolve(file, message, &member, member.kind()) {
+                        let int64 = self.int64_of(&member);
                         let annotations = annotations(&member);
                         let doc = self.field_doc(file, &member, &annotations);
                         variants.push(OneofVariant {
@@ -1479,7 +1484,7 @@ impl Builder {
                             elm_name,
                             ty,
                             cyclic: false,
-                            jstype: jstype(&member),
+                            int64,
                             annotations,
                             doc,
                         });
@@ -1542,6 +1547,7 @@ impl Builder {
                 }
             }
             if let Some((cardinality, ty)) = self.field_type(file, message, &field) {
+                let int64 = self.int64_of(&field);
                 let annotations = annotations(&field);
                 let doc = self.field_doc(file, &field, &annotations);
                 fields.push(Field {
@@ -1553,7 +1559,7 @@ impl Builder {
                     ty,
                     cyclic: false,
                     recursive: false,
-                    jstype: jstype(&field),
+                    int64,
                     unpacked: unpacked(&field),
                     annotations,
                     doc,
@@ -1581,6 +1587,12 @@ impl Builder {
             recursive: false,
             doc,
         })
+    }
+
+    /// How `field` holds 64-bit integers: as its `jstype` says, else as
+    /// the `int64` option does.
+    fn int64_of(&self, field: &FieldDescriptor) -> Int64 {
+        jstype(field).int64().unwrap_or(self.int64)
     }
 
     /// The Elm record field name for a field or oneof, or `None` after

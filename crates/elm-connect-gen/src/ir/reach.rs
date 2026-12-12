@@ -118,7 +118,7 @@ fn held(message: &Message) -> impl Iterator<Item = &TypeRef> {
 mod tests {
     use super::*;
     use crate::ir::{
-        Annotations, Cardinality, Doc, Field, JsType, MapKey, ModuleName, OneofVariant, ScalarKind,
+        Annotations, Cardinality, Doc, Field, MapKey, ModuleName, OneofVariant, ScalarKind,
         TypeName,
     };
 
@@ -156,7 +156,7 @@ mod tests {
             ty,
             cyclic: false,
             recursive: false,
-            jstype: JsType::Normal,
+            int64: crate::options::Int64::String,
             unpacked: false,
             annotations: Annotations::default(),
             doc: Doc::default(),
@@ -187,7 +187,7 @@ mod tests {
                 elm_name: "m".into(),
                 ty,
                 cyclic: false,
-                jstype: JsType::Normal,
+                int64: crate::options::Int64::String,
                 annotations: Annotations::default(),
                 doc: Doc::default(),
             }],

@@ -655,7 +655,7 @@ fn message_shape<'m>(
                 .variants
                 .iter()
                 .map(|variant| {
-                    let holding = field::field_holding(variant.jstype, holding);
+                    let holding = field::field_holding(variant.int64, holding);
                     (variant, field::value_shape(&variant.ty, holding))
                 })
                 .collect(),
@@ -1096,7 +1096,7 @@ mod tests {
             ty,
             cyclic: false,
             recursive: false,
-            jstype: crate::ir::JsType::Normal,
+            int64: crate::options::Int64::String,
             unpacked: false,
             annotations: crate::ir::Annotations::default(),
             doc: crate::ir::Doc::default(),
@@ -1193,7 +1193,7 @@ mod tests {
                 elm_name: name.into(),
                 ty,
                 cyclic: false,
-                jstype: crate::ir::JsType::Normal,
+                int64: crate::options::Int64::String,
                 annotations: crate::ir::Annotations::default(),
                 doc: crate::ir::Doc::default(),
             };
