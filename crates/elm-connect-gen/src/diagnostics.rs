@@ -1707,6 +1707,15 @@ impl Problem {
         let wildcard = "A wildcard is the last part of a package name and covers the packages \
                         below it";
         let (message, help) = match after {
+            None if name.trim_start_matches('.') == "*" => (
+                format!("The target `{name}` of `{key}` is a wildcard with no package name."),
+                format!(
+                    "{wildcard}: {} covers `notes.v1` and `notes.admin.v1`. To set `{key}` for \
+                     everything, give the value alone: {}.",
+                    spelling.option(key, &format!("notes.*:{value}")),
+                    spelling.option(key, value)
+                ),
+            ),
             None => (
                 format!(
                     "The target `{name}` of `{key}` holds a `*` that is not its whole last part."

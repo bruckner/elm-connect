@@ -1,1 +1,1 @@
-int64=bill*:int,int64=billing.*.v1:int,int64=*:int,int64=billing.*:int,int64=billing.*:string
+int64=bill*:int,int64=billing.*.v1:int,int64=*:int,int64=.*:string,int64=billing.*:int,int64=billing.*:string

@@ -1342,6 +1342,13 @@ mod tests {
              `int64=notes.*:int` covers `notes.v1` and `notes.admin.v1`. Name anything else by \
              its proto full name."
         );
+        assert_eq!(
+            error("int64=*:int"),
+            "The target `*` of `int64` is a wildcard with no package name. A wildcard is the \
+             last part of a package name and covers the packages below it: `int64=notes.*:int` \
+             covers `notes.v1` and `notes.admin.v1`. To set `int64` for everything, give the \
+             value alone: `int64=int`."
+        );
         let flags = parse_setting::<Bytes>("*:bytes", Spelling::Flags).unwrap_err();
         assert!(
             flags.help_text().contains("`--bytes 'notes.*:bytes'`"),
