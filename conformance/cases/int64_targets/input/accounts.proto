@@ -1,0 +1,73 @@
+// Generated with `int64=int` and targets (options.txt): 64-bit integers
+// are Elm Ints but where a target, or a field's jstype, says otherwise.
+// The most specific setting wins: a field's own target, its jstype, its
+// message's target and each enclosing message's, its package's and each
+// enclosing package's, then the value for everything.
+syntax = "proto3";
+
+package int64_targets.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/wrappers.proto";
+
+// `int64_targets.v1` is targeted `int`, which overrides the shorter
+// package target `int64_targets:string`.
+message Account {
+  // Targeted `string`, against the package's `int`.
+  int64 id = 1;
+  // The package's `int`.
+  int64 opened = 2;
+  string owner = 3;
+}
+
+// Targeted `string`: its fields, and those of the messages nested in it.
+message Ledger {
+  // Nested: inherits `string` from the message holding it.
+  message Entry {
+    int64 amount = 1;
+    uint64 sequence = 2;
+  }
+  // Nested and targeted `int`, which overrides its parent's target.
+  message Totals {
+    sint64 debit = 1;
+    sfixed64 credit = 2;
+  }
+
+  // The message's `string`.
+  fixed64 number = 1;
+  // jstype beats the message's target.
+  int64 balance = 2 [jstype = JS_NUMBER];
+  // A field's own target beats its jstype.
+  int64 serial = 3 [jstype = JS_NUMBER];
+  repeated int64 amounts = 4;
+  // A map's keys are text under either value; its values follow the
+  // option.
+  map<int64, int64> by_day = 5;
+  google.protobuf.Int64Value limit = 6;
+  oneof change {
+    int64 credit = 7;
+    // A field's own target, inside a oneof.
+    int64 debit = 8;
+    string memo = 9;
+  }
+  Entry first = 10;
+  Totals totals = 11;
+  // Targeted `int` in a message targeted `string`.
+  repeated uint64 tallies = 12;
+}
+
+// `id` is the route's path and targeted `string`; `revision` is a query
+// parameter targeted `string`; `page` is a query parameter under the
+// package's `int`. The route and its query encoder hold each as the
+// record does.
+message GetAccountRequest {
+  int64 id = 1;
+  int64 revision = 2;
+  int64 page = 3;
+}
+
+service AccountService {
+  rpc GetAccount(GetAccountRequest) returns (Account) {
+    option (google.api.http) = {get: "/v1/accounts/{id}"};
+  }
+}

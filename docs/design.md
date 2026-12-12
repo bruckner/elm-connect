@@ -1276,7 +1276,7 @@ just the form encoders write.
 - A per-field override, as `jstype` is for 64-bit integers, is deferred.
   Protobuf's `jstype` is valid only on 64-bit integer fields (protoc
   rejects it elsewhere), so there is no standard field option to read;
-  an override would be a generator option naming fields, additive later.
+  the override would be `bytes` taking targets (§6), additive later.
   No custom proto option is defined for it.
 
 **64-bit integers.** The rule:
@@ -1291,15 +1291,29 @@ just the form encoders write.
   `Int` stops being exact; it never rounds silently. The encoder
   (`Proto.Json.Encode.int64AsInt`) writes the decimal string, proto3
   JSON's canonical form. The zero value is `0`.
+- The option takes targets (§6): `int64=notes.v1.Note.revision:string`
+  for a field, `int64=notes.v1.Note:int` for a message (its fields and
+  its nested messages') and `int64=notes:int` for a package (`notes`
+  and every package under it, `notes.v1` too). The most specific
+  setting wins, so one record can hold one 64-bit field as `Int` and
+  another as `String`; nothing warns about it. Every place a field's
+  value is written or read (its record type, its JSON and binary
+  codecs, a route's path segment and a query encoder) follows the one
+  setting the IR resolved for it (`Field::int64`).
 - The standard field option `jstype` overrides the option per field:
   `[jstype = JS_NUMBER]` makes the field `Int` (range-checked) under
   `int64=string`, `[jstype = JS_STRING]` keeps it `String` under
-  `int64=int`, and `JS_NORMAL` defers to the option. It applies to
+  `int64=int`, and `JS_NORMAL` defers to the option. It beats the
+  value for everything and every message or package target, and loses
+  only to a target naming that very field: the command line is the
+  more specific when it names the field. It applies to
   singular, `optional` and repeated fields and oneof members; protobuf
   allows it only on 64-bit integer fields, and the generator ignores it
   anywhere else.
 - The option reaches every 64-bit value without a `jstype`: map values
-  and the `Int64Value`/`UInt64Value` wrappers too. Map **keys** stay
+  and the `Int64Value`/`UInt64Value` wrappers too, as a field's setting
+  or, for a wrapper that is a method's request or response, as the
+  value for everything. Map **keys** stay
   `String` under either setting, since they are strings on the wire,
   but are validated and canonicalised as the `String` form's values are,
   and two keys that canonicalise to one fail (§3.2).
@@ -4658,14 +4672,15 @@ value as two halves with its decimal text.
   one line or several per construct, laid out on a port of elm-format's
   own block model (text, tab stops, prefix, indent), and a corpus test
   holds the output to `elm-format --validate` and `elm make`.
-- Options (`--elm-connect_opt=` or CLI flags): `int64=string|int`,
+- Options (`--elm-connect_opt=` or CLI flags): `int64=string|int` (also
+  with targets, below),
   `bytes=string|bytes`, `unbound_methods=implicit|error`, `streaming_methods=error|skip`,
   `codec=both|json|binary`, `unknown_fields=drop|keep`,
   `unknown_json_fields=ignore|reject`, `unknown_enums=drop|keep`,
   `rename=<proto full name>:<Elm name>` (repeatable) and
   `module_prefix=`.
   As the plugin and the CLI take them: `int64` (§3.4; `--elm-connect_opt=int64=int`, or
-  `elm-connect gen --int64 int`), `bytes` (§3.4;
+  `elm-connect gen --int64 int`; repeated with targets), `bytes` (§3.4;
   `--elm-connect_opt=bytes=bytes`, or `elm-connect gen --bytes bytes`),
   `unbound_methods` (§4;
   `--elm-connect_opt=unbound_methods=error`, or `elm-connect gen
@@ -4688,7 +4703,58 @@ value as two halves with its decimal text.
   as is a `rename` without its `:` or one renaming a proto name twice,
   or a `module_prefix` that is not dot-separated Elm module segments,
   each an `options::*` diagnostic, all of a parameter's reported
-  together. A conformance case sets options with an
+  together.
+- Targets. An option may take, beside its one `key=value`, any number
+  of `key=<proto full name>:<value>`, each the option's value for one
+  proto element (`int64=int,int64=notes.v1.Note.revision:string`; on
+  the CLI the flag repeats, `--int64 int --int64
+  notes.v1.Note.revision:string`). It is `rename`'s form: a proto full
+  name holds no `:` and no `,`, so neither form is ambiguous, and one
+  parser (`options::parse_setting`) reads both for the flag and the
+  parameter. An option that takes targets is an
+  `options::Targeted<T>`, its value for everything and its targets,
+  and `T` declares the option's key, values and the kinds of element
+  its targets name (`Targetable`). `int64` alone takes them, naming a
+  field, a message or a package.
+  - Coverage: a target covers what is inside its element. A field is
+    inside its message, a nested message inside the message declaring
+    it, a message inside its package, and a package inside every
+    package its name extends by whole dot-separated parts, as
+    protobuf's name resolution scopes names (`notes.v1` is inside
+    `notes`; `notesy` is not). The enclosing elements of a field are
+    so the dot-separated prefixes of its full name.
+  - Precedence: the most specific setting wins. For a field: a target
+    naming it, then its proto annotation (`jstype` for `int64`), then
+    its message's target, each enclosing message's from the inside
+    out, its package's, each enclosing package's from the longest name
+    to the shortest, the value for everything, and the default.
+    `Targeted::resolve` is that order, given the field's full name;
+    the IR builder resolves each field once and the IR carries the
+    result, which every emitter path reads.
+  - Matching: a target is matched as a `rename` is (§3.7), by the same
+    resolution of a full name against the same files, reaching only the
+    generated packages; a package target also matches when a generated
+    package extends it. A message or package target is a scope,
+    accepted whether or not it holds anything the option changes.
+  - Errors, all reported together with the parameter's other problems:
+    an empty name or value, or a value the option does not take
+    (`options::invalid_target`, `options::unknown_option`); a target
+    given twice for one element, with the same value or not
+    (`options::duplicate_option`); a name that resolves to nothing
+    generated (`options::unknown_target`, naming what it reaches in a
+    package that is not generated, or the generated packages and the
+    nearest generated name); a kind of element the option does not take
+    (`options::invalid_target`: for `int64` an enum, enum value, oneof,
+    service or method); and a field whose generated code the option does
+    not change, that is whose Elm type and codecs are the same under
+    each of its values (`options::invalid_target`: for `int64` any field
+    whose values are not a 64-bit integer or its wrapper, a map whose
+    keys alone are 64-bit among them). That last check compares what
+    the emitter gives under each value, so it follows the code.
+  - The header records each target after the option's value, in
+    proto-name order, as the `rename` entries are recorded
+    (`int64=int, int64=notes.v1.Note.revision:string`), and
+    `elm-connect check` reads them back. A conformance case sets options with an
   `options.txt` holding that parameter, and a case whose parameter has
   problems expects them as its `diagnostics.txt`.
 - The CLI's `--include-imports` flag, named after buf's: the CLI also generates every

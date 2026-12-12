@@ -1,0 +1,23 @@
+options::duplicate_option
+
+  × The option `int64` is given more than once for `billing.v1.Invoice.total`.
+  help: Give `int64=billing.v1.Invoice.total:<value>` once, with the value you
+        mean: a second would silently replace the first.
+
+options::duplicate_option
+
+  × The option `int64` is given more than once for `billing.v1.Invoice`.
+  help: Give `int64=billing.v1.Invoice:<value>` once, with the value you mean:
+        a second would silently replace the first.
+
+options::duplicate_option
+
+  × The option `int64` is given more than once for `billing.v1.Invoice.total`.
+  help: Give `int64=billing.v1.Invoice.total:<value>` once, with the value you
+        mean: a second would silently replace the first.
+
+options::duplicate_option
+
+  × The option `int64` is given more than once.
+  help: Every option but `rename` takes one value, and a second would silently
+        replace the first. Keep the one you mean.

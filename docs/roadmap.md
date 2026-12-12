@@ -68,11 +68,31 @@ proto uses them.
 `unknown_enums=keep` holds the number of an enum value the client does
 not know, in the enum's last constructor, and writes it back (design
 §3.3; decisions.md, "Unknown enum numbers kept by option, in an opaque
-payload"). It is global to an invocation, as every option is. What
-remains is the choice per enum or per field, through targeted options
-or the proto options above, so that an application keeps the number
-only where it reads the enum with a `case` that can answer it. A minor
-(output changes only where a proto or an option asks).
+payload"). It is global to an invocation. What remains is the choice
+per enum, through targets (the next entry) or the proto options
+above, so that an application keeps the number only where it reads
+the enum with a `case` that can answer it. A minor (output changes
+only where a proto or an option asks).
+
+## Targets for the other options
+
+`int64` takes targets, `int64=<proto full name>:<value>` for a field,
+a message or a package (generator.md, "Options"; decisions.md, "Options
+take targets on the command line"). The others would take them on the
+same mechanism, each at the levels where its choice means something:
+
+| Option | Targets |
+|---|---|
+| `bytes` | field, message, package |
+| `unknown_enums` | enum, package |
+| `unknown_fields` | message, package |
+| `streaming_methods` | method, service, package |
+| `unbound_methods` | method, service, package |
+| `codec` | service, package |
+| `unknown_json_fields` | none |
+| `module_prefix` | none |
+
+Each is a minor: output changes only where a target is given.
 
 ## Well-known `Google.*` modules
 

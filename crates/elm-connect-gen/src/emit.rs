@@ -249,6 +249,7 @@ use crate::naming::VERSION_VALUE;
 use crate::options::{Codec, Options, UnknownEnums, UnknownFields, UnknownJsonFields};
 use crate::{DEFAULT_OPTIONS, HEADER_PREFIX, OPTIONS_PREFIX, SENTINEL, VERSION};
 
+pub(crate) use self::field::int64_changes;
 use self::field::{FieldShape, ValueShape};
 use self::scalar::Holding;
 
@@ -1858,7 +1859,7 @@ mod tests {
             doc: crate::ir::Doc::default(),
         };
         let options = Options {
-            int64: Int64::Int,
+            int64: crate::options::Targeted::new(Int64::Int),
             codec: Codec::Json,
             ..Options::default()
         };

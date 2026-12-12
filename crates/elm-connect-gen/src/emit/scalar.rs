@@ -10,9 +10,9 @@ use crate::ir::ScalarKind;
 use crate::options::{Bytes, Int64, Options};
 
 /// How the scalars the generator's options govern are held where a value
-/// appears: 64-bit integers as the IR resolved them for the field, or as
-/// the `int64` option says outside any field, `bytes` as the `bytes`
-/// option says.
+/// appears: 64-bit integers as the `int64` option resolved for the field
+/// says, or its value for everything outside any field, `bytes` as the
+/// `bytes` option says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Holding {
     pub(super) int64: Int64,
@@ -21,10 +21,10 @@ pub(super) struct Holding {
 
 impl Holding {
     /// What the options say outside any field: a method's request or
-    /// response type.
+    /// response type, which is never a target.
     pub(super) fn of(options: &Options) -> Self {
         Holding {
-            int64: options.int64,
+            int64: options.int64.global(),
             bytes: options.bytes,
         }
     }

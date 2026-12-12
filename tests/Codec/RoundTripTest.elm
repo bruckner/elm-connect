@@ -17,7 +17,9 @@ import Generated.Codec.Data
 import Generated.Codec.DataInt64Int
 import Generated.Codec.Default.Codec.V1 as Default
 import Generated.Codec.Int64Int.Codec.V1 as Int64Int
+import Generated.Codec.Mixed.Codec.V1 as Mixed
 import Generated.Codec.Reject.Codec.V1 as Reject
+import Json.Decode
 import Json.Encode
 import Proto.Json.Encode
 import Test exposing (Test, describe, test)
@@ -28,6 +30,7 @@ suite =
     describe "the generated codecs against prost-reflect"
         [ Codec.RoundTrip.suite "default options" Generated.Codec.Codecs.default Generated.Codec.Data.samples
         , Codec.RoundTrip.suite "int64=int" Generated.Codec.Codecs.int64Int Generated.Codec.DataInt64Int.samples
+        , Codec.RoundTrip.suite "int64=int with targets" Generated.Codec.Codecs.mixed Generated.Codec.DataInt64Int.samples
         , Codec.RoundTrip.suite "bytes=bytes" Generated.Codec.Codecs.bytesBytes Generated.Codec.Data.samples
         , Codec.RoundTrip.suite "unknown_fields=keep" Generated.Codec.Codecs.keep Generated.Codec.Data.samples
         , Codec.RoundTrip.rejectingSuite "unknown_json_fields=reject" Generated.Codec.Codecs.reject Generated.Codec.Data.samples
@@ -37,10 +40,11 @@ suite =
         ]
 
 
-scalars : { default : Codec, int64Int : Codec, reject : Codec, bytesBytes : Codec }
+scalars : { default : Codec, int64Int : Codec, mixed : Codec, reject : Codec, bytesBytes : Codec }
 scalars =
     { default = codec Default.decodeScalars (Proto.Json.Encode.encodeTotal << Default.encodeScalars)
     , int64Int = codec Int64Int.decodeScalars (Proto.Json.Encode.encodeTotal << Int64Int.encodeScalars)
+    , mixed = codec Mixed.decodeScalars (Proto.Json.Encode.encodeTotal << Mixed.encodeScalars)
     , reject = codec Reject.decodeScalars (Proto.Json.Encode.encodeTotal << Reject.encodeScalars)
     , bytesBytes = codec BytesBytes.decodeScalars (Proto.Json.Encode.encodeTotal << BytesBytes.encodeScalars)
     }
@@ -106,6 +110,20 @@ options =
                     Expect.all
                         [ \_ -> fails scalars.int64Int """{"int64":"9007199254740992"}"""
                         , \_ -> roundTrip scalars.default """{"int64":"9007199254740992"}""" """{"int64":"9007199254740992"}"""
+                        ]
+                        ()
+            ]
+        , describe "int64 targets"
+            [ test "hold one field of a record as a String and another as an Int" <|
+                \_ ->
+                    Json.Decode.decodeString Mixed.decodeScalars """{"int64":"9007199254740993","uint64":"42"}"""
+                        |> Result.map (\value -> ( value.int64, value.uint64 ))
+                        |> Expect.equal (Ok ( "9007199254740993", 42 ))
+            , test "keep a value an Int does not hold where the target says String, and refuse it where the value for everything says Int" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> roundTrip scalars.mixed """{"int64":"9007199254740993"}""" """{"int64":"9007199254740993"}"""
+                        , \_ -> fails scalars.mixed """{"sint64":"9007199254740993"}"""
                         ]
                         ()
             ]

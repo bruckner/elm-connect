@@ -5,7 +5,7 @@ use clap::{Args, Parser, Subcommand};
 use elm_connect_gen::diagnostics::Diagnostics;
 use elm_connect_gen::naming::REPOSITORY_FILES;
 use elm_connect_gen::{
-    Bytes, Codec, Generated, Int64, ModuleName, Options, Spelling, StreamingMethods,
+    Bytes, Codec, Generated, Int64, ModuleName, Options, Setting, Spelling, StreamingMethods,
     UnboundMethods, UnknownEnums, UnknownFields, UnknownJsonFields,
 };
 use miette::Report;
@@ -67,6 +67,7 @@ enum Command {
 const GEN_EXAMPLES: &str = "Examples:
   elm-connect gen -I proto notes/v1/notes.proto --out generated
   elm-connect gen -I proto notes/v1/notes.proto --out generated --rename notes.v1.Note:Memo
+  elm-connect gen -I proto notes/v1/notes.proto --out generated --int64 int --int64 notes.v1.Note.revision:string
   elm-connect gen -I proto notes/v1/notes.proto --out generated --module-prefix Api";
 
 /// What `check --help` ends with.
@@ -90,12 +91,18 @@ struct GenArgs {
     /// would write.
     #[arg(short, long, value_name = "DIR")]
     out: PathBuf,
-    /// How to hold 64-bit integers: `string` (exact) or `int`.
+    /// How to hold 64-bit integers: `string` (exact) or `int`; for one
+    /// field, message or package, `<proto full name>:<value>`.
     ///
     /// `int` is Elm's `Int`, exact within ±(2^53 − 1); larger values fail
-    /// to decode. A field's `jstype` option overrides it.
-    #[arg(long, value_name = "string|int", default_value = "string")]
-    int64: Int64,
+    /// to decode. Left out, it is `string`. Repeatable: `--int64 int
+    /// --int64 notes.v1.Note.revision:string` holds every 64-bit integer as an
+    /// `Int` but that field's. A message covers its fields and nested
+    /// messages, a package the packages under it (`notes` covers
+    /// `notes.v1`), and the most specific wins. A field's `jstype` option
+    /// beats every value but one naming that field.
+    #[arg(long, value_name = "string|int|PROTO:VALUE", value_parser = int64_setting)]
+    int64: Vec<Setting<Int64>>,
     /// How to hold `bytes` fields: `string` (base64) or `bytes`.
     ///
     /// `string` is the base64 text as received. `bytes` is elm/bytes'
@@ -195,7 +202,6 @@ impl GenArgs {
     /// The generator's options the flags set.
     fn options(&self) -> miette::Result<Options> {
         let mut options = Options::default();
-        options.int64 = self.int64;
         options.bytes = self.bytes;
         options.unbound_methods = self.unbound_methods;
         options.streaming_methods = self.streaming_methods;
@@ -206,6 +212,11 @@ impl GenArgs {
         options.module_prefix = self.module_prefix.clone();
         options.spelling = Spelling::Flags;
         let mut problems = Diagnostics::new();
+        for setting in &self.int64 {
+            if let Err(problem) = options.int64.add(setting.clone(), Spelling::Flags) {
+                problems.push(problem);
+            }
+        }
         for entry in &self.rename {
             if let Err(problem) = options.add_rename(entry) {
                 problems.push(problem);
@@ -255,6 +266,12 @@ impl GenArgs {
 fn rename_entry(value: &str) -> Result<String, String> {
     elm_connect_gen::parse_rename(value)
         .map(|_| value.to_owned())
+        .map_err(|problem| format!("{} {}", problem.message(), problem.help_text()))
+}
+
+/// An `--int64` value: a value, or `<proto full name>:<value>`.
+fn int64_setting(value: &str) -> Result<Setting<Int64>, String> {
+    elm_connect_gen::parse_setting(value, Spelling::Flags)
         .map_err(|problem| format!("{} {}", problem.message(), problem.help_text()))
 }
 
@@ -415,7 +432,7 @@ mod tests {
         assert_eq!(args.includes, [PathBuf::from("protos")]);
         assert_eq!(args.out, PathBuf::from("generated"));
         let options = args.options().expect("valid options");
-        assert_eq!(options.int64, Int64::Int);
+        assert_eq!(options.int64.global(), Int64::Int);
         assert_eq!(options.bytes, Bytes::Bytes);
         assert_eq!(options.unbound_methods, UnboundMethods::Error);
         assert_eq!(options.streaming_methods, StreamingMethods::Skip);
@@ -426,8 +443,25 @@ mod tests {
         assert!(Cli::try_parse_from(["elm-connect", "check", "a.proto"]).is_err());
     }
 
-    fn int64(args: &[&str]) -> Result<Int64, clap::Error> {
-        gen_args(args).map(|args| args.int64)
+    /// The `int64` option the flags `args` set: the value for everything,
+    /// or the message and help of the problems in it.
+    fn int64(args: &[&str]) -> Result<Int64, String> {
+        let args = gen_args(args).map_err(|error| error.to_string())?;
+        args.options()
+            .map(|options| options.int64.global())
+            .map_err(|report| rendered(&report))
+    }
+
+    /// `report` as the CLI prints it, without colour.
+    fn rendered(report: &Report) -> String {
+        let handler =
+            miette::GraphicalReportHandler::new_themed(miette::GraphicalTheme::unicode_nocolor())
+                .with_width(200);
+        let mut rendered = String::new();
+        handler
+            .render_report(&mut rendered, report.as_ref())
+            .expect("rendering into a String cannot fail");
+        rendered
     }
 
     fn unbound_methods(args: &[&str]) -> Result<UnboundMethods, clap::Error> {
@@ -582,6 +616,54 @@ mod tests {
         assert_eq!(int64(&[]).expect("parses"), Int64::String);
         assert_eq!(int64(&["--int64", "int"]).expect("parses"), Int64::Int);
         assert!(int64(&["--int64", "long"]).is_err());
+    }
+
+    #[test]
+    fn int64_repeats_with_targets() {
+        let args = gen_args(&[
+            "--int64",
+            "notes.v1.Note.revision:string",
+            "--int64",
+            "int",
+            "--int64",
+            "notes:int",
+        ])
+        .expect("parses");
+        let option = args.options().expect("valid options").int64;
+        assert_eq!(option.global(), Int64::Int);
+        assert_eq!(
+            option.targets().iter().collect::<Vec<_>>(),
+            [
+                (&"notes".to_owned(), &Int64::Int),
+                (&"notes.v1.Note.revision".to_owned(), &Int64::String)
+            ]
+        );
+        assert_eq!(
+            int64(&["--int64", "string"]).expect("parses"),
+            Int64::String
+        );
+        // A malformed target or an unknown value is refused as the flag is
+        // read, with the problem's text in the flags' spelling.
+        for (value, says) in [
+            (":int", "`--int64 notes.v1.Note.revision:int`"),
+            ("notes.v1.Note.revision:", "neither may be empty"),
+            (
+                "notes.v1.Note.revision:long",
+                "`--int64 notes.v1.Note.revision:int`",
+            ),
+        ] {
+            let error = gen_args(&["--int64", value]).err().expect("refused");
+            assert!(error.to_string().contains(says), "{value}: {error}");
+        }
+        // Two values for everything, or two for one element, are problems
+        // in the options.
+        let twice = int64(&["--int64", "int", "--int64", "string"]).unwrap_err();
+        assert!(twice.contains("options::duplicate_option"), "{twice}");
+        let target_twice = int64(&["--int64", "a.B:int", "--int64", "a.B:int"]).unwrap_err();
+        assert!(
+            target_twice.contains("`--int64 a.B:<value>` once"),
+            "{target_twice}"
+        );
     }
 
     fn bytes(args: &[&str]) -> Result<Bytes, clap::Error> {

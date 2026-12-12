@@ -1,0 +1,37 @@
+// Targets `int64` cannot apply to: an element that is not a field, a
+// message or a package, and a field whose generated code is the same
+// whichever value `int64` takes.
+syntax = "proto3";
+
+package billing.v1;
+
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+  STATUS_PAID = 1;
+}
+
+message Line {
+  int64 cents = 1;
+}
+
+message Invoice {
+  string number = 1;
+  bool paid = 2;
+  int32 lines_count = 3;
+  Line first = 4;
+  // A map's 64-bit keys are text whichever value `int64` takes.
+  map<int64, string> notes = 5;
+  Status status = 6;
+  oneof payer {
+    string person = 7;
+    string company = 8;
+  }
+}
+
+message GetInvoiceRequest {
+  string number = 1;
+}
+
+service Billing {
+  rpc GetInvoice(GetInvoiceRequest) returns (Invoice);
+}

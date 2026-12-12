@@ -115,6 +115,18 @@ fn scalar_codec(kind: ScalarKind, holding: Holding) -> &'static str {
     }
 }
 
+/// The runtime codec of a value of type `ty`, a scalar or a well-known
+/// message type, held as `holding` says; `None` for a type whose codec is
+/// generated, and for `NullValue`, an enum.
+pub(super) fn value_codec(ty: &TypeRef, holding: Holding) -> Option<&'static str> {
+    match ty {
+        TypeRef::Scalar(kind) => Some(scalar_codec(*kind, holding)),
+        TypeRef::WellKnown(WellKnown::NullValue) => None,
+        TypeRef::WellKnown(known) => Some(well_known_codec(*known, holding)),
+        TypeRef::Enum { .. } | TypeRef::Message(_) => None,
+    }
+}
+
 /// The runtime codec of a well-known message type.
 pub(super) fn well_known_codec(known: WellKnown, holding: Holding) -> &'static str {
     let int = holding.int64 == Int64::Int;

@@ -1,0 +1,1 @@
+int64=billing.v1.Invoce:int,int64=billing.v1.Invoice.totl:int,int64=billing.v2:int,int64=bill:int,int64=shared.v1.Money:int,int64=shared.v1.Money.units:int,int64=shared:int,int64=google.protobuf.Int64Value:int

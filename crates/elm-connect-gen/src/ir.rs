@@ -445,9 +445,9 @@ pub struct Field {
     /// of it counts one level of nesting.
     pub recursive: bool,
     /// How the field holds 64-bit integers: the `int64` option resolved
-    /// for it, its `jstype` if it sets one, else the option's value
-    /// (design §3.4). It matters only to a field whose values hold
-    /// 64-bit integers.
+    /// for it, from its targets, its `jstype` and the option's value for
+    /// everything (design §6). It matters only to a field whose values
+    /// hold 64-bit integers.
     pub int64: Int64,
     /// Whether the field is a repeated scalar or enum declared
     /// `[packed = false]`, whose elements protobuf binary writes one per
@@ -523,7 +523,8 @@ impl FieldBehavior {
 }
 
 /// The standard field option `jstype` of a 64-bit integer field, which
-/// overrides the generator's `int64` option for that field (design §3.4).
+/// overrides the generator's `int64` option for that field but for a
+/// target naming the field (design §3.4, §6).
 /// Only fields whose values are 64-bit integer scalars carry anything but
 /// [`JsType::Normal`]; the option is ignored elsewhere.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

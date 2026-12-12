@@ -36,9 +36,10 @@ use prost_reflect::DescriptorPool;
 pub use crate::diagnostics::{Code, Diagnostics, Problem};
 pub use crate::ir::ModuleName;
 pub use crate::options::{
-    Bytes, Codec, Int64, KEYS as OPTION_KEYS, Options, Spelling, StreamingMethods, UnboundMethods,
-    UnknownEnums, UnknownFields, UnknownJsonFields, default_value as option_default,
-    parse_module_prefix, parse_rename,
+    Bytes, Codec, Int64, KEYS as OPTION_KEYS, Options, Setting, Spelling, StreamingMethods,
+    TargetKind, Targetable, Targeted, UnboundMethods, UnknownEnums, UnknownFields,
+    UnknownJsonFields, default_value as option_default, parse_module_prefix, parse_rename,
+    parse_setting,
 };
 
 /// The version of the generator, stamped into everything it emits.

@@ -1,0 +1,37 @@
+options::invalid_target
+
+  × The option `int64` is `:int`, which is neither one of its values nor
+  │ `<proto full name>:<value>`.
+  help: A target names a proto element by its full name and gives the option's
+        value for it, the two separated by `:`, such as
+        `int64=notes.v1.Note.revision:int`; neither may be empty.
+
+options::invalid_target
+
+  × The option `int64` is `billing.v1.Invoice.total:`, which is neither one of
+  │ its values nor `<proto full name>:<value>`.
+  help: A target names a proto element by its full name and gives the option's
+        value for it, the two separated by `:`, such as
+        `int64=notes.v1.Note.revision:int`; neither may be empty.
+
+options::invalid_target
+
+  × The option `int64` is `:`, which is neither one of its values nor `<proto
+  │ full name>:<value>`.
+  help: A target names a proto element by its full name and gives the option's
+        value for it, the two separated by `:`, such as
+        `int64=notes.v1.Note.revision:int`; neither may be empty.
+
+options::unknown_option
+
+  × The option `int64` is `long` for `billing.v1.Invoice.total`, which is not
+  │ one of its values.
+  help: `int64` is `string` or `int`, for everything or for one element:
+        `int64=billing.v1.Invoice.total:int`.
+
+options::unknown_option
+
+  × The option `int64` is `Int` for `billing.v1.Invoice`, which is not one of
+  │ its values.
+  help: `int64` is `string` or `int`, for everything or for one element:
+        `int64=billing.v1.Invoice:int`.
