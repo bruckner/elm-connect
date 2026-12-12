@@ -657,7 +657,7 @@ Every error has a code, an `Rpc.Code.Code`, and a message.
   `Proto.Any.unpack` reads by type
   ([descriptors.md](descriptors.md#error-details)). The status itself
   is read leniently whatever the generator options; a detail whose type
-  was generated with `json_unknown=reject` and that holds a key its
+  was generated with `unknown_json_fields=reject` and that holds a key its
   message lacks is an `Err` for that detail alone, and the error and its
   other details still arrive. `source` says where
   the status was stated ([below](#where-a-status-comes-from)).

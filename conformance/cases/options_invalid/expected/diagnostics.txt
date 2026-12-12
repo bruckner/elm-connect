@@ -2,22 +2,22 @@ options::unknown_option
 
   × There is no option `colour`.
   help: The plugin parameter is comma-separated `key=value` pairs, and its
-        options are `int64`, `bytes`, `unbound_methods`, `streaming`, `codec`,
-        `unknown_fields`, `json_unknown`, `enum_unknown`, `rename` and
-        `module_prefix`.
+        options are `int64`, `bytes`, `unbound_methods`, `streaming_methods`,
+        `codec`, `unknown_fields`, `unknown_json_fields`, `unknown_enums`,
+        `rename` and `module_prefix`.
 
 options::unknown_option
 
-  × The option `enum_unknown` is `fail`, which is not one of its values.
-  help: `enum_unknown` is `drop` or `keep`; left out, it is `drop`.
+  × The option `unknown_enums` is `fail`, which is not one of its values.
+  help: `unknown_enums` is `drop` or `keep`; left out, it is `drop`.
 
 options::unknown_option
 
   × There is no option `int_64`.
   help: Did you mean `int64`? The plugin parameter is comma-separated
         `key=value` pairs, and its options are `int64`, `bytes`,
-        `unbound_methods`, `streaming`, `codec`, `unknown_fields`,
-        `json_unknown`, `enum_unknown`, `rename` and `module_prefix`.
+        `unbound_methods`, `streaming_methods`, `codec`, `unknown_fields`,
+        `unknown_json_fields`, `unknown_enums`, `rename` and `module_prefix`.
 
 options::unknown_option
 
@@ -26,11 +26,12 @@ options::unknown_option
 
 options::unknown_option
 
-  × The plugin parameter holds `streaming`, which is not a `key=value` pair.
+  × The plugin parameter holds `streaming_methods`, which is not a `key=value`
+  │ pair.
   help: The plugin parameter is comma-separated `key=value` pairs, and its
-        options are `int64`, `bytes`, `unbound_methods`, `streaming`, `codec`,
-        `unknown_fields`, `json_unknown`, `enum_unknown`, `rename` and
-        `module_prefix`.
+        options are `int64`, `bytes`, `unbound_methods`, `streaming_methods`,
+        `codec`, `unknown_fields`, `unknown_json_fields`, `unknown_enums`,
+        `rename` and `module_prefix`.
 
 options::duplicate_option
 

@@ -29,7 +29,7 @@ the descriptor in a module of the enum's own
 
 # Numbers the client does not know
 
-Code generated with `enum_unknown=keep` gives every enum a last constructor
+Code generated with `unknown_enums=keep` gives every enum a last constructor
 holding the number of a value its proto does not declare, such as one the
 server's proto added after this client was generated:
 
@@ -146,7 +146,7 @@ toName (Enum e) value =
 {-| The value a proto name stands for, aliases included, or `Nothing` for a
 name the descriptor does not declare. Names are matched exactly. This is a
 lookup, not a decode: it gives `Nothing` for an unknown name even when the JSON
-decoder reads one as the zero value (`json_unknown=ignore`, the default).
+decoder reads one as the zero value (`unknown_json_fields=ignore`, the default).
 -}
 fromName : Enum a -> String -> Maybe a
 fromName enum_ name =
@@ -193,7 +193,7 @@ nameOrNumber =
 does not declare. This is a lookup, not a conversion: the generated
 conversion from a number, such as `Notes.V1.numberToVisibility : Int ->
 Visibility`, gives a value for every number, the zero value or, under
-`enum_unknown=keep`, an [`Unrecognized`](#Unrecognized) one for a number the
+`unknown_enums=keep`, an [`Unrecognized`](#Unrecognized) one for a number the
 proto does not declare.
 -}
 fromNumber : Enum a -> Int -> Maybe a

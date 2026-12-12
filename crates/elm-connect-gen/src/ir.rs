@@ -127,7 +127,7 @@ pub struct Service {
     /// name.
     pub module: ModuleName,
     /// The methods, in declaration order. Streaming methods are
-    /// diagnostics, or under `streaming=skip` left out, so every method
+    /// diagnostics, or under `streaming_methods=skip` left out, so every method
     /// here is unary.
     pub methods: Vec<Method>,
 }

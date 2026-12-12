@@ -1,7 +1,7 @@
-module Codec.JsonUnknownTest exposing (suite)
+module Codec.UnknownJsonFieldsTest exposing (suite)
 
 {-| The decoders of `conformance/codec/codec.proto` generated under
-`json_unknown=reject` (`Generated.Codec.Reject.*`): which keys they refuse,
+`unknown_json_fields=reject` (`Generated.Codec.Reject.*`): which keys they refuse,
 how the failure reads, what stays lenient, and that input of any size reads
 without throwing.
 -}
@@ -102,7 +102,7 @@ ok =
 
 suite : Test
 suite =
-    describe "json_unknown=reject"
+    describe "unknown_json_fields=reject"
         [ describe "accepts"
             [ test "every field under its JSON or proto name" <|
                 \_ ->

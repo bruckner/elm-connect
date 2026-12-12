@@ -30,9 +30,9 @@ suite =
         , Codec.RoundTrip.suite "int64=int" Generated.Codec.Codecs.int64Int Generated.Codec.DataInt64Int.samples
         , Codec.RoundTrip.suite "bytes=bytes" Generated.Codec.Codecs.bytesBytes Generated.Codec.Data.samples
         , Codec.RoundTrip.suite "unknown_fields=keep" Generated.Codec.Codecs.keep Generated.Codec.Data.samples
-        , Codec.RoundTrip.rejectingSuite "json_unknown=reject" Generated.Codec.Codecs.reject Generated.Codec.Data.samples
-        , Codec.RoundTrip.suite "enum_unknown=keep" Generated.Codec.Codecs.enumKeep Generated.Codec.Data.samples
-        , Codec.RoundTrip.rejectingSuite "enum_unknown=keep, json_unknown=reject" Generated.Codec.Codecs.enumKeepReject Generated.Codec.Data.samples
+        , Codec.RoundTrip.rejectingSuite "unknown_json_fields=reject" Generated.Codec.Codecs.reject Generated.Codec.Data.samples
+        , Codec.RoundTrip.suite "unknown_enums=keep" Generated.Codec.Codecs.enumKeep Generated.Codec.Data.samples
+        , Codec.RoundTrip.rejectingSuite "unknown_enums=keep, unknown_json_fields=reject" Generated.Codec.Codecs.enumKeepReject Generated.Codec.Data.samples
         , options
         ]
 
@@ -59,7 +59,7 @@ fails run input =
 options : Test
 options =
     describe "what the options change"
-        [ describe "json_unknown"
+        [ describe "unknown_json_fields"
             [ test "an unknown key is skipped by default, and fails under reject" <|
                 \_ ->
                     Expect.all

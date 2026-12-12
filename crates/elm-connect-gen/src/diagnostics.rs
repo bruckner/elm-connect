@@ -12,7 +12,7 @@
 //!
 //! Most problems are errors, which fail the run. A few are warnings,
 //! reported beside a successful run: what an option told the generator to
-//! leave out (`streaming=skip`), so the omission is never silent, a
+//! leave out (`streaming_methods=skip`), so the omission is never silent, a
 //! module name that compiles but is a risk to the application (one in the
 //! runtime's namespaces, or one an elm/* package has), two HTTP
 //! bindings that match the same requests, and messages nested deeper than
@@ -405,7 +405,7 @@ impl Problem {
     }
 
     /// A definition of `package` becomes `elm_name`, the constructor that
-    /// holds an enum's unrecognized numbers under `enum_unknown=keep`.
+    /// holds an enum's unrecognized numbers under `unknown_enums=keep`.
     pub fn unrecognized_collision(
         package: &str,
         elm_name: &str,
@@ -425,7 +425,7 @@ impl Problem {
                  constructor `{elm_name}`."
             ),
             format!(
-                "Under `enum_unknown=keep` every enum gains a last constructor, its Elm name \
+                "Under `unknown_enums=keep` every enum gains a last constructor, its Elm name \
                  followed by `Unrecognized`, which holds the number of a value the client does \
                  not know. It shares one constructor namespace in the Elm module with enum \
                  values, oneof cases and the record constructor of every message. {escape}"
@@ -587,14 +587,14 @@ impl Problem {
                 "elm-connect generates unary calls only: Connect streaming and the transcoders' \
                  streaming each frame messages differently, and neither has an Elm design yet. \
                  Pass {} to leave streaming methods out and generate the rest.",
-                spelling.option("streaming", "skip")
+                spelling.option("streaming_methods", "skip")
             ),
             vec![site],
         )
     }
 
     /// The method `method` streams (`which`, as for [`Problem::streaming`])
-    /// and `streaming=skip`, written as `spelling` writes it, leaves it out
+    /// and `streaming_methods=skip`, written as `spelling` writes it, leaves it out
     /// of its service's module: a warning.
     pub fn streaming_skipped(method: &str, which: &str, site: Site, spelling: Spelling) -> Self {
         Problem::new(
@@ -607,7 +607,7 @@ impl Problem {
                 "elm-connect generates unary calls only, and {} leaves each streaming method \
                  out of its service's module rather than failing. Calls to this method are not \
                  generated; drop the option to make it an error again.",
-                spelling.option("streaming", "skip")
+                spelling.option("streaming_methods", "skip")
             ),
             vec![site],
         )
@@ -1765,8 +1765,8 @@ fn rename_escape(renamed: Option<&str>, default: String) -> String {
 /// The options of the plugin parameter, as an option problem's help
 /// lists them.
 const OPTION_KEYS_HELP: &str = "The plugin parameter is comma-separated `key=value` pairs, and \
-     its options are `int64`, `bytes`, `unbound_methods`, `streaming`, `codec`, `unknown_fields`, \
-     `json_unknown`, `enum_unknown`, `rename` and `module_prefix`.";
+     its options are `int64`, `bytes`, `unbound_methods`, `streaming_methods`, `codec`, \
+     `unknown_fields`, `unknown_json_fields`, `unknown_enums`, `rename` and `module_prefix`.";
 
 /// How a rename writes the element it names, as a rename problem's help
 /// ends.

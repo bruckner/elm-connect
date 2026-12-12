@@ -1,4 +1,4 @@
-// Under enum_unknown=keep every enum gains a last constructor, its Elm name
+// Under unknown_enums=keep every enum gains a last constructor, its Elm name
 // followed by Unrecognized: a declared value that becomes the same name
 // collides with it, and the escape is to rename the value.
 syntax = "proto3";

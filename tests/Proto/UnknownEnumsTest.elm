@@ -1,13 +1,13 @@
-module Proto.EnumUnknownTest exposing (suite)
+module Proto.UnknownEnumsTest exposing (suite)
 
 {-| An enum value the client does not know, read from protobuf binary as a
 number and from proto3 JSON as a number or a name, in each placement and
-under each `json_unknown` value: read as if the field, list element, map entry
+under each `unknown_json_fields` value: read as if the field, list element, map entry
 or oneof member holding it had not been sent, but for a name under `reject`,
 which fails the decode. `codec.proto`'s `Kind` (`KIND_UNSPECIFIED`,
 `KIND_TEXT`, `KIND_IMAGE`, `KIND_NEGATIVE = -1`) sits in every placement; its
 modules are generated under `codec=both` (`ignore`, the default) and
-`json_unknown=reject`.
+`unknown_json_fields=reject`.
 -}
 
 import Dict

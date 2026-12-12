@@ -1,4 +1,4 @@
-// Under json_unknown=reject every message decoder is
+// Under unknown_json_fields=reject every message decoder is
 // Proto.Json.Decode.messageRejecting of the message's full name and the keys
 // its fields and oneof members may be written under (the JSON name, then the
 // proto name where it differs, json_name included), a message without fields

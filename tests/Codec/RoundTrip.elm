@@ -76,7 +76,7 @@ suite name codecs samples =
         )
 
 
-{-| [`suite`](#suite) for codecs generated under `json_unknown=reject`: the
+{-| [`suite`](#suite) for codecs generated under `unknown_json_fields=reject`: the
 form that adds a key no message declares must fail, and every other form
 round-trips as under `suite`.
 -}

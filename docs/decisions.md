@@ -665,6 +665,9 @@ dropped by default too, and fails under `json_unknown=reject` (One
 switch for unknown JSON names: `json_unknown`). *2026-12-09:* the
 option came as `enum_unknown=keep`, the number held in an opaque payload
 (Unknown enum numbers kept by option, in an opaque payload).
+*2026-12-11:* `enum_unknown` is now `unknown_enums`, and `json_unknown` is
+`unknown_json_fields`
+(Options about unknown data start with `unknown_`).
 
 ### Descriptors in a module per type
 
@@ -782,6 +785,8 @@ made any span, which `toString` wrote and `fromString` refused. Where:
 design §3.2, §3.4, §3.5. *2026-12-09:* an unknown enum name is dropped
 by default and refused only under `json_unknown=reject`, which refuses
 unknown keys too (One switch for unknown JSON names: `json_unknown`).
+*2026-12-11:* `json_unknown` is now `unknown_json_fields`
+(Options about unknown data start with `unknown_`).
 
 ### A 64-bit JSON number read at its exact value
 
@@ -1203,6 +1208,9 @@ generated types. Where: design §3.3. *2026-12-08:* replaced by
 `enum_unknown=drop` (Unknown enum values are dropped). *2026-12-09:*
 `enum_unknown` is removed; an unknown name is dropped by default (One
 switch for unknown JSON names: `json_unknown`).
+*2026-12-11:* `enum_unknown` is now `unknown_enums`, and `json_unknown` is
+`unknown_json_fields`
+(Options about unknown data start with `unknown_`).
 
 ### Unknown enum values are dropped
 
@@ -1259,6 +1267,9 @@ gone, an invalid value like any other.
   payload).
 
 Where: design §3.3, §3.8; the roadmap.
+*2026-12-11:* `enum_unknown` is now `unknown_enums`, and `json_unknown` is
+`unknown_json_fields`
+(Options about unknown data start with `unknown_`).
 
 ### One switch for unknown JSON names: `json_unknown`
 
@@ -1327,6 +1338,9 @@ other.
   opaque payload); `json_unknown` still decides names under both.
 
 Where: design §3.2, §3.3, §3.5, §3.8, §6; generator.md; the roadmap.
+*2026-12-11:* `enum_unknown` is now `unknown_enums`, and `json_unknown` is
+`unknown_json_fields`
+(Options about unknown data start with `unknown_`).
 
 ### Unknown enum numbers kept by option, in an opaque payload
 
@@ -1469,6 +1483,9 @@ a JSON integer). Where: design §3.3, §3.8, §3.9, §6; generator.md;
 transcoding.md; the roadmap. *2026-12-11:* the conversions this entry
 names `encodeStatusBinary` and `decodeStatusBinary` are `numberOfStatus`
 and `numberToStatus` (An enum's number conversions are `numberOf<Enum>` and `numberTo<Enum>`).
+*2026-12-11:* `enum_unknown` is now `unknown_enums`, and `json_unknown` is
+`unknown_json_fields`
+(Options about unknown data start with `unknown_`).
 
 ### Unknown fields kept in the record, by option
 
@@ -1745,6 +1762,33 @@ NUMBERS`, where they were in the binary sections, and their doc strings
 say what they convert rather than what protobuf binary does with the
 number. Generated code changes in nothing else. Where: design
 §3.3, §3.7, §3.9, §3.10; generator.md; diagnostics.md; migrating.md.
+*2026-12-11:* `enum_unknown` is now `unknown_enums`
+(Options about unknown data start with `unknown_`).
+
+### Options about unknown data start with `unknown_`
+
+*2026-12-11.*
+
+Three generator options are renamed, with their CLI flags; their
+values, defaults and behaviour are as they were:
+
+| Was | Is |
+|---|---|
+| `enum_unknown` (`--enum-unknown`) | `unknown_enums` (`--unknown-enums`) |
+| `json_unknown` (`--json-unknown`) | `unknown_json_fields` (`--unknown-json-fields`) |
+| `streaming` (`--streaming`) | `streaming_methods` (`--streaming-methods`) |
+
+"Unknown fields" is protobuf's standard term, which `unknown_fields`
+already takes, so the other two options about data the schema does not
+know start with `unknown_` too and read as one family beside it.
+`unknown_json_fields` still decides both an object key that names no
+field and an enum value name the enum does not declare.
+`streaming_methods` reads as `unbound_methods` does: the kind of method
+the option governs. No old name is kept as an alias: as with `wire=`
+(The option is `codec=` again), an old name is an unknown option with
+the standard diagnostic, so that one spelling is written. `streaming`
+and `enum_unknown` were in 0.1.0; `json_unknown` was only on `main`.
+Where: design §3.3, §3.8, §6; generator.md; migrating.md.
 
 ## The runtime's API
 

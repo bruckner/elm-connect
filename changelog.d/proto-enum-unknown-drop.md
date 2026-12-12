@@ -10,10 +10,10 @@
   or JSON, is now left out where it was read as the zero value. An enum
   decoded on its own, with `decodeStatus` or `Proto.Enum.decoder`, still
   reads as the zero value.
-- Breaking: the generator option `enum_unknown=zero` (`--enum-unknown
-  zero`) is removed; an unknown name is dropped as an unknown number is
-  dropped under the default `json_unknown=ignore`, and fails the decode
-  under `json_unknown=reject`.
+- Breaking: the generator option `unknown_enums` (`--unknown-enums`) no
+  longer takes `zero`; an unknown name is dropped as an unknown number
+  is dropped under the default `unknown_json_fields=ignore`, and fails
+  the decode under `unknown_json_fields=reject`.
 - Every enum gets one more generated decoder, `decodeMaybeStatus :
   Json.Decode.Decoder (Maybe Status)`, giving `Nothing` for a value it
   drops, which `optional`, repeated, map and oneof fields read it with.

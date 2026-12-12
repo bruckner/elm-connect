@@ -370,7 +370,7 @@ pub fn oneof_variant_constructor(oneof_type_name: &str, field_name: &str) -> Str
 }
 
 /// The constructor holding a number an enum does not declare, under
-/// `enum_unknown=keep`: the enum's type name followed by `Unrecognized`
+/// `unknown_enums=keep`: the enum's type name followed by `Unrecognized`
 /// (`Status` becomes `StatusUnrecognized`).
 pub fn enum_unrecognized_constructor(enum_type_name: &str) -> String {
     format!("{enum_type_name}Unrecognized")
@@ -677,7 +677,7 @@ pub const ENCODER_ARGUMENT: &str = "value";
 pub const ONEOF_MEMBER: &str = "member";
 
 /// The variable an enum's encoders bind the payload of its unrecognized
-/// constructor to, under `enum_unknown=keep`. Like [`ENCODER_ARGUMENT`], it
+/// constructor to, under `unknown_enums=keep`. Like [`ENCODER_ARGUMENT`], it
 /// must not be the name of a top-level value of a generated module.
 pub const UNRECOGNIZED_VALUE: &str = "unrecognized";
 

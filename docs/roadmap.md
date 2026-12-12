@@ -24,7 +24,7 @@ a small vanilla-JS companion an Elm package cannot ship, published on
 npm or copied into the application. Errors at the end of a stream map
 onto the existing `Rpc.Error` kinds. A minor: today the generator
 refuses a streaming method (`services::streaming`), or leaves it out
-under `streaming=skip`, so nothing generated now would change.
+under `streaming_methods=skip`, so nothing generated now would change.
 
 Over transcoding the same mechanism reads three framings: grpc-gateway
 streams newline-delimited JSON, a `{"result": …}` object per message
@@ -65,7 +65,7 @@ proto uses them.
 
 ## Unrecognised enum values, per enum
 
-`enum_unknown=keep` holds the number of an enum value the client does
+`unknown_enums=keep` holds the number of an enum value the client does
 not know, in the enum's last constructor, and writes it back (design
 §3.3; decisions.md, "Unknown enum numbers kept by option, in an opaque
 payload"). It is global to an invocation, as every option is. What

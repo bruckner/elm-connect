@@ -12,9 +12,9 @@ well-known types': one of a type it lacks fails to parse, and to serialize.
 
 They are generated twice, as the suite's JSON categories ask for two
 readings of a name the schema does not have, an object key or an enum value
-name: under `json_unknown=reject` ([`rejecting`](#rejecting)) for a plain
+name: under `unknown_json_fields=reject` ([`rejecting`](#rejecting)) for a plain
 JSON test, which expects a parser's default, failing on it, and under the
-default, `json_unknown=ignore` ([`ignoring`](#ignoring)), for an
+default, `unknown_json_fields=ignore` ([`ignoring`](#ignoring)), for an
 ignore-unknown test, which expects it skipped, and for every request whose
 input is protobuf binary. A request is read and written back by one
 generation.

@@ -44,7 +44,7 @@ an object, and then reads each field with a step that does not check it again.
 
 # Rejecting unknown keys
 
-Code generated with `json_unknown=reject` reads each message with
+Code generated with `unknown_json_fields=reject` reads each message with
 [`messageRejecting`](#messageRejecting) in place of [`message`](#message),
 each `google.protobuf.Empty` with [`emptyRejecting`](#emptyRejecting) in place
 of [`empty`](#empty), and wraps each `google.protobuf.Any` decoder in
@@ -915,7 +915,7 @@ name goes unused; it is taken so that this decoder and
 
 An alias (`allow_alias`) is a second row for the same constructor, so both
 names decode to it. When two rows share a name, the first wins. An enum's
-decoder generated with the default, `json_unknown=ignore`, calls this one.
+decoder generated with the default, `unknown_json_fields=ignore`, calls this one.
 
 -}
 enum : String -> (Int -> a) -> List ( String, a ) -> Json.Decode.Decoder a
@@ -931,7 +931,7 @@ elm/json's failure.
     Json.Decode.decodeString (enumRejecting "Status" numberToStatus rows) "\"STATUS_LATER\""
     -- Err: Expecting a value of enum "Status"
 
-An enum's decoder generated with `json_unknown=reject` calls this one.
+An enum's decoder generated with `unknown_json_fields=reject` calls this one.
 
 -}
 enumRejecting : String -> (Int -> a) -> List ( String, a ) -> Json.Decode.Decoder a
@@ -993,7 +993,7 @@ within `int32`.
 Nothing a JSON string or integer holds fails; anything else (a fraction, a
 boolean, an object) does, with elm/json's own error. No failure names the
 enum, so its name goes unused. Code generated with the default,
-`json_unknown=ignore`, reads an enum in an `optional`, repeated, map or oneof
+`unknown_json_fields=ignore`, reads an enum in an `optional`, repeated, map or oneof
 field with this one.
 
 -}
@@ -1005,7 +1005,7 @@ enumMaybe _ toNumber fromNumber names =
 {-| Decode an enum as [`enumMaybe`](#enumMaybe) does, with the same
 arguments, except that a name the rows do not hold fails, with
 [`enumRejecting`](#enumRejecting)'s failure. Code generated with
-`json_unknown=reject` reads an enum in an `optional`, repeated, map or oneof
+`unknown_json_fields=reject` reads an enum in an `optional`, repeated, map or oneof
 field with this one.
 -}
 enumMaybeRejecting : String -> (a -> Int) -> (Int -> a) -> List ( String, a ) -> Json.Decode.Decoder (Maybe a)

@@ -81,7 +81,7 @@ program asks for by name.
 - Streaming of any kind, on any protocol. Connect streaming uses
   enveloped frames; grpc-gateway streams newline-delimited JSON, and
   Envoy a JSON array by default. A streaming method is a diagnostic, or
-  with `streaming=skip` is left out (§3.8). Server streaming is planned
+  with `streaming_methods=skip` is left out (§3.8). Server streaming is planned
   as a minor release ([roadmap.md](roadmap.md)); client and
   bidirectional streaming cannot be done from a browser.
 - gRPC-Web's text mode (`application/grpc-web-text`, base64 over the
@@ -725,10 +725,10 @@ rpc shared call =
   ignoring its keys, and fails on anything else, as every other message
   does.
 - **Unknown keys.** A JSON object key the message has no field for is
-  skipped, under the default `json_unknown=ignore`, so a field a newer
+  skipped, under the default `unknown_json_fields=ignore`, so a field a newer
   server adds does not fail the message it is in, as protobuf-go and
   protobuf-es read JSON when told to ignore unknown input, which
-  connect-go and connect-es do by default. Under `json_unknown=reject`
+  connect-go and connect-es do by default. Under `unknown_json_fields=reject`
   (recorded in the header) every message decoder is
   `Proto.Json.Decode.messageRejecting "<full name>" [ <keys> ] <pipeline>`,
   given each field's and oneof member's JSON name and, where it differs,
@@ -918,7 +918,7 @@ rpc shared call =
   `naming::constructor_collision`, with `rename` the escape.
 - Encoding uses the proto name string. Decoding accepts the name and
   also the integer form, as the JSON spec allows.
-- **Unknown values.** By default (`enum_unknown=drop`) a value the
+- **Unknown values.** By default (`unknown_enums=drop`) a value the
   client does not know is **dropped**:
   read as if the field, list element, map entry or oneof member holding
   it had not been sent. A field without presence reads as its zero
@@ -930,17 +930,17 @@ rpc shared call =
   An enum decoded on its own, with `decodeStatus` or
   `Proto.Enum.decoder`, reads as the zero value, since there is nothing
   to drop it from. An unknown **number**, from binary or JSON, is
-  dropped so under either `json_unknown` value: forward-tolerant, so a stale
+  dropped so under either `unknown_json_fields` value: forward-tolerant, so a stale
   client survives a server that added a value, and lossy, since the
-  value is not kept to be written back (§3.8); `enum_unknown=keep`,
+  value is not kept to be written back (§3.8); `unknown_enums=keep`,
   below, keeps it. An unknown **name** is
-  dropped so too under the default, `json_unknown=ignore`, and fails
-  the decode under `json_unknown=reject`, as protobuf-go's protojson
+  dropped so too under the default, `unknown_json_fields=ignore`, and fails
+  the decode under `unknown_json_fields=reject`, as protobuf-go's protojson
   does by default: `Expecting a value of enum "Priority"`, the enum
   named as declared within its package (`Outer.Inner.Kind` when
   nested). A name is matched exactly, so a known name in another case
   is unknown.
-- **`json_unknown=ignore|reject`** decides an unknown name, as it
+- **`unknown_json_fields=ignore|reject`** decides an unknown name, as it
   decides an unknown object key (§3.2), one switch for the names a
   client's schema may lack, as protojson's `DiscardUnknown` and
   protobuf-es's `ignoreUnknownFields` are. The default, `ignore`, drops
@@ -949,16 +949,16 @@ rpc shared call =
   read one when told to ignore unknown input, which connect-go and
   connect-es do by default: a value a newer server adds reaches a JSON
   client as a name, and an old client must not fail the whole message
-  on it. `reject` fails it (`json_unknown_reject` case). An unknown
+  on it. `reject` fails it (`unknown_json_fields_reject` case). An unknown
   number is never refused under either: every peer keeps or accepts
   numbers in both of its modes ([decisions.md](decisions.md),
   "One switch for unknown JSON names: `json_unknown`"); it is
-  `enum_unknown`'s to drop or keep.
+  `unknown_enums`'s to drop or keep.
   `Proto.Enum.fromName` and `fromNumber` are lookups, not decodes, and
   give `Nothing` for an undeclared name or number under every option
   value; the generated conversion from a number, `numberToStatus :
   Int -> Status`, is the total one.
-- **`enum_unknown=keep`** holds an unknown number. Every enum gains a
+- **`unknown_enums=keep`** holds an unknown number. Every enum gains a
   last constructor, `StatusUnrecognized (Proto.Enum.Unrecognized
   Status)`, whose payload holds the number. A number read from binary,
   or as a JSON integer within `int32`, is held in every placement: the
@@ -970,7 +970,7 @@ rpc shared call =
   a URL path or query (transcoding: [transcoding.md](transcoding.md)
   says what servers do with them). A held value is never the zero value,
   so a field without presence always writes it. A name carries no
-  number, so `keep` leaves names to `json_unknown`: dropped under
+  number, so `keep` leaves names to `unknown_json_fields`: dropped under
   `ignore`, failing under `reject`; and a JSON integer outside `int32`,
   which no enum value has, reads as it does without the option (the
   zero value in a field without presence, dropped elsewhere). An
@@ -997,13 +997,13 @@ rpc shared call =
   `Json.Encode.string "NAME"` branch per constructor, so the compiler
   checks it is total. The decoder is one call to the runtime's
   `Proto.Json.Decode.enum` (`Proto.Json.Decode.enumRejecting` under
-  `json_unknown=reject`), given the enum's proto name, its conversion
+  `unknown_json_fields=reject`), given the enum's proto name, its conversion
   from a number, `numberToStatus : Int -> Status`, and a
   `( "NAME", Constructor )` row per value name. A JSON integer within
   `int32` reads as the conversion gives it, as a binary number does; an
   integer outside `int32` and an unknown name (under `ignore`) read as
   the zero value, what the conversion gives for 0. The JSON decoders so
-  know nothing of `enum_unknown`: the conversion carries it. Inlined,
+  know nothing of `unknown_enums`: the conversion carries it. Inlined,
   the decoder would need a `case` over names with a fallback branch,
   about twice the lines per value and nothing a reader learns from them.
   A field without presence reads the enum with it. Every enum also gets
@@ -1022,7 +1022,7 @@ rpc shared call =
   same conversions. In both codecs a number is declared when the value
   it reads as is written as that number again, so they need no more
   generated code. As for messages, the bare name is the lenient reading
-  and `…Rejecting` the strict one. Under `enum_unknown=keep` the
+  and `…Rejecting` the strict one. Under `unknown_enums=keep` the
   encoders' `case` gains a branch writing the held number
   (`Json.Encode.int (Proto.Enum.number unrecognized)`, and the number
   itself for binary), and `numberToStatus` is
@@ -1440,7 +1440,7 @@ In detail:
   unset, as for any member (a `Proto.Json.Decode.member` mapping
   `Proto.Json.Decode.empty` onto the constructor). A method's request
   or response of it is `()`. `Proto.Json.Decode.empty` reads any
-  object; under `json_unknown=reject` generated code reads it with
+  object; under `unknown_json_fields=reject` generated code reads it with
   `Proto.Json.Decode.emptyRejecting`, which reads `{}` alone (§3.2).
 - `NullValue`, the enum whose one value `NULL_VALUE` proto3 JSON writes
   as `null`, is `()`: its one value carries nothing. A singular field of it, `optional` too, has no presence and
@@ -1707,7 +1707,7 @@ In detail:
   without a `/`, or with nothing after the last one. They are in
   `Proto.Json.Encode` and `Proto.Json.Decode` so that generated code
   reaches every well-known type's codecs there. `Proto.Binary.any : Codec Any` reads and writes the
-  binary as it is and needs no registry. Under `json_unknown=reject`
+  binary as it is and needs no registry. Under `unknown_json_fields=reject`
   generated code gives the `Any` decoder to
   `Proto.Json.Decode.anyRejecting`, which fails, at the key, on any key
   but `"@type"` and `"value"` in a well-known type's value form; the
@@ -1775,7 +1775,7 @@ In detail:
     `ValueNull` (`Proto.Json.Decode.nullMember`, given `Json.Decode.map
     NoteEventKindPayload (Proto.Json.Decode.nestedValue depth)`).
   - An enum member whose value the enum does not hold (an unknown name
-    under `json_unknown=ignore`, or a number it drops) reads as absent:
+    under `unknown_json_fields=ignore`, or a number it drops) reads as absent:
     `decodeMaybeStatus` gives `Nothing` for it, and `filteredMembers`
     leaves out a member whose value reads as `Nothing`, so such a member
     neither sets the oneof nor counts as a second member (§3.3).
@@ -2056,7 +2056,7 @@ The policy: diagnostics are the default, and
 each diagnostic names its escape, a generator option (§6) that gets the
 user past it, in its help text. An escape either generates the
 construct some other way or leaves it out; what it leaves out it
-reports as a warning (`services::streaming` under `streaming=skip`),
+reports as a warning (`services::streaming` under `streaming_methods=skip`),
 which never fails the run: the CLI prints warnings to stderr, the
 protoc plugin likewise (protoc has no other channel for them), and the
 library returns them beside the files. Custom proto options spelling
@@ -2069,9 +2069,9 @@ Dropped distinctions:
   the value holding them had not been sent, so a field without presence
   cannot tell one from the zero value, and none is written back, not
   even under `unknown_fields=keep`, where protobuf would keep a closed
-  enum's in the unknown fields. Escape: `enum_unknown=keep`, which holds
+  enum's in the unknown fields. Escape: `unknown_enums=keep`, which holds
   the number in the enum's last constructor and writes it back (§3.3).
-  The default `json_unknown=ignore` drops unknown names so too, and
+  The default `unknown_json_fields=ignore` drops unknown names so too, and
   `reject` refuses them instead: no option keeps a name, which carries
   no number.
 
@@ -2112,7 +2112,7 @@ case names it):
   itself: it generates only what it is asked to.
 - **Streaming methods** (`services::streaming`, `services_streaming`
   case): client, server and bidirectional (§1.3). Escape:
-  `streaming=skip` leaves each one out of its service's module, a
+  `streaming_methods=skip` leaves each one out of its service's module, a
   `services::streaming` warning, and generates the rest
   (`services_streaming_skip` case). A service left with no methods gets
   no module, as one declared without methods does: Elm rejects a module
@@ -2122,7 +2122,7 @@ case names it):
   variable, `body` or `response_body` naming no suitable field, a
   request field with no query form, a rule without a path, nested
   additional bindings (§4, §5.3; with `services_invalid`). No escape
-  yet; a `route` skip, leaving such a method out as `streaming=skip`
+  yet; a `route` skip, leaving such a method out as `streaming_methods=skip`
   does, would be one. Two bindings of the generated methods with one
   HTTP method and one path shape (each variable written as what it
   matches, so `/v1/{name=messages/*}` and `/v1/messages/{id}` are both
@@ -2379,7 +2379,7 @@ registry =
   than the zero value the decoder would give. A value the encoder does
   not write as a string has no name: `toName` gives `""`, and
   `toNumber` gives the number the encoder writes instead. Under
-  `enum_unknown=keep` the unrecognized constructor is such a value:
+  `unknown_enums=keep` the unrecognized constructor is such a value:
   written as its number, it has that number and no name (§3.3).
   `fromName` and `fromNumber` stay lookups of what the descriptor
   declares under every option, `Nothing` for anything else; the total
@@ -2483,7 +2483,7 @@ registry =
   through too, so they are named as conversions rather than binary
   codecs and sit in a section of their own before the encoders, not in
   these two (an unknown number reads as the zero
-  value, or under `enum_unknown=keep` as the constructor holding it,
+  value, or under `unknown_enums=keep` as the constructor holding it,
   §3.3; a negative number is an `if` in the fallback, since Elm has no
   negative literal patterns); per oneof an encoder of its set member;
   per recursion wrapper a pair that unwraps and wraps through
@@ -3022,7 +3022,7 @@ In the IR (`ir::Service`, `ir::Method`):
   type outside the generate set is `generate::not_generated`, worded for
   the method ("The request of `notes.v1.Notes.Get` refers to ...").
 - A streaming method is `services::streaming`, pointing at its
-  `stream` keyword, rather than being skipped; `streaming=skip` skips it
+  `stream` keyword, rather than being skipped; `streaming_methods=skip` skips it
   instead, with the same code as a warning (§3.8).
 - `google/api/http.proto`, `google/api/annotations.proto` and
   `google/api/field_behavior.proto` (§3.9) are embedded in
@@ -4659,9 +4659,9 @@ value as two halves with its decimal text.
   own block model (text, tab stops, prefix, indent), and a corpus test
   holds the output to `elm-format --validate` and `elm make`.
 - Options (`--elm-connect_opt=` or CLI flags): `int64=string|int`,
-  `bytes=string|bytes`, `unbound_methods=implicit|error`, `streaming=error|skip`,
+  `bytes=string|bytes`, `unbound_methods=implicit|error`, `streaming_methods=error|skip`,
   `codec=both|json|binary`, `unknown_fields=drop|keep`,
-  `json_unknown=ignore|reject`, `enum_unknown=drop|keep`,
+  `unknown_json_fields=ignore|reject`, `unknown_enums=drop|keep`,
   `rename=<proto full name>:<Elm name>` (repeatable) and
   `module_prefix=`.
   As the plugin and the CLI take them: `int64` (§3.4; `--elm-connect_opt=int64=int`, or
@@ -4669,17 +4669,17 @@ value as two halves with its decimal text.
   `--elm-connect_opt=bytes=bytes`, or `elm-connect gen --bytes bytes`),
   `unbound_methods` (§4;
   `--elm-connect_opt=unbound_methods=error`, or `elm-connect gen
-  --unbound-methods error`), `streaming` (§3.8;
-  `--elm-connect_opt=streaming=skip`, or `elm-connect gen --streaming
+  --unbound-methods error`), `streaming_methods` (§3.8;
+  `--elm-connect_opt=streaming_methods=skip`, or `elm-connect gen --streaming-methods
   skip`), `codec` (§3.10;
   `--elm-connect_opt=codec=json`, or `elm-connect gen --codec json`),
   `unknown_fields` (§3.2, §5.5;
   `--elm-connect_opt=unknown_fields=keep`, or `elm-connect gen
-  --unknown-fields keep`), `json_unknown` (§3.2, §3.3;
-  `--elm-connect_opt=json_unknown=reject`, or `elm-connect gen
-  --json-unknown reject`), `enum_unknown` (§3.3;
-  `--elm-connect_opt=enum_unknown=keep`, or `elm-connect gen
-  --enum-unknown keep`), `rename` (§3.7; `--elm-connect_opt=rename=notes.v1.Note:Memo`,
+  --unknown-fields keep`), `unknown_json_fields` (§3.2, §3.3;
+  `--elm-connect_opt=unknown_json_fields=reject`, or `elm-connect gen
+  --unknown-json-fields reject`), `unknown_enums` (§3.3;
+  `--elm-connect_opt=unknown_enums=keep`, or `elm-connect gen
+  --unknown-enums keep`), `rename` (§3.7; `--elm-connect_opt=rename=notes.v1.Note:Memo`,
   repeated, or `elm-connect gen --rename notes.v1.Note:Memo`, repeated),
   `module_prefix` (§3.1; `--elm-connect_opt=module_prefix=Api.Notes`, or
   `elm-connect gen --module-prefix Api.Notes`).
@@ -4718,8 +4718,8 @@ value as two halves with its decimal text.
   test (`crates/elm-connect-gen/tests/catalogue.rs`) holds to the
   generator's own list.
   A help that names an option writes it as the reader gave it: a flag
-  under the CLI (`--streaming skip`), a parameter under the plugin
-  (`streaming=skip`), from `Options::spelling`, which each binary sets.
+  under the CLI (`--streaming-methods skip`), a parameter under the plugin
+  (`streaming_methods=skip`), from `Options::spelling`, which each binary sets.
   The plugin has no proto sources, so no snippet: it names each site
   as `path/to/file.proto:3:9` from the request's `SourceCodeInfo` before
   the message, and lists the sites with their labels when there are
@@ -4847,13 +4847,13 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
   (§3.4); an `Any`'s packed message comes back as it arrived. The test writes
   them, with the modules generated from the protos under the default
   options, `int64=int`, `bytes=bytes`, `unknown_fields=keep` and
-  `json_unknown=reject`, into
+  `unknown_json_fields=reject`, into
   `tests/Generated/` on every run (`just tests-gen`); none of it is
   committed, since the corpus already shows a change to the generator's
   output in review and the fixed seed makes the samples the same each
   run. `tests/Codec/RoundTripTest.elm` decodes every form with each set's
   generated decoder, re-encodes it and compares the JSON structurally,
-  numbers by value (under `json_unknown=reject` the form with an unknown
+  numbers by value (under `unknown_json_fields=reject` the form with an unknown
   field must fail instead), then checks what each option changes. Its known
   gap: the sampler is the generator's own reading of the descriptors
   and the oracle is prost-reflect's, so a misreading both share passes,
@@ -4888,11 +4888,11 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
 - The protobuf conformance suite: protobuf's `conformance_test_runner`
   (v32.0-rc2, as bufbuild/protobuf-conformance builds it) drives
   `conformance/protobuf/`, an Elm worker over the Elm generated under
-  `codec=both`, `unknown_fields=keep` and `enum_unknown=keep` from the
+  `codec=both`, `unknown_fields=keep` and `unknown_enums=keep` from the
   suite's `test_messages_proto3.proto`, with an
   oracle independent of prost-reflect: protobuf's own parsers. The
-  messages are generated twice, under the default `json_unknown` and under
-  `json_unknown=reject`: a JSON case of the plain category is read with
+  messages are generated twice, under the default `unknown_json_fields` and under
+  `unknown_json_fields=reject`: a JSON case of the plain category is read with
   the second, as it expects a parser's default, failing on an unknown
   key or enum name, and one of the ignore-unknown category, and every
   binary input, with the first. Each generation's
@@ -4906,7 +4906,7 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
   it fails are `conformance/protobuf/failure_list.txt`, each group a
   design choice the suite disagrees with (a key
   written twice read as its last value, §3.4); the testee is generated
-  with `unknown_fields=keep` and `enum_unknown=keep`, the options that
+  with `unknown_fields=keep` and `unknown_enums=keep`, the options that
   conform, so unknown fields and unknown enum numbers are written back;
   no fix candidate (an
   input the JSON decoders accept and the specification refuses) has
@@ -5013,7 +5013,7 @@ the example server's `go.mod`), runs its reference server and
 `conformance/live/conformance.mjs`, which reads the suite's
 `ClientCompatRequest`s with the JavaScript protoc-gen-es generates, makes
 each call through the runner with the Elm protoc-gen-elm-connect
-generates from the same protos (`streaming=skip`; the three streaming
+generates from the same protos (`streaming_methods=skip`; the three streaming
 methods are its only warnings; the protos are v1.0.7's, vendored in
 `conformance/live/suite/proto/`), and reports what the runtime gave. The
 config (`conformance.yaml`) selects 40 test cases: basic success,

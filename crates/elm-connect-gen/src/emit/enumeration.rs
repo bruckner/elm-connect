@@ -2,7 +2,7 @@
 //! for an enum a placement can drop a value of, its decoder giving
 //! `Nothing` for that value (design §3.3). The decoders read a JSON number
 //! through the enum's number conversions, as binary reads one. Under
-//! `enum_unknown=keep` the type ends in a constructor holding a number the
+//! `unknown_enums=keep` the type ends in a constructor holding a number the
 //! enum does not declare (`StatusUnrecognized (Proto.Enum.Unrecognized
 //! Status)`), which the conversion from a number gives and the encoder
 //! writes as a JSON integer.
@@ -12,11 +12,11 @@ use crate::elm::ast::{Decl, Expr, Pattern, Type, Variant};
 use crate::elm::build::{apply, case, list, pctor, pvar, string, ty, var};
 use crate::ir::{Enum, ModuleName};
 use crate::naming::{ENCODER_ARGUMENT, UNRECOGNIZED_VALUE, enum_unrecognized_constructor};
-use crate::options::{EnumUnknown, JsonUnknown};
+use crate::options::{UnknownEnums, UnknownJsonFields};
 
 impl Emitter {
     /// `type Status = StatusUnspecified | ...`, one constructor per number,
-    /// the zero value first; under `enum_unknown=keep`, then
+    /// the zero value first; under `unknown_enums=keep`, then
     /// `StatusUnrecognized (Proto.Enum.Unrecognized Status)`.
     pub(super) fn enum_type(&mut self, package: &ModuleName, enumeration: &Enum) -> Decl {
         let descriptors = docs::page(&enumeration.descriptor_module(package));
@@ -52,12 +52,12 @@ impl Emitter {
     }
 
     /// Whether every enum holds a number it does not declare
-    /// (`enum_unknown=keep`).
+    /// (`unknown_enums=keep`).
     pub(super) fn keeps_numbers(&self) -> bool {
-        self.enum_unknown == EnumUnknown::Keep
+        self.unknown_enums == UnknownEnums::Keep
     }
 
-    /// Under `enum_unknown=keep`, the `case` branch of an enum's encoder
+    /// Under `unknown_enums=keep`, the `case` branch of an enum's encoder
     /// for its unrecognized constructor: the number held, given to
     /// `write` (`Json.Encode.int`, or nothing for the binary number).
     pub(super) fn unrecognized_branch(
@@ -86,7 +86,7 @@ impl Emitter {
 
     /// `encodeStatus : Status -> Json.Encode.Value`: a `case` giving each
     /// constructor its proto name as a JSON string, the first declared
-    /// name for an aliased number, and under `enum_unknown=keep` the
+    /// name for an aliased number, and under `unknown_enums=keep` the
     /// unrecognized constructor its number as a JSON integer.
     pub(super) fn enum_encoder(&mut self, enumeration: &Enum) -> Decl {
         let mut branches: Vec<_> = enumeration
@@ -119,12 +119,12 @@ impl Emitter {
 
     /// `decodeStatus : Json.Decode.Decoder Status`:
     /// `Proto.Json.Decode.enum`, or `Proto.Json.Decode.enumRejecting` under
-    /// `json_unknown=reject`, with the enum's proto name, its conversion
+    /// `unknown_json_fields=reject`, with the enum's proto name, its conversion
     /// from a number (`numberToStatus`) and its [`rows`].
     pub(super) fn enum_decoder(&mut self, enumeration: &Enum) -> Decl {
-        let decoder = match self.json_unknown {
-            JsonUnknown::Ignore => "enum",
-            JsonUnknown::Reject => "enumRejecting",
+        let decoder = match self.unknown_json_fields {
+            UnknownJsonFields::Ignore => "enum",
+            UnknownJsonFields::Reject => "enumRejecting",
         };
         let decode = self.reference((PROTO_JSON_DECODE, decoder));
         let body = apply(
@@ -155,21 +155,25 @@ impl Emitter {
     /// `decodeMaybeStatus : Json.Decode.Decoder (Maybe Status)`, which every
     /// enum gets:
     /// `Proto.Json.Decode.enumMaybe`, or
-    /// `Proto.Json.Decode.enumMaybeRejecting` under `json_unknown=reject`,
+    /// `Proto.Json.Decode.enumMaybeRejecting` under `unknown_json_fields=reject`,
     /// with the enum's proto name, its conversions to and from a number
     /// and its [`rows`]: `Nothing` for a value the decoder drops,
     /// which the `optional`, repeated, map and oneof placements leave out.
     /// A number is dropped unless it converts back to itself, which under
-    /// `enum_unknown=keep` every number within `int32` does.
+    /// `unknown_enums=keep` every number within `int32` does.
     pub(super) fn enum_maybe_decoder(&mut self, enumeration: &Enum) -> Decl {
-        let (decoder, unknown) = match (self.json_unknown, self.keeps_numbers()) {
-            (JsonUnknown::Ignore, false) => ("enumMaybe", "a name or number it does not know"),
-            (JsonUnknown::Reject, false) => ("enumMaybeRejecting", "a number it does not know"),
-            (JsonUnknown::Ignore, true) => (
+        let (decoder, unknown) = match (self.unknown_json_fields, self.keeps_numbers()) {
+            (UnknownJsonFields::Ignore, false) => {
+                ("enumMaybe", "a name or number it does not know")
+            }
+            (UnknownJsonFields::Reject, false) => {
+                ("enumMaybeRejecting", "a number it does not know")
+            }
+            (UnknownJsonFields::Ignore, true) => (
                 "enumMaybe",
                 "a name it does not know or a number outside `int32`",
             ),
-            (JsonUnknown::Reject, true) => ("enumMaybeRejecting", "a number outside `int32`"),
+            (UnknownJsonFields::Reject, true) => ("enumMaybeRejecting", "a number outside `int32`"),
         };
         let decode = self.reference((PROTO_JSON_DECODE, decoder));
         let body = apply(

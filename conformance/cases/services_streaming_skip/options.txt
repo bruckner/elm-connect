@@ -1,1 +1,1 @@
-streaming=skip
+streaming_methods=skip

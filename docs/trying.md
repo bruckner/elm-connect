@@ -32,11 +32,11 @@ or, with buf, `buf export buf.build/connectrpc/eliza -o proto`.
 ## 2. Generate
 
 ```sh
-elm-connect gen -I proto connectrpc/eliza/v1/eliza.proto --streaming skip --out generated
+elm-connect gen -I proto connectrpc/eliza/v1/eliza.proto --streaming-methods skip --out generated
 ```
 
 The service's streaming methods, `Introduce` and `Converse`, are out of
-scope: elm-connect generates unary calls only, and `--streaming skip`
+scope: elm-connect generates unary calls only, and `--streaming-methods skip`
 leaves them out with a warning rather than an error (server streaming
 is on the [roadmap](roadmap.md)). `Say` becomes:
 

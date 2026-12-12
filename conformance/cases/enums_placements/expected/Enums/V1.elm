@@ -4,7 +4,7 @@
 
 module Enums.V1 exposing (..)
 
-{-| An enum in every placement, under the default json\_unknown=ignore. A value
+{-| An enum in every placement, under the default unknown\_json\_fields=ignore. A value
 the client does not know, by name or by number, is read as if the field,
 list element, map entry or oneof member holding it had not been sent: the
 field without presence reads it as the zero value through

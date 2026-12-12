@@ -29,7 +29,7 @@ use super::{
 use super::{Counted, declaration, nesting};
 use crate::diagnostics::{Diagnostics, LineColSpan, Problem, Referrer, Site, Spans, tag};
 use crate::naming::{self, NameError};
-use crate::options::{EnumUnknown, Options, Spelling, Streaming};
+use crate::options::{Options, Spelling, StreamingMethods, UnknownEnums};
 
 /// What a rename's help names in place of the proto element's full name.
 const RENAME_PLACEHOLDER: &str = "<proto full name>";
@@ -69,7 +69,7 @@ pub struct Built {
     pub warnings: Diagnostics,
 }
 
-/// [`build`], under the options that shape the IR: `streaming=skip`
+/// [`build`], under the options that shape the IR: `streaming_methods=skip`
 /// leaves streaming methods out of their services, each a warning, and
 /// the rename map gives Elm names in place of derived ones, each checked
 /// against what it renames (design §3.7), and `module_prefix` puts every
@@ -99,9 +99,9 @@ pub fn build_with_imports(
     options: &Options,
 ) -> Result<Built, Diagnostics> {
     let mut builder = Builder {
-        streaming: options.streaming,
+        streaming_methods: options.streaming_methods,
         spelling: options.spelling,
-        enum_unknown: options.enum_unknown,
+        unknown_enums: options.unknown_enums,
         ..Builder::default()
     };
 
@@ -492,10 +492,10 @@ struct Builder {
     types: HashMap<String, TypeName>,
     references: Vec<Reference>,
     /// What a streaming method gets.
-    streaming: Streaming,
+    streaming_methods: StreamingMethods,
     /// Whether every enum gains a constructor holding a number it does not
     /// declare, which claims its name.
-    enum_unknown: EnumUnknown,
+    unknown_enums: UnknownEnums,
     /// The rename map's entries that name a generated element and suit it:
     /// Elm names by proto full name (an enum value's under its enum's).
     renames: HashMap<String, String>,
@@ -933,9 +933,11 @@ impl Builder {
         };
         if let Some((which, stream_tag)) = streaming {
             let site = self.site(file, &[path, &[stream_tag]].concat(), "streams here".into());
-            self.diagnostics.push(match self.streaming {
-                Streaming::Error => Problem::streaming(full_name, which, site, self.spelling),
-                Streaming::Skip => {
+            self.diagnostics.push(match self.streaming_methods {
+                StreamingMethods::Error => {
+                    Problem::streaming(full_name, which, site, self.spelling)
+                }
+                StreamingMethods::Skip => {
                     Problem::streaming_skipped(full_name, which, site, self.spelling)
                 }
             });
@@ -1235,7 +1237,7 @@ impl Builder {
                 aliases: Vec::new(),
             });
         }
-        if self.enum_unknown == EnumUnknown::Keep {
+        if self.unknown_enums == UnknownEnums::Keep {
             let unrecognized = naming::enum_unrecognized_constructor(&elm_name);
             let origin = self.origin(
                 file,

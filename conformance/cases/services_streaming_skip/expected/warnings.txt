@@ -9,10 +9,10 @@ services::streaming
     ·                                ╰── streams here
  15 │   rpc Talk(stream Line) returns (stream Line);
     ╰────
-  help: elm-connect generates unary calls only, and `streaming=skip` leaves
-        each streaming method out of its service's module rather than failing.
-        Calls to this method are not generated; drop the option to make it an
-        error again.
+  help: elm-connect generates unary calls only, and `streaming_methods=skip`
+        leaves each streaming method out of its service's module rather than
+        failing. Calls to this method are not generated; drop the option to
+        make it an error again.
 
 services::streaming
 
@@ -25,10 +25,10 @@ services::streaming
     ·               ╰── streams here
  16 │ }
     ╰────
-  help: elm-connect generates unary calls only, and `streaming=skip` leaves
-        each streaming method out of its service's module rather than failing.
-        Calls to this method are not generated; drop the option to make it an
-        error again.
+  help: elm-connect generates unary calls only, and `streaming_methods=skip`
+        leaves each streaming method out of its service's module rather than
+        failing. Calls to this method are not generated; drop the option to
+        make it an error again.
 
 services::streaming
 
@@ -41,7 +41,7 @@ services::streaming
     ·                 ╰── streams here
  20 │ }
     ╰────
-  help: elm-connect generates unary calls only, and `streaming=skip` leaves
-        each streaming method out of its service's module rather than failing.
-        Calls to this method are not generated; drop the option to make it an
-        error again.
+  help: elm-connect generates unary calls only, and `streaming_methods=skip`
+        leaves each streaming method out of its service's module rather than
+        failing. Calls to this method are not generated; drop the option to
+        make it an error again.

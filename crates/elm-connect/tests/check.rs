@@ -245,7 +245,7 @@ fn the_header_records_the_options() {
     let defaults = first_two(&generated());
     assert!(defaults.ends_with("\n-- Options: defaults"), "{defaults}");
     let given = first_two(&generated_with(&options(
-        "module_prefix=Api,int64=int,rename=notes.v1.Note:Memo,json_unknown=ignore,enum_unknown=drop",
+        "module_prefix=Api,int64=int,rename=notes.v1.Note:Memo,unknown_json_fields=ignore,unknown_enums=drop",
     )));
     assert!(
         given.ends_with("\n-- Options: int64=int, rename=notes.v1.Note:Memo, module_prefix=Api"),
@@ -256,14 +256,14 @@ fn the_header_records_the_options() {
 #[test]
 fn a_tree_generated_with_other_options_names_them() {
     let (out, _) = written("check-options");
-    let files = generated_with(&options("int64=int,streaming=skip"));
+    let files = generated_with(&options("int64=int,streaming_methods=skip"));
     let check = check_tree(&files, &out);
     assert_eq!(check.version_only(), None);
     assert_eq!(check.other_options.len(), 1, "{check:?}");
     assert_eq!(check.other_options[0].on_disk, Vec::<String>::new());
     assert_eq!(
         check.other_options[0].generated,
-        ["int64=int", "streaming=skip"]
+        ["int64=int", "streaming_methods=skip"]
     );
     let report = check.render(GEN);
     assert_eq!(
@@ -272,7 +272,7 @@ fn a_tree_generated_with_other_options_names_them() {
             "The modules under {} were generated with other options than this check was \
              given:\n  \
              --int64: `string` (the default) on disk, `int` here\n  \
-             --streaming: `error` (the default) on disk, `skip` here\n\
+             --streaming-methods: `error` (the default) on disk, `skip` here\n\
              To regenerate them with the options on disk, run:\n  {GEN}\n\
              To give them this check's options instead, run `elm-connect gen` with the same \
              arguments as this check, and delete any stale file.\n",

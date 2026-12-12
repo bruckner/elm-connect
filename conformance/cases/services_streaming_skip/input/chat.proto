@@ -1,4 +1,4 @@
-// Under `streaming=skip`, streaming methods are left out, each a warning,
+// Under `streaming_methods=skip`, streaming methods are left out, each a warning,
 // and the rest is generated. A service whose every method streams is left
 // with no methods, and so gets no module.
 syntax = "proto3";
