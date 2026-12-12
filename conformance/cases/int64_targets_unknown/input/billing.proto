@@ -1,0 +1,15 @@
+// Targets that name nothing generated, matched as a rename is: each
+// problem names what the name reaches in a package that is not generated,
+// or, when it reaches nothing, the generated packages and the name it most
+// nearly spells.
+syntax = "proto3";
+
+package billing.v1;
+
+import "google/protobuf/wrappers.proto";
+import "shared/v1/money.proto";
+
+message Invoice {
+  int64 total = 1;
+  google.protobuf.Int64Value paid = 2;
+}

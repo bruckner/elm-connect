@@ -11,9 +11,11 @@ use crate::ir::ModuleName;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Options {
-    /// How 64-bit integer fields are held (`int64=`), unless a field's
-    /// `jstype` says otherwise (design §3.4).
-    pub int64: Int64,
+    /// How 64-bit integer fields are held (`int64=`): for everything, and
+    /// for the fields, messages and packages its targets name. A field's
+    /// `jstype` beats every value but a target naming that field (design
+    /// §3.4, §6).
+    pub int64: Targeted<Int64>,
     /// How `bytes` fields are held (`bytes=`, design §3.4).
     pub bytes: Bytes,
     /// What a method without a `google.api.http` rule gets
@@ -94,11 +96,20 @@ impl Spelling {
     }
 
     /// The option `key` set to `value`, quoted: `` `streaming_methods=skip` `` or
-    /// `` `--streaming-methods skip` ``.
+    /// `` `--streaming-methods skip` ``. A target's `value` is
+    /// `<proto full name>:<value>`.
     pub fn option(self, key: &str, value: &str) -> String {
         match self {
             Spelling::Parameter => format!("`{key}={value}`"),
             Spelling::Flags => format!("`--{} {value}`", key.replace('_', "-")),
+        }
+    }
+
+    /// The option `key`'s name, quoted: `` `int64` `` or `` `--int64` ``.
+    pub fn key(self, key: &str) -> String {
+        match self {
+            Spelling::Parameter => format!("`{key}`"),
+            Spelling::Flags => format!("`--{}`", key.replace('_', "-")),
         }
     }
 
@@ -114,10 +125,12 @@ impl Spelling {
 impl Options {
     /// The options a protoc plugin parameter sets: comma-separated
     /// `key=value` pairs, such as `int64=int`, each option at most once
-    /// but `rename`, which repeats. The empty parameter is the defaults.
-    /// Every unknown key or value, repeated option and malformed `rename`
-    /// or `module_prefix` is a problem (`options::*`), all of them
-    /// reported together.
+    /// but `rename`, which repeats, and an option that takes targets,
+    /// whose `key=<proto full name>:<value>` repeats once per element
+    /// beside its one `key=value`. The empty parameter is the defaults.
+    /// Every unknown key or value, repeated option or target and
+    /// malformed `rename`, target or `module_prefix` is a problem
+    /// (`options::*`), all of them reported together.
     pub fn from_parameter(parameter: &str) -> Result<Self, Diagnostics> {
         let mut options = Options::default();
         let mut problems = Diagnostics::new();
@@ -136,13 +149,14 @@ impl Options {
                 problems.push(Problem::unknown_option(key, &KEYS));
                 continue;
             }
-            if key != "rename" && !seen.insert(key.to_owned()) {
+            if key != "rename" && !takes_targets(key) && !seen.insert(key.to_owned()) {
                 problems.push(Problem::duplicate_option(key));
                 continue;
             }
             let set =
                 match key {
-                    "int64" => value_of(key, value, Int64::VALUES).map(|v| options.int64 = v),
+                    "int64" => parse_setting(value, Spelling::Parameter)
+                        .and_then(|setting| options.int64.add(setting, Spelling::Parameter)),
                     "bytes" => value_of(key, value, Bytes::VALUES).map(|v| options.bytes = v),
                     "unbound_methods" => value_of(key, value, UnboundMethods::VALUES)
                         .map(|v| options.unbound_methods = v),
@@ -187,18 +201,18 @@ impl Options {
 impl Options {
     /// The options as a generated module's header records them, in the
     /// plugin parameter's form: each option not at its default as
-    /// `key=value`, in the order of [`KEYS`], a `rename` once per entry
-    /// in proto-name order. Empty for the defaults. An option given its
-    /// default is left out, so a header written before an option existed
-    /// still reads as that option's default.
+    /// `key=value`, in the order of [`KEYS`], followed by its targets as
+    /// `key=<proto full name>:<value>` in proto-name order, and a `rename`
+    /// once per entry in proto-name order. Empty for the defaults. An
+    /// option given its default is left out, so a header written before
+    /// an option existed still reads as that option's default.
     pub fn recorded(&self) -> Vec<String> {
-        let mut pairs = Vec::new();
+        let mut pairs = self.int64.recorded();
         let mut set = |key: &str, value: &str, default: &[&str]| {
             if default.first() != Some(&value) {
                 pairs.push(format!("{key}={value}"));
             }
         };
-        set("int64", self.int64.as_str(), Int64::VALUES);
         set("bytes", self.bytes.as_str(), Bytes::VALUES);
         set(
             "unbound_methods",
@@ -268,6 +282,12 @@ pub const KEYS: [&str; 10] = [
     "module_prefix",
 ];
 
+/// Whether the option `key` takes targets: `key=<proto full name>:<value>`
+/// beside its `key=value`.
+fn takes_targets(key: &str) -> bool {
+    key == Int64::KEY
+}
+
 /// The value of the option `key`, which takes `values`, parsed from
 /// `value`.
 fn value_of<T: std::str::FromStr>(key: &str, value: &str, values: &[&str]) -> Result<T, Problem> {
@@ -294,6 +314,178 @@ pub fn parse_module_prefix(value: &str) -> Result<ModuleName, Problem> {
     ModuleName::parse(value).ok_or_else(|| Problem::invalid_module_prefix(value))
 }
 
+/// A kind of proto element an option's target can name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TargetKind {
+    /// A package, which covers every package whose name extends it by
+    /// whole dot-separated parts, and what they declare.
+    Package,
+    /// A service, which covers its methods.
+    Service,
+    /// A method.
+    Method,
+    /// A message, which covers its fields and the messages nested in it.
+    Message,
+    /// An enum.
+    Enum,
+    /// A field, inside a oneof or not.
+    Field,
+}
+
+impl TargetKind {
+    /// The kind as a bare noun: "message".
+    pub fn noun(self) -> &'static str {
+        match self {
+            TargetKind::Package => "package",
+            TargetKind::Service => "service",
+            TargetKind::Method => "method",
+            TargetKind::Message => "message",
+            TargetKind::Enum => "enum",
+            TargetKind::Field => "field",
+        }
+    }
+}
+
+/// The value of an option that takes targets: what the option is called,
+/// the values it takes, and the kinds of element its targets name.
+pub trait Targetable: Copy + Default + std::str::FromStr + 'static {
+    /// The option's key, as the plugin parameter writes it.
+    const KEY: &'static str;
+    /// The values the option takes, as written, the default first.
+    const VALUES: &'static [&'static str];
+    /// The kinds of element a target of the option can name.
+    const KINDS: &'static [TargetKind];
+
+    /// The value as written.
+    fn written(self) -> &'static str;
+}
+
+/// An option that takes targets (design §6): a value for everything, and
+/// a value for each proto element a target names, which covers what is
+/// inside that element. The most specific setting wins ([`Self::resolve`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Targeted<T> {
+    global: Option<T>,
+    targets: BTreeMap<String, T>,
+}
+
+/// One setting of an option that takes targets, as given: `int` or
+/// `notes.v1.Note.revision:int`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Setting<T> {
+    /// The value for everything: `key=value`.
+    Global(T),
+    /// The value for the element of this proto full name:
+    /// `key=<proto full name>:<value>`.
+    Target(String, T),
+}
+
+impl<T: Targetable> Targeted<T> {
+    /// The option with `global` for everything and no targets.
+    pub fn new(global: T) -> Self {
+        Targeted {
+            global: Some(global),
+            targets: BTreeMap::new(),
+        }
+    }
+
+    /// The value for everything no target covers: as given, or the
+    /// option's default.
+    pub fn global(&self) -> T {
+        self.global.unwrap_or_default()
+    }
+
+    /// The targets, by proto full name, in proto-name order.
+    pub fn targets(&self) -> &BTreeMap<String, T> {
+        &self.targets
+    }
+
+    /// The option as a generated module's header records it, in the
+    /// plugin parameter's form: its value for everything as `key=value`
+    /// when that is not the default, then each target as
+    /// `key=<proto full name>:<value>` in proto-name order.
+    pub fn recorded(&self) -> Vec<String> {
+        let global = self.global().written();
+        let global = (T::VALUES.first() != Some(&global)).then(|| format!("{}={global}", T::KEY));
+        global
+            .into_iter()
+            .chain(
+                self.targets
+                    .iter()
+                    .map(|(name, value)| format!("{}={name}:{}", T::KEY, value.written())),
+            )
+            .collect()
+    }
+
+    /// Adds one setting. The value for everything is given at most once,
+    /// and each element takes one target.
+    pub fn add(&mut self, setting: Setting<T>, spelling: Spelling) -> Result<(), Problem> {
+        match setting {
+            Setting::Global(_) if self.global.is_some() => Err(Problem::duplicate_option(T::KEY)),
+            Setting::Global(value) => {
+                self.global = Some(value);
+                Ok(())
+            }
+            Setting::Target(name, _) if self.targets.contains_key(&name) => {
+                Err(Problem::duplicate_target(T::KEY, &name, spelling))
+            }
+            Setting::Target(name, value) => {
+                self.targets.insert(name, value);
+                Ok(())
+            }
+        }
+    }
+
+    /// The value for the element named `name`, whose proto annotation for
+    /// the option, if it has one, is `annotation`: the target naming the
+    /// element itself, then the annotation, then the target of each
+    /// element enclosing it from the inside out ([`enclosing`]), then the
+    /// value for everything.
+    pub fn resolve(&self, name: &str, annotation: Option<T>) -> T {
+        let mut chain = enclosing(name);
+        let own = chain.next().and_then(|name| self.targets.get(name));
+        own.copied()
+            .or(annotation)
+            .or_else(|| chain.find_map(|name| self.targets.get(name).copied()))
+            .unwrap_or_else(|| self.global())
+    }
+}
+
+/// `name` and the name of each element enclosing it, innermost first:
+/// `notes.v1.Note.Body.id`, `notes.v1.Note.Body`, `notes.v1.Note`,
+/// `notes.v1`, `notes`. A field is inside its message, a nested message
+/// inside the one declaring it, a message inside its package, and a
+/// package inside each package its name extends, as protobuf scopes
+/// names.
+pub fn enclosing(name: &str) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(name), |name| {
+        name.rsplit_once('.').map(|(outer, _)| outer)
+    })
+}
+
+/// One setting of the option `T` as written where it was given: a value,
+/// or `<proto full name>:<value>`. The CLI's flag and the plugin parameter
+/// both read their settings with it.
+pub fn parse_setting<T: Targetable>(text: &str, spelling: Spelling) -> Result<Setting<T>, Problem> {
+    let parse = |value: &str| value.parse::<T>().ok();
+    match text.split_once(':') {
+        None => parse(text)
+            .map(Setting::Global)
+            .ok_or_else(|| Problem::unknown_option_value(T::KEY, text, T::VALUES)),
+        Some((name, value)) => {
+            let (name, value) = (name.trim(), value.trim());
+            if name.is_empty() || value.is_empty() {
+                return Err(Problem::target_form(T::KEY, text, T::VALUES, spelling));
+            }
+            parse(value)
+                .map(|parsed| Setting::Target(name.to_owned(), parsed))
+                .ok_or_else(|| {
+                    Problem::unknown_target_value(T::KEY, name, value, T::VALUES, spelling)
+                })
+        }
+    }
+}
+
 /// How 64-bit integers (`int64`, `uint64`, `sint64`, `fixed64`,
 /// `sfixed64`) are held in Elm (design §3.4).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -317,6 +509,17 @@ impl Int64 {
             Int64::String => "string",
             Int64::Int => "int",
         }
+    }
+}
+
+impl Targetable for Int64 {
+    const KEY: &'static str = "int64";
+    const VALUES: &'static [&'static str] = Int64::VALUES;
+    const KINDS: &'static [TargetKind] =
+        &[TargetKind::Field, TargetKind::Message, TargetKind::Package];
+
+    fn written(self) -> &'static str {
+        self.as_str()
     }
 }
 
@@ -670,9 +873,9 @@ mod tests {
     #[test]
     fn options_come_from_a_plugin_parameter() {
         assert_eq!(parse(""), Ok(Options::default()));
-        assert_eq!(parse("int64=int").map(|o| o.int64), Ok(Int64::Int));
+        assert_eq!(parse("int64=int").map(|o| o.int64.global()), Ok(Int64::Int));
         assert_eq!(
-            parse(" int64 = string ,").map(|o| o.int64),
+            parse(" int64 = string ,").map(|o| o.int64.global()),
             Ok(Int64::String)
         );
         assert!(error("int64=long").contains("`string` or `int`"));
@@ -683,7 +886,10 @@ mod tests {
         assert_eq!(bytes(""), Ok(Bytes::String));
         assert_eq!(bytes("bytes=bytes"), Ok(Bytes::Bytes));
         assert_eq!(bytes("bytes=string,int64=int"), Ok(Bytes::String));
-        assert_eq!(parse("bytes=bytes").map(|o| o.int64), Ok(Int64::String));
+        assert_eq!(
+            parse("bytes=bytes").map(|o| o.int64.global()),
+            Ok(Int64::String)
+        );
         assert!(error("bytes=base64").contains("`string` or `bytes`"));
         assert!(error("bytes=bytes,bytes=string").contains("more than once"));
         let unbound = |parameter| parse(parameter).map(|o| o.unbound_methods);
@@ -877,5 +1083,158 @@ mod tests {
             );
         }
         assert!(error("module_prefix=Api,module_prefix=Api").contains("more than once"));
+    }
+
+    #[test]
+    fn int64_takes_a_value_and_targets() {
+        let int64 = |parameter| parse(parameter).map(|o| o.int64);
+        let mut expected = Targeted::new(Int64::Int);
+        expected
+            .add(
+                Setting::Target("notes.v1.Note.revision".into(), Int64::String),
+                Spelling::Parameter,
+            )
+            .expect("a new target");
+        expected
+            .add(
+                Setting::Target("notes".into(), Int64::Int),
+                Spelling::Parameter,
+            )
+            .expect("a new target");
+        assert_eq!(
+            int64("int64=notes.v1.Note.revision:string, int64=int,int64 = notes : int"),
+            Ok(expected)
+        );
+        let targets_only = int64("int64=notes.v1.Note.revision:int").expect("valid");
+        assert_eq!(targets_only.global(), Int64::String);
+        assert_eq!(
+            targets_only.targets().get("notes.v1.Note.revision"),
+            Some(&Int64::Int)
+        );
+    }
+
+    #[test]
+    fn a_setting_reads_alike_in_either_spelling() {
+        for spelling in [Spelling::Parameter, Spelling::Flags] {
+            assert_eq!(
+                parse_setting::<Int64>("int", spelling).ok(),
+                Some(Setting::Global(Int64::Int))
+            );
+            assert_eq!(
+                parse_setting::<Int64>("notes.v1.Note.revision:string", spelling).ok(),
+                Some(Setting::Target(
+                    "notes.v1.Note.revision".into(),
+                    Int64::String
+                ))
+            );
+            let code = |text| parse_setting::<Int64>(text, spelling).unwrap_err().code();
+            assert_eq!(code("long"), Code::UnknownOption);
+            assert_eq!(code("notes.v1.Note.revision:long"), Code::UnknownOption);
+            assert_eq!(code(":int"), Code::InvalidTarget);
+            assert_eq!(code("notes.v1.Note.revision:"), Code::InvalidTarget);
+            assert_eq!(code(":"), Code::InvalidTarget);
+        }
+        let help = |text, spelling| {
+            parse_setting::<Int64>(text, spelling)
+                .unwrap_err()
+                .help_text()
+                .to_owned()
+        };
+        assert!(help(":int", Spelling::Parameter).contains("`int64=notes.v1.Note.revision:int`"));
+        assert!(help(":int", Spelling::Flags).contains("`--int64 notes.v1.Note.revision:int`"));
+        assert!(help("a.B:long", Spelling::Flags).contains("`--int64 a.B:int`"));
+    }
+
+    #[test]
+    fn target_problems_have_codes_and_are_reported_together() {
+        assert_eq!(
+            codes("int64=a.B:int,int64=a.B:int,int64=a.B:string"),
+            [Code::DuplicateOption, Code::DuplicateOption]
+        );
+        assert_eq!(
+            codes("int64=int,int64=a.B:int,int64=string"),
+            [Code::DuplicateOption]
+        );
+        assert_eq!(
+            codes("int64=:int,int64=a.B:,int64=a.B:long,int64=long"),
+            [
+                Code::InvalidTarget,
+                Code::InvalidTarget,
+                Code::UnknownOption,
+                Code::UnknownOption
+            ]
+        );
+        assert_eq!(
+            error("int64=a.B:int,int64=a.B:string"),
+            "The option `int64` is given more than once for `a.B`. Give `int64=a.B:<value>` \
+             once, with the value you mean: a second would silently replace the first."
+        );
+        assert_eq!(
+            error("int64=a.B:long"),
+            "The option `int64` is `long` for `a.B`, which is not one of its values. `int64` \
+             is `string` or `int`, for everything or for one element: `int64=a.B:int`."
+        );
+        assert_eq!(
+            error("int64=:int"),
+            "The option `int64` is `:int`, which is neither one of its values nor \
+             `<proto full name>:<value>`. A target names a proto element by its full name and \
+             gives the option's value for it, the two separated by `:`, such as \
+             `int64=notes.v1.Note.revision:int`; neither may be empty."
+        );
+    }
+
+    #[test]
+    fn the_most_specific_setting_wins() {
+        let int64 = |parameter: &str| parse(parameter).expect("valid").int64;
+        let option = int64(
+            "int64=int,int64=a:string,int64=a.b.v1:int,int64=a.b.v1.M:string,\
+             int64=a.b.v1.M.N:int,int64=a.b.v1.M.N.f:string",
+        );
+        let resolve = |name, annotation| option.resolve(name, annotation);
+        // A field's own target, then its message's, then each enclosing
+        // message's from the inside out, then its package's, then each
+        // enclosing package's, then the value for everything.
+        assert_eq!(resolve("a.b.v1.M.N.f", None), Int64::String);
+        assert_eq!(resolve("a.b.v1.M.N.g", None), Int64::Int);
+        assert_eq!(resolve("a.b.v1.M.g", None), Int64::String);
+        assert_eq!(resolve("a.b.v1.O.g", None), Int64::Int);
+        assert_eq!(resolve("a.b.v2.O.g", None), Int64::String);
+        assert_eq!(resolve("ab.v1.O.g", None), Int64::Int);
+        assert_eq!(resolve("c.O.g", None), Int64::Int);
+        // The proto's annotation loses only to a target naming the field.
+        assert_eq!(resolve("a.b.v1.M.N.f", Some(Int64::Int)), Int64::String);
+        assert_eq!(resolve("a.b.v1.M.N.g", Some(Int64::String)), Int64::String);
+        assert_eq!(resolve("a.b.v1.M.g", Some(Int64::Int)), Int64::Int);
+        assert_eq!(resolve("c.O.g", Some(Int64::String)), Int64::String);
+        // With nothing given: the default, or the annotation.
+        let default = Targeted::<Int64>::default();
+        assert_eq!(default.resolve("a.M.f", None), Int64::String);
+        assert_eq!(default.resolve("a.M.f", Some(Int64::Int)), Int64::Int);
+        assert_eq!(
+            enclosing("a.b.M.f").collect::<Vec<_>>(),
+            ["a.b.M.f", "a.b.M", "a.b", "a"]
+        );
+    }
+
+    #[test]
+    fn the_header_records_targets_after_the_value_in_proto_name_order() {
+        let recorded = |parameter| parse(parameter).map(|o| o.recorded());
+        assert_eq!(
+            recorded("int64=b.C.d:string,bytes=bytes,int64=int,int64=a.B:string"),
+            Ok([
+                "int64=int",
+                "int64=a.B:string",
+                "int64=b.C.d:string",
+                "bytes=bytes"
+            ]
+            .map(str::to_owned)
+            .to_vec())
+        );
+        // A target is recorded whatever its value; the value for
+        // everything only off its default.
+        assert_eq!(
+            recorded("int64=string,int64=a.B:string"),
+            Ok(vec!["int64=a.B:string".to_owned()])
+        );
     }
 }

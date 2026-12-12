@@ -1,6 +1,7 @@
 //! A field's shape, and the Elm type, encoder and decoder that follow
 //! from it.
 
+use super::binary;
 use super::scalar::{Holding, Repr};
 use super::{
     CORE_DICT, CORE_STRING, Emitter, JSON_DECODE, PROTO_ANY, PROTO_DURATION, PROTO_FIELD_MASK,
@@ -12,10 +13,10 @@ use crate::naming::{MAP_VALUE, REGISTRY_ARGUMENT, with_registry};
 
 use std::collections::HashMap;
 
-use crate::options::Int64;
+use crate::options::{Bytes, Int64};
 
 use crate::ir::{
-    Cardinality, Field, JsType, MapKey, Message, ScalarKind, TypeName, TypeRef, WellKnown, Wrapper,
+    Cardinality, Field, MapKey, Message, ScalarKind, TypeName, TypeRef, WellKnown, Wrapper,
 };
 
 /// A field as the emitter supports it: what [`field_shape`] classifies an
@@ -86,7 +87,7 @@ impl KeyShape {
 }
 
 /// The type of a field's values, as the emitter supports it.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum ValueShape<'p> {
     /// A type with a zero value, held directly by a singular field.
     Zeroed(Zeroed<'p>),
@@ -96,7 +97,7 @@ pub(super) enum ValueShape<'p> {
 
 /// A type with a zero value, which a singular field without presence
 /// holds directly and reads when absent or `null`.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Zeroed<'p> {
     /// A proto scalar, held as this, whose zero value is proto3's.
     Scalar(Repr),
@@ -118,7 +119,7 @@ pub(super) enum Zeroed<'p> {
 /// A message type, which a singular field holds with presence (design
 /// §3.2): a generated message, or a well-known type mapped to an Elm type
 /// of its own (design §3.5).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Present<'p> {
     /// A generated message.
     Message(&'p TypeName),
@@ -714,8 +715,8 @@ impl Emitter {
 
 /// The shape of `field`. `by_name` holds the messages of the field's
 /// package, where a field that closes a cycle finds its target's wrapper;
-/// `holding` is what the generator's options say, which the field's
-/// `jstype` may override.
+/// `holding` is what the generator's options say, which the field's own
+/// settings override.
 pub(super) fn field_shape<'m>(
     field: &'m Field,
     by_name: &HashMap<&str, &'m Message>,
@@ -731,7 +732,7 @@ pub(super) fn field_shape<'m>(
                 .expect("a message on a cycle has a wrapper");
             ValueShape::Present(Present::Wrapped(wrapper, &name.proto_full_name))
         }
-        ty => value_shape(ty, field_holding(field.jstype, holding)),
+        ty => value_shape(ty, field_holding(field.int64, holding)),
     };
     match (field.cardinality, value) {
         // `NullValue` has one value, so `optional` has nothing to tell
@@ -754,16 +755,26 @@ pub(super) fn field_shape<'m>(
     }
 }
 
-/// How a field with this `jstype` holds its scalars, under what the
-/// generator's options say: `jstype` decides 64-bit integers unless it is
-/// `JS_NORMAL`.
-pub(super) fn field_holding(jstype: JsType, holding: Holding) -> Holding {
-    let int64 = match jstype {
-        JsType::Normal => holding.int64,
-        JsType::String => Int64::String,
-        JsType::Number => Int64::Int,
-    };
+/// How a field holds its scalars: its 64-bit integers as `int64`, the
+/// `int64` option as the IR resolved it for the field ([`Field::int64`]),
+/// and the rest as `holding`, what the generator's options say, says.
+pub(super) fn field_holding(int64: Int64, holding: Holding) -> Holding {
     Holding { int64, ..holding }
+}
+
+/// Whether the `int64` option changes the generated code of a field whose
+/// values are of type `ty`: the values' Elm type, their proto3 JSON
+/// codecs or their binary codec differ between its values. A map's keys
+/// are held alike under either (their shape and codec take no
+/// [`Holding`]), so a map field's values alone decide.
+pub(crate) fn int64_changes(ty: &TypeRef) -> bool {
+    let under = |int64| Holding {
+        int64,
+        bytes: Bytes::default(),
+    };
+    let (string, int) = (under(Int64::String), under(Int64::Int));
+    value_shape(ty, string) != value_shape(ty, int)
+        || binary::value_codec(ty, string) != binary::value_codec(ty, int)
 }
 
 /// The shape of one value of type `ty`, holding its scalars as `holding`

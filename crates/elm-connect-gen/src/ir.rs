@@ -49,6 +49,8 @@ mod rename;
 
 use std::fmt;
 
+use crate::options::Int64;
+
 pub(crate) use build::declared_fields;
 pub use build::{Built, build, build_with, build_with_imports, name_site, unbound_methods};
 pub use counted::Counted;
@@ -442,9 +444,11 @@ pub struct Field {
     /// as the message holding it, through fields or oneof members: a read
     /// of it counts one level of nesting.
     pub recursive: bool,
-    /// The field's `jstype` option; [`JsType::Normal`] unless the field is
-    /// a 64-bit integer that sets it.
-    pub jstype: JsType,
+    /// How the field holds 64-bit integers: the `int64` option resolved
+    /// for it, from its targets, its `jstype` and the option's value for
+    /// everything (design §6). It matters only to a field whose values
+    /// hold 64-bit integers.
+    pub int64: Int64,
     /// Whether the field is a repeated scalar or enum declared
     /// `[packed = false]`, whose elements protobuf binary writes one per
     /// field key rather than as one packed run.
@@ -519,7 +523,8 @@ impl FieldBehavior {
 }
 
 /// The standard field option `jstype` of a 64-bit integer field, which
-/// overrides the generator's `int64` option for that field (design §3.4).
+/// overrides the generator's `int64` option for that field but for a
+/// target naming the field (design §3.4, §6).
 /// Only fields whose values are 64-bit integer scalars carry anything but
 /// [`JsType::Normal`]; the option is ignored elsewhere.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -531,6 +536,18 @@ pub enum JsType {
     String,
     /// `JS_NUMBER`: the field is an `Int`, range-checked when decoded.
     Number,
+}
+
+impl JsType {
+    /// How the `jstype` holds 64-bit integers, or `None` when it leaves
+    /// that to the `int64` option.
+    pub fn int64(self) -> Option<Int64> {
+        match self {
+            JsType::Normal => None,
+            JsType::String => Some(Int64::String),
+            JsType::Number => Some(Int64::Int),
+        }
+    }
 }
 
 /// How many values a field holds. The value type is the field's
@@ -800,8 +817,8 @@ pub struct OneofVariant {
     /// types need nothing (a oneof is a custom type), but the decoders
     /// would define each other directly, so this member decodes lazily.
     pub cyclic: bool,
-    /// The member's `jstype` option, as for [`Field::jstype`].
-    pub jstype: JsType,
+    /// How the member holds 64-bit integers, as for [`Field::int64`].
+    pub int64: Int64,
     /// What the member's options say about it, as for
     /// [`Field::annotations`].
     pub annotations: Annotations,

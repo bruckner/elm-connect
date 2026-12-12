@@ -18,6 +18,7 @@ suite =
     describe "the generated binary codecs against prost-reflect"
         [ Codec.BinaryRoundTrip.suite "codec=both" Generated.Codec.Codecs.bothBinary Generated.Codec.Data.samples
         , Codec.BinaryRoundTrip.suite "codec=both, int64=int" Generated.Codec.Codecs.bothInt64IntBinary Generated.Codec.DataInt64Int.samples
+        , Codec.BinaryRoundTrip.suite "codec=both, int64=int with targets" Generated.Codec.Codecs.mixedBinary Generated.Codec.DataInt64Int.samples
         , Codec.BinaryRoundTrip.suite "codec=both, bytes=bytes" Generated.Codec.Codecs.bothBytesBytesBinary Generated.Codec.Data.samples
         , Codec.BinaryRoundTrip.suite "unknown_json_fields=reject" Generated.Codec.Codecs.rejectBinary Generated.Codec.Data.samples
         , Codec.BinaryRoundTrip.suite "codec=binary" Generated.Codec.Codecs.binaryBinary Generated.Codec.Data.samples

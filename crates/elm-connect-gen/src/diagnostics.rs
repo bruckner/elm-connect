@@ -91,6 +91,12 @@ codes! {
     InvalidRename => "options::invalid_rename",
     /// A `rename` names nothing that is generated.
     UnknownRename => "options::unknown_rename",
+    /// An option's target, `key=<proto full name>:<value>`, has an empty
+    /// name or value, names a kind of element the option does not take, or
+    /// names a field whose generated code the option does not change.
+    InvalidTarget => "options::invalid_target",
+    /// An option's target names nothing that is generated.
+    UnknownTarget => "options::unknown_target",
     /// `module_prefix` is not an Elm module name.
     InvalidModulePrefix => "options::invalid_module_prefix",
     /// A package has no Elm module name.
@@ -1448,13 +1454,7 @@ impl Problem {
              names are fixed."
                 .to_owned()
         } else {
-            format!(
-                "A rename reaches only the generated packages, and only packages with a file \
-                 to generate are generated. To generate `{package}`, add `{file}` to the \
-                 files to generate: with buf, run `buf generate --include-imports`; with \
-                 protoc, name `{file}` on the command line; with the elm-connect CLI, pass \
-                 `--include-imports`."
-            )
+            not_generated_help("A rename", package, file)
         };
         Problem::new(
             Code::UnknownRename,
@@ -1535,6 +1535,184 @@ impl Problem {
             "A rename names a proto element by its full name and gives its Elm name, the two \
              separated by `:`, such as `notes.v1.Note:Memo`; neither may be empty.",
             Vec::new(),
+        )
+    }
+
+    /// The option `key`, which takes `values`, is given `text`, which has
+    /// `:` but an empty name or value on one side of it.
+    pub fn target_form(key: &str, text: &str, values: &[&str], spelling: Spelling) -> Self {
+        let example = spelling.option(
+            key,
+            &format!("notes.v1.Note.revision:{}", example_value(values)),
+        );
+        Problem::new(
+            Code::InvalidTarget,
+            format!(
+                "The option `{key}` is `{text}`, which is neither one of its values nor \
+                 `<proto full name>:<value>`."
+            ),
+            format!(
+                "A target names a proto element by its full name and gives the option's value \
+                 for it, the two separated by `:`, such as {example}; neither may be empty."
+            ),
+            Vec::new(),
+        )
+    }
+
+    /// The option `key`'s target of `name` gives `value`, which is not
+    /// among `values`, the values it takes, its default first.
+    pub fn unknown_target_value(
+        key: &str,
+        name: &str,
+        value: &str,
+        values: &[&str],
+        spelling: Spelling,
+    ) -> Self {
+        let quoted: Vec<String> = values.iter().map(|value| format!("`{value}`")).collect();
+        let example = spelling.option(key, &format!("{name}:{}", example_value(values)));
+        Problem::new(
+            Code::UnknownOption,
+            format!(
+                "The option `{key}` is `{value}` for `{name}`, which is not one of its values."
+            ),
+            format!(
+                "`{key}` is {}, for everything or for one element: {example}.",
+                join_alternatives(&quoted)
+            ),
+            Vec::new(),
+        )
+    }
+
+    /// The option `key` is given more than one target of `name`.
+    pub fn duplicate_target(key: &str, name: &str, spelling: Spelling) -> Self {
+        Problem::new(
+            Code::DuplicateOption,
+            format!("The option `{key}` is given more than once for `{name}`."),
+            format!(
+                "Give {} once, with the value you mean: a second would silently replace the \
+                 first.",
+                spelling.option(key, &format!("{name}:<value>"))
+            ),
+            Vec::new(),
+        )
+    }
+
+    /// The option `key`'s target `name` names nothing, and no prefix of it
+    /// names an element of a package that is not generated: `kinds` are
+    /// the kinds of element the option takes ("field, message or
+    /// package"), `packages` the generated packages, and `suggestion` the
+    /// name it most likely meant, if any is close.
+    pub fn unknown_target(
+        key: &str,
+        name: &str,
+        kinds: &str,
+        packages: &[String],
+        suggestion: Option<&str>,
+        spelling: Spelling,
+    ) -> Self {
+        let quoted: Vec<String> = packages.iter().map(|p| format!("`{p}`")).collect();
+        let generated = match quoted.as_slice() {
+            [] => "no package is generated".to_owned(),
+            [only] => format!("the generated package is {only}"),
+            _ => format!("the generated packages are {}", join_words(&quoted)),
+        };
+        Problem::new(
+            Code::UnknownTarget,
+            format!(
+                "The target `{name}` of `{key}` names nothing elm-connect generates; {generated}."
+            ),
+            format!(
+                "{}A target of {} names a {kinds} by its proto full name, as declared \
+                 (`notes.v1.Note.page_count`, not `pageCount`), nested names dotted.",
+                did_you_mean(suggestion),
+                spelling.key(key)
+            ),
+            Vec::new(),
+        )
+    }
+
+    /// The option `key`'s target `name` reaches `element`, which is `what`
+    /// ("a message"), of `package`, declared in `file`, and `package` is
+    /// not generated. For a package target, `element` is the target and
+    /// `package` the first package it is or holds.
+    pub fn target_not_generated(
+        key: &str,
+        name: &str,
+        element: &str,
+        what: &str,
+        package: &str,
+        file: &str,
+    ) -> Self {
+        let of = match package.strip_prefix(element) {
+            Some("") => String::new(),
+            Some(rest) if rest.starts_with('.') => format!(" holding `{package}`"),
+            _ => format!(" of `{package}`"),
+        };
+        let target = if element == name {
+            String::new()
+        } else {
+            format!(" (in the target `{name}` of `{key}`)")
+        };
+        let subject = if element == name {
+            format!("The target `{name}` of `{key}` is")
+        } else {
+            format!("`{element}` is")
+        };
+        Problem::new(
+            Code::UnknownTarget,
+            format!("{subject} {what}{of}, which is not generated{target}."),
+            not_generated_help("A target", package, file),
+            Vec::new(),
+        )
+    }
+
+    /// The option `key`'s target `name` names `what` ("an enum"), which is
+    /// not among `kinds`, the kinds of element the option takes. `site` is
+    /// its declaration.
+    pub fn invalid_target_kind(
+        key: &str,
+        name: &str,
+        what: &str,
+        kinds: &str,
+        site: Option<Site>,
+        spelling: Spelling,
+    ) -> Self {
+        Problem::new(
+            Code::InvalidTarget,
+            format!("The target `{name}` of `{key}` is {what}, which `{key}` does not take."),
+            format!(
+                "A target of {} names a {kinds}, and covers what is inside it.",
+                spelling.key(key)
+            ),
+            site.into_iter().collect(),
+        )
+    }
+
+    /// The option `key`'s target `name`, giving `value`, names a field
+    /// whose generated code is the same whichever of `values` the option
+    /// takes. `site` is the field's declaration.
+    pub fn inapplicable_target(
+        key: &str,
+        name: &str,
+        value: &str,
+        values: &[&str],
+        site: Site,
+        spelling: Spelling,
+    ) -> Self {
+        let quoted: Vec<String> = values.iter().map(|value| format!("`{value}`")).collect();
+        Problem::new(
+            Code::InvalidTarget,
+            format!(
+                "The target `{name}` of `{key}` is a field whose generated code `{key}` does not \
+                 change."
+            ),
+            format!(
+                "The field's Elm type and codecs are the same whether `{key}` is {}, so {} does \
+                 nothing. Remove it, or name the field, message or package you meant.",
+                join_alternatives(&quoted),
+                spelling.option(key, &format!("{name}:{value}"))
+            ),
+            vec![site],
         )
     }
 
@@ -1773,6 +1951,35 @@ const OPTION_KEYS_HELP: &str = "The plugin parameter is comma-separated `key=val
 const RENAME_PATH_HELP: &str = "A rename names an element by its proto full name, as declared \
      (`notes.v1.Note.page_count`, not `pageCount`), nested names dotted, an enum value under \
      its enum (`notes.v1.Visibility.VISIBILITY_PUBLIC`).";
+
+/// Why an option naming an element of `package`, declared in `file`,
+/// reaches nothing, and how to generate `package`; `who` begins it ("A
+/// rename").
+fn not_generated_help(who: &str, package: &str, file: &str) -> String {
+    if package == "google.protobuf" {
+        return format!(
+            "{who} reaches only the generated packages, and elm-connect never generates \
+             `google.protobuf`, whose well-known types map to the runtime's Elm types. Name \
+             the field that holds one instead."
+        );
+    }
+    format!(
+        "{who} reaches only the generated packages, and only packages with a file to generate \
+         are generated. To generate `{package}`, add `{file}` to the files to generate: with \
+         buf, run `buf generate --include-imports`; with protoc, name `{file}` on the command \
+         line; with the elm-connect CLI, pass `--include-imports`."
+    )
+}
+
+/// The value an example of an option shows: the first that is not the
+/// default, so that the example changes something.
+fn example_value<'a>(values: &[&'a str]) -> &'a str {
+    values
+        .get(1)
+        .or(values.first())
+        .copied()
+        .unwrap_or("<value>")
+}
 
 /// " (in the rename of `proto`)", naming the rename a problem is about when its
 /// message names only `named`, a part of it; empty when `named` is all of

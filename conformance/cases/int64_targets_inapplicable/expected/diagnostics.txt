@@ -1,0 +1,159 @@
+options::invalid_target
+
+  × The target `billing.v1.Billing` of `int64` is a service, which `int64`
+  │ does not take.
+    ╭─[billing.proto:35:9]
+ 34 │
+ 35 │ service Billing {
+    ·         ───┬───
+    ·            ╰── the service here
+ 36 │   rpc GetInvoice(GetInvoiceRequest) returns (Invoice);
+    ╰────
+  help: A target of `int64` names a field, message or package, and covers what
+        is inside it.
+
+options::invalid_target
+
+  × The target `billing.v1.Billing.GetInvoice` of `int64` is a method, which
+  │ `int64` does not take.
+    ╭─[billing.proto:36:7]
+ 35 │ service Billing {
+ 36 │   rpc GetInvoice(GetInvoiceRequest) returns (Invoice);
+    ·       ─────┬────
+    ·            ╰── the method here
+ 37 │ }
+    ╰────
+  help: A target of `int64` names a field, message or package, and covers what
+        is inside it.
+
+options::invalid_target
+
+  × The target `billing.v1.Invoice.payer` of `int64` is a oneof, which `int64`
+  │ does not take.
+    ╭─[billing.proto:25:9]
+ 24 │   Status status = 6;
+ 25 │   oneof payer {
+    ·         ──┬──
+    ·           ╰── the oneof here
+ 26 │     string person = 7;
+    ╰────
+  help: A target of `int64` names a field, message or package, and covers what
+        is inside it.
+
+options::invalid_target
+
+  × The target `billing.v1.Status` of `int64` is an enum, which `int64` does
+  │ not take.
+   ╭─[billing.proto:8:6]
+ 7 │
+ 8 │ enum Status {
+   ·      ───┬──
+   ·         ╰── the enum here
+ 9 │   STATUS_UNSPECIFIED = 0;
+   ╰────
+  help: A target of `int64` names a field, message or package, and covers what
+        is inside it.
+
+options::invalid_target
+
+  × The target `billing.v1.Status.STATUS_PAID` of `int64` is an enum value,
+  │ which `int64` does not take.
+    ╭─[billing.proto:10:3]
+  9 │   STATUS_UNSPECIFIED = 0;
+ 10 │   STATUS_PAID = 1;
+    ·   ─────┬─────
+    ·        ╰── the enum value here
+ 11 │ }
+    ╰────
+  help: A target of `int64` names a field, message or package, and covers what
+        is inside it.
+
+options::invalid_target
+
+  × The target `billing.v1.Invoice.number` of `int64` is a field whose
+  │ generated code `int64` does not change.
+    ╭─[billing.proto:18:10]
+ 17 │ message Invoice {
+ 18 │   string number = 1;
+    ·          ───┬──
+    ·             ╰── the field here
+ 19 │   bool paid = 2;
+    ╰────
+  help: The field's Elm type and codecs are the same whether `int64` is
+        `string` or `int`, so `int64=billing.v1.Invoice.number:int` does
+        nothing. Remove it, or name the field, message or package you meant.
+
+options::invalid_target
+
+  × The target `billing.v1.Invoice.paid` of `int64` is a field whose generated
+  │ code `int64` does not change.
+    ╭─[billing.proto:19:8]
+ 18 │   string number = 1;
+ 19 │   bool paid = 2;
+    ·        ──┬─
+    ·          ╰── the field here
+ 20 │   int32 lines_count = 3;
+    ╰────
+  help: The field's Elm type and codecs are the same whether `int64` is
+        `string` or `int`, so `int64=billing.v1.Invoice.paid:string` does
+        nothing. Remove it, or name the field, message or package you meant.
+
+options::invalid_target
+
+  × The target `billing.v1.Invoice.lines_count` of `int64` is a field whose
+  │ generated code `int64` does not change.
+    ╭─[billing.proto:20:9]
+ 19 │   bool paid = 2;
+ 20 │   int32 lines_count = 3;
+    ·         ─────┬─────
+    ·              ╰── the field here
+ 21 │   Line first = 4;
+    ╰────
+  help: The field's Elm type and codecs are the same whether `int64` is
+        `string` or `int`, so `int64=billing.v1.Invoice.lines_count:int` does
+        nothing. Remove it, or name the field, message or package you meant.
+
+options::invalid_target
+
+  × The target `billing.v1.Invoice.first` of `int64` is a field whose
+  │ generated code `int64` does not change.
+    ╭─[billing.proto:21:8]
+ 20 │   int32 lines_count = 3;
+ 21 │   Line first = 4;
+    ·        ──┬──
+    ·          ╰── the field here
+ 22 │   // A map's 64-bit keys are text whichever value `int64` takes.
+    ╰────
+  help: The field's Elm type and codecs are the same whether `int64` is
+        `string` or `int`, so `int64=billing.v1.Invoice.first:int` does
+        nothing. Remove it, or name the field, message or package you meant.
+
+options::invalid_target
+
+  × The target `billing.v1.Invoice.notes` of `int64` is a field whose
+  │ generated code `int64` does not change.
+    ╭─[billing.proto:23:22]
+ 22 │   // A map's 64-bit keys are text whichever value `int64` takes.
+ 23 │   map<int64, string> notes = 5;
+    ·                      ──┬──
+    ·                        ╰── the field here
+ 24 │   Status status = 6;
+    ╰────
+  help: The field's Elm type and codecs are the same whether `int64` is
+        `string` or `int`, so `int64=billing.v1.Invoice.notes:int` does
+        nothing. Remove it, or name the field, message or package you meant.
+
+options::invalid_target
+
+  × The target `billing.v1.Invoice.person` of `int64` is a field whose
+  │ generated code `int64` does not change.
+    ╭─[billing.proto:26:12]
+ 25 │   oneof payer {
+ 26 │     string person = 7;
+    ·            ───┬──
+    ·               ╰── the field here
+ 27 │     string company = 8;
+    ╰────
+  help: The field's Elm type and codecs are the same whether `int64` is
+        `string` or `int`, so `int64=billing.v1.Invoice.person:int` does
+        nothing. Remove it, or name the field, message or package you meant.

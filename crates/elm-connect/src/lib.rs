@@ -855,16 +855,31 @@ fn values_of<'a>(recorded: &'a [String], key: &str) -> Vec<&'a str> {
 }
 
 /// The option `key`'s `values` for a reader: each quoted, or its default
-/// when there are none.
+/// when there are none. An option with a default may also have targets,
+/// `<proto full name>:<value>`, which follow its value for everything,
+/// that value its default when none is recorded:
+/// `` `int` with `notes.v1.Note.revision:string` ``.
 fn describe(key: &str, values: &[&str]) -> String {
-    if values.is_empty() {
-        return match elm_connect_gen::option_default(key) {
-            Some(default) => format!("`{default}` (the default)"),
-            None => "none".to_owned(),
+    let quoted = |values: &[&str]| -> Vec<String> {
+        values.iter().map(|value| format!("`{value}`")).collect()
+    };
+    let Some(default) = elm_connect_gen::option_default(key) else {
+        return match values {
+            [] => "none".to_owned(),
+            _ => quoted(values).join(", "),
         };
+    };
+    let (targets, global): (Vec<&str>, Vec<&str>) =
+        values.iter().partition(|value| value.contains(':'));
+    let global = match global.as_slice() {
+        [] => format!("`{default}` (the default)"),
+        _ => quoted(&global).join(", "),
+    };
+    match quoted(&targets).as_slice() {
+        [] => global,
+        [only] => format!("{global} with {only}"),
+        [init @ .., last] => format!("{global} with {} and {last}", init.join(", ")),
     }
-    let quoted: Vec<String> = values.iter().map(|value| format!("`{value}`")).collect();
-    quoted.join(", ")
 }
 
 /// `word` as one word of a POSIX shell command: itself when it holds

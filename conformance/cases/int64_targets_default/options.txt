@@ -1,0 +1,1 @@
+int64=int64_targets_default.v1.Meter.reading:int,int64=int64_targets_default.v1.Sample:int

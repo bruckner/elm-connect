@@ -1790,6 +1790,40 @@ the standard diagnostic, so that one spelling is written. `streaming`
 and `enum_unknown` were in 0.1.0; `json_unknown` was only on `main`.
 Where: design §3.3, §3.8, §6; generator.md; migrating.md.
 
+### Options take targets on the command line
+
+*2026-12-11.*
+
+An option can be given a value for one proto element beside its value
+for everything: `key=<proto full name>:<value>`, repeatable, next to
+the one `key=value` (`int64=int,int64=notes.v1.Note.revision:string`;
+on the CLI the flag repeats, `--int64 int --int64
+notes.v1.Note.revision:string`). The grammar is `rename`'s, the one
+option that already named proto elements: a full name holds no `:` and
+no `,`, so neither form is ambiguous, and a user who knows one knows
+the other. A target covers what is inside its element, and the most
+specific setting wins: a field's own target, then its message's and
+each enclosing message's from the inside out, then its package's and
+each enclosing package's, then the value for everything. Packages nest
+as protobuf's name resolution has them: `notes.v1` is inside `notes`,
+so a target `notes` covers every package whose name extends it by whole
+dot-separated parts, the longer name the more specific. A proto
+annotation that sets the same thing, `jstype` for `int64`, loses only
+to a target naming that very field, and beats a message or package
+target and the value for everything, as it beat the value for
+everything before. Mixed shapes are allowed: one record may hold one
+64-bit field as `Int` and another as `String`, and nothing warns, since
+that is what a target is for. Three things are errors: a name matching
+nothing generated (matched as a `rename` is, against the same files),
+a target the option cannot apply to (a kind of element it does not
+take, or a field whose generated code it does not change), and two
+settings for one element. The command line comes first; annotations
+in proto files for the other options (roadmap, "Options in the proto")
+are a later question, as is which of a proto option and a target then
+wins. `int64` takes targets now, at field, message and package level;
+the others are listed in the roadmap ("Targets for the other options").
+Where: design §3.4, §6; generator.md; diagnostics.md.
+
 ## The runtime's API
 
 ### Calls are data, with pure halves

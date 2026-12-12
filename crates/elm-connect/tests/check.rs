@@ -283,6 +283,58 @@ fn a_tree_generated_with_other_options_names_them() {
 }
 
 #[test]
+fn a_tree_generated_with_targets_names_them_after_the_value() {
+    const REVISION: &str = "notes.v1.ListNotesRequest.revision";
+    let given = format!("int64=int,int64={REVISION}:string");
+    let (out, _) = written_with("check-options-targets", &options(&given));
+    let files = generated_with(&options(&format!("int64={REVISION}:int")));
+    let header = files[0].content.lines().nth(1).expect("an options line");
+    assert_eq!(header, format!("-- Options: int64={REVISION}:int"));
+    let check = check_tree(&files, &out);
+    assert_eq!(check.other_options.len(), 1, "{check:?}");
+    assert_eq!(
+        check.other_options[0].on_disk,
+        ["int64=int".to_owned(), format!("int64={REVISION}:string")]
+    );
+    let report = check.render(GEN);
+    assert!(
+        report.contains(&format!(
+            "  --int64: `int` with `{REVISION}:string` on disk, `string` (the default) with \
+             `{REVISION}:int` here\n"
+        )),
+        "{report}"
+    );
+    // One line for the option, however many targets it has.
+    assert_eq!(report.matches("--int64:").count(), 1, "{report}");
+    assert!(
+        report.contains(&format!(
+            "\n  {GEN} --int64 int --int64 {REVISION}:string\n"
+        )),
+        "{report}"
+    );
+
+    // Targets alone, the value for everything left at its default.
+    let (out, _) = written_with(
+        "check-options-targets-alone",
+        &options(&format!("int64={REVISION}:int,int64=notes.v1.Note:int")),
+    );
+    let report = check_tree(&generated(), &out).render(GEN);
+    assert!(
+        report.contains(&format!(
+            "  --int64: `string` (the default) with `{REVISION}:int` and `notes.v1.Note:int` \
+             on disk, `string` (the default) here\n"
+        )),
+        "{report}"
+    );
+    assert!(
+        report.contains(&format!(
+            "\n  {GEN} --int64 {REVISION}:int --int64 notes.v1.Note:int\n"
+        )),
+        "{report}"
+    );
+}
+
+#[test]
 fn a_prefixed_tree_names_its_options_through_its_stale_modules() {
     let (out, _) = written_with(
         "check-options-prefix",

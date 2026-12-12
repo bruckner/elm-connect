@@ -249,6 +249,7 @@ use crate::naming::VERSION_VALUE;
 use crate::options::{Codec, Options, UnknownEnums, UnknownFields, UnknownJsonFields};
 use crate::{DEFAULT_OPTIONS, HEADER_PREFIX, OPTIONS_PREFIX, SENTINEL, VERSION};
 
+pub(crate) use self::field::int64_changes;
 use self::field::{FieldShape, ValueShape};
 use self::scalar::Holding;
 
@@ -655,7 +656,7 @@ fn message_shape<'m>(
                 .variants
                 .iter()
                 .map(|variant| {
-                    let holding = field::field_holding(variant.jstype, holding);
+                    let holding = field::field_holding(variant.int64, holding);
                     (variant, field::value_shape(&variant.ty, holding))
                 })
                 .collect(),
@@ -1096,7 +1097,7 @@ mod tests {
             ty,
             cyclic: false,
             recursive: false,
-            jstype: crate::ir::JsType::Normal,
+            int64: crate::options::Int64::String,
             unpacked: false,
             annotations: crate::ir::Annotations::default(),
             doc: crate::ir::Doc::default(),
@@ -1193,7 +1194,7 @@ mod tests {
                 elm_name: name.into(),
                 ty,
                 cyclic: false,
-                jstype: crate::ir::JsType::Normal,
+                int64: crate::options::Int64::String,
                 annotations: crate::ir::Annotations::default(),
                 doc: crate::ir::Doc::default(),
             };
@@ -1858,7 +1859,7 @@ mod tests {
             doc: crate::ir::Doc::default(),
         };
         let options = Options {
-            int64: Int64::Int,
+            int64: crate::options::Targeted::new(Int64::Int),
             codec: Codec::Json,
             ..Options::default()
         };

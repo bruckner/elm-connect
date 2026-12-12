@@ -1,0 +1,8 @@
+// The protos are fine; the problems are all in options.txt.
+syntax = "proto3";
+
+package billing.v1;
+
+message Invoice {
+  int64 total = 1;
+}

@@ -24,7 +24,7 @@ otherwise.
 | `string`, `bool` | `String`, `Bool` |
 | `int32`, `uint32`, `sint32`, `fixed32`, `sfixed32` | `Int` |
 | `double`, `float` | `Float` |
-| `int64`, `uint64`, `sint64`, `fixed64`, `sfixed64` | `String`, the exact decimal value (default `"0"`); under `int64=int`, `Int`. A field's `jstype` option overrides either: `JS_STRING` gives `String`, `JS_NUMBER` `Int` |
+| `int64`, `uint64`, `sint64`, `fixed64`, `sfixed64` | `String`, the exact decimal value (default `"0"`); under `int64=int`, `Int`. A field's `jstype` option overrides either: `JS_STRING` gives `String`, `JS_NUMBER` `Int`; a target naming the field overrides that ([Options](#options)) |
 | `bytes` | `String`, the base64 text as received; under `bytes=bytes`, `Bytes.Bytes` from elm/bytes |
 | a field without presence (`string title = 2;`) | the value itself, its default when absent (`""`, `0`, `False`, the enum's zero value) |
 | `optional string subtitle = 1;` | `Maybe String` |
@@ -99,9 +99,24 @@ any element another name. The design's
 Both binaries take the same options: the protoc plugin as
 `--elm-connect_opt=key=value,key=value`, the CLI as flags.
 
+An option that takes targets also takes a value for one proto element:
+`key=<proto full name>:<value>` beside `key=value`, which sets it for
+everything. The element is named by its full name, as `rename` names
+one, and a target may be given once per element, any number of times;
+the value for everything is given once. On the CLI the flag repeats
+and takes either form. A target covers what is inside its element: a
+message its fields and the messages nested in it, and a package the
+messages it declares and every package whose name extends it by whole
+dot-separated parts (`notes` covers `notes.v1`). Where several settings
+cover a field, the most specific wins: a target naming the field, then
+its message's, then each enclosing message's from the inside out, then
+its package's, then each enclosing package's from the longest name to
+the shortest, then the value for everything, then the default. Today
+`int64` alone takes targets, naming a field, a message or a package.
+
 | Option | CLI flag | Values | Effect |
 |---|---|---|---|
-| `int64` | `--int64` | `string` (default), `int` | How 64-bit integers are held. `string` is exact; `int` gives Elm `Int`s, and a value outside ±(2^53 − 1) fails to decode. A field's `jstype` option (`JS_NUMBER`, `JS_STRING`) overrides it. |
+| `int64` | `--int64` | `string` (default), `int`; targets: field, message, package | How 64-bit integers are held, map values and the `Int64Value` and `UInt64Value` wrappers included; a map's keys are text under either. `string` is exact; `int` gives Elm `Int`s, and a value outside ±(2^53 − 1) fails to decode. A field's `jstype` option (`JS_NUMBER`, `JS_STRING`) beats every value but a target naming that field. A target naming a field whose code it does not change (a `string` field, a message field) is `options::invalid_target`: name the message instead. One record may hold one field as `Int` and another as `String`. |
 | `bytes` | `--bytes` | `string` (default), `bytes` | How `bytes` fields are held. `string` is the base64 text as received; `bytes` gives elm/bytes' `Bytes` (add elm/bytes to your `elm.json`), the `BytesValue` wrapper too. `Proto.Bytes` converts either way under both. Beware: Elm's `==` does not look inside a `Bytes`, so any two compare equal: a record differing only in a `Bytes` field equals the other, `Expect.equal` passes when the bytes differ, and a check for whether your model changed misses a change to them. |
 | `unbound_methods` | `--unbound-methods` | `implicit` (default), `error` | What a method without a `google.api.http` rule gets. `implicit`: a call like any other, sent over transcoding on the implicit route ([transcoding.md](transcoding.md#methods-without-an-http-rule)). `error`: a `services::unbound_method` diagnostic, for servers that serve rules alone. |
 | `streaming_methods` | `--streaming-methods` | `error` (default), `skip` | What a client, server or bidirectional streaming method gets. `error`: a `services::streaming` diagnostic. `skip`: left out of its service's module, with a warning on stderr, and the rest generated. |
@@ -123,6 +138,36 @@ elm-connect gen -I proto notes/v1/notes.proto --out generated \
   --rename notes.v1.Note:Memo --rename notes.v1.Note.title:heading
 ```
 
+To hold every 64-bit integer as an `Int` but `notes.v1.Note.revision`,
+which stays an exact `String`:
+
+```sh
+protoc -I proto -I googleapis --elm-connect_out=generated \
+  --elm-connect_opt=int64=int,int64=notes.v1.Note.revision:string \
+  notes/v1/notes.proto
+elm-connect gen -I proto notes/v1/notes.proto --out generated \
+  --int64 int --int64 notes.v1.Note.revision:string
+```
+
+A record then holds each field as its setting says; here a message
+targeted `string` under `int64=int`, its `balance` declared
+`[jstype = JS_NUMBER]` and its `tallies` targeted `int`:
+
+```elm conformance/cases/int64_targets/expected/Int64Targets/V1.elm excerpt
+type alias Ledger =
+    { number : String
+    , balance : Int
+    , serial : String
+    , amounts : List String
+    , byDay : Dict String String
+    , limit : Maybe String
+    , change : LedgerChange
+    , first : Maybe LedgerEntry
+    , totals : Maybe LedgerTotals
+    , tallies : List Int
+    }
+```
+
 To generate every module inside `Api`, so `notes.v1` becomes `Api.Notes.V1`
 in `generated/Api/Notes/V1.elm`:
 
@@ -139,14 +184,20 @@ creates it. The CLI needs no googleapis for `google/api/annotations.proto`,
 `google/api/http.proto` and `google/api/field_behavior.proto`, the three
 googleapis files it carries ([install.md](install.md#googleapis)).
 
-`rename` takes the proto's names as declared (`notes.v1.Note.page_count`,
-not `pageCount`).
+`rename` and targets take the proto's names as declared
+(`notes.v1.Note.page_count`, not `pageCount`). A target that names
+nothing generated is `options::unknown_target`; one naming a kind of
+element the option does not take, or a field whose code it does not
+change, is `options::invalid_target`.
 
 The second line of every generated module records the options it was
 generated with, in the plugin parameter's form, each option not at its
-default in the order of the table above: `-- Options:
-int64=int, module_prefix=Api`, or `-- Options: defaults`. The plugin and
-the CLI record the same options the same way.
+default in the order of the table above, its targets after its value
+in proto-name order, and the `rename` entries in proto-name order:
+`-- Options: int64=int, int64=notes.v1.Note.revision:string,
+module_prefix=Api`, or `-- Options: defaults`. A target is recorded
+whatever its value. The plugin and the CLI record the same options the
+same way, and `elm-connect check` reads them back.
 
 ## Binary codecs
 

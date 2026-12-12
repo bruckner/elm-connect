@@ -1,0 +1,9 @@
+// No target covers `int64_plain.v1`: its 64-bit integers are the value
+// for everything, `int`.
+syntax = "proto3";
+
+package int64_plain.v1;
+
+message Counter {
+  int64 count = 1;
+}

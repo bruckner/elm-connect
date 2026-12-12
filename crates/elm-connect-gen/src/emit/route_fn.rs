@@ -612,7 +612,7 @@ impl Emitter {
                     leaf = Some((value, repeated, presence));
                 }
                 Step::Member(oneof, variant, module) => {
-                    let holding = field::field_holding(variant.jstype, self.holding);
+                    let holding = field::field_holding(variant.int64, self.holding);
                     let value = field::value_shape(&variant.ty, holding);
                     let own = *module == self.module;
                     let ctor = |name: &str| -> Pattern {

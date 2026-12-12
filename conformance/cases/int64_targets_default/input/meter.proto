@@ -1,0 +1,20 @@
+// Generated with targets alone (options.txt): the value for everything is
+// the default, `string`, and a field target and a message target hold
+// their 64-bit integers as Elm Ints.
+syntax = "proto3";
+
+package int64_targets_default.v1;
+
+message Meter {
+  // Targeted `int`, against the default `string`.
+  int64 reading = 1;
+  // The default.
+  int64 serial = 2;
+  Sample last = 3;
+}
+
+// Targeted `int`.
+message Sample {
+  uint64 at = 1;
+  int64 value = 2;
+}
