@@ -301,12 +301,16 @@ fn takes_targets(key: &str) -> bool {
     TAKE_TARGETS.contains(&key)
 }
 
-/// The value of the option `key`, which takes `values`, parsed from
-/// `value`.
+/// The value of the option `key`, which takes `values` and no targets,
+/// parsed from `value`.
 fn value_of<T: std::str::FromStr>(key: &str, value: &str, values: &[&str]) -> Result<T, Problem> {
-    value
-        .parse()
-        .map_err(|_| Problem::unknown_option_value(key, value, values))
+    value.parse().map_err(|_| {
+        if value.contains(':') {
+            Problem::untargeted_option(key, value, values)
+        } else {
+            Problem::unknown_option_value(key, value, values)
+        }
+    })
 }
 
 /// One entry of the rename map, `<proto full name>:<Elm name>`, as its two
@@ -1283,6 +1287,24 @@ mod tests {
              is `string` or `bytes`, for everything or for one element: `bytes=a.B:bytes`."
         );
         assert_eq!(TAKE_TARGETS, ["int64", "bytes"]);
+    }
+
+    #[test]
+    fn an_option_that_takes_no_targets_says_so() {
+        assert_eq!(
+            error("codec=a.B:json"),
+            "The option `codec` is `a.B:json`, a target, but `codec` takes none. `codec` is \
+             `both`, `json` or `binary` for everything; left out, it is `both`. A target, \
+             `<proto full name>:<value>`, is for an option that takes them: `int64` or `bytes`."
+        );
+        assert!(
+            error("unknown_json_fields=notes.v1:reject")
+                .starts_with("The option `unknown_json_fields` is `notes.v1:reject`, a target")
+        );
+        assert_eq!(
+            codes("codec=a.B:json,unknown_enums=a:keep"),
+            [Code::UnknownOption, Code::UnknownOption]
+        );
     }
 
     #[test]

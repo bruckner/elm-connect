@@ -13,3 +13,6 @@
   that its value for everything is given once and that `rename` and an
   option that takes targets may be given once per proto element, where
   it said every option but `rename` takes one value.
+- A target given in the plugin parameter to an option that takes none
+  (`codec=notes.v1:json`) says that the option takes no targets and
+  which options do, in place of the message for an unknown value.
