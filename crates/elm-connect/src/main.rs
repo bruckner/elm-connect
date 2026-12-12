@@ -98,8 +98,9 @@ struct GenArgs {
     /// to decode. Left out, it is `string`. Repeatable: `--int64 int
     /// --int64 notes.v1.Note.revision:string` holds every 64-bit integer as an
     /// `Int` but that field's. A message covers its fields and nested
-    /// messages, a package the packages under it (`notes` covers
-    /// `notes.v1`), and the most specific wins. A field's `jstype` option
+    /// messages, a package the messages declared in it (`notes` does not
+    /// cover `notes.v1`; `'notes.*'` covers the packages below `notes`),
+    /// and the most specific wins. A field's `jstype` option
     /// beats every value but one naming that field.
     #[arg(long, value_name = "string|int|PROTO:VALUE", value_parser = setting::<Int64>)]
     int64: Vec<Setting<Int64>>,
@@ -679,6 +680,73 @@ mod tests {
             target_twice.contains("`--int64 a.B:<value>` once"),
             "{target_twice}"
         );
+    }
+
+    #[test]
+    fn the_header_does_not_depend_on_the_order_options_are_given_in() {
+        let recorded = |args: &[&str]| {
+            gen_args(args)
+                .expect("parses")
+                .options()
+                .expect("valid options")
+                .recorded()
+        };
+        let flags = recorded(&[
+            "--rename",
+            "notes.v1.Note:Memo",
+            "--bytes",
+            "notes.v1:bytes",
+            "--int64",
+            "notes.*:string",
+            "--codec",
+            "json",
+            "--int64",
+            "notes.v1.Note.revision:string",
+            "--int64",
+            "int",
+            "--rename",
+            "notes.v1.Label:Tag",
+        ]);
+        let reordered = recorded(&[
+            "--int64",
+            "int",
+            "--rename",
+            "notes.v1.Label:Tag",
+            "--int64",
+            "notes.v1.Note.revision:string",
+            "--codec",
+            "json",
+            "--int64",
+            "notes.*:string",
+            "--bytes",
+            "notes.v1:bytes",
+            "--rename",
+            "notes.v1.Note:Memo",
+        ]);
+        let parameter = |text: &str| Options::from_parameter(text).expect("valid").recorded();
+        let given = parameter(
+            "rename=notes.v1.Note:Memo,bytes=notes.v1:bytes,int64=notes.*:string,codec=json,\
+             int64=notes.v1.Note.revision:string,int64=int,rename=notes.v1.Label:Tag",
+        );
+        let reversed = parameter(
+            "rename=notes.v1.Label:Tag,int64=int,int64=notes.v1.Note.revision:string,\
+             codec=json,int64=notes.*:string,bytes=notes.v1:bytes,rename=notes.v1.Note:Memo",
+        );
+        let expected = [
+            "int64=int",
+            "int64=notes.*:string",
+            "int64=notes.v1.Note.revision:string",
+            "bytes=notes.v1:bytes",
+            "codec=json",
+            "rename=notes.v1.Label:Tag",
+            "rename=notes.v1.Note:Memo",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        assert_eq!(flags, expected);
+        assert_eq!(reordered, expected);
+        assert_eq!(given, expected);
+        assert_eq!(reversed, expected);
     }
 
     /// The `bytes` option the flags `args` set: the value for everything,

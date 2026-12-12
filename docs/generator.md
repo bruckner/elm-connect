@@ -106,14 +106,20 @@ one, and a target may be given once per element, any number of times;
 the value for everything is given once. On the CLI the flag repeats
 and takes either form. A target covers what is inside its element: a
 message its fields and the messages nested in it, and a package the
-messages it declares and every package whose name extends it by whole
-dot-separated parts (`notes` covers `notes.v1`). Where several settings
-cover a field, the most specific wins: a target naming the field, then
-its message's, then each enclosing message's from the inside out, then
-its package's, then each enclosing package's from the longest name to
-the shortest, then the value for everything, then the default. Today
-`int64` and `bytes` take targets, each naming a field, a message or a
-package.
+messages declared in it. A package target names a package that a
+generated file declares, exactly: `notes` covers `notes`, not
+`notes.v1`, which is a package of its own. To cover the packages below
+a name, end it in a wildcard: `notes.*` covers `notes.v1` and
+`notes.admin.v1`, every package whose name is `notes.` and one or more
+further parts, but not `notes` itself. The wildcard is only ever the
+whole last part, as in `google.api`'s selectors, and an option that
+takes package targets takes it. Where several settings cover a field,
+the most specific wins: a target naming the field, then its message's,
+then each enclosing message's from the inside out, then its package's,
+then each wildcard covering its package from the longest prefix to the
+shortest, then the value for everything, then the default. Today
+`int64` and `bytes` take targets, each naming a field, a message, a
+package or the packages below a name.
 
 | Option | CLI flag | Values | Effect |
 |---|---|---|---|
@@ -148,6 +154,20 @@ protoc -I proto -I googleapis --elm-connect_out=generated \
   notes/v1/notes.proto
 elm-connect gen -I proto notes/v1/notes.proto --out generated \
   --int64 int --int64 notes.v1.Note.revision:string
+```
+
+A wildcard is written the same way. Imported third-party packages are
+where it helps most: here every 64-bit integer is an `Int` but those of
+the `google` packages generated with them (`google.type`, say), which
+stay `String`. On the CLI the target is quoted, since the shell would
+otherwise expand the `*` against file names:
+
+```sh
+protoc -I proto -I googleapis --elm-connect_out=generated \
+  --elm-connect_opt=int64=int,int64=google.*:string \
+  notes/v1/notes.proto
+elm-connect gen -I proto notes/v1/notes.proto --out generated \
+  --include-imports --int64 int --int64 'google.*:string'
 ```
 
 `bytes` takes targets the same way: `bytes=<proto full name>:bytes` in
@@ -192,9 +212,11 @@ googleapis files it carries ([install.md](install.md#googleapis)).
 
 `rename` and targets take the proto's names as declared
 (`notes.v1.Note.page_count`, not `pageCount`). A target that names
-nothing generated is `options::unknown_target`; one naming a kind of
-element the option does not take, or a field whose code it does not
-change, is `options::invalid_target`.
+nothing generated, or a wildcard that covers no generated package, is
+`options::unknown_target`; one naming a kind of element the option
+does not take, a field whose code it does not change, or a `*`
+anywhere but as the whole last part of a package name, is
+`options::invalid_target`.
 
 The second line of every generated module records the options it was
 generated with, in the plugin parameter's form, each option not at its

@@ -1,6 +1,6 @@
 - `bytes` takes targets, as `int64` does: `bytes=<proto full name>:<value>`,
   repeatable, for a field, a message (its fields and nested messages)
-  or a package (and every package under it)
+  or a package (the messages declared in it)
   (`--elm-connect_opt=bytes=bytes,bytes=notes.v1.Note.digest:string`, or
   `elm-connect gen --bytes bytes --bytes notes.v1.Note.digest:string`).
   The most specific setting wins, so one record can hold one `bytes`

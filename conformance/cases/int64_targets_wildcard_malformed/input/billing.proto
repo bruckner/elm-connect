@@ -1,0 +1,9 @@
+// A `*` that is not a whole last part of a target's name, a wildcard with
+// no package name, and a wildcard given twice.
+syntax = "proto3";
+
+package billing.v1;
+
+message Invoice {
+  int64 total = 1;
+}

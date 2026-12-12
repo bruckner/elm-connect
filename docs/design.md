@@ -1276,8 +1276,8 @@ just the form encoders write.
 - The option takes targets (§6), as `int64` does:
   `bytes=notes.v1.Note.digest:bytes` for a field, `bytes=notes.v1.Note:bytes`
   for a message (its fields and its nested messages') and
-  `bytes=notes:bytes` for a package (`notes` and every package under
-  it). The most specific setting wins, so one record can hold one
+  `bytes=notes.v1:bytes` for a package (the messages declared in
+  `notes.v1`). The most specific setting wins, so one record can hold one
   `bytes` field as `String` and another as `Bytes`; nothing warns about
   it. Every place a field's value is written or read follows the one
   setting the IR resolved for it (`Field::holding`): its record type,
@@ -1309,8 +1309,8 @@ just the form encoders write.
   JSON's canonical form. The zero value is `0`.
 - The option takes targets (§6): `int64=notes.v1.Note.revision:string`
   for a field, `int64=notes.v1.Note:int` for a message (its fields and
-  its nested messages') and `int64=notes:int` for a package (`notes`
-  and every package under it, `notes.v1` too). The most specific
+  its nested messages') and `int64=notes.v1:int` for a package (the
+  messages declared in `notes.v1`, and in no other package). The most specific
   setting wins, so one record can hold one 64-bit field as `Int` and
   another as `String`; nothing warns about it. Every place a field's
   value is written or read (its record type, its JSON and binary
@@ -4739,31 +4739,44 @@ value as two halves with its decimal text.
   one `Holding`, which the emitter reads in place of the options.
   - Coverage: a target covers what is inside its element. A field is
     inside its message, a nested message inside the message declaring
-    it, a message inside its package, and a package inside every
-    package its name extends by whole dot-separated parts, as
-    protobuf's name resolution scopes names (`notes.v1` is inside
-    `notes`; `notesy` is not). The enclosing elements of a field are
-    so the dot-separated prefixes of its full name.
+    it, and a message inside its package. A package is inside no other:
+    `notes.v1` and `notes` are separate `package` statements that share
+    a prefix of their names, so a target `notes` covers what is
+    declared in `notes` alone. A wildcard, `notes.*`, covers every
+    package whose name is `notes.` and one or more further parts, not
+    `notes`; it is `google.api`'s selector form, allowed only as the
+    whole last part, and its reach is so written where it is used. It
+    is a package-level target: an option takes it exactly when it takes
+    package targets (`options::wildcard`, `check_targets`).
   - Precedence: the most specific setting wins. For a field: a target
     naming it, then its proto annotation (`jstype` for `int64`), then
     its message's target, each enclosing message's from the inside
-    out, its package's, each enclosing package's from the longest name
-    to the shortest, the value for everything, and the default.
-    `Targeted::resolve` is that order, given the field's full name;
-    the IR builder resolves each field once and the IR carries the
-    result, which every emitter path reads.
+    out, its package's, each wildcard covering the package from the
+    longest prefix to the shortest, the value for everything, and the
+    default.
+    `Targeted::resolve` is that order, given the field's full name and
+    its package; the IR builder resolves each field once and the IR
+    carries the result, which every emitter path reads.
   - Matching: a target is matched as a `rename` is (§3.7), by the same
     resolution of a full name against the same files, reaching only the
-    generated packages; a package target also matches when a generated
-    package extends it. A message or package target is a scope,
+    generated packages; a package target names a generated package
+    exactly, and a wildcard matches when a generated package is below
+    its prefix. A message, package or wildcard target is a scope,
     accepted whether or not it holds anything the option changes.
   - Errors, all reported together with the parameter's other problems:
-    an empty name or value, or a value the option does not take
-    (`options::invalid_target`, `options::unknown_option`); a target
+    an empty name or value, a `*` anywhere but as the whole last part,
+    or a value the option does not take (`options::invalid_target`,
+    `options::unknown_option`); a wildcard after a message or other
+    element but a package (`options::invalid_target`); a wildcard that
+    covers no generated package (`options::unknown_target`: the
+    packages below its prefix are not generated, or its prefix is a
+    generated package with none below it, which the wildcard does not
+    cover); a target
     given twice for one element, with the same value or not
     (`options::duplicate_option`); a name that resolves to nothing
     generated (`options::unknown_target`, naming what it reaches in a
-    package that is not generated, or the generated packages and the
+    package that is not generated, or the generated packages and either
+    the packages below it by name, when it is a prefix of theirs, or the
     nearest generated name); a kind of element the option does not take
     (`options::invalid_target`: for `int64` and `bytes` an enum, enum
     value, oneof, service or method); and a field whose generated code
@@ -4776,8 +4789,10 @@ value as two halves with its decimal text.
     follows the code.
   - The header records each target after the option's value, in
     proto-name order, as the `rename` entries are recorded
-    (`int64=int, int64=notes.v1.Note.revision:string`), and
-    `elm-connect check` reads them back. A conformance case sets options with an
+    (`int64=int, int64=notes.v1.Note.revision:string`), a wildcard as
+    written (`int64=notes.*:int`), and `elm-connect check` reads them
+    back; its regenerate command quotes a wildcard target for the
+    shell (`--int64 'notes.*:int'`). A conformance case sets options with an
   `options.txt` holding that parameter, and a case whose parameter has
   problems expects them as its `diagnostics.txt`.
 - The CLI's `--include-imports` flag, named after buf's: the CLI also generates every

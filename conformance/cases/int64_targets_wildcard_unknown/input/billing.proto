@@ -1,0 +1,11 @@
+// Wildcard targets that cover no generated package, and a package name
+// that is only a prefix of the generated ones.
+syntax = "proto3";
+
+package billing.v1;
+
+import "shared/v1/money.proto";
+
+message Invoice {
+  int64 total = 1;
+}

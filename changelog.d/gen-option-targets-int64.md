@@ -3,8 +3,8 @@
   repeatable, as `rename` is written (`--elm-connect_opt=int64=int,int64=notes.v1.Note.revision:string`,
   or `elm-connect gen --int64 int --int64 notes.v1.Note.revision:string`).
   `int64` takes them, for a field, a message (its fields and nested
-  messages) or a package (and every package under it: `notes` covers
-  `notes.v1`). The most specific setting wins, so one record can hold
+  messages) or a package (the messages declared in it: `notes` does not
+  cover `notes.v1`). The most specific setting wins, so one record can hold
   one 64-bit field as `Int` and another as `String`; a field's `jstype`
   loses only to a target naming that field. Each module's
   `-- Options:` line records the targets after the option's value, and

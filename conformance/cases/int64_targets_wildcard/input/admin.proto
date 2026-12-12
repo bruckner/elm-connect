@@ -1,0 +1,9 @@
+// The package `int64_targets_wildcard.admin.v1` is below two wildcards.
+syntax = "proto3";
+
+package int64_targets_wildcard.admin.v1;
+
+// `string`: the longer wildcard, `int64_targets_wildcard.admin.*`.
+message Grant {
+  int64 id = 1;
+}
