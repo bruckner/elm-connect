@@ -682,6 +682,73 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_header_does_not_depend_on_the_order_options_are_given_in() {
+        let recorded = |args: &[&str]| {
+            gen_args(args)
+                .expect("parses")
+                .options()
+                .expect("valid options")
+                .recorded()
+        };
+        let flags = recorded(&[
+            "--rename",
+            "notes.v1.Note:Memo",
+            "--bytes",
+            "notes.v1:bytes",
+            "--int64",
+            "notes.*:string",
+            "--codec",
+            "json",
+            "--int64",
+            "notes.v1.Note.revision:string",
+            "--int64",
+            "int",
+            "--rename",
+            "notes.v1.Label:Tag",
+        ]);
+        let reordered = recorded(&[
+            "--int64",
+            "int",
+            "--rename",
+            "notes.v1.Label:Tag",
+            "--int64",
+            "notes.v1.Note.revision:string",
+            "--codec",
+            "json",
+            "--int64",
+            "notes.*:string",
+            "--bytes",
+            "notes.v1:bytes",
+            "--rename",
+            "notes.v1.Note:Memo",
+        ]);
+        let parameter = |text: &str| Options::from_parameter(text).expect("valid").recorded();
+        let given = parameter(
+            "rename=notes.v1.Note:Memo,bytes=notes.v1:bytes,int64=notes.*:string,codec=json,\
+             int64=notes.v1.Note.revision:string,int64=int,rename=notes.v1.Label:Tag",
+        );
+        let reversed = parameter(
+            "rename=notes.v1.Label:Tag,int64=int,int64=notes.v1.Note.revision:string,\
+             codec=json,int64=notes.*:string,bytes=notes.v1:bytes,rename=notes.v1.Note:Memo",
+        );
+        let expected = [
+            "int64=int",
+            "int64=notes.*:string",
+            "int64=notes.v1.Note.revision:string",
+            "bytes=notes.v1:bytes",
+            "codec=json",
+            "rename=notes.v1.Label:Tag",
+            "rename=notes.v1.Note:Memo",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        assert_eq!(flags, expected);
+        assert_eq!(reordered, expected);
+        assert_eq!(given, expected);
+        assert_eq!(reversed, expected);
+    }
+
     /// The `bytes` option the flags `args` set: the value for everything,
     /// or the message and help of the problems in it.
     fn bytes(args: &[&str]) -> Result<Bytes, String> {

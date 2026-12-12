@@ -233,6 +233,7 @@ impl Builder {
                 field.full_name(),
                 given.written(),
                 T::VALUES,
+                &kinds::<T>(),
                 site,
                 self.spelling,
             ));

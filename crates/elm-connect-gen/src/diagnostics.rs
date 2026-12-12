@@ -1787,12 +1787,14 @@ impl Problem {
 
     /// The option `key`'s target `name`, giving `value`, names a field
     /// whose generated code is the same whichever of `values` the option
-    /// takes. `site` is the field's declaration.
+    /// takes. `kinds` are the kinds of element the option takes ("field,
+    /// message or package"); `site` is the field's declaration.
     pub fn inapplicable_target(
         key: &str,
         name: &str,
         value: &str,
         values: &[&str],
+        kinds: &str,
         site: Site,
         spelling: Spelling,
     ) -> Self {
@@ -1805,7 +1807,7 @@ impl Problem {
             ),
             format!(
                 "The field's Elm type and codecs are the same whether `{key}` is {}, so {} does \
-                 nothing. Remove it, or name the field, message or package you meant.",
+                 nothing. Remove it, or name the {kinds} you meant.",
                 join_alternatives(&quoted),
                 spelling.option(key, &format!("{name}:{value}"))
             ),
