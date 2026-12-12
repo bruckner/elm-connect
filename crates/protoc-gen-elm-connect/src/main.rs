@@ -5,7 +5,9 @@
 //!
 //! Warnings, such as the streaming methods `streaming_methods` skips, go
 //! to stderr, which protoc passes through: a response has no field for
-//! them, and its `error` would fail the run.
+//! them, and its `error` would fail the run. A run that fails still
+//! prints its warnings there, and puts its errors in `error`, which protoc
+//! prints after them.
 //!
 //! `--version` and `--help` are answered before stdin is read, and run
 //! from a terminal without either, the plugin prints its usage rather
@@ -15,7 +17,7 @@ use std::io::{self, IsTerminal, Read, Write};
 use std::process::ExitCode;
 
 use elm_connect_gen::diagnostics::{
-    Diagnostics, FIELD_NAME_CONFLICT_SECOND, Problem, Site, field_name_conflict_names,
+    Diagnostics, FIELD_NAME_CONFLICT_SECOND, Failure, Problem, Site, field_name_conflict_names,
     field_name_conflicts, render_narrow,
 };
 use elm_connect_gen::naming::REPOSITORY_FILES;
@@ -218,23 +220,28 @@ fn run(bytes: &[u8]) -> (CodeGeneratorResponse, String) {
                     ..File::default()
                 })
                 .collect();
-            let mut warnings = generated.warnings;
-            warnings.locate();
-            let warnings = if warnings.is_empty() {
-                String::new()
-            } else {
-                render_narrow(&warnings)
-            };
-            (response(None, files), warnings)
+            (response(None, files), rendered_warnings(generated.warnings))
         }
-        Err(mut diagnostics) => {
-            diagnostics.locate();
+        Err(Failure {
+            mut errors,
+            warnings,
+        }) => {
+            errors.locate();
             (
-                response(Some(render_narrow(&diagnostics)), Vec::new()),
-                String::new(),
+                response(Some(render_narrow(&errors)), Vec::new()),
+                rendered_warnings(warnings),
             )
         }
     }
+}
+
+/// `warnings` rendered for stderr, each site located; empty for none.
+fn rendered_warnings(mut warnings: Diagnostics) -> String {
+    if warnings.is_empty() {
+        return String::new();
+    }
+    warnings.locate();
+    render_narrow(&warnings)
 }
 
 /// What `--help` prints, and what a run without a request on stdin prints
@@ -443,6 +450,35 @@ mod tests {
         let (response, warnings) = run(&scalars_request().encode_to_vec());
         assert_eq!(response.error, None);
         assert_eq!(warnings, "");
+    }
+
+    #[test]
+    fn a_failing_run_prints_its_warnings_too() {
+        let case = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../conformance/cases/streaming_methods_targets_error");
+        let mut compiler = protox::Compiler::new([case.join("input")]).expect("an include path");
+        compiler.include_imports(true);
+        compiler.open_file("chat.proto").expect("the case compiles");
+        let request = CodeGeneratorRequest {
+            file_to_generate: vec!["chat.proto".into()],
+            parameter: Some(
+                "streaming_methods=chat.v1.Chat.Listen:skip,streaming_methods=chat.v1.Uploads:skip"
+                    .into(),
+            ),
+            proto_file: compiler.file_descriptor_set().file,
+            ..CodeGeneratorRequest::default()
+        };
+        let (response, warnings) = run(&request.encode_to_vec());
+
+        let error = response.error.expect("an error");
+        assert!(error.starts_with("services::streaming\n"), "{error}");
+        assert!(error.contains("`chat.v1.Chat.Talk`"), "{error}");
+        assert!(!error.contains("`chat.v1.Chat.Listen`"), "{error}");
+        assert!(response.file.is_empty());
+        assert!(warnings.starts_with("services::streaming\n"), "{warnings}");
+        assert!(warnings.contains("`chat.v1.Chat.Listen`"), "{warnings}");
+        assert!(warnings.contains("`chat.v1.Uploads.Upload`"), "{warnings}");
+        assert!(!warnings.contains("`chat.v1.Chat.Talk`"), "{warnings}");
     }
 
     #[test]

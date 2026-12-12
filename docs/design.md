@@ -2115,9 +2115,10 @@ user past it, in its help text. An escape either generates the
 construct some other way or leaves it out; what it leaves out it
 reports as a warning (`services::streaming` for a method
 `streaming_methods` skips),
-which never fails the run: the CLI prints warnings to stderr, the
-protoc plugin likewise (protoc has no other channel for them), and the
-library returns them beside the files. Custom proto options spelling
+which never fails the run, and is reported whether the run succeeds or
+fails: the CLI prints warnings to stderr, the protoc plugin likewise
+(protoc has no other channel for them), and the library returns them
+beside the files, or beside the errors of a failed run. Custom proto options spelling
 the same escapes in the protos are on the roadmap. The entries
 below each say their escape, or "no escape yet".
 
@@ -4939,18 +4940,23 @@ value as two halves with its decimal text.
   would not compile, and an error at generation names the proto element
   and the escape where the Elm compiler's error would name neither.
   A diagnostic is an error, failing the run, or a warning, reporting
-  what an escape left out (§3.8) beside a successful run: rendered the
+  what an escape left out (§3.8) without failing it: rendered the
   same way with miette's warning styling (`⚠`), printed to stderr by
-  both binaries (the plugin leaves the response's `error` unset), and
-  returned by the library as `Generated::warnings` beside
-  `Generated::files`.
+  both binaries (the plugin sets the response's `error` only for
+  errors), and returned by the library as `Generated::warnings` beside
+  `Generated::files`, or, for a failed run, as `Failure::warnings`
+  beside `Failure::errors`. Warnings and errors are independent
+  findings: a run reports every warning it found whether or not it
+  fails, and a failed run prints its warnings first and its errors last,
+  so that the end of the output is what failed.
 
 ## 7. Conformance
 
 The harness is `conformance/cases/` and the
 `conformance` test of `elm-connect-gen`, described in
-`conformance/README.md`. A case that generates pins its warnings, if
-any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
+`conformance/README.md`. A case pins its warnings, if any, in
+`expected/warnings.txt`, rendered as `diagnostics.txt` is, beside its
+modules or its `diagnostics.txt`.
 
 - `conformance/cases/<case>/input/*.proto` and `expected/*.elm`. A test
   regenerates and diffs, the patch of the version on each module's
@@ -4960,10 +4966,11 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
 - The plugin replays the corpus as protoc runs it
   (`crates/protoc-gen-elm-connect/tests/plugin.rs`): the built binary is
   sent each case's `CodeGeneratorRequest` on stdin, and its response must
-  carry the expected modules, or the problems in `error`, with warnings
-  on stderr. protoc sends no sources, so its rendering names the proto
-  elements; it is compared with the generator's own without sources and,
-  by problem code, with `diagnostics.txt` and `warnings.txt`.
+  carry the expected modules, or the errors in `error`, and its stderr
+  the warnings either way. protoc sends no sources, so its rendering
+  names the proto elements; it is compared with the generator's own
+  without sources and, by problem code, with `diagnostics.txt` and
+  `warnings.txt`.
 - Route fixtures: a JSON file of `(template, request) → (path, query,
   body)` expectations, checked against the generator's parser. A
   server-side implementation can consume the same file, so the two

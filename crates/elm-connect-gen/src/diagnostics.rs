@@ -11,12 +11,12 @@
 //! proto elements by their full names.
 //!
 //! Most problems are errors, which fail the run. A few are warnings,
-//! reported beside a successful run: what an option told the generator to
-//! leave out (`streaming_methods=skip`), so the omission is never silent, a
-//! module name that compiles but is a risk to the application (one in the
-//! runtime's namespaces, or one an elm/* package has), two HTTP
-//! bindings that match the same requests, and messages nested deeper than
-//! most protobuf runtimes read.
+//! reported whether the run succeeds or fails: what an option told the
+//! generator to leave out (`streaming_methods=skip`), so the omission is
+//! never silent, a module name that compiles but is a risk to the
+//! application (one in the runtime's namespaces, or one an elm/* package
+//! has), two HTTP bindings that match the same requests, and messages
+//! nested deeper than most protobuf runtimes read.
 
 mod field_names;
 mod spans;
@@ -341,8 +341,8 @@ impl Problem {
         self.code
     }
 
-    /// Whether this is a warning, which a successful run reports beside its
-    /// output, rather than an error, which fails the run.
+    /// Whether this is a warning, which a run reports without failing,
+    /// rather than an error, which fails the run.
     pub fn is_warning(&self) -> bool {
         self.warning
     }
@@ -2439,13 +2439,25 @@ impl Diagnostic for Elsewhere {
     }
 }
 
-/// Every problem a run found, in the order found. A run that returns
-/// `Diagnostics` as its error has at least one, and only errors; the
-/// warnings of a successful run come back as `Diagnostics` of warnings
-/// alone.
+/// Problems a run found, in the order found. A run that fails returns its
+/// errors and its warnings as two of these, in a [`Failure`]; a run that
+/// succeeds returns its warnings as one.
 #[derive(Clone, Debug, Default)]
 pub struct Diagnostics {
     problems: Vec<Problem>,
+}
+
+/// What a failed run gives: the errors that failed it, at least one, and
+/// the warnings it found besides, each in the order found. The two are
+/// independent findings: a warning says the same beside an error as it
+/// would beside a successful run, and only the errors decide that the run
+/// failed. Both binaries print the warnings first and the errors last.
+#[derive(Clone, Debug)]
+pub struct Failure {
+    /// The errors, which failed the run.
+    pub errors: Diagnostics,
+    /// The warnings, which did not.
+    pub warnings: Diagnostics,
 }
 
 impl Diagnostics {

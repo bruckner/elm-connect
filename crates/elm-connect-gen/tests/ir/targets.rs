@@ -32,7 +32,9 @@ message Card { string title = 1; }
 fn build(parameter: &str) -> Result<Vec<Package>, Diagnostics> {
     let options = Options::from_parameter(parameter).expect("valid options");
     let pool = pool(&[("a.proto", NOTES), ("b.proto", CARDS)]);
-    ir::build_with(&pool, &["a.proto", "b.proto"], &options).map(|built| built.packages)
+    ir::build_with(&pool, &["a.proto", "b.proto"], &options)
+        .map(|built| built.packages)
+        .map_err(|failure| failure.errors)
 }
 
 /// Each message's resolved `unknown_fields`, by proto full name.
@@ -161,7 +163,9 @@ enum Shade { SHADE_UNSPECIFIED = 0; }
 fn build_enums(parameter: &str) -> Result<Vec<Package>, Diagnostics> {
     let options = Options::from_parameter(parameter).expect("valid options");
     let pool = pool(&[("e.proto", ENUMS), ("f.proto", SHADES)]);
-    ir::build_with(&pool, &["e.proto", "f.proto"], &options).map(|built| built.packages)
+    ir::build_with(&pool, &["e.proto", "f.proto"], &options)
+        .map(|built| built.packages)
+        .map_err(|failure| failure.errors)
 }
 
 /// Each enum's resolved `unknown_enums`, by proto full name, in name order.
@@ -311,7 +315,7 @@ service C {
 fn build_services(parameter: &str) -> Result<ir::Built, Diagnostics> {
     let options = Options::from_parameter(parameter).expect("valid options");
     let pool = pool(&[("s.proto", SERVICES), ("t.proto", OTHER_SERVICES)]);
-    ir::build_with(&pool, &["s.proto", "t.proto"], &options)
+    ir::build_with(&pool, &["s.proto", "t.proto"], &options).map_err(|failure| failure.errors)
 }
 
 /// Each generated method, as `<service full name>.<method>`, with its
@@ -565,6 +569,7 @@ service Routed {
 fn build_quiet(parameter: &str) -> Result<ir::Built, Diagnostics> {
     let options = Options::from_parameter(parameter).expect("valid options");
     ir::build_with(&pool(&[("q.proto", QUIET)]), &["q.proto"], &options)
+        .map_err(|failure| failure.errors)
 }
 
 #[test]

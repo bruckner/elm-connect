@@ -12,8 +12,8 @@ use elm_connect_gen::{Options, generate};
 
 /// The file in `expected/` that makes a case a diagnostics case.
 pub const DIAGNOSTICS: &str = "diagnostics.txt";
-/// The file in `expected/` beside the modules that pins the warnings a
-/// successful run reports.
+/// The file in `expected/`, beside the modules or `diagnostics.txt`, that
+/// pins the warnings a run reports.
 pub const WARNINGS: &str = "warnings.txt";
 /// The optional file in a case that sets the generator's options.
 pub const OPTIONS: &str = "options.txt";
@@ -157,7 +157,12 @@ pub fn write_case(case: &str, prefix: &str) {
         .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d)));
     let names: Vec<&str> = compiled.names.iter().map(String::as_str).collect();
     let generated = generate(&compiled.compiler.descriptor_pool(), &names, &options)
-        .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d)));
+        .unwrap_or_else(|failure| {
+            panic!(
+                "{}",
+                elm_connect_gen::diagnostics::render_narrow(&failure.errors)
+            )
+        });
     let tests = repo_root().join("tests");
     let dir = prefix.replace('.', "/");
     let mut written = Vec::new();

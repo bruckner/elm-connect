@@ -293,18 +293,24 @@ impl GenArgs {
         command
     }
 
-    /// Generates as the flags say, printing any warnings to stderr.
+    /// Generates as the flags say, printing any warnings to stderr, those
+    /// of a failed run too, before its errors, so that the last thing on
+    /// the terminal is what failed.
     fn generate(&self) -> miette::Result<Generated> {
-        let generated = elm_connect::generate(
+        let result = elm_connect::generate(
             &self.files,
             &self.includes,
             self.include_imports,
             &self.options()?,
-        )?;
-        if !generated.warnings.is_empty() {
-            eprintln!("{:?}", Report::new(generated.warnings.clone()));
+        );
+        let warnings = match &result {
+            Ok(generated) => &generated.warnings,
+            Err(failure) => &failure.warnings,
+        };
+        if !warnings.is_empty() {
+            eprintln!("{:?}", Report::new(warnings.clone()));
         }
-        Ok(generated)
+        result.map_err(|failure| failure.report)
     }
 }
 

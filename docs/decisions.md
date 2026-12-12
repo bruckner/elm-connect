@@ -4282,6 +4282,24 @@ files the CLI embeds, brought a `Google.Api` module of some thirty
 unused types, `HttpRule` among them, into every API that imported one.
 Where: design §6.
 
+### A failing run reports its warnings too
+
+*2026-12-12.*
+
+A run that fails reports the warnings it found as well as its errors,
+at every stage that can fail: building the IR, the method checks after
+it, and emitting. Before, a failing run returned its errors alone and
+dropped its warnings, which came back only with generated files; the
+cause was the shape of the result, not a limit of the generator, which
+finds both in one pass. Warnings and errors are independent findings: a
+warning says the same beside an error as beside a successful run, and
+only errors fail a run or decide its exit code. The library returns a
+failure's two lists apart (`Failure::errors`, `Failure::warnings`), so a
+caller that counts errors cannot count a warning. Both binaries print
+the warnings first and the errors last, each in the order found, so the
+last thing on a terminal is what failed; the CLI's pointer to the
+diagnostics catalogue stays the final line. Where: design §6.
+
 ## Verification
 
 ### Live verification

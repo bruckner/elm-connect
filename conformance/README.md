@@ -12,13 +12,15 @@ cases/<case>/
                          are compiled but not requested
   expected/
     <Module/Path>.elm    the Elm generated from the input, one file per module
-    warnings.txt         beside the modules, when generating warns: the
-                         warnings (`streaming_methods=skip`'s skipped methods)
+    warnings.txt         beside the modules or diagnostics.txt, when generating
+                         warns: the warnings (`streaming_methods=skip`'s
+                         skipped methods)
   or
-    diagnostics.txt      the problems generating reports instead
+    diagnostics.txt      the errors generating reports instead
 ```
 
-A case expects either modules or `diagnostics.txt`, never both. Inputs are
+A case expects either modules or `diagnostics.txt`, never both; either
+kind has a `warnings.txt` when its run warns. Inputs are
 compiled with protox, with `input/` and `include/` as the include paths,
 and every file under `input/` is requested; nothing under `include/` is.
 A requested package is generated whole (design §3.1), so an `include/`
@@ -40,9 +42,10 @@ case; `just check` runs them with the other Rust tests.
   when it has none. A failure shows a unified diff. A unit test in the
   same file exercises the warnings' mismatch and blessing paths.
 - **diagnostics**: generating each `diagnostics.txt` case fails, and the
-  problems, rendered narrow (80 columns, no colour) with the proto sources
-  attached, are exactly `diagnostics.txt`. A unit test in the same file
-  also exercises the mismatch and blessing paths on a throwaway case.
+  errors, rendered narrow (80 columns, no colour) with the proto sources
+  attached, are exactly `diagnostics.txt`, and the warnings exactly its
+  `warnings.txt`, or none when it has none. Unit tests in the same file
+  also exercise the mismatch and blessing paths on throwaway cases.
 - **compiles**: every case's expected modules compile with `elm make` in
   `harness/`, an Elm application whose source directories are the runtime
   package's `../../src` and a scratch `generated/` (gitignored) the test
@@ -69,7 +72,7 @@ just bless
 
 runs the golden and diagnostics tests with `ELM_CONNECT_BLESS=1`, which
 rewrites each case's `expected/` (adding, replacing and deleting modules
-and `warnings.txt`, or rewriting `diagnostics.txt`) instead of comparing. Read the diff before
+and `warnings.txt`, or rewriting `diagnostics.txt` and `warnings.txt`) instead of comparing. Read the diff before
 committing it: the blessed output is what users will maintain against.
 
 Generated code names the generator's version on its first line,

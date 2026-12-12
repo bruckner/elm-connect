@@ -1,0 +1,37 @@
+services::streaming
+
+  ⚠ The method `chat.v1.Chat.Listen` is server streaming, so it is left out of
+  │ the generated code.
+    ╭─[chat.proto:13:29]
+ 12 │   rpc Send(Line) returns (Line);
+ 13 │   rpc Listen(Line) returns (stream Line);
+    ·                             ───┬──
+    ·                                ╰── streams here
+ 14 │   rpc Talk(stream Line) returns (stream Line);
+    ╰────
+  help: elm-connect generates unary calls only, and `streaming_methods` is
+        `skip` for this method, which
+        `streaming_methods=chat.v1.Chat.Listen:skip` sets for it alone and
+        `streaming_methods=skip` for every streaming method, so it is left out
+        of its service's module rather than failing. Calls to this method are
+        not generated; drop the setting that skips it to make it an error
+        again.
+
+services::streaming
+
+  ⚠ The method `chat.v1.Uploads.Upload` is client streaming, so it is left out
+  │ of the generated code.
+    ╭─[chat.proto:18:14]
+ 17 │ service Uploads {
+ 18 │   rpc Upload(stream Line) returns (Line);
+    ·              ───┬──
+    ·                 ╰── streams here
+ 19 │ }
+    ╰────
+  help: elm-connect generates unary calls only, and `streaming_methods` is
+        `skip` for this method, which
+        `streaming_methods=chat.v1.Uploads.Upload:skip` sets for it alone and
+        `streaming_methods=skip` for every streaming method, so it is left out
+        of its service's module rather than failing. Calls to this method are
+        not generated; drop the setting that skips it to make it an error
+        again.

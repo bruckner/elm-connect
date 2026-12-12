@@ -139,7 +139,7 @@ struct Known {
 /// Every method of `routes.proto` by full name.
 fn methods(pool: &prost_reflect::DescriptorPool) -> HashMap<String, Known> {
     let packages = ir::build(pool, &["routes.proto"])
-        .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d)));
+        .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d.errors)));
     let mut methods = HashMap::new();
     for service in &packages[0].services {
         let descriptor = pool
@@ -769,7 +769,7 @@ fn placeholder_any_version(content: &str) -> String {
 fn the_example_holds_the_routes_modules() {
     let pool = pool();
     let generated = generate(&pool, &["routes.proto"], &Options::default())
-        .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d)));
+        .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d.errors)));
     // The fixtures hold two pairs of bindings no router serves together,
     // to pin what the client sends for each: those two warnings, and no
     // other.
@@ -839,7 +839,7 @@ fn the_routes_modules_are_written() {
     let options = Options::from_parameter(&parameter)
         .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d)));
     let generated = generate(&pool, &["routes.proto"], &options)
-        .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d)));
+        .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d.errors)));
     let mut files: Vec<(String, String)> = generated
         .files
         .iter()
@@ -997,7 +997,7 @@ fn the_typed_shapes_are_written() {
     ))
     .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d)));
     let generated = generate(&compiler.descriptor_pool(), &["blobs.proto"], &options)
-        .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d)));
+        .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d.errors)));
     let files: Vec<(String, String)> = generated
         .files
         .iter()

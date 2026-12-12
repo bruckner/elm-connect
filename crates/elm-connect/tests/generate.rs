@@ -60,7 +60,8 @@ fn problems_render_against_the_proto_source() {
     let mut options = Options::default();
     options.spelling = Spelling::Flags;
     let report = elm_connect::generate(&[PathBuf::from("clash.proto")], &[dir], false, &options)
-        .expect_err("two fields become `displayName`");
+        .expect_err("two fields become `displayName`")
+        .report;
     let mut rendered = String::new();
     GraphicalReportHandler::new_themed(GraphicalTheme::unicode_nocolor())
         .with_width(80)
@@ -168,7 +169,8 @@ fn imported_packages_are_not_generated_by_default() {
         false,
         &Options::default(),
     )
-    .expect_err("`users.v1` is not requested");
+    .expect_err("`users.v1` is not requested")
+    .report;
     let diagnostics = report
         .downcast_ref::<elm_connect_gen::diagnostics::Diagnostics>()
         .expect("the generator's diagnostics");
@@ -326,4 +328,59 @@ fn module_prefix_moves_every_generated_module_and_its_path() {
     assert!(notes.contains("module Api.Example.Notes.V1 exposing"));
     assert!(notes.contains("import Api.Example.Users.V1\n"));
     assert!(notes.contains("import Proto.Json.Decode\n"));
+}
+
+/// A failing run prints its warnings before its errors, and then the
+/// pointer to the codes, exiting as any failure does: 1 for `gen`, 2 for
+/// `check`.
+#[test]
+fn a_failing_run_prints_its_warnings_before_its_errors() {
+    let case = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../conformance/cases/streaming_methods_targets_error");
+    let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cli-failing-warnings");
+    let _ = fs::remove_dir_all(&out);
+    for (command, status) in [("gen", 1), ("check", 2)] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_elm-connect"))
+            .args([command, "chat.proto", "--out"])
+            .arg(&out)
+            .arg("-I")
+            .arg(case.join("input"))
+            .args([
+                "--streaming-methods",
+                "chat.v1.Chat.Listen:skip",
+                "--streaming-methods",
+                "chat.v1.Uploads:skip",
+            ])
+            .output()
+            .expect("run elm-connect");
+        assert_eq!(output.status.code(), Some(status), "{output:?}");
+        assert!(output.stdout.is_empty(), "{output:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let at = |text: &str| {
+            stderr
+                .find(text)
+                .unwrap_or_else(|| panic!("no {text:?} in:\n{stderr}"))
+        };
+        let warnings = at("elm-connect has 2 warnings about the protos");
+        let listen = at("The method `chat.v1.Chat.Listen`");
+        let upload = at("The method `chat.v1.Uploads.Upload`");
+        let errors = at("elm-connect found a problem in the protos");
+        let talk = at("The method `chat.v1.Chat.Talk`");
+        let pointer = at("Codes and their escapes:");
+        assert!(
+            warnings < listen && listen < upload && upload < errors && errors < talk,
+            "{stderr}"
+        );
+        assert!(talk < pointer, "{stderr}");
+        assert!(
+            stderr
+                .trim_end()
+                .lines()
+                .last()
+                .unwrap_or_default()
+                .contains("elm-connect guide"),
+            "the pointer is the last line:\n{stderr}"
+        );
+        assert!(!out.exists(), "a failing run writes nothing");
+    }
 }

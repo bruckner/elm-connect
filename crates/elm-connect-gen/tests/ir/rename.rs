@@ -25,6 +25,7 @@ fn build(renames: &[&str]) -> Result<Vec<Package>, Diagnostics> {
     }
     ir::build_with(&pool(&[("notes.proto", NOTES)]), &["notes.proto"], &options)
         .map(|built| built.packages)
+        .map_err(|failure| failure.errors)
 }
 
 fn type_names(package: &Package) -> Vec<&str> {
@@ -61,7 +62,8 @@ fn a_collision_a_rename_causes_points_at_the_rename() {
     options.spelling = elm_connect_gen::Spelling::Flags;
     options.add_rename("notes.v1.Outer:Note").expect("a rename");
     let diagnostics = ir::build_with(&pool(&[("notes.proto", NOTES)]), &["notes.proto"], &options)
-        .expect_err("two types `Note`");
+        .expect_err("two types `Note`")
+        .errors;
     let problem = diagnostics.iter().next().expect("a problem");
     let labels: Vec<&str> = problem
         .sites()

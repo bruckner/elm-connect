@@ -614,6 +614,16 @@ the problem is: the CLI quotes the lines with the problem marked, the
 plugin gives each place as `file:line:column`. [diagnostics.md](diagnostics.md) lists every code with the
 option or edit that gets past it.
 
+A few diagnostics are warnings instead, which do not fail the run: a
+streaming method `streaming_methods` skips, a module name in the
+runtime's namespaces or one an elm/* package has, two HTTP bindings
+that match the same requests, and messages nested deeper than most
+protobuf runtimes read. A run reports its warnings whether it succeeds
+or fails, on stderr. When it fails, the warnings come first and the
+errors last, so the end of the output is what failed: the CLI prints
+both to stderr, and the plugin prints the warnings to stderr and sends
+the errors to protoc, which prints them after.
+
 The design ([§3](design.md#3-generated-types) for the generated types,
 [§4](design.md#4-calls) for calls, [§6](design.md#6-generator) for the
 generator) has the reasons behind each form.

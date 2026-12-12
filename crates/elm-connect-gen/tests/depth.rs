@@ -29,8 +29,9 @@ fn a_package_generates_the_same_whatever_holds_its_messages() {
     let compiled = compile_case(&case);
     let pool = compiled.compiler.descriptor_pool();
     let cycles = |names: &[&str]| {
-        let generated = generate(&pool, names, &Options::default())
-            .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d)));
+        let generated = generate(&pool, names, &Options::default()).unwrap_or_else(|d| {
+            panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d.errors))
+        });
         generated
             .files
             .into_iter()

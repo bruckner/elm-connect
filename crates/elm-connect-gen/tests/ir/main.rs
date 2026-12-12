@@ -5,6 +5,7 @@ mod build;
 mod codec;
 mod common;
 mod docs;
+mod failure;
 mod module_prefix;
 mod nesting;
 mod rename;

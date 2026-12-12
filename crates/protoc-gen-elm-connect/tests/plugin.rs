@@ -3,7 +3,8 @@
 //!
 //! Every case of the conformance corpus (`conformance/cases`) is sent as
 //! the request protoc would send for it, and the response must carry the
-//! case's expected modules, or its problems in `error`. The corpus's
+//! case's expected modules, or its errors in `error`, and stderr its
+//! warnings either way. The corpus's
 //! warnings and diagnostics are rendered with the proto sources attached;
 //! protoc sends none, so the plugin names the proto elements instead, and
 //! its rendering is compared with the generator's own without sources and,
@@ -15,7 +16,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
-use elm_connect_gen::diagnostics::render_narrow;
+use elm_connect_gen::diagnostics::{Diagnostics, Failure, render_narrow};
 use elm_connect_gen::{Options, VERSION, generate};
 use prost::Message;
 use prost_types::compiler::{CodeGeneratorRequest, CodeGeneratorResponse};
@@ -124,18 +125,38 @@ fn check(case: &Path) -> Vec<String> {
     // as the plugin renders them.
     let names: Vec<&str> = compiled.names.iter().map(String::as_str).collect();
     let direct = Options::from_parameter(&case_parameter(case))
+        .map_err(|errors| Failure {
+            errors,
+            warnings: Diagnostics::new(),
+        })
         .and_then(|options| generate(&compiled.compiler.descriptor_pool(), &names, &options));
     // Located, as the plugin renders problems it was sent no source for.
-    let direct = direct
-        .map(|mut generated| {
-            generated.warnings.locate();
-            generated
-        })
-        .map_err(|mut diagnostics| {
-            diagnostics.locate();
-            diagnostics
-        });
+    let (direct, mut warnings) = match direct {
+        Ok(generated) => (Ok(generated.files), generated.warnings),
+        Err(failure) => (Err(failure.errors), failure.warnings),
+    };
+    let direct = direct.map_err(|mut errors| {
+        errors.locate();
+        errors
+    });
+    warnings.locate();
+    let warnings = if warnings.is_empty() {
+        String::new()
+    } else {
+        render_narrow(&warnings)
+    };
     let expected = case.join("expected");
+    if stderr != warnings {
+        problems.push(format!("stderr is not the generator's warnings:\n{stderr}"));
+    }
+    let golden_warnings = fs::read_to_string(expected.join(WARNINGS)).unwrap_or_default();
+    if codes(&stderr) != codes(&golden_warnings) {
+        problems.push(format!(
+            "warning codes {:?}, expected {:?}",
+            codes(&stderr),
+            codes(&golden_warnings)
+        ));
+    }
 
     if is_diagnostics_case(case) {
         let Some(error) = response.error.as_deref() else {
@@ -161,9 +182,6 @@ fn check(case: &Path) -> Vec<String> {
                 codes(error),
                 codes(&golden)
             ));
-        }
-        if !stderr.is_empty() {
-            problems.push(format!("stderr for a failing request: {stderr}"));
         }
         return problems;
     }
@@ -202,21 +220,8 @@ fn check(case: &Path) -> Vec<String> {
             problems.push(format!("{path} differs from the expected module"));
         }
     }
-    let warnings = match &direct {
-        Ok(generated) if generated.warnings.is_empty() => String::new(),
-        Ok(generated) => render_narrow(&generated.warnings),
-        Err(_) => "(the generator fails)".into(),
-    };
-    if stderr != warnings {
-        problems.push(format!("stderr is not the generator's warnings:\n{stderr}"));
-    }
-    let golden_warnings = fs::read_to_string(expected.join(WARNINGS)).unwrap_or_default();
-    if codes(&stderr) != codes(&golden_warnings) {
-        problems.push(format!(
-            "warning codes {:?}, expected {:?}",
-            codes(&stderr),
-            codes(&golden_warnings)
-        ));
+    if direct.is_err() {
+        problems.push("the generator fails".into());
     }
     problems
 }

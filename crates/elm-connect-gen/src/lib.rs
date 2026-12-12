@@ -1,7 +1,8 @@
 //! Descriptors to Elm: the library behind `protoc-gen-elm-connect` and the
 //! `elm-connect` CLI. [`generate`] takes a [`prost_reflect::DescriptorPool`]
-//! and the [`Options`], and returns the Elm modules ([`Generated`]) or every
-//! problem found ([`Diagnostics`]); [`diagnostics`] renders those, and
+//! and the [`Options`], and returns the Elm modules with any warnings
+//! ([`Generated`]), or every error found with the warnings ([`Failure`]);
+//! [`diagnostics`] renders those, and
 //! [`googleapis`] supplies the `google/api` files the generator embeds.
 //!
 //! The crate is published so that `cargo install` can build the binaries;
@@ -33,7 +34,7 @@ pub use prost_reflect;
 
 use prost_reflect::DescriptorPool;
 
-pub use crate::diagnostics::{Code, Diagnostics, Problem};
+pub use crate::diagnostics::{Code, Diagnostics, Failure, Problem};
 pub use crate::ir::ModuleName;
 pub use crate::options::{
     Bytes, Codec, Int64, KEYS as OPTION_KEYS, Options, Setting, Spelling, StreamingMethods,
@@ -119,6 +120,8 @@ pub struct GeneratedFile {
 }
 
 /// What a successful run gives: the files, and what the run warned about.
+/// A failed run gives its warnings with its errors instead, in a
+/// [`Failure`].
 #[derive(Clone, Debug)]
 pub struct Generated {
     /// One file per module, sorted by path.
@@ -146,12 +149,13 @@ pub struct Generated {
 ///
 /// On any error, returns every error found instead: those of building
 /// the IR, or else the methods `options` reject, or else those of emitting
-/// every package. Warnings come back only with the files.
+/// every package. The warnings come back either way: with the files, or
+/// with the errors.
 pub fn generate(
     pool: &DescriptorPool,
     generate: &[&str],
     options: &Options,
-) -> Result<Generated, Diagnostics> {
+) -> Result<Generated, Failure> {
     generate_with_imports(pool, generate, &[], options)
 }
 
@@ -164,12 +168,15 @@ pub fn generate_with_imports(
     generate: &[&str],
     imports: &[&str],
     options: &Options,
-) -> Result<Generated, Diagnostics> {
+) -> Result<Generated, Failure> {
     let ir::Built { packages, warnings } =
         ir::build_with_imports(pool, generate, imports, options)?;
     let unbound = ir::unbound_methods(pool, &packages, options.spelling);
     if !unbound.is_empty() {
-        return Err(unbound);
+        return Err(Failure {
+            errors: unbound,
+            warnings,
+        });
     }
     let mut files = Vec::new();
     let mut diagnostics = Diagnostics::new();
@@ -201,7 +208,10 @@ pub fn generate_with_imports(
         }
     }
     if !diagnostics.is_empty() {
-        return Err(diagnostics);
+        return Err(Failure {
+            errors: diagnostics,
+            warnings,
+        });
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(Generated { files, warnings })

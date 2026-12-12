@@ -27,6 +27,7 @@ fn build(parameter: &str) -> Result<Vec<Package>, Diagnostics> {
     let files = [("notes.proto", NOTES), ("users.proto", USERS)];
     ir::build_with(&pool(&files), &["notes.proto", "users.proto"], &options)
         .map(|built| built.packages)
+        .map_err(|failure| failure.errors)
 }
 
 /// Each package's module, and its services', in order.
