@@ -10,7 +10,10 @@ and rendering are not a contract, and may change in any release.
 
 Each code is an error, which fails the run, unless the table says
 otherwise. A run reports its warnings whether it succeeds or fails; when
-it fails, they are printed before the errors. The escape is what gets past it: an option, given as the CLI's
+it fails, they are printed before the errors, and a warning an error of
+the same run causes is left out (a module-name warning about a module
+inside a package module reported as `naming::reserved_module`, or about
+the name a refused rename leaves in place). The escape is what gets past it: an option, given as the CLI's
 flag / the plugin's parameter, or an edit to the protos.
 
 | Code | What it reports | Escape |

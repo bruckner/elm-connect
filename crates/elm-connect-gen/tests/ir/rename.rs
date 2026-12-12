@@ -100,3 +100,48 @@ fn a_renamed_field_is_taken_as_written() {
     let diagnostics = build(&["notes.v1.Outer.inner:Label"]).expect_err("an uppercase field");
     assert_eq!(codes(&diagnostics), [Code::InvalidRename]);
 }
+
+const HTML: &str = "syntax = \"proto3\";\npackage html;\nmessage Page { string title = 1; }\n";
+const PROTO_NOTES: &str =
+    "syntax = \"proto3\";\npackage proto.notes;\nmessage Note { string title = 1; }\n";
+
+/// The errors and warnings of building `html.proto` and `notes.proto`
+/// (packages `html` and `proto.notes`) under `renames`, which must fail.
+fn refused(renames: &[&str]) -> (Vec<Code>, Vec<(Code, String)>) {
+    let mut options = Options::default();
+    for entry in renames {
+        options.add_rename(entry).expect("a rename");
+    }
+    let files = [("html.proto", HTML), ("notes.proto", PROTO_NOTES)];
+    let failure = ir::build_with(&pool(&files), &["html.proto", "notes.proto"], &options)
+        .expect_err("a refused rename");
+    let warnings = failure
+        .warnings
+        .iter()
+        .map(|problem| (problem.code(), problem.message().to_owned()))
+        .collect();
+    (codes(&failure.errors), warnings)
+}
+
+#[test]
+fn a_refused_rename_leaves_no_warning_on_the_name_it_was_to_replace() {
+    let (errors, warnings) = refused(&["html:page", "proto.notes:lower"]);
+    assert_eq!(errors, [Code::InvalidRename, Code::InvalidRename]);
+    assert_eq!(warnings, []);
+
+    // A package whose rename is not refused still warns beside the error.
+    let (errors, warnings) = refused(&["html:page"]);
+    assert_eq!(errors, [Code::InvalidRename]);
+    let codes: Vec<Code> = warnings.iter().map(|(code, _)| *code).collect();
+    assert_eq!(codes, [Code::RuntimeNamespace], "{warnings:#?}");
+    assert!(
+        warnings[0]
+            .1
+            .contains("`Proto.Notes` and `Proto.Notes.Note`"),
+        "{warnings:#?}"
+    );
+    let (errors, warnings) = refused(&["proto.notes:lower"]);
+    assert_eq!(errors, [Code::InvalidRename]);
+    let codes: Vec<Code> = warnings.iter().map(|(code, _)| *code).collect();
+    assert_eq!(codes, [Code::ShadowingModule], "{warnings:#?}");
+}

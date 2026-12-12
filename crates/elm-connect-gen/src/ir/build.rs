@@ -504,6 +504,14 @@ struct Builder {
     module_cases: HashMap<String, (String, Site)>,
     /// The generated modules reported for a segment Windows reserves.
     device_modules: HashSet<String>,
+    /// The packages and services whose rename was refused, leaving the
+    /// derived module name in its place.
+    refused_renames: HashSet<String>,
+    /// The generated modules an error of this run makes their element
+    /// give up: one reported as reserved, or a derived name a refused
+    /// rename left in place. They, and the modules inside them, get no
+    /// module-name warning ([`Builder::claim_module`]).
+    unwarned_modules: HashSet<String>,
     /// The generated modules in the runtime's namespaces, for the one
     /// warning that lists them.
     runtime_namespace: BTreeSet<String>,

@@ -4295,10 +4295,17 @@ finds both in one pass. Warnings and errors are independent findings: a
 warning says the same beside an error as beside a successful run, and
 only errors fail a run or decide its exit code. The library returns a
 failure's two lists apart (`Failure::errors`, `Failure::warnings`), so a
-caller that counts errors cannot count a warning. Both binaries print
-the warnings first and the errors last, each in the order found, so the
-last thing on a terminal is what failed; the CLI's pointer to the
-diagnostics catalogue stays the final line. Where: design §6.
+caller that counts errors cannot count a warning. A warning an error of
+the same run causes is left out, as noise beside that error: a module
+inside a package module reported as `naming::reserved_module`, or the
+derived name a refused rename of a package or service leaves in place,
+gets no `naming::runtime_namespace` or `naming::shadowing_module`, since
+fixing the error moves it. A warning the same protos and options give on
+a successful run is still reported, beside unrelated errors too. Both
+binaries print the warnings first and the errors last, each in the
+order found, so the last thing on a terminal is what failed; the CLI's
+pointer to the diagnostics catalogue stays the final line. Where:
+design §6.
 
 ## Verification
 

@@ -4948,7 +4948,11 @@ value as two halves with its decimal text.
   beside `Failure::errors`. Warnings and errors are independent
   findings: a run reports every warning it found whether or not it
   fails, and a failed run prints its warnings first and its errors last,
-  so that the end of the output is what failed.
+  so that the end of the output is what failed. A warning an error of
+  the same run causes is left out: a module inside a package module
+  reported as `naming::reserved_module`, or the derived name a refused
+  rename of a package or service leaves in place, gets no module-name
+  warning (`naming::runtime_namespace`, `naming::shadowing_module`).
 
 ## 7. Conformance
 

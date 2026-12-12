@@ -619,7 +619,9 @@ streaming method `streaming_methods` skips, a module name in the
 runtime's namespaces or one an elm/* package has, two HTTP bindings
 that match the same requests, and messages nested deeper than most
 protobuf runtimes read. A run reports its warnings whether it succeeds
-or fails, on stderr. When it fails, the warnings come first and the
+or fails, on stderr, but leaves out one that an error of the same run
+causes, such as a module-name warning about the name a refused rename
+leaves in place. When it fails, the warnings come first and the
 errors last, so the end of the output is what failed: the CLI prints
 both to stderr, and the plugin prints the warnings to stderr and sends
 the errors to protoc, which prints them after.
