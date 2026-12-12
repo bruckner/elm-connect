@@ -124,7 +124,7 @@ pub struct Generated {
     /// One file per module, sorted by path.
     pub files: Vec<GeneratedFile>,
     /// The warnings, in the order found: what the options left out, such
-    /// as the streaming methods `streaming_methods=skip` skips, and what generates
+    /// as the streaming methods `streaming_methods` skips, and what generates
     /// but is a risk, such as messages nested deeper than most protobuf
     /// runtimes read. Rendering them is the caller's business; both
     /// binaries print them to stderr.
@@ -140,8 +140,9 @@ pub struct Generated {
 /// `google.protobuf`, mapped to the runtime) is `generate::not_generated`,
 /// whose help names the ways to request it (design §3.1). A package of
 /// services alone still gets a package module, holding its descriptors. A
-/// service without methods, declared so or left so by `streaming_methods=skip`,
-/// gets no module: Elm rejects a module that declares nothing.
+/// service without methods, declared so or left so by `streaming_methods`
+/// skipping them, gets no module: Elm rejects a module that declares
+/// nothing.
 ///
 /// On any error, returns every error found instead: those of building
 /// the IR, or else the methods `options` reject, or else those of emitting
@@ -166,11 +167,9 @@ pub fn generate_with_imports(
 ) -> Result<Generated, Diagnostics> {
     let ir::Built { packages, warnings } =
         ir::build_with_imports(pool, generate, imports, options)?;
-    if options.unbound_methods == UnboundMethods::Error {
-        let unbound = ir::unbound_methods(pool, &packages, options.spelling);
-        if !unbound.is_empty() {
-            return Err(unbound);
-        }
+    let unbound = ir::unbound_methods(pool, &packages, options.spelling);
+    if !unbound.is_empty() {
+        return Err(unbound);
     }
     let mut files = Vec::new();
     let mut diagnostics = Diagnostics::new();

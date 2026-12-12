@@ -1,0 +1,20 @@
+// Allowed by the package's target.
+syntax = "proto3";
+
+package timer.v1;
+
+import "google/api/annotations.proto";
+
+message Duration {
+  int32 seconds = 1;
+}
+
+service Timer {
+  rpc Start(Duration) returns (Duration);
+  rpc Stop(Duration) returns (Duration) {
+    option (google.api.http) = {
+      post: "/v1/timer:stop"
+      body: "*"
+    };
+  }
+}

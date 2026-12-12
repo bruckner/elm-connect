@@ -399,6 +399,31 @@ fn a_tree_generated_with_unknown_enums_targets_names_them() {
 }
 
 #[test]
+fn a_tree_generated_with_method_targets_names_them() {
+    let given = "unbound_methods=notes.v1.NotesService.Summarize:implicit,unbound_methods=error,\
+                 streaming_methods=notes.*:skip,unbound_methods=notes.v1.NotesService:implicit";
+    let (out, _) = written_with("check-options-method-targets", &options(given));
+    let report = check_tree(&generated(), &out).render(GEN);
+    assert!(
+        report.contains(
+            "  --unbound-methods: `error` with `notes.v1.NotesService:implicit` and \
+             `notes.v1.NotesService.Summarize:implicit` on disk, `implicit` (the default) here\n  \
+             --streaming-methods: `error` (the default) with `notes.*:skip` on disk, `error` \
+             (the default) here\n"
+        ),
+        "{report}"
+    );
+    assert!(
+        report.contains(&format!(
+            "\n  {GEN} --unbound-methods error --unbound-methods notes.v1.NotesService:implicit \
+             --unbound-methods notes.v1.NotesService.Summarize:implicit --streaming-methods \
+             'notes.*:skip'\n"
+        )),
+        "{report}"
+    );
+}
+
+#[test]
 fn a_wildcard_target_is_quoted_for_the_shell() {
     let (out, _) = written_with("check-options-wildcard", &options("int64=notes.*:int"));
     let report = check_tree(&generated(), &out).render(GEN);

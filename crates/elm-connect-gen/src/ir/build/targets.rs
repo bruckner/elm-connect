@@ -9,14 +9,17 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use prost_reflect::{DescriptorPool, FieldDescriptor, FileDescriptor, Kind, MessageDescriptor};
+use prost_reflect::{
+    DescriptorPool, FieldDescriptor, FileDescriptor, Kind, MessageDescriptor, MethodDescriptor,
+};
 
 use super::Builder;
 use crate::diagnostics::{Instead, Problem, closest, tag};
 use crate::ir::rename::{self, Role};
 use crate::ir::{Holding, TypeRef};
 use crate::options::{
-    Bytes, Int64, TargetKind, Targetable, Targeted, UnknownEnums, UnknownFields, wildcard,
+    Bytes, Int64, StreamingMethods, TargetKind, Targetable, Targeted, UnboundMethods, UnknownEnums,
+    UnknownFields, wildcard,
 };
 
 /// Whether the package `package` is below `name` by its name: whether it
@@ -111,7 +114,7 @@ impl Builder {
                 }
             };
             if !kind_of(role).is_some_and(|kind| T::KINDS.contains(&kind)) {
-                let suggestion = Suggestion::of::<T>(pool, name, role);
+                let suggestion = Suggestion::of::<T>(pool, name, role, by_package);
                 self.diagnostics.push(Problem::invalid_target_kind(
                     T::KEY,
                     name,
@@ -247,6 +250,7 @@ impl Builder {
             name,
             value.written(),
             &kinds::<T>(),
+            T::ELEMENT,
             &packages,
             &lower,
             suggestion.as_deref(),
@@ -298,14 +302,44 @@ impl Builder {
         }
         value
     }
+
+    /// The value of the option `T` for `method`, declared in `file`
+    /// ([`Self::setting`]). A target naming the method is reported when
+    /// the option says nothing about it ([`MethodOption::applies`]).
+    pub(super) fn method_setting<T: MethodOption>(
+        &mut self,
+        file: &FileDescriptor,
+        method: &MethodDescriptor,
+    ) -> T {
+        let value = self.setting(method.full_name(), file.package_name(), None);
+        if let Some(given) = T::option(self).targets().get(method.full_name()).copied()
+            && !T::applies(method)
+        {
+            let path = [method.path(), &[tag::METHOD_NAME]].concat();
+            let site = self.site(file, &path, "the method here".into());
+            self.diagnostics.push(Problem::inapplicable_method_target(
+                T::KEY,
+                method.full_name(),
+                given.written(),
+                T::IS,
+                T::DECIDES,
+                T::BECAUSE,
+                T::MEANT,
+                site,
+                self.spelling,
+            ));
+        }
+        value
+    }
 }
 
 /// What to name in place of a target that names a kind of element its
 /// option does not take, when that is plain: the element holding it, when
 /// that is what the option is a property of (a message for a field, under
 /// an option of messages; an enum for an enum value, under an option of
-/// enums); and for an option of enums, the enum a field holds or the enums
-/// a message nests.
+/// enums); for an option of enums, the enum a field holds or the enums a
+/// message nests; and for an option of methods, the methods that take or
+/// return a message.
 enum Suggestion {
     /// The full name of the element holding the one named.
     Holder(String),
@@ -314,16 +348,38 @@ enum Suggestion {
     /// The full name of the first element the one named nests, and how
     /// many it nests.
     Nested(String, usize),
+    /// The full name of the first generated method that takes or returns
+    /// the message named, and how many do.
+    Using(String, usize),
 }
 
 impl Suggestion {
     /// The suggestion for the target `name` of the option `T`, which names
-    /// an element of `role`.
-    fn of<T: Targetable>(pool: &DescriptorPool, name: &str, role: Role) -> Option<Self> {
+    /// an element of `role`, among the packages of `by_package`.
+    fn of<T: Targetable>(
+        pool: &DescriptorPool,
+        name: &str,
+        role: Role,
+        by_package: &BTreeMap<String, Vec<FileDescriptor>>,
+    ) -> Option<Self> {
         if holder_of(role) == Some(T::ELEMENT) {
             return name
                 .rsplit_once('.')
                 .map(|(outer, _)| Suggestion::Holder(outer.to_owned()));
+        }
+        if T::ELEMENT == TargetKind::Method && role == Role::Message {
+            let using: Vec<String> = by_package
+                .values()
+                .flatten()
+                .flat_map(|file| file.services())
+                .flat_map(|service| service.methods().collect::<Vec<_>>())
+                .filter(|method| {
+                    method.input().full_name() == name || method.output().full_name() == name
+                })
+                .map(|method| method.full_name().to_owned())
+                .collect();
+            let first = using.first()?.clone();
+            return Some(Suggestion::Using(first, using.len()));
         }
         if T::ELEMENT != TargetKind::Enum {
             return None;
@@ -362,6 +418,11 @@ impl Suggestion {
                 value,
             },
             Suggestion::Nested(first, count) => Instead::Nested {
+                first,
+                count: *count,
+                noun,
+            },
+            Suggestion::Using(first, count) => Instead::Using {
                 first,
                 count: *count,
                 noun,
@@ -435,6 +496,58 @@ impl ElementOption for UnknownFields {
 impl ElementOption for UnknownEnums {
     fn option(builder: &Builder) -> &Targeted<Self> {
         &builder.unknown_enums
+    }
+}
+
+impl ElementOption for StreamingMethods {
+    fn option(builder: &Builder) -> &Targeted<Self> {
+        &builder.streaming_methods
+    }
+}
+
+impl ElementOption for UnboundMethods {
+    fn option(builder: &Builder) -> &Targeted<Self> {
+        &builder.unbound_methods
+    }
+}
+
+/// An option of methods that decides what a method of one shape gets, so
+/// that a target naming a method of another shape is refused: it would
+/// change nothing.
+pub(super) trait MethodOption: ElementOption {
+    /// What a method the option says nothing about is: "a method that
+    /// does not stream".
+    const IS: &'static str;
+    /// What the option decides: "what a streaming method gets".
+    const DECIDES: &'static str;
+    /// Why that is not such a method: "this method is unary".
+    const BECAUSE: &'static str;
+    /// What a reader naming such a method may have meant.
+    const MEANT: &'static str;
+
+    /// Whether the option decides anything for `method`.
+    fn applies(method: &MethodDescriptor) -> bool;
+}
+
+impl MethodOption for StreamingMethods {
+    const IS: &'static str = "a method that does not stream";
+    const DECIDES: &'static str = "what a client, server or bidirectional streaming method gets";
+    const BECAUSE: &'static str = "this method is unary";
+    const MEANT: &'static str = "streaming method, service or package";
+
+    fn applies(method: &MethodDescriptor) -> bool {
+        method.is_client_streaming() || method.is_server_streaming()
+    }
+}
+
+impl MethodOption for UnboundMethods {
+    const IS: &'static str = "a method with a `google.api.http` rule";
+    const DECIDES: &'static str = "what a method without a `google.api.http` rule gets";
+    const BECAUSE: &'static str = "this method has one";
+    const MEANT: &'static str = "method without a rule, service or package";
+
+    fn applies(method: &MethodDescriptor) -> bool {
+        super::http_rule(method).is_none()
     }
 }
 

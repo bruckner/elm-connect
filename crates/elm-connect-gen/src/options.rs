@@ -21,11 +21,13 @@ pub struct Options {
     /// §6).
     pub bytes: Targeted<Bytes>,
     /// What a method without a `google.api.http` rule gets
-    /// (`unbound_methods=`, design §4).
-    pub unbound_methods: UnboundMethods,
+    /// (`unbound_methods=`, design §4): for everything, and for the
+    /// methods, services and packages its targets name.
+    pub unbound_methods: Targeted<UnboundMethods>,
     /// What a client, server or bidirectional streaming method gets
-    /// (`streaming_methods=`, design §3.8).
-    pub streaming_methods: StreamingMethods,
+    /// (`streaming_methods=`, design §3.8): for everything, and for the
+    /// methods, services and packages its targets name.
+    pub streaming_methods: Targeted<StreamingMethods>,
     /// The codec a method's generated `Call` values are typed at
     /// (`codec=`), the `codec` parameter of `Rpc.Call codec req res`, and
     /// so which clients send them: free in it under the default, `both`,
@@ -165,10 +167,12 @@ impl Options {
             let set = match key {
                 "int64" => options.int64.add_written(value, Spelling::Parameter),
                 "bytes" => options.bytes.add_written(value, Spelling::Parameter),
-                "unbound_methods" => value_of(key, value, UnboundMethods::VALUES)
-                    .map(|v| options.unbound_methods = v),
-                "streaming_methods" => value_of(key, value, StreamingMethods::VALUES)
-                    .map(|v| options.streaming_methods = v),
+                "unbound_methods" => options
+                    .unbound_methods
+                    .add_written(value, Spelling::Parameter),
+                "streaming_methods" => options
+                    .streaming_methods
+                    .add_written(value, Spelling::Parameter),
                 "codec" => value_of(key, value, Codec::VALUES).map(|v| options.codec = v),
                 "unknown_fields" => options
                     .unknown_fields
@@ -219,16 +223,8 @@ impl Options {
         let mut pairs = [
             self.int64.recorded(),
             self.bytes.recorded(),
-            recorded(
-                "unbound_methods",
-                self.unbound_methods.as_str(),
-                UnboundMethods::VALUES,
-            ),
-            recorded(
-                "streaming_methods",
-                self.streaming_methods.as_str(),
-                StreamingMethods::VALUES,
-            ),
+            self.unbound_methods.recorded(),
+            self.streaming_methods.recorded(),
             recorded("codec", self.codec.as_str(), Codec::VALUES),
             self.unknown_fields.recorded(),
             recorded(
@@ -294,9 +290,11 @@ pub const KEYS: [&str; 10] = [
 
 /// The keys of the options that take targets, `key=<proto full
 /// name>:<value>` beside their `key=value`.
-pub const TAKE_TARGETS: [&str; 4] = [
+pub const TAKE_TARGETS: [&str; 6] = [
     Int64::KEY,
     Bytes::KEY,
+    UnboundMethods::KEY,
+    StreamingMethods::KEY,
     UnknownFields::KEY,
     UnknownEnums::KEY,
 ];
@@ -475,8 +473,8 @@ impl<T: Targetable> Targeted<T> {
     /// The value for the element named `name`, declared in the package
     /// `package`, whose proto annotation for the option, if it has one,
     /// is `annotation`: the target naming the element itself, then the
-    /// annotation, then the target of each message enclosing it from the
-    /// inside out, then the package's target, then the value for
+    /// annotation, then the target of each message or service enclosing
+    /// it from the inside out, then the package's target, then the value for
     /// everything. A package is not inside the packages its name extends:
     /// they are separate `package` statements that share a prefix. A
     /// wildcard covering the package (`notes.*` for `notes.v1`) sits
@@ -668,6 +666,18 @@ impl UnboundMethods {
     }
 }
 
+impl Targetable for UnboundMethods {
+    const KEY: &'static str = "unbound_methods";
+    const VALUES: &'static [&'static str] = UnboundMethods::VALUES;
+    const ELEMENT: TargetKind = TargetKind::Method;
+    const KINDS: &'static [TargetKind] =
+        &[TargetKind::Method, TargetKind::Service, TargetKind::Package];
+
+    fn written(self) -> &'static str {
+        self.as_str()
+    }
+}
+
 impl std::str::FromStr for UnboundMethods {
     type Err = String;
 
@@ -704,6 +714,18 @@ impl StreamingMethods {
             StreamingMethods::Error => "error",
             StreamingMethods::Skip => "skip",
         }
+    }
+}
+
+impl Targetable for StreamingMethods {
+    const KEY: &'static str = "streaming_methods";
+    const VALUES: &'static [&'static str] = StreamingMethods::VALUES;
+    const ELEMENT: TargetKind = TargetKind::Method;
+    const KINDS: &'static [TargetKind] =
+        &[TargetKind::Method, TargetKind::Service, TargetKind::Package];
+
+    fn written(self) -> &'static str {
+        self.as_str()
     }
 }
 
@@ -983,7 +1005,7 @@ mod tests {
         );
         assert!(error("bytes=base64").contains("`string` or `bytes`"));
         assert!(error("bytes=bytes,bytes=string").contains("more than once"));
-        let unbound = |parameter| parse(parameter).map(|o| o.unbound_methods);
+        let unbound = |parameter| parse(parameter).map(|o| o.unbound_methods.global());
         assert_eq!(unbound(""), Ok(UnboundMethods::Implicit));
         assert_eq!(unbound("unbound_methods=error"), Ok(UnboundMethods::Error));
         assert_eq!(
@@ -991,7 +1013,7 @@ mod tests {
             Ok(UnboundMethods::Implicit)
         );
         assert!(error("unbound_methods=drop").contains("`implicit` or `error`"));
-        let streaming_methods = |parameter| parse(parameter).map(|o| o.streaming_methods);
+        let streaming_methods = |parameter| parse(parameter).map(|o| o.streaming_methods.global());
         assert_eq!(streaming_methods(""), Ok(StreamingMethods::Error));
         assert_eq!(
             streaming_methods("streaming_methods=skip"),
@@ -1494,7 +1516,14 @@ mod tests {
         );
         assert_eq!(
             TAKE_TARGETS,
-            ["int64", "bytes", "unknown_fields", "unknown_enums"]
+            [
+                "int64",
+                "bytes",
+                "unbound_methods",
+                "streaming_methods",
+                "unknown_fields",
+                "unknown_enums"
+            ]
         );
     }
 
@@ -1550,13 +1579,107 @@ mod tests {
     }
 
     #[test]
+    fn method_options_take_a_value_and_method_service_and_package_targets() {
+        let option = parse(
+            "streaming_methods=a.v1.S.Watch:skip,streaming_methods=a.v1.T:skip,\
+             streaming_methods=a.v1.T.Chat:error,streaming_methods=b.v1:skip,\
+             streaming_methods=b.*:error,streaming_methods=c.*:skip,\
+             streaming_methods=c.admin.*:error",
+        )
+        .expect("valid")
+        .streaming_methods;
+        assert_eq!(option.global(), StreamingMethods::Error);
+        let resolve = |name, package| option.resolve(name, package, None);
+        // A method's own target, then its service's, then its package's
+        // exact target, then wildcards from the longest prefix to the
+        // shortest, then the value for everything.
+        assert_eq!(resolve("a.v1.S.Watch", "a.v1"), StreamingMethods::Skip);
+        assert_eq!(resolve("a.v1.S.Listen", "a.v1"), StreamingMethods::Error);
+        assert_eq!(resolve("a.v1.T.Listen", "a.v1"), StreamingMethods::Skip);
+        assert_eq!(resolve("a.v1.T.Chat", "a.v1"), StreamingMethods::Error);
+        // A service covers its own methods, not those of a service whose
+        // name it begins.
+        assert_eq!(resolve("a.v1.Tx.Listen", "a.v1"), StreamingMethods::Error);
+        assert_eq!(resolve("b.v1.S.Listen", "b.v1"), StreamingMethods::Skip);
+        assert_eq!(resolve("b.v2.S.Listen", "b.v2"), StreamingMethods::Error);
+        assert_eq!(resolve("c.v1.S.Listen", "c.v1"), StreamingMethods::Skip);
+        assert_eq!(
+            resolve("c.admin.v1.S.Listen", "c.admin.v1"),
+            StreamingMethods::Error
+        );
+        assert_eq!(resolve("S.Listen", ""), StreamingMethods::Error);
+
+        let option = parse(
+            "unbound_methods=error,unbound_methods=a.v1.S.Tick:implicit,\
+             unbound_methods=a.v1.T:implicit,unbound_methods=b.v1:implicit",
+        )
+        .expect("valid")
+        .unbound_methods;
+        let resolve = |name, package| option.resolve(name, package, None);
+        assert_eq!(resolve("a.v1.S.Tick", "a.v1"), UnboundMethods::Implicit);
+        assert_eq!(resolve("a.v1.S.Tock", "a.v1"), UnboundMethods::Error);
+        assert_eq!(resolve("a.v1.T.Tock", "a.v1"), UnboundMethods::Implicit);
+        assert_eq!(resolve("b.v1.S.Tock", "b.v1"), UnboundMethods::Implicit);
+        assert_eq!(resolve("c.v1.S.Tock", "c.v1"), UnboundMethods::Error);
+        assert_eq!(
+            Targeted::<UnboundMethods>::default().resolve("a.v1.S.Tick", "a.v1", None),
+            UnboundMethods::Implicit
+        );
+
+        for spelling in [Spelling::Parameter, Spelling::Flags] {
+            assert_eq!(
+                parse_setting::<StreamingMethods>("notes.v1.NotesService.Watch:skip", spelling)
+                    .ok(),
+                Some(Setting::Target(
+                    "notes.v1.NotesService.Watch".into(),
+                    StreamingMethods::Skip
+                ))
+            );
+            assert_eq!(
+                parse_setting::<UnboundMethods>("notes.v1.NotesService:error", spelling).ok(),
+                Some(Setting::Target(
+                    "notes.v1.NotesService".into(),
+                    UnboundMethods::Error
+                ))
+            );
+        }
+        assert_eq!(
+            codes(
+                "streaming_methods=a.B:skip,streaming_methods=a.B:error,\
+                 unbound_methods=a.C:maybe,unbound_methods=error,unbound_methods=implicit"
+            ),
+            [
+                Code::DuplicateOption,
+                Code::UnknownOption,
+                Code::DuplicateOption
+            ]
+        );
+        assert_eq!(
+            parse(
+                "streaming_methods=b.S:skip,unknown_fields=keep,unbound_methods=a.S.M:error,\
+                 streaming_methods=a.*:skip,unbound_methods=error"
+            )
+            .map(|o| o.recorded()),
+            Ok([
+                "unbound_methods=error",
+                "unbound_methods=a.S.M:error",
+                "streaming_methods=a.*:skip",
+                "streaming_methods=b.S:skip",
+                "unknown_fields=keep"
+            ]
+            .map(str::to_owned)
+            .to_vec())
+        );
+    }
+
+    #[test]
     fn an_option_that_takes_no_targets_says_so() {
         assert_eq!(
             error("codec=a.B:json"),
             "The option `codec` is `a.B:json`, a target, but `codec` takes none. `codec` is \
              `both`, `json` or `binary` for everything; left out, it is `both`. A target, \
              `<proto full name>:<value>`, is for an option that takes them: `int64`, `bytes`, \
-             `unknown_fields` or `unknown_enums`."
+             `unbound_methods`, `streaming_methods`, `unknown_fields` or `unknown_enums`."
         );
         assert!(
             error("unknown_json_fields=notes.v1:reject")

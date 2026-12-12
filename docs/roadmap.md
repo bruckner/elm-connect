@@ -78,16 +78,15 @@ that choice in the proto, through the proto options above. A minor
 
 `int64` and `bytes` take targets, such as `int64=<proto full
 name>:<value>`, for a field, a message or a package, `unknown_fields`
-for a message or a package, and `unknown_enums` for an enum or a
-package (generator.md, "Options"; decisions.md, "Options take targets
-on the command line").
+for a message or a package, `unknown_enums` for an enum or a package,
+and `streaming_methods` and `unbound_methods` for a method, a service
+or a package (generator.md, "Options"; decisions.md, "Options take
+targets on the command line").
 The others would take them on the same mechanism, each at the levels
 where its choice means something:
 
 | Option | Targets |
 |---|---|
-| `streaming_methods` | method, service, package |
-| `unbound_methods` | method, service, package |
 | `codec` | service, package |
 | `unknown_json_fields` | none |
 | `module_prefix` | none |

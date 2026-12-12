@@ -4,7 +4,7 @@ options::unknown_target
   │ generates; the generated package is `files.v1`.
   help: Did you mean `files.v1.File`? A target of `unknown_fields` names a
         message or package by its proto full name, as declared
-        (`notes.v1.Note.page_count`, not `pageCount`), nested names dotted.
+        (`notes.v1.Note.Body`, not `NoteBody`), nested names dotted.
 
 options::invalid_target
 

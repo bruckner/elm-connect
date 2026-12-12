@@ -1,0 +1,1 @@
+streaming_methods=streams.v1.Notes.Watch:skip,streaming_methods=streams.v1.Feeds:skip,streaming_methods=uploads.v1:skip,streaming_methods=media.*:skip,streaming_methods=media.v2:error

@@ -1870,6 +1870,21 @@ for every other option. A nested enum is named by its own full name
 message is refused with the enums it nests named in the help; one
 naming a field, with the enum it holds.
 
+*2026-12-12:* `streaming_methods` and `unbound_methods` take targets,
+at method, service and package level (and the wildcard), as properties
+of a method: a method is inside its service and a service inside its
+package, so a method's chain is its own target, its service's, then
+its package's on. Each method gets what its own setting says: one run
+may skip some streaming methods and report others, and check some
+services for rules and not others. A target naming a method the option
+decides nothing for, a unary method for `streaming_methods` or one with
+a rule for `unbound_methods`, is refused, as an `int64` target naming a
+`string` field is, since it would change nothing; a service or package
+target is a scope, accepted whatever it holds. The helps that name
+these options show the setting for the one method first and the
+setting for everything second, so the narrower escape is the one read
+first.
+
 ## The runtime's API
 
 ### Calls are data, with pure halves

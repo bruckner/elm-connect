@@ -1,0 +1,36 @@
+// streaming_methods and unbound_methods are properties of a method: a
+// target names a method, a service or a package, and anything else is
+// refused (options.txt); so is a method target that changes nothing, a
+// unary method's for streaming_methods and one with a rule's for
+// unbound_methods.
+syntax = "proto3";
+
+package files.v1;
+
+import "google/api/annotations.proto";
+
+enum Kind {
+  KIND_UNSPECIFIED = 0;
+  KIND_TEXT = 1;
+}
+
+message File {
+  string name = 1;
+  oneof origin {
+    string path = 2;
+    string url = 3;
+  }
+}
+
+message Plain {
+  string text = 1;
+}
+
+service Files {
+  rpc GetFile(File) returns (File) {
+    option (google.api.http) = {
+      get: "/v1/files/{name}"
+    };
+  }
+  rpc ListFiles(File) returns (File);
+}
