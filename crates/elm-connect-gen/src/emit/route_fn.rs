@@ -47,16 +47,20 @@ pub(super) const JSON: &str = "json_";
 pub(crate) type Messages<'p> = HashMap<&'p str, (&'p Message, &'p IrModule)>;
 
 /// Each request message's query parameters over every binding of every
-/// generated method taking it, in field declaration order, depth first:
-/// what the message's query encoder (`queryOfEverything`) writes. A
-/// binding's own query is this less the fields its path and body hold.
+/// generated method taking it that has route functions, in field
+/// declaration order, depth first: what the message's query encoder
+/// (`queryOfEverything`) writes. A binding's own query is this less the
+/// fields its path and body hold.
 pub type Queries = HashMap<String, Vec<FieldPath>>;
 
-/// The [`Queries`] of `packages`, ordered by `pool`'s declarations.
+/// The [`Queries`] of `packages`, ordered by `pool`'s declarations. A
+/// service whose codec is protobuf binary alone has no routes, which take
+/// JSON, so its methods give no query parameters: a message only its
+/// methods take has no query encoder.
 pub fn queries(pool: &prost_reflect::DescriptorPool, packages: &[crate::ir::Package]) -> Queries {
     let mut queries: Queries = HashMap::new();
     for package in packages {
-        for service in &package.services {
+        for service in package.services.iter().filter(|s| s.codec.json()) {
             for method in &service.methods {
                 let TypeRef::Message(name) = &method.input else {
                     continue;

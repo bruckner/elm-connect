@@ -31,8 +31,8 @@ use super::{Counted, declaration, nesting};
 use crate::diagnostics::{Diagnostics, LineColSpan, Problem, Referrer, Site, Spans, tag};
 use crate::naming::{self, NameError};
 use crate::options::{
-    Bytes, Int64, Options, Spelling, StreamingMethods, Targeted, UnboundMethods, UnknownEnums,
-    UnknownFields,
+    Bytes, Codec, Int64, Options, Spelling, StreamingMethods, Targeted, UnboundMethods,
+    UnknownEnums, UnknownFields,
 };
 
 /// What a rename's help names in place of the proto element's full name.
@@ -111,6 +111,7 @@ pub fn build_with_imports(
         unknown_fields: options.unknown_fields.clone(),
         int64: options.int64.clone(),
         bytes: options.bytes.clone(),
+        codec: options.codec,
         ..Builder::default()
     };
 
@@ -532,6 +533,9 @@ struct Builder {
     /// Whether messages keep the unknown fields binary carries, resolved
     /// for each message as it is built.
     unknown_fields: Targeted<UnknownFields>,
+    /// The codec services' calls are typed at, given to each service as
+    /// it is built.
+    codec: Codec,
 }
 
 impl Builder {
@@ -864,6 +868,7 @@ impl Builder {
                         module,
                         methods,
                         doc,
+                        codec: self.codec,
                     });
                 }
             }
