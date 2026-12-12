@@ -152,6 +152,9 @@ pub struct Method {
     pub idempotency: Idempotency,
     /// The method's `google.api.http` rule, if it has one.
     pub http: Option<HttpRule>,
+    /// What the method gets without a rule (`unbound_methods=`), as
+    /// resolved for it: a call on the implicit route, or a diagnostic.
+    pub unbound_methods: crate::options::UnboundMethods,
     /// One route per HTTP binding: the rule's own first, then each
     /// additional binding's. Empty without a rule.
     pub routes: Vec<crate::route::Route>,

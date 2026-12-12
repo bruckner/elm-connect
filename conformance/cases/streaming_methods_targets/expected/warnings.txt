@@ -1,0 +1,94 @@
+services::streaming
+
+  ⚠ The method `media.v1.Player.Stream` is server streaming, so it is left out
+  │ of the generated code.
+    ╭─[media.proto:12:30]
+ 11 │   rpc Info(Frame) returns (Frame);
+ 12 │   rpc Stream(Frame) returns (stream Frame);
+    ·                              ───┬──
+    ·                                 ╰── streams here
+ 13 │ }
+    ╰────
+  help: elm-connect generates unary calls only, and `streaming_methods` is
+        `skip` for this method, which
+        `streaming_methods=media.v1.Player.Stream:skip` sets for it alone and
+        `streaming_methods=skip` for every streaming method, so it is left out
+        of its service's module rather than failing. Calls to this method are
+        not generated; drop the setting that skips it to make it an error
+        again.
+
+services::streaming
+
+  ⚠ The method `streams.v1.Notes.Watch` is server streaming, so it is left out
+  │ of the generated code.
+    ╭─[streams.proto:15:28]
+ 14 │   rpc Get(Note) returns (Note);
+ 15 │   rpc Watch(Note) returns (stream Note);
+    ·                            ───┬──
+    ·                               ╰── streams here
+ 16 │ }
+    ╰────
+  help: elm-connect generates unary calls only, and `streaming_methods` is
+        `skip` for this method, which
+        `streaming_methods=streams.v1.Notes.Watch:skip` sets for it alone and
+        `streaming_methods=skip` for every streaming method, so it is left out
+        of its service's module rather than failing. Calls to this method are
+        not generated; drop the setting that skips it to make it an error
+        again.
+
+services::streaming
+
+  ⚠ The method `streams.v1.Feeds.Follow` is server streaming, so it is left
+  │ out of the generated code.
+    ╭─[streams.proto:21:29]
+ 20 │   rpc Post(Note) returns (Note);
+ 21 │   rpc Follow(Note) returns (stream Note);
+    ·                             ───┬──
+    ·                                ╰── streams here
+ 22 │   rpc Chat(stream Note) returns (stream Note);
+    ╰────
+  help: elm-connect generates unary calls only, and `streaming_methods` is
+        `skip` for this method, which
+        `streaming_methods=streams.v1.Feeds.Follow:skip` sets for it alone and
+        `streaming_methods=skip` for every streaming method, so it is left out
+        of its service's module rather than failing. Calls to this method are
+        not generated; drop the setting that skips it to make it an error
+        again.
+
+services::streaming
+
+  ⚠ The method `streams.v1.Feeds.Chat` is bidirectional streaming, so it is
+  │ left out of the generated code.
+    ╭─[streams.proto:22:12]
+ 21 │   rpc Follow(Note) returns (stream Note);
+ 22 │   rpc Chat(stream Note) returns (stream Note);
+    ·            ───┬──
+    ·               ╰── streams here
+ 23 │ }
+    ╰────
+  help: elm-connect generates unary calls only, and `streaming_methods` is
+        `skip` for this method, which
+        `streaming_methods=streams.v1.Feeds.Chat:skip` sets for it alone and
+        `streaming_methods=skip` for every streaming method, so it is left out
+        of its service's module rather than failing. Calls to this method are
+        not generated; drop the setting that skips it to make it an error
+        again.
+
+services::streaming
+
+  ⚠ The method `uploads.v1.Uploads.Upload` is client streaming, so it is left
+  │ out of the generated code.
+    ╭─[uploads.proto:12:14]
+ 11 │   rpc Status(Chunk) returns (Chunk);
+ 12 │   rpc Upload(stream Chunk) returns (Chunk);
+    ·              ───┬──
+    ·                 ╰── streams here
+ 13 │ }
+    ╰────
+  help: elm-connect generates unary calls only, and `streaming_methods` is
+        `skip` for this method, which
+        `streaming_methods=uploads.v1.Uploads.Upload:skip` sets for it alone
+        and `streaming_methods=skip` for every streaming method, so it is left
+        out of its service's module rather than failing. Calls to this method
+        are not generated; drop the setting that skips it to make it an error
+        again.

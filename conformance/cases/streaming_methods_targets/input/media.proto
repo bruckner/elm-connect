@@ -1,0 +1,13 @@
+// A streaming method skipped by the wildcard `media.*`.
+syntax = "proto3";
+
+package media.v1;
+
+message Frame {
+  string id = 1;
+}
+
+service Player {
+  rpc Info(Frame) returns (Frame);
+  rpc Stream(Frame) returns (stream Frame);
+}

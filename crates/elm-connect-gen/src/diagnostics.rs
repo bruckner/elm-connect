@@ -254,6 +254,17 @@ pub enum Instead<'a> {
         /// What each nested element is.
         noun: &'a str,
     },
+    /// The target named a message that `count` elements take or return,
+    /// each a `noun` ("method") the option takes, the first `first`,
+    /// each a target of its own.
+    Using {
+        /// The first such element's full name.
+        first: &'a str,
+        /// How many elements take or return it.
+        count: usize,
+        /// What each such element is.
+        noun: &'a str,
+    },
 }
 
 /// A place in a proto file a problem points at.
@@ -618,7 +629,8 @@ impl Problem {
     }
 
     /// The method `method` streams (`which`: "client", "server" or
-    /// "bidirectional"). `spelling` writes the option that skips it.
+    /// "bidirectional"), and `streaming_methods` is `error` for it.
+    /// `spelling` writes the settings that skip it.
     pub fn streaming(method: &str, which: &str, site: Site, spelling: Spelling) -> Self {
         Problem::new(
             Code::Streaming,
@@ -629,7 +641,9 @@ impl Problem {
             format!(
                 "elm-connect generates unary calls only: Connect streaming and the transcoders' \
                  streaming each frame messages differently, and neither has an Elm design yet. \
-                 Pass {} to leave streaming methods out and generate the rest.",
+                 Pass {} to leave this method out, or {} to leave every streaming method out, \
+                 and generate the rest.",
+                spelling.option("streaming_methods", &format!("{method}:skip")),
                 spelling.option("streaming_methods", "skip")
             ),
             vec![site],
@@ -637,8 +651,9 @@ impl Problem {
     }
 
     /// The method `method` streams (`which`, as for [`Problem::streaming`])
-    /// and `streaming_methods=skip`, written as `spelling` writes it, leaves it out
-    /// of its service's module: a warning.
+    /// and `streaming_methods` is `skip` for it, which leaves it out of its
+    /// service's module: a warning. `spelling` writes the settings that
+    /// skip it.
     pub fn streaming_skipped(method: &str, which: &str, site: Site, spelling: Spelling) -> Self {
         Problem::new(
             Code::Streaming,
@@ -647,9 +662,12 @@ impl Problem {
                  generated code."
             ),
             format!(
-                "elm-connect generates unary calls only, and {} leaves each streaming method \
-                 out of its service's module rather than failing. Calls to this method are not \
-                 generated; drop the option to make it an error again.",
+                "elm-connect generates unary calls only, and {} is `skip` for this method, which \
+                 {} sets for it alone and {} for every streaming method, so it is left out of its \
+                 service's module rather than failing. Calls to this method are not generated; \
+                 drop the setting that skips it to make it an error again.",
+                spelling.key("streaming_methods"),
+                spelling.option("streaming_methods", &format!("{method}:skip")),
                 spelling.option("streaming_methods", "skip")
             ),
             vec![site],
@@ -658,21 +676,26 @@ impl Problem {
     }
 
     /// The method `method` has no `google.api.http` rule, and
-    /// `unbound_methods=error`, written as `spelling` writes it, makes that
-    /// a problem.
+    /// `unbound_methods` is `error` for it. `spelling` writes the settings
+    /// the help names.
     pub fn unbound_method(method: &str, site: Site, spelling: Spelling) -> Self {
         Problem::new(
             Code::UnboundMethod,
             format!("The method `{method}` has no `google.api.http` rule."),
             format!(
-                "With {}, every method needs a rule. Without one, a call over transcoding takes \
-                 the implicit route, `POST /<package>.<Service>/<Method>` with the request as \
-                 its body, which grpc-gateway serves with `generate_unbound_methods`, Envoy's \
-                 transcoder with `auto_mapping`, and a Connect handler always (Vanguard v0.5 \
-                 serves rules alone, and leaves the route to a Connect handler mounted beside \
-                 it). Add a rule to the method, or set {} (the default) if the server serves \
-                 that route.",
+                "{} is `error` for this method, which {} sets for it alone and {} for every \
+                 method, so the method needs a rule. Without one, a call over transcoding takes \
+                 the implicit route, \
+                 `POST /<package>.<Service>/<Method>` with the request as its body, which \
+                 grpc-gateway serves with `generate_unbound_methods`, Envoy's transcoder with \
+                 `auto_mapping`, and a Connect handler always (Vanguard v0.5 serves rules alone, \
+                 and leaves the route to a Connect handler mounted beside it). Add a rule to the \
+                 method, or, if the server serves that route, set {} for this method or {} (the \
+                 default) for every method.",
+                spelling.key("unbound_methods"),
+                spelling.option("unbound_methods", &format!("{method}:error")),
                 spelling.option("unbound_methods", "error"),
+                spelling.option("unbound_methods", &format!("{method}:implicit")),
                 spelling.option("unbound_methods", "implicit")
             ),
             vec![site],
@@ -1884,6 +1907,18 @@ impl Problem {
                 " The {noun}s nested in it are targets of their own: `{first}` and {} more.",
                 count - 1
             ),
+            Some(Instead::Using {
+                first,
+                count: 1,
+                noun,
+            }) => {
+                format!(" The {noun} that takes or returns it, `{first}`, is a target of its own.")
+            }
+            Some(Instead::Using { first, count, noun }) => format!(
+                " The {noun}s that take or return it are targets of their own: `{first}` and {} \
+                 more.",
+                count - 1
+            ),
             None => String::new(),
         };
         Problem::new(
@@ -1922,6 +1957,38 @@ impl Problem {
                 "The field's Elm type and codecs are the same whether `{key}` is {}, so {} does \
                  nothing. Remove it, or name the {kinds} you meant.",
                 join_alternatives(&quoted),
+                spelling.option(key, &format!("{name}:{value}"))
+            ),
+            vec![site],
+        )
+    }
+
+    /// The option `key`'s target `name`, giving `value`, names a method
+    /// the option says nothing about: `is` says what the method is ("a
+    /// method that does not stream"), `decides` what the option decides
+    /// ("what a streaming method gets"), `because` why that is not this
+    /// method ("this method is unary") and `meant` what the reader may
+    /// have meant ("streaming method, service or package"). `site` is the
+    /// method's declaration.
+    #[allow(clippy::too_many_arguments)]
+    pub fn inapplicable_method_target(
+        key: &str,
+        name: &str,
+        value: &str,
+        is: &str,
+        decides: &str,
+        because: &str,
+        meant: &str,
+        site: Site,
+        spelling: Spelling,
+    ) -> Self {
+        Problem::new(
+            Code::InvalidTarget,
+            format!("The target `{name}` of `{key}` is {is}."),
+            format!(
+                "{} decides {decides}, and {because}, so {} does nothing. Remove it, or name \
+                 the {meant} you meant.",
+                spelling.key(key),
                 spelling.option(key, &format!("{name}:{value}"))
             ),
             vec![site],

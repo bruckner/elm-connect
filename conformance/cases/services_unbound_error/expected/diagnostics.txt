@@ -8,12 +8,15 @@ services::unbound_method
     ·         ╰── no `google.api.http` rule
  22 │ }
     ╰────
-  help: With `unbound_methods=error`, every method needs a rule. Without one,
-        a call over transcoding takes the implicit route, `POST /
-        <package>.<Service>/<Method>` with the request as its body, which
-        grpc-gateway serves with `generate_unbound_methods`, Envoy's
+  help: `unbound_methods` is `error` for this method, which
+        `unbound_methods=clock.v1.ClockService.Tick:error` sets for it alone
+        and `unbound_methods=error` for every method, so the method needs a
+        rule. Without one, a call over transcoding takes the implicit route,
+        `POST /<package>.<Service>/<Method>` with the request as its body,
+        which grpc-gateway serves with `generate_unbound_methods`, Envoy's
         transcoder with `auto_mapping`, and a Connect handler always (Vanguard
         v0.5 serves rules alone, and leaves the route to a Connect handler
-        mounted beside it). Add a rule to the method, or set
-        `unbound_methods=implicit` (the default) if the server serves that
-        route.
+        mounted beside it). Add a rule to the method, or, if the server serves
+        that route, set `unbound_methods=clock.v1.ClockService.Tick:implicit`
+        for this method or `unbound_methods=implicit` (the default) for every
+        method.

@@ -69,20 +69,28 @@ fn help_names_options_as_each_front_end_writes_them() {
             within: Vec::new(),
         };
         let problem = Problem::streaming("chat.v1.Chat.Listen", "server", site, spelling);
-        render_narrow(&Diagnostics::from(problem))
+        let help = problem.help_text().to_owned();
+        (render_narrow(&Diagnostics::from(problem)), help)
     };
-    let plugin = render(Spelling::Parameter);
-    let cli = render(Spelling::Flags);
+    let (plugin, plugin_help) = render(Spelling::Parameter);
+    let (cli, cli_help) = render(Spelling::Flags);
+    // The setting for this method first, then the one for everything.
     assert!(
-        plugin.contains("Pass `streaming_methods=skip` to leave"),
-        "{plugin}"
+        plugin_help.contains(
+            "Pass `streaming_methods=chat.v1.Chat.Listen:skip` to leave this method out, or \
+             `streaming_methods=skip` to leave every streaming method out"
+        ),
+        "{plugin_help}"
     );
     assert!(!plugin.contains("--streaming-methods"), "{plugin}");
     assert!(
-        cli.contains("Pass `--streaming-methods skip` to leave"),
-        "{cli}"
+        cli_help.contains(
+            "Pass `--streaming-methods chat.v1.Chat.Listen:skip` to leave this method out, or \
+             `--streaming-methods skip` to leave every streaming method out"
+        ),
+        "{cli_help}"
     );
-    assert!(!cli.contains("streaming_methods=skip"), "{cli}");
+    assert!(!cli.contains("streaming_methods="), "{cli}");
 }
 
 #[test]

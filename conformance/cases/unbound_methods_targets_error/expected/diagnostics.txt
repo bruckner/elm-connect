@@ -1,0 +1,45 @@
+services::unbound_method
+
+  × The method `clock.v1.Strict.Tick` has no `google.api.http` rule.
+    ╭─[clock.proto:26:7]
+ 25 │   }
+ 26 │   rpc Tick(NowRequest) returns (Time);
+    ·       ──┬─
+    ·         ╰── no `google.api.http` rule
+ 27 │   rpc Tock(NowRequest) returns (Time);
+    ╰────
+  help: `unbound_methods` is `error` for this method, which
+        `unbound_methods=clock.v1.Strict.Tick:error` sets for it alone and
+        `unbound_methods=error` for every method, so the method needs a rule.
+        Without one, a call over transcoding takes the implicit route, `POST /
+        <package>.<Service>/<Method>` with the request as its body, which
+        grpc-gateway serves with `generate_unbound_methods`, Envoy's
+        transcoder with `auto_mapping`, and a Connect handler always (Vanguard
+        v0.5 serves rules alone, and leaves the route to a Connect handler
+        mounted beside it). Add a rule to the method, or, if the server serves
+        that route, set `unbound_methods=clock.v1.Strict.Tick:implicit` for
+        this method or `unbound_methods=implicit` (the default) for every
+        method.
+
+services::unbound_method
+
+  × The method `clock.v1.Strict.Tock` has no `google.api.http` rule.
+    ╭─[clock.proto:27:7]
+ 26 │   rpc Tick(NowRequest) returns (Time);
+ 27 │   rpc Tock(NowRequest) returns (Time);
+    ·       ──┬─
+    ·         ╰── no `google.api.http` rule
+ 28 │ }
+    ╰────
+  help: `unbound_methods` is `error` for this method, which
+        `unbound_methods=clock.v1.Strict.Tock:error` sets for it alone and
+        `unbound_methods=error` for every method, so the method needs a rule.
+        Without one, a call over transcoding takes the implicit route, `POST /
+        <package>.<Service>/<Method>` with the request as its body, which
+        grpc-gateway serves with `generate_unbound_methods`, Envoy's
+        transcoder with `auto_mapping`, and a Connect handler always (Vanguard
+        v0.5 serves rules alone, and leaves the route to a Connect handler
+        mounted beside it). Add a rule to the method, or, if the server serves
+        that route, set `unbound_methods=clock.v1.Strict.Tock:implicit` for
+        this method or `unbound_methods=implicit` (the default) for every
+        method.
