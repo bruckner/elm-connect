@@ -30,7 +30,9 @@ use super::{
 use super::{Counted, declaration, nesting};
 use crate::diagnostics::{Diagnostics, LineColSpan, Problem, Referrer, Site, Spans, tag};
 use crate::naming::{self, NameError};
-use crate::options::{Bytes, Int64, Options, Spelling, StreamingMethods, Targeted, UnknownEnums};
+use crate::options::{
+    Bytes, Int64, Options, Spelling, StreamingMethods, Targeted, UnknownEnums, UnknownFields,
+};
 
 /// What a rename's help names in place of the proto element's full name.
 const RENAME_PLACEHOLDER: &str = "<proto full name>";
@@ -103,6 +105,7 @@ pub fn build_with_imports(
         streaming_methods: options.streaming_methods,
         spelling: options.spelling,
         unknown_enums: options.unknown_enums,
+        unknown_fields: options.unknown_fields,
         int64: options.int64.clone(),
         bytes: options.bytes.clone(),
         ..Builder::default()
@@ -512,6 +515,8 @@ struct Builder {
     int64: Targeted<Int64>,
     /// How `bytes` are held, resolved for each field as it is built.
     bytes: Targeted<Bytes>,
+    /// Whether messages keep the unknown fields binary carries.
+    unknown_fields: UnknownFields,
 }
 
 impl Builder {
@@ -1591,6 +1596,7 @@ impl Builder {
             oneofs,
             wrapper: None,
             recursive: false,
+            unknown_fields: self.unknown_fields,
             doc,
         })
     }

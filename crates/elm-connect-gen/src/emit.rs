@@ -246,7 +246,7 @@ use crate::ir::{
     OneofVariant, Package, Service, TypeName,
 };
 use crate::naming::VERSION_VALUE;
-use crate::options::{Codec, Options, UnknownEnums, UnknownFields, UnknownJsonFields};
+use crate::options::{Codec, Options, UnknownEnums, UnknownJsonFields};
 use crate::{DEFAULT_OPTIONS, HEADER_PREFIX, OPTIONS_PREFIX, SENTINEL, VERSION};
 
 pub(crate) use self::field::changes;
@@ -678,8 +678,6 @@ struct Emitter {
     /// How the scalars the options govern are held where a field does not
     /// say.
     holding: Holding,
-    /// Whether messages keep the unknown fields binary carries.
-    unknown_fields: UnknownFields,
     /// Whether JSON decoders fail on an object key naming no field and an
     /// enum value name the enum does not declare.
     unknown_json_fields: UnknownJsonFields,
@@ -735,7 +733,6 @@ impl Emitter {
             imports: BTreeMap::new(),
             unqualified: BTreeMap::new(),
             holding: Holding::of(options),
-            unknown_fields: options.unknown_fields,
             unknown_json_fields: options.unknown_json_fields,
             unknown_enums: options.unknown_enums,
             codec: options.codec,
@@ -1079,6 +1076,7 @@ mod tests {
             oneofs: Vec::new(),
             wrapper: None,
             recursive: false,
+            unknown_fields: crate::options::UnknownFields::Drop,
             doc: crate::ir::Doc::default(),
         }
     }

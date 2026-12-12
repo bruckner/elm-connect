@@ -13,7 +13,7 @@ use crate::elm::build::{
 };
 use crate::ir::ModuleName;
 use crate::naming::{ENCODER_ARGUMENT, REGISTRY_ARGUMENT, UNKNOWN_FIELDS, nested, with_registry};
-use crate::options::{UnknownFields, UnknownJsonFields};
+use crate::options::UnknownJsonFields;
 
 impl Emitter {
     /// `type alias Foo = { ... }`, one record field per proto field and per
@@ -33,7 +33,7 @@ impl Emitter {
                 RecordField::Oneof(oneof) => docs::oneof_item(oneof.oneof),
             })
             .collect();
-        if self.keeps_unknown() {
+        if shape.message.keeps_unknown() {
             items.push(docs::unknown_fields_item());
         }
         let doc = docs::message(shape.message, &descriptors, items);
@@ -49,7 +49,7 @@ impl Emitter {
                 ),
             })
             .collect();
-        if self.keeps_unknown() {
+        if shape.message.keeps_unknown() {
             body.push((
                 UNKNOWN_FIELDS.to_owned(),
                 self.library_type(PROTO_UNKNOWN, "Fields", []),
@@ -82,7 +82,7 @@ impl Emitter {
                 ),
             })
             .collect();
-        if self.keeps_unknown() {
+        if shape.message.keeps_unknown() {
             fields.push((
                 UNKNOWN_FIELDS.to_owned(),
                 self.reference((PROTO_UNKNOWN, "empty")),
@@ -317,13 +317,13 @@ impl Emitter {
             let empty = self.reference((PROTO_JSON_DECODE, "emptyMessage"));
             if self.rejects_unknown() {
                 let succeed = self.reference((JSON_DECODE, "succeed"));
-                let value = if self.keeps_unknown() {
+                let value = if shape.message.keeps_unknown() {
                     var(shape.message.default_name())
                 } else {
                     record(Vec::<(String, Expr)>::new())
                 };
                 self.message_rejecting(shape, apply(succeed, [value]))
-            } else if self.keeps_unknown() {
+            } else if shape.message.keeps_unknown() {
                 // The record is not empty: its one field holds no unknown
                 // fields, as JSON carries none.
                 let map = self.reference((JSON_DECODE, "map"));
@@ -382,7 +382,7 @@ impl Emitter {
                     }
                 })
                 .collect();
-            if self.keeps_unknown() {
+            if shape.message.keeps_unknown() {
                 // JSON carries no unknown fields: the record's last field
                 // is always empty.
                 let map = self.reference((JSON_DECODE, "map"));
@@ -524,10 +524,5 @@ impl Emitter {
         } else {
             decoder
         }
-    }
-
-    /// Whether messages hold their unknown fields (`unknown_fields=keep`).
-    pub(super) fn keeps_unknown(&self) -> bool {
-        self.unknown_fields == UnknownFields::Keep
     }
 }

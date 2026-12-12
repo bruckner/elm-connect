@@ -176,6 +176,7 @@ mod tests {
             oneofs: oneof.into_iter().map(member).collect(),
             wrapper: None,
             recursive,
+            unknown_fields: crate::options::UnknownFields::Drop,
             doc: Doc::default(),
         }
     }

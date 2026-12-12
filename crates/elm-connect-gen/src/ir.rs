@@ -49,7 +49,7 @@ mod rename;
 
 use std::fmt;
 
-use crate::options::{Bytes, Int64, Options};
+use crate::options::{Bytes, Int64, Options, UnknownFields};
 
 pub(crate) use build::declared_fields;
 pub use build::{Built, build, build_with, build_with_imports, name_site, unbound_methods};
@@ -363,6 +363,10 @@ pub struct Message {
     /// oneof members: it can nest without bound, so its binary merge
     /// carries the nesting depth (design §5.5).
     pub recursive: bool,
+    /// Whether the message keeps the fields protobuf binary carries and
+    /// its schema does not know, in a record field `unknownFields_`
+    /// (`unknown_fields`, resolved for the message).
+    pub unknown_fields: UnknownFields,
     /// What the proto says about the message.
     pub doc: Doc,
 }
@@ -388,6 +392,12 @@ impl Wrapper {
 }
 
 impl Message {
+    /// Whether the message keeps its unknown fields
+    /// ([`Message::unknown_fields`]).
+    pub fn keeps_unknown(&self) -> bool {
+        self.unknown_fields == UnknownFields::Keep
+    }
+
     /// The Elm name of the message's JSON encoder, such as `encodeNote`.
     pub fn encoder_name(&self) -> String {
         crate::naming::encoder_name(&self.elm_name)
