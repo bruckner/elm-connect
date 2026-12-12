@@ -10,8 +10,8 @@ package bytes_targets.v1;
 import "google/api/annotations.proto";
 import "google/protobuf/wrappers.proto";
 
-// `bytes_targets.v1` is targeted `bytes`, which overrides the shorter
-// package target `bytes_targets:string`.
+// `bytes_targets.v1` is targeted `bytes`, which overrides the wildcard
+// target `bytes_targets.*:string`.
 message Blob {
   // Targeted `string`, against the package's `bytes`.
   bytes digest = 1;

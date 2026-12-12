@@ -357,6 +357,23 @@ fn a_tree_generated_with_targets_of_both_options_names_each() {
 }
 
 #[test]
+fn a_wildcard_target_is_quoted_for_the_shell() {
+    let (out, _) = written_with("check-options-wildcard", &options("int64=notes.*:int"));
+    let report = check_tree(&generated(), &out).render(GEN);
+    assert!(
+        report.contains(
+            "  --int64: `string` (the default) with `notes.*:int` on disk, `string` (the \
+             default) here\n"
+        ),
+        "{report}"
+    );
+    assert!(
+        report.contains(&format!("\n  {GEN} --int64 'notes.*:int'\n")),
+        "{report}"
+    );
+}
+
+#[test]
 fn a_prefixed_tree_names_its_options_through_its_stale_modules() {
     let (out, _) = written_with(
         "check-options-prefix",

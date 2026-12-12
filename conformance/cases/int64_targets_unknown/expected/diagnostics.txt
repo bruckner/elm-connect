@@ -2,9 +2,9 @@ options::unknown_target
 
   × The target `bill` of `int64` names nothing elm-connect generates; the
   │ generated package is `billing.v1`.
-  help: Did you mean `billing`? A target of `int64` names a field, message or
-        package by its proto full name, as declared
-        (`notes.v1.Note.page_count`, not `pageCount`), nested names dotted.
+  help: A target of `int64` names a field, message or package by its proto
+        full name, as declared (`notes.v1.Note.page_count`, not `pageCount`),
+        nested names dotted.
 
 options::unknown_target
 
@@ -40,13 +40,12 @@ options::unknown_target
 
 options::unknown_target
 
-  × The target `shared` of `int64` is a package holding `shared.v1`, which is
-  │ not generated.
-  help: A target reaches only the generated packages, and only packages with a
-        file to generate are generated. To generate `shared.v1`, add `shared/
-        v1/money.proto` to the files to generate: with buf, run `buf generate
-        --include-imports`; with protoc, name `shared/v1/money.proto` on the
-        command line; with the elm-connect CLI, pass `--include-imports`.
+  × The target `shared` of `int64` names nothing elm-connect generates; the
+  │ generated package is `billing.v1`.
+  help: No file declares the package `shared`, and a package target covers
+        only the package it names, not the packages below it. For `shared.v1`,
+        give `int64=shared.v1:int`, or give `int64=shared.*:int` for every
+        package below `shared`.
 
 options::unknown_target
 
