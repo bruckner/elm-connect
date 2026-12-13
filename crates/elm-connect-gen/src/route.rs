@@ -553,6 +553,10 @@ pub enum RouteError {
         /// The field path most likely meant, when a field on the way does
         /// not exist and one of its message's is close to it.
         suggestion: Option<String>,
+        /// The field path to bind in the variable's place, when the
+        /// variable goes inside a well-known type that a path holds whole
+        /// (`at` for `at.seconds`).
+        whole: Option<String>,
     },
     /// Two path variables name one field.
     PathFieldTwice {
@@ -700,10 +704,17 @@ pub fn resolve(
                         fields,
                     });
                 }
-                Err(reason) => errors.push(RouteError::PathField {
+                // Inside a well-known type no field is one to bind, so none
+                // is suggested: the type's holder is, if a path holds it.
+                Err(problem) => errors.push(RouteError::PathField {
                     field: field.join("."),
-                    reason,
-                    suggestion: closest_path(request, &field),
+                    suggestion: if problem.inside {
+                        None
+                    } else {
+                        closest_path(request, &field)
+                    },
+                    reason: problem.reason,
+                    whole: problem.whole,
                 }),
             },
         }
@@ -842,6 +853,28 @@ fn has_scalar_json(known: WellKnown) -> bool {
     }
 }
 
+/// Why a path variable names no field a path can hold.
+struct PathProblem {
+    /// Why, as a phrase.
+    reason: String,
+    /// Whether the variable goes inside a well-known type, whose fields
+    /// have no JSON form of their own.
+    inside: bool,
+    /// The dotted path of the field holding that type, when a path holds
+    /// the type whole ([`has_scalar_json`]): what to bind instead.
+    whole: Option<String>,
+}
+
+impl From<String> for PathProblem {
+    fn from(reason: String) -> Self {
+        PathProblem {
+            reason,
+            inside: false,
+            whole: None,
+        }
+    }
+}
+
 /// The field a path variable names, through singular fields of generated
 /// messages to a non-repeated scalar, enum or well-known type with a
 /// scalar JSON form ([`has_scalar_json`]), with each field of the way
@@ -850,22 +883,23 @@ fn path_field(
     request: &MessageDescriptor,
     names: &[String],
     name: Namer,
-) -> Result<(FieldPath, Option<Vec<FieldRef>>), String> {
+) -> Result<(FieldPath, Option<Vec<FieldRef>>), PathProblem> {
     if well_known(request).is_some() {
-        return Err(format!(
-            "the request is `{}`, whose fields have no JSON form of their own",
-            request.full_name()
-        ));
+        return Err(PathProblem {
+            reason: format!(
+                "the request is `{}`, whose fields have no JSON form of their own",
+                request.full_name()
+            ),
+            inside: true,
+            whole: None,
+        });
     }
     let mut message = request.clone();
     let mut path = FieldPath::default();
     let mut fields = Some(Vec::new());
     for (index, field_name) in names.iter().enumerate() {
         let Some(field) = message.get_field_by_name(field_name) else {
-            return Err(format!(
-                "`{}` has no field `{field_name}`",
-                message.full_name()
-            ));
+            return Err(format!("`{}` has no field `{field_name}`", message.full_name()).into());
         };
         path = path.child(&field);
         fields = fields.zip(name(&field)).map(|(mut fields, named)| {
@@ -877,7 +911,8 @@ fn path_field(
             return Err(format!(
                 "`{}` is repeated, and a path holds one value",
                 path.dotted()
-            ));
+            )
+            .into());
         }
         match field.kind() {
             Kind::Message(inner) if last => {
@@ -891,22 +926,28 @@ fn path_field(
                      well-known type with a string or scalar JSON form",
                     path.dotted(),
                     inner.full_name()
-                ));
+                )
+                .into());
             }
             Kind::Message(inner) => {
-                if well_known(&inner).is_some() {
-                    return Err(format!(
-                        "`{}` is `{}`, whose fields have no JSON form of their own",
-                        path.dotted(),
-                        inner.full_name()
-                    ));
+                if let Some(known) = well_known(&inner) {
+                    return Err(PathProblem {
+                        reason: format!(
+                            "`{}` is `{}`, whose fields have no JSON form of their own",
+                            path.dotted(),
+                            inner.full_name()
+                        ),
+                        inside: true,
+                        whole: known.is_some_and(has_scalar_json).then(|| path.dotted()),
+                    });
                 }
                 if path.proto.len() > NESTING_LIMIT {
                     return Err(format!(
                         "`{}` is nested {} messages deep, past protobuf's limit of {NESTING_LIMIT}",
                         path.dotted(),
                         path.proto.len()
-                    ));
+                    )
+                    .into());
                 }
                 message = inner;
             }
@@ -916,7 +957,8 @@ fn path_field(
                     "`{}` is not a message, so it has no field `{}`",
                     path.dotted(),
                     names[index + 1]
-                ));
+                )
+                .into());
             }
         }
     }

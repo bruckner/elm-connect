@@ -153,7 +153,7 @@ notice the change; repository-only changes carry none.
 - **A generator change**: the IR (`crates/elm-connect-gen/src/ir.rs`,
   `ir/`, `naming.rs`, `route.rs`), then the emitter (`emit.rs`,
   `emit/`), then a corpus case and `just bless`. A new diagnostic code
-  needs a row in [docs/diagnostics.md](docs/diagnostics.md);
+  needs an entry in [docs/diagnostics.md](docs/diagnostics.md);
   `crates/elm-connect-gen/tests/catalogue.rs` fails without it.
 - **A runtime change**: `src/Rpc.elm`, `src/Rpc/`, `src/Proto/` and
   their tests under `tests/`. Keep the one-way import rule (no `Proto`

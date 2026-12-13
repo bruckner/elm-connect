@@ -9,4 +9,5 @@ naming::reserved_name
     ·           ╰── message `reserved.v1.Maybe` becomes `Maybe`
  15 │   Level level = 1;
     ╰────
-  help: Give it another Elm name with `rename=reserved.v1.Maybe:<Elm name>`.
+  help: Rename it in the proto, or give it another Elm name with
+        `rename=reserved.v1.Maybe:<Elm name>`.

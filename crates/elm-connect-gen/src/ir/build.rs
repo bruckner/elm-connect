@@ -195,7 +195,7 @@ pub fn build_with_imports(
                     package,
                     &segment,
                     site,
-                    &builder.spelling.rename(package),
+                    &builder.spelling.rename_package(package),
                 ));
             }
             Err(_) => {
@@ -244,7 +244,7 @@ pub fn build_with_imports(
         builder.diagnostics.push(Problem::runtime_namespace(
             &modules,
             builder.spelling.module_prefix(),
-            &builder.spelling.rename("<package>"),
+            &builder.spelling.rename_package("<package>"),
             prefix.as_deref(),
         ));
     }
@@ -721,7 +721,12 @@ impl Builder {
     /// placeholder for the Elm name; a placeholder for the proto name too
     /// when no proto element's rename would help.
     fn rename_of(&self, proto: Option<&str>) -> String {
-        self.spelling.rename(proto.unwrap_or(RENAME_PLACEHOLDER))
+        match proto {
+            Some(package) if self.generated.contains(package) => {
+                self.spelling.rename_package(package)
+            }
+            _ => self.spelling.rename(proto.unwrap_or(RENAME_PLACEHOLDER)),
+        }
     }
 
     /// The rename option that gave a clash's claimant its name, written

@@ -426,6 +426,8 @@ pub struct ReservedName {
     /// The `rename` option's name, as its reader writes it, when a rename
     /// gave the element this name.
     pub renamed_by: Option<&'static str>,
+    /// That rename, as its reader wrote it, when one gave the name.
+    pub renamed: Option<String>,
 }
 
 impl ReservedName {
@@ -447,6 +449,7 @@ impl ReservedName {
             &self.name,
             self.home,
             &self.rename,
+            self.renamed.as_deref(),
             site,
         )
     }
@@ -1000,6 +1003,7 @@ impl Emitter {
                     home,
                     rename: options.spelling.rename(&proto),
                     renamed_by: renamed.then(|| options.spelling.rename_key()),
+                    renamed: renamed.then(|| options.spelling.rename_to(&proto, name)),
                 });
             }
         }

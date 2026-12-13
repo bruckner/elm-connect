@@ -712,6 +712,55 @@ message Thing { string name = 1; }
 }
 
 #[test]
+fn a_path_variable_inside_a_well_known_type_names_the_field_to_bind() {
+    let source = r#"syntax = "proto3";
+package t.v1;
+import "google/api/annotations.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+message Thing { google.protobuf.Timestamp at = 1; google.protobuf.Struct extra = 2; }
+service S {
+  rpc At(Thing) returns (Thing) { option (google.api.http) = { post: "/v1/{at.seconds}" body: "*" }; }
+  rpc Typo(Thing) returns (Thing) { option (google.api.http) = { post: "/v1/{at.secnds}" body: "*" }; }
+  rpc Extra(Thing) returns (Thing) { option (google.api.http) = { post: "/v1/{extra.fields}" body: "*" }; }
+}
+"#;
+    let diagnostics = problems(&[("t.proto", source)], &["t.proto"]);
+    let found: Vec<(&str, &str)> = diagnostics
+        .iter()
+        .map(|problem| (problem.message(), problem.help_text()))
+        .collect();
+    // A path holds a `Timestamp` whole, so the help names the field that
+    // holds it, whatever was written inside it: no field in there is one
+    // to suggest.
+    let whole = "Bind `{at}` instead. A path holds this type as one value, not field by field.";
+    assert_eq!(
+        found,
+        [
+            (
+                "The HTTP rule of `t.v1.S.At` binds `{at.seconds}` in its path, but `at` is \
+                 `google.protobuf.Timestamp`, whose fields have no JSON form of their own.",
+                whole
+            ),
+            (
+                "The HTTP rule of `t.v1.S.Typo` binds `{at.secnds}` in its path, but `at` is \
+                 `google.protobuf.Timestamp`, whose fields have no JSON form of their own.",
+                whole
+            ),
+            // A path holds no `Struct` at all, so there is no field to offer.
+            (
+                "The HTTP rule of `t.v1.S.Extra` binds `{extra.fields}` in its path, but \
+                 `extra` is `google.protobuf.Struct`, whose fields have no JSON form of their \
+                 own.",
+                "Name a field of the request that is not repeated and holds a scalar, an enum, \
+                 or a Timestamp, Duration, FieldMask or wrapper. A field inside a message field \
+                 is written `{book.name}`."
+            ),
+        ]
+    );
+}
+
+#[test]
 fn a_route_problem_points_at_its_literal_in_the_rule() {
     let rendered = route_problems(
         r#"  rpc Get(Thing) returns (Thing) { option (google.api.http) = { post: "/v1/{missing}" body: "*" }; }"#,

@@ -27,7 +27,7 @@ impl Builder {
         let name = module.to_string();
         let escapes = format!(
             "{} or {}",
-            self.spelling.rename(proto),
+            self.rename_of(Some(proto)),
             self.spelling.module_prefix()
         );
         if let Some(segment) = naming::windows_device_segment(&name) {
@@ -46,7 +46,7 @@ impl Builder {
                 &origin.what,
                 &name,
                 segment,
-                &self.spelling.rename(proto),
+                &self.rename_of(Some(proto)),
                 site,
             ));
             return;
@@ -108,7 +108,7 @@ impl Builder {
             self.diagnostics.push(Problem::module_case_collision(
                 &other,
                 &name,
-                &self.spelling.rename(proto),
+                &self.rename_of(Some(proto)),
                 (first, second),
             ));
         }

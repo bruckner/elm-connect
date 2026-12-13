@@ -9,9 +9,9 @@ naming::reserved_module
    ·           ╰── package `devices.aux` becomes `Devices.Aux`
  6 │
    ╰────
-  help: Give it another Elm name with `rename=devices.aux:<Elm name>`. Windows
-        cannot create a file `Aux.elm` or a directory `Aux`, so the generated
-        code could not be checked out there.
+  help: Give it another Elm name with `rename=devices.aux:<Elm module>`.
+        Windows cannot create a file `Aux.elm` or a directory `Aux`, so the
+        generated code could not be checked out there.
 
 naming::reserved_module
 
@@ -24,7 +24,7 @@ naming::reserved_module
    ·           ╰── package `json.decode` becomes `Json.Decode`
  5 │
    ╰────
-  help: Move it with `rename=json.decode:<Elm name>` or `module_prefix=<Elm
+  help: Move it with `rename=json.decode:<Elm module>` or `module_prefix=<Elm
         module>`. With two modules named `Json.Decode`, every `import
         Json.Decode` is ambiguous.
 
@@ -39,7 +39,7 @@ naming::reserved_module
    ·             ╰── package `proto.enum_value` becomes `Proto.EnumValue`
  5 │
    ╰────
-  help: Move it with `rename=proto.enum_value:<Elm name>` or
+  help: Move it with `rename=proto.enum_value:<Elm module>` or
         `module_prefix=<Elm module>`. With two modules named
         `Proto.EnumValue`, every `import Proto.EnumValue` is ambiguous.
 
@@ -54,9 +54,9 @@ naming::reserved_module
    ·            ╰── package `proto.unknown` becomes `Proto.Unknown`
  6 │
    ╰────
-  help: Move it with `rename=proto.unknown:<Elm name>` or `module_prefix=<Elm
-        module>`. With two modules named `Proto.Unknown`, every `import
-        Proto.Unknown` is ambiguous.
+  help: Move it with `rename=proto.unknown:<Elm module>` or
+        `module_prefix=<Elm module>`. With two modules named `Proto.Unknown`,
+        every `import Proto.Unknown` is ambiguous.
 
 naming::reserved_module
 
@@ -69,8 +69,9 @@ naming::reserved_module
    ·       ╰── package `rpc` becomes `Rpc`
  5 │
    ╰────
-  help: Move it with `rename=rpc:<Elm name>` or `module_prefix=<Elm module>`.
-        With two modules named `Rpc`, every `import Rpc` is ambiguous.
+  help: Move it with `rename=rpc:<Elm module>` or `module_prefix=<Elm
+        module>`. With two modules named `Rpc`, every `import Rpc` is
+        ambiguous.
 
 naming::reserved_module
 
@@ -83,8 +84,9 @@ naming::reserved_module
    ·       ╰── package `time` becomes `Time`
  5 │
    ╰────
-  help: Move it with `rename=time:<Elm name>` or `module_prefix=<Elm module>`.
-        With two modules named `Time`, every `import Time` is ambiguous.
+  help: Move it with `rename=time:<Elm module>` or `module_prefix=<Elm
+        module>`. With two modules named `Time`, every `import Time` is
+        ambiguous.
 
 naming::reserved_module
 

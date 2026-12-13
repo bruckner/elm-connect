@@ -64,7 +64,7 @@ and resolves each rule's fields against the request and response (§4,
 into the proto source through `SourceCodeInfo`. The CLI renders them
 with the source lines quoted; the plugin, whose request carries no
 sources, names the proto elements and their `file:line:column`. Every
-code has a row in [docs/diagnostics.md](docs/diagnostics.md).
+code has an entry in [docs/diagnostics.md](docs/diagnostics.md).
 
 **Emit** (`emit.rs` and `emit/`) turns one IR package into its Elm
 modules: the package module of types and codecs (`message.rs`,
@@ -205,8 +205,8 @@ Each layer proves one thing and has a known gap. A path that starts with
   workspace's version, `elm.json`'s, the `Proto.Version` sentinel and
   the corpus's header placeholder agree, and `rust-version` is the
   pinned toolchain (§8). **The catalogue** (`catalogue.rs`, beside it):
-  every diagnostic code has a row in `docs/diagnostics.md`, and no row
-  names a code that is gone.
+  every diagnostic code has an entry in `docs/diagnostics.md`, and no
+  entry names a code that is gone.
 - **Older compilers** (CI's `elm-compat` job, `just compile-with`, `just
   test-with`): the runtime and the corpus compile with Elm 0.19.0,
   0.19.1 and 0.19.2, and the tests pass under 0.19.1 and 0.19.2 (§8.6).

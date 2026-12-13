@@ -9,8 +9,8 @@ naming::invalid_module
    ·              ╰── this package
  6 │
    ╰────
-  help: Rename the package, or give it an Elm name with
-        `rename=inventory.v1._2024:<Elm name>`. Each part of a package name
+  help: Rename the package, or give it an Elm module name with
+        `rename=inventory.v1._2024:<Elm module>`. Each part of a package name
         becomes a part of the module name (`notes.v1` becomes `Notes.V1`).
 
 naming::invalid_type

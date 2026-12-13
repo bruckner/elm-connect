@@ -136,7 +136,7 @@ fn modules_in_a_runtime_namespace_by_their_packages_can_be_moved_or_renamed() {
     assert_eq!(
         namespace_warning(&options).1,
         "Move them with `module_prefix=<Elm module>`, or rename their packages with \
-         `rename=<package>:<Elm name>`. A later release of the runtime may add a module of \
+         `rename=<package>:<Elm module>`. A later release of the runtime may add a module of \
          the same name, which would make its imports ambiguous."
     );
 }

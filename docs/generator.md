@@ -635,16 +635,16 @@ warnings:
 
 services::streaming
 
-  ⚠ The method `chat.v1.Chat.Listen` is server streaming, so it is left out of
-  │ the generated code.
+  ⚠ The method `chat.v1.Chat.Listen` is server streaming, so no call is
+  │ generated for it.
   …
 
 errors:
 
 services::streaming
 
-  × The method `chat.v1.Chat.Talk` is bidirectional streaming, and streaming
-  │ methods are not supported.
+  × The method `chat.v1.Chat.Talk` is bidirectional streaming, and elm-connect
+  │ generates unary calls only.
   …
 ```
 

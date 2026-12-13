@@ -42,9 +42,9 @@ With protoc or buf, which have no `check`, regenerate and run `git diff
 
 A problem fails the run and prints a code, such as
 `naming::type_collision`, above its message, with the proto line it is
-about. [diagnostics.md](diagnostics.md) lists every code and its escape:
+about. [diagnostics.md](diagnostics.md) lists every code and its fix:
 the option or the proto edit that gets past it. The help text under the
-message names the fix for this case. Prefer the escape the table gives;
+message names the fix for this case. Prefer the fix the page gives;
 do not work around a diagnostic by editing generated code.
 
 A collision or a reserved name (`naming::*_collision`,
