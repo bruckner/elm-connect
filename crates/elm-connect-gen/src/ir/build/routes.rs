@@ -214,7 +214,7 @@ fn route_literal(
     use route::RouteError as E;
     let mut within = vec!["additional_bindings".to_owned(); index];
     let label = match error {
-        E::NoPattern | E::QueryField { .. } => {
+        E::NoPattern | E::QueryField { .. } | E::QueryRequest { .. } => {
             if index == 0 {
                 "in this rule"
             } else {

@@ -102,7 +102,7 @@ impl Builder {
             .cloned();
         if let Some((other, first)) = other {
             let second = Site {
-                label: format!("and {} becomes `{name}`", origin.what),
+                label: format!("{} becomes `{name}`", origin.what),
                 ..origin.site.clone()
             };
             self.diagnostics.push(Problem::module_case_collision(

@@ -528,11 +528,11 @@ fn generate_set_must_be_closed_under_package_references() {
         "{}",
         first.message()
     );
-    let help = first.help_text();
-    assert!(help.contains("users/v1/user.proto"), "{help}");
-    assert!(help.contains("buf generate --include-imports"), "{help}");
-    assert!(help.contains("with protoc"), "{help}");
-    assert!(help.contains("`--include-imports`"), "{help}");
+    assert_eq!(
+        first.help_text(),
+        "To generate `users.v1`, pass `--include-imports` to `elm-connect gen` or `buf \
+         generate`, or name `users/v1/user.proto` on the protoc command line."
+    );
 }
 
 #[test]
@@ -712,16 +712,13 @@ message Outer { message Inner {} }
 message OuterInner {}
 "#;
     let diagnostics = problems(&[("test.proto", source)], &["test.proto"]);
-    // The record constructors collide along with the types, and the
-    // type's problem says so: one mistake, one problem.
+    // The record constructors collide along with the types, which is one
+    // mistake and one problem: the type's.
     assert_eq!(codes(&diagnostics), [Code::TypeCollision]);
     let problem = diagnostics.iter().next().unwrap();
-    assert!(
-        problem
-            .message()
-            .contains("two messages that both become the Elm type and record constructor"),
-        "{}",
-        problem.message()
+    assert_eq!(
+        problem.message(),
+        "The package `t` has two messages that both become the Elm type `OuterInner`."
     );
 }
 
@@ -918,7 +915,7 @@ fn a_file_name_with_a_control_character_is_an_error() {
     let problem = diagnostics.iter().next().unwrap();
     assert_eq!(
         problem.message(),
-        "The file name `a\\nevil = 1\\n--.proto` holds a control character."
+        "The file name `a\\nevil = 1\\n--.proto` contains a control character."
     );
 }
 

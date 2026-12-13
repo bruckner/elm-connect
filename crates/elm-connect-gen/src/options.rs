@@ -1010,7 +1010,7 @@ mod tests {
             parse(" int64 = string ,").map(|o| o.int64.global()),
             Ok(Int64::String)
         );
-        assert!(error("int64=long").contains("`string` or `int`"));
+        assert!(error("int64=long").contains("`string` (the default) or `int`"));
         assert!(error("int64").contains("`key=value`"));
         assert!(error("colour=red").contains("There is no option `colour`."));
         assert!(error("int64=int,int64=string").contains("more than once"));
@@ -1022,7 +1022,7 @@ mod tests {
             parse("bytes=bytes").map(|o| o.int64.global()),
             Ok(Int64::String)
         );
-        assert!(error("bytes=base64").contains("`string` or `bytes`"));
+        assert!(error("bytes=base64").contains("`string` (the default) or `bytes`"));
         assert!(error("bytes=bytes,bytes=string").contains("more than once"));
         let unbound = |parameter| parse(parameter).map(|o| o.unbound_methods.global());
         assert_eq!(unbound(""), Ok(UnboundMethods::Implicit));
@@ -1031,7 +1031,7 @@ mod tests {
             unbound("int64=int,unbound_methods=implicit"),
             Ok(UnboundMethods::Implicit)
         );
-        assert!(error("unbound_methods=drop").contains("`implicit` or `error`"));
+        assert!(error("unbound_methods=drop").contains("`implicit` (the default) or `error`"));
         let streaming_methods = |parameter| parse(parameter).map(|o| o.streaming_methods.global());
         assert_eq!(streaming_methods(""), Ok(StreamingMethods::Error));
         assert_eq!(
@@ -1042,7 +1042,7 @@ mod tests {
             streaming_methods("streaming_methods=error,int64=int"),
             Ok(StreamingMethods::Error)
         );
-        assert!(error("streaming_methods=drop").contains("`error` or `skip`"));
+        assert!(error("streaming_methods=drop").contains("`error` (the default) or `skip`"));
         assert!(error("streaming_methods=skip,streaming_methods=skip").contains("more than once"));
         let unknown_enums = |parameter| parse(parameter).map(|o| o.unknown_enums.global());
         assert_eq!(unknown_enums(""), Ok(UnknownEnums::Drop));
@@ -1052,8 +1052,8 @@ mod tests {
             Ok(UnknownEnums::Drop)
         );
         // An earlier release's values are not this option's.
-        assert!(error("unknown_enums=fail").contains("`drop` or `keep`"));
-        assert!(error("unknown_enums=zero").contains("`drop` or `keep`"));
+        assert!(error("unknown_enums=fail").contains("`drop` (the default) or `keep`"));
+        assert!(error("unknown_enums=zero").contains("`drop` (the default) or `keep`"));
         assert_eq!(codes("unknown_enums=fail"), vec![Code::UnknownOption]);
         assert!(error("unknown_enums=keep,unknown_enums=keep").contains("more than once"));
         let unknown_json_fields = |parameter| parse(parameter).map(|o| o.unknown_json_fields);
@@ -1066,7 +1066,7 @@ mod tests {
             unknown_json_fields("unknown_json_fields=ignore,int64=int"),
             Ok(UnknownJsonFields::Ignore)
         );
-        assert!(error("unknown_json_fields=fail").contains("`ignore` or `reject`"));
+        assert!(error("unknown_json_fields=fail").contains("`ignore` (the default) or `reject`"));
         assert!(
             error("unknown_json_fields=reject,unknown_json_fields=reject")
                 .contains("more than once")
@@ -1075,12 +1075,12 @@ mod tests {
         assert_eq!(codec(""), Ok(Codec::Both));
         assert_eq!(codec("codec=json"), Ok(Codec::Json));
         assert_eq!(codec("codec=binary,int64=int"), Ok(Codec::Binary));
-        assert!(error("codec=bytes").contains("`both`, `json` or `binary`"));
+        assert!(error("codec=bytes").contains("`both` (the default), `json` or `binary`"));
         assert!(error("codec=json,codec=both").contains("more than once"));
         // No release took `wire=` or `codec=proto`: neither is an alias.
         assert!(error("wire=json").contains("There is no option `wire`."));
         assert_eq!(codes("wire=json"), vec![Code::UnknownOption]);
-        assert!(error("codec=proto").contains("`both`, `json` or `binary`"));
+        assert!(error("codec=proto").contains("`both` (the default), `json` or `binary`"));
         assert_eq!(codes("codec=proto"), vec![Code::UnknownOption]);
     }
 
@@ -1152,8 +1152,7 @@ mod tests {
         );
         assert_eq!(
             error("int64=long"),
-            "The option `int64` is `long`, which is not one of its values. `int64` is \
-             `string` or `int`; left out, it is `string`."
+            "`long` is not a value of `int64`. `int64` takes `string` (the default) or `int`."
         );
         // An unknown key repeated is unknown each time, not a duplicate.
         assert_eq!(
@@ -1178,7 +1177,7 @@ mod tests {
         assert!(error("rename=:Memo").contains("`<proto full name>:<Elm name>`"));
         assert!(
             error("rename=notes.v1.Note:Memo,rename=notes.v1.Note:Note")
-                .contains("rename `notes.v1.Note` more than once")
+                .contains("`notes.v1.Note` is renamed more than once")
         );
         assert!(
             error("rename=a.B:C,int64=int,int64=int").contains("`int64` is given more than once")
@@ -1208,8 +1207,8 @@ mod tests {
             assert_eq!(codes(&parameter), [Code::InvalidModulePrefix]);
             assert!(
                 error(&parameter).starts_with(&format!(
-                    "The module prefix `{invalid}` is not an Elm module name. A module \
-                     prefix is dot-separated Elm module segments"
+                    "The module prefix `{invalid}` is not an Elm module name. Use a name \
+                     like `Api.Notes`"
                 )),
                 "{invalid}"
             );
@@ -1298,20 +1297,17 @@ mod tests {
         );
         assert_eq!(
             error("int64=a.B:int,int64=a.B:string"),
-            "The option `int64` is given more than once for `a.B`. Give `int64=a.B:<value>` \
-             once, with the value you mean: a second would silently replace the first."
+            "`int64` is given more than once for `a.B`. Give `int64=a.B:<value>` once."
         );
         assert_eq!(
             error("int64=a.B:long"),
-            "The option `int64` is `long` for `a.B`, which is not one of its values. `int64` \
-             is `string` or `int`, for everything or for one element: `int64=a.B:int`."
+            "`long` is not a value of `int64` (given for `a.B`). `int64` takes `string` (the \
+             default) or `int`, as in `int64=a.B:int`."
         );
         assert_eq!(
             error("int64=:int"),
-            "The option `int64` is `:int`, which is neither one of its values nor \
-             `<proto full name>:<value>`. A target names a proto element by its full name and \
-             gives the option's value for it, the two separated by `:`, such as \
-             `int64=notes.v1.Note.revision:int`; neither may be empty."
+            "`int64` is `:int`, which is not `<proto full name>:<value>`. For example, \
+             `int64=notes.v1.Note.revision:int`. Neither side may be empty."
         );
     }
 
@@ -1409,17 +1405,15 @@ mod tests {
         }
         assert_eq!(
             error("int64=no*es:int"),
-            "The target `no*es` of `int64` holds a `*` that is not its whole last part. A \
-             wildcard is the last part of a package name and covers the packages below it: \
-             `int64=notes.*:int` covers `notes.v1` and `notes.admin.v1`. Name anything else by \
-             its proto full name."
+            "`int64` is set for `no*es`, where `*` is not the whole last part of the name. Put \
+             the `*` last, after a `.`: `int64=notes.*:int` covers `notes.v1` and \
+             `notes.admin.v1`."
         );
         assert_eq!(
             error("int64=*:int"),
-            "The target `*` of `int64` is a wildcard with no package name. A wildcard is the \
-             last part of a package name and covers the packages below it: `int64=notes.*:int` \
-             covers `notes.v1` and `notes.admin.v1`. To set `int64` for everything, give the \
-             value alone: `int64=int`."
+            "`int64` is set for `*`, a wildcard with no package name. To set `int64` for \
+             everything, give the value alone: `int64=int`. A wildcard follows a package name: \
+             `int64=notes.*:int` covers `notes.v1` and `notes.admin.v1`."
         );
         let flags = parse_setting::<Bytes>("*:bytes", Spelling::Flags).unwrap_err();
         assert!(
@@ -1482,8 +1476,8 @@ mod tests {
         );
         assert_eq!(
             error("bytes=a.B:base64"),
-            "The option `bytes` is `base64` for `a.B`, which is not one of its values. `bytes` \
-             is `string` or `bytes`, for everything or for one element: `bytes=a.B:bytes`."
+            "`base64` is not a value of `bytes` (given for `a.B`). `bytes` takes `string` (the \
+             default) or `bytes`, as in `bytes=a.B:bytes`."
         );
     }
 
@@ -1743,10 +1737,8 @@ mod tests {
         );
         assert_eq!(
             error("codec=:json"),
-            "The option `codec` is `:json`, which is neither one of its values nor `<proto full \
-             name>:<value>`. A target names a proto element by its full name and gives the \
-             option's value for it, the two separated by `:`, such as \
-             `codec=notes.v1.NotesService:json`; neither may be empty."
+            "`codec` is `:json`, which is not `<proto full name>:<value>`. For example, \
+             `codec=notes.v1.NotesService:json`. Neither side may be empty."
         );
         assert_eq!(
             parse("codec=b.S:json,unknown_fields=keep,codec=a.*:binary,codec=both,bytes=bytes")
@@ -1766,11 +1758,11 @@ mod tests {
     fn an_option_that_takes_no_targets_says_so() {
         assert_eq!(
             error("unknown_json_fields=notes.v1:reject"),
-            "The option `unknown_json_fields` is `notes.v1:reject`, a target, but \
-             `unknown_json_fields` takes none. `unknown_json_fields` is `ignore` or `reject` for \
-             everything; left out, it is `ignore`. A target, `<proto full name>:<value>`, is for \
-             an option that takes them: `int64`, `bytes`, `unbound_methods`, \
-             `streaming_methods`, `codec`, `unknown_fields` or `unknown_enums`."
+            "`unknown_json_fields` is `notes.v1:reject`, but it takes a value alone, not `<proto \
+             full name>:<value>`. `unknown_json_fields` takes `ignore` (the default) or \
+             `reject`. The options that can be set for one proto element are `int64`, `bytes`, \
+             `unbound_methods`, `streaming_methods`, `codec`, `unknown_fields` and \
+             `unknown_enums`."
         );
         assert_eq!(codes("unknown_json_fields=a:reject"), [Code::UnknownOption]);
     }

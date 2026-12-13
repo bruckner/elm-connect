@@ -1,7 +1,7 @@
 naming::type_collision
 
   × The package `library.v1` has two messages that both become the Elm type
-  │ and record constructor `Book`.
+  │ `Book`.
     ╭─[library.proto:8:9]
   7 │
   8 │ message Book {
@@ -12,19 +12,17 @@ naming::type_collision
  11 │
  12 │ message book {
     ·         ──┬─
-    ·           ╰── and so does message `library.v1.book`
+    ·           ╰── message `library.v1.book` becomes `Book`
  13 │   string title = 1;
     ╰────
-  help: Every message, enum and oneof of a package becomes a type in one Elm
-        module, nested names joined (`Outer.Inner` becomes `OuterInner`), and
-        a module cannot define two types with one name. A message's record
-        constructor takes its type's name, so the two collide as constructors
-        too, and one rename parts both. Rename one of them in the proto, or
-        rename one with `rename=library.v1.book:<Elm name>`.
+  help: Rename one of them in the proto, or give one another Elm name with
+        `rename=library.v1.book:<Elm name>`. A package's messages, enums and
+        oneofs all become types in one Elm module, with nested names joined
+        (`Outer.Inner` becomes `OuterInner`).
 
 naming::constructor_collision
 
-  × The package `library.v1` has two definitions that both become the Elm
+  × The package `library.v1` has two names that both become the Elm
   │ constructor `StatusActive`.
     ╭─[library.proto:18:3]
  17 │   STATUS_UNSPECIFIED = 0;
@@ -35,9 +33,9 @@ naming::constructor_collision
  20 │
  21 │ message StatusActive {}
     ·         ──────┬─────
-    ·               ╰── and so does message `library.v1.StatusActive`
+    ·               ╰── message `library.v1.StatusActive` becomes `StatusActive`
     ╰────
-  help: Enum values, oneof cases and the record constructor of every message
-        all share one constructor namespace in an Elm module, so these cannot
-        both keep this name. Rename one of them in the proto, or rename one
-        with `rename=library.v1.StatusActive:<Elm name>`.
+  help: Rename one of them in the proto, or give one another Elm name with
+        `rename=library.v1.StatusActive:<Elm name>`. Enum values, oneof cases
+        and message record constructors share one set of constructor names in
+        an Elm module.

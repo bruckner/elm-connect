@@ -9,9 +9,9 @@ generate::import_cycle
     ·           ╰── `billing.v1` refers to `shop.v1` here
  10 │ }
     ╰────
-  help: Each proto package becomes one Elm module, and Elm modules cannot
-        import each other in a cycle. Move the types that refer to each other
-        into one package.
+  help: Move the types that refer to each other into one package. Each package
+        becomes an Elm module, and Elm modules cannot import each other in a
+        cycle.
 
 Advice:
   ☞ and in `shop/v1/order.proto`:

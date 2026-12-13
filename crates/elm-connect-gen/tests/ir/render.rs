@@ -23,8 +23,8 @@ fn field_collision_renders_both_sites() {
 
 const EXPECTED: &str = r#"naming::field_collision
 
-  × The message `notes.v1.Note` has two fields that both become `displayName`
-  │ in Elm.
+  × The message `notes.v1.Note` has two names that both become the Elm field
+  │ `displayName`.
    ╭─[notes/v1/note.proto:6:10]
  5 │ message Note {
  6 │   string display_name = 1;
@@ -32,15 +32,12 @@ const EXPECTED: &str = r#"naming::field_collision
    ·                ╰── field `display_name` becomes `displayName`
  7 │   oneof displayName {
    ·         ─────┬─────
-   ·              ╰── and so does oneof `displayName`
+   ·              ╰── oneof `displayName` becomes `displayName`
  8 │     string text = 2;
    ╰────
-  help: Elm record fields are the proto field names in lowerCamelCase, so
-        names that differ only in underscores, the case of their leading
-        capitals or reserved-word escaping end up the same (`ID` and `id`),
-        and a record cannot have two fields with one name. Rename one of them
-        in the proto, or rename one with
-        `rename=notes.v1.Note.displayName:<Elm name>`.
+  help: Rename one of them in the proto, or give one another Elm name with
+        `rename=notes.v1.Note.displayName:<Elm name>`. Elm field names are the
+        proto names in lowerCamelCase, so the two end up the same.
 "#;
 
 #[test]
@@ -77,16 +74,16 @@ fn help_names_options_as_each_front_end_writes_them() {
     // The setting for this method first, then the one for everything.
     assert!(
         plugin_help.contains(
-            "Pass `streaming_methods=chat.v1.Chat.Listen:skip` to leave this method out, or \
-             `streaming_methods=skip` to leave every streaming method out"
+            "leave this method out with `streaming_methods=chat.v1.Chat.Listen:skip`, or every \
+             streaming method with `streaming_methods=skip`"
         ),
         "{plugin_help}"
     );
     assert!(!plugin.contains("--streaming-methods"), "{plugin}");
     assert!(
         cli_help.contains(
-            "Pass `--streaming-methods chat.v1.Chat.Listen:skip` to leave this method out, or \
-             `--streaming-methods skip` to leave every streaming method out"
+            "leave this method out with `--streaming-methods chat.v1.Chat.Listen:skip`, or \
+             every streaming method with `--streaming-methods skip`"
         ),
         "{cli_help}"
     );

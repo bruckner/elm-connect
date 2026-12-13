@@ -1,117 +1,105 @@
 options::unknown_target
 
-  × The target `files.v1.Fiel` of `unknown_fields` names nothing elm-connect
-  │ generates; the generated package is `files.v1`.
-  help: Did you mean `files.v1.File`? A target of `unknown_fields` names a
-        message or package by its proto full name, as declared
-        (`notes.v1.Note.Body`, not `NoteBody`), nested names dotted.
+  × `unknown_fields` is set for `files.v1.Fiel`, which names nothing in the
+  │ generated package `files.v1`.
+  help: Did you mean `files.v1.File`?
 
 options::invalid_target
 
-  × The target `files.v1.File.Kind` of `unknown_fields` is an enum, which
-  │ `unknown_fields` does not take.
+  × `unknown_fields` cannot be set for `files.v1.File.Kind`, which is an enum.
    ╭─[files.proto:8:8]
  7 │ message File {
  8 │   enum Kind {
    ·        ──┬─
-   ·          ╰── the enum here
+   ·          ╰── this enum
  9 │     KIND_UNSPECIFIED = 0;
    ╰────
-  help: A target of `unknown_fields` names a message or package, and covers
-        what is inside it.
+  help: `unknown_fields` can be set for a message or package.
 
 options::invalid_target
 
-  × The target `files.v1.File.Kind.KIND_TEXT` of `unknown_fields` is an enum
-  │ value, which `unknown_fields` does not take.
+  × `unknown_fields` cannot be set for `files.v1.File.Kind.KIND_TEXT`, which
+  │ is an enum value.
     ╭─[files.proto:10:5]
   9 │     KIND_UNSPECIFIED = 0;
  10 │     KIND_TEXT = 1;
     ·     ────┬────
-    ·         ╰── the enum value here
+    ·         ╰── this enum value
  11 │   }
     ╰────
-  help: A target of `unknown_fields` names a message or package, and covers
-        what is inside it.
+  help: `unknown_fields` can be set for a message or package.
 
 options::unknown_target
 
-  × The target `files.v1.File.LabelsEntry` of `unknown_fields` names the entry
-  │ of the map field `files.v1.File.labels`, which elm-connect does not
-  │ generate as a message.
-  help: A map is a `Dict` in its message's record, with no record of its own.
-        For the message that holds it, give
-        `unknown_fields=files.v1.File:keep`.
+  × `unknown_fields` is set for `files.v1.File.LabelsEntry`, the entry type of
+  │ the map field `files.v1.File.labels`, which elm-connect does not generate.
+  help: Set it for the field's message instead:
+        `unknown_fields=files.v1.File:keep`. A map field becomes a `Dict`,
+        with no type for its entries.
 
 options::invalid_target
 
-  × The target `files.v1.File.name` of `unknown_fields` is a field, which
-  │ `unknown_fields` does not take.
+  × `unknown_fields` cannot be set for `files.v1.File.name`, which is a field.
     ╭─[files.proto:12:10]
  11 │   }
  12 │   string name = 1;
     ·          ──┬─
-    ·            ╰── the field here
+    ·            ╰── this field
  13 │   map<string, string> labels = 2;
     ╰────
-  help: A target of `unknown_fields` names a message or package, and covers
-        what is inside it. For the message that holds it, give
-        `unknown_fields=files.v1.File:keep`.
+  help: Set it for its message instead: `unknown_fields=files.v1.File:keep`.
+        `unknown_fields` can be set for a message or package.
 
 options::invalid_target
 
-  × The target `files.v1.File.path` of `unknown_fields` is a field of a oneof,
-  │ which `unknown_fields` does not take.
+  × `unknown_fields` cannot be set for `files.v1.File.path`, which is a field
+  │ of a oneof.
     ╭─[files.proto:15:12]
  14 │   oneof source {
  15 │     string path = 3;
     ·            ──┬─
-    ·              ╰── the field of a oneof here
+    ·              ╰── this field of a oneof
  16 │     string url = 4;
     ╰────
-  help: A target of `unknown_fields` names a message or package, and covers
-        what is inside it. For the message that holds it, give
-        `unknown_fields=files.v1.File:keep`.
+  help: Set it for its message instead: `unknown_fields=files.v1.File:keep`.
+        `unknown_fields` can be set for a message or package.
 
 options::invalid_target
 
-  × The target `files.v1.File.source` of `unknown_fields` is a oneof, which
-  │ `unknown_fields` does not take.
+  × `unknown_fields` cannot be set for `files.v1.File.source`, which is a
+  │ oneof.
     ╭─[files.proto:14:9]
  13 │   map<string, string> labels = 2;
  14 │   oneof source {
     ·         ───┬──
-    ·            ╰── the oneof here
+    ·            ╰── this oneof
  15 │     string path = 3;
     ╰────
-  help: A target of `unknown_fields` names a message or package, and covers
-        what is inside it. For the message that holds it, give
-        `unknown_fields=files.v1.File:keep`.
+  help: Set it for its message instead: `unknown_fields=files.v1.File:keep`.
+        `unknown_fields` can be set for a message or package.
 
 options::invalid_target
 
-  × The target `files.v1.FileService` of `unknown_fields` is a service, which
-  │ `unknown_fields` does not take.
+  × `unknown_fields` cannot be set for `files.v1.FileService`, which is a
+  │ service.
     ╭─[files.proto:21:9]
  20 │
  21 │ service FileService {
     ·         ─────┬─────
-    ·              ╰── the service here
+    ·              ╰── this service
  22 │   rpc GetFile(File) returns (File);
     ╰────
-  help: A target of `unknown_fields` names a message or package, and covers
-        what is inside it.
+  help: `unknown_fields` can be set for a message or package.
 
 options::invalid_target
 
-  × The target `files.v1.FileService.GetFile` of `unknown_fields` is a method,
-  │ which `unknown_fields` does not take.
+  × `unknown_fields` cannot be set for `files.v1.FileService.GetFile`, which
+  │ is a method.
     ╭─[files.proto:22:7]
  21 │ service FileService {
  22 │   rpc GetFile(File) returns (File);
     ·       ───┬───
-    ·          ╰── the method here
+    ·          ╰── this method
  23 │ }
     ╰────
-  help: A target of `unknown_fields` names a message or package, and covers
-        what is inside it.
+  help: `unknown_fields` can be set for a message or package.

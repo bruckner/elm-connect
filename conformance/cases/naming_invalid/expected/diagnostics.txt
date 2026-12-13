@@ -1,7 +1,7 @@
 naming::invalid_module
 
-  × The package `inventory.v1._2024` cannot become an Elm module name: its
-  │ segment `_2024` does not start with a letter.
+  × The package `inventory.v1._2024` has no Elm module name: its part `_2024`
+  │ does not start with a letter.
    ╭─[segment.proto:5:1]
  4 │
  5 │ package inventory.v1._2024;
@@ -9,15 +9,14 @@ naming::invalid_module
    ·              ╰── this package
  6 │
    ╰────
-  help: Each package segment becomes a segment of the Elm module name in
-        PascalCase (`notes.v1` becomes `Notes.V1`), and an Elm module segment
-        must start with a letter. Rename the package, or rename it with
-        `rename=inventory.v1._2024:<Elm name>`.
+  help: Rename the package, or give it an Elm name with
+        `rename=inventory.v1._2024:<Elm name>`. Each part of a package name
+        becomes a part of the module name (`notes.v1` becomes `Notes.V1`).
 
 naming::invalid_type
 
   × The type `catalog.v1._3dModel` becomes `3dModel` in Elm, which is not a
-  │ valid Elm type name.
+  │ valid type name.
    ╭─[names.proto:8:9]
  7 │
  8 │ message _3dModel {}
@@ -25,13 +24,13 @@ naming::invalid_type
    ·             ╰── this name
  9 │
    ╰────
-  help: Elm type names must start with an uppercase letter. Rename the proto
-        type so its PascalCase form starts with one, or rename it with
-        `rename=catalog.v1._3dModel:<Elm name>`.
+  help: Rename it in the proto, or give it an Elm name with
+        `rename=catalog.v1._3dModel:<Elm name>`. An Elm type name must start
+        with an uppercase letter.
 
 naming::invalid_field
 
-  × The field `_2nd_label` of `catalog.v1.Shelf` becomes `2ndLabel` in Elm,
+  × The name `_2nd_label` in `catalog.v1.Shelf` becomes `2ndLabel` in Elm,
   │ which is not a valid record field name.
     ╭─[names.proto:11:10]
  10 │ message Shelf {
@@ -40,8 +39,6 @@ naming::invalid_field
     ·               ╰── this name
  12 │ }
     ╰────
-  help: Elm record fields must start with a letter. elm-connect drops a proto
-        field name's underscores and lowercases its leading capitals, so a
-        name that is only underscores, or has a digit before its first letter,
-        has no Elm field name. Rename it in the proto, or rename it with
-        `rename=catalog.v1.Shelf._2nd_label:<Elm name>`.
+  help: Rename it in the proto, or give it an Elm name with
+        `rename=catalog.v1.Shelf._2nd_label:<Elm name>`. An Elm field name
+        must start with a lowercase letter.

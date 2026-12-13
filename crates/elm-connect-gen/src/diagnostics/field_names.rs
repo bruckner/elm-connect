@@ -14,7 +14,7 @@ use super::spans::{Spans, tag};
 pub const FIRST_LABEL: &str = "this field";
 
 /// The label at the second of the two fields.
-pub const SECOND_LABEL: &str = "has the same name as this one once lowercased without underscores";
+pub const SECOND_LABEL: &str = "differs from this one only in case and underscores";
 
 /// The text prost-reflect gives the refusal, around the two field names.
 const PREFIX: &str = "camel-case name of field '";

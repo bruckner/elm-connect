@@ -1,7 +1,7 @@
 types::unsupported_well_known
 
-  × The field `api` of `registry.v1.Entry` has type `google.protobuf.Api`, a
-  │ well-known type elm-connect has no Elm mapping for.
+  × The field `api` of `registry.v1.Entry` has type `google.protobuf.Api`,
+  │ which elm-connect does not support.
     ╭─[plugin.proto:11:3]
  10 │   string name = 1;
  11 │   google.protobuf.Api api = 2;
@@ -9,6 +9,6 @@ types::unsupported_well_known
     ·            ╰── `google.protobuf.Api` here
  12 │ }
     ╰────
-  help: The supported well-known types are Timestamp, Duration, FieldMask,
-        Empty, Any, Struct, Value, ListValue and the wrappers like Int32Value.
-        Use one of those, or a message of your own.
+  help: Use a message of your own, or a supported well-known type: Timestamp,
+        Duration, FieldMask, Empty, Any, Struct, Value, ListValue or a wrapper
+        such as Int32Value.

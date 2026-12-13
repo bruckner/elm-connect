@@ -475,11 +475,11 @@ fn query_fields_without_a_query_form_are_named() {
         "{rendered}"
     );
     for expected in [
-        "sends `labels` as a query parameter, but it is a map",
-        "sends `inners` as a query parameter, but it is a repeated message",
+        "cannot send `labels` as a query parameter: it is a map.",
+        "cannot send `inners` as a query parameter: it is a repeated message.",
         "`google.protobuf.Struct` is free-form JSON",
         "`t.v1.Node` contains itself",
-        "sends `packed` as a query parameter, but `google.protobuf.Any` holds a message",
+        "cannot send `packed` as a query parameter: `google.protobuf.Any` holds a message",
     ] {
         assert!(rendered.contains(expected), "{expected}\n{rendered}");
     }
@@ -518,8 +518,8 @@ fn a_cycle_is_refused_where_it_is_held() {
     assert_eq!(messages.len(), n / 2, "{}", messages.join("\n"));
     assert!(
         messages.contains(
-            &"route::query_field: The HTTP rule of `t.v1.S.Get0` sends `next` as a query \
-              parameter, but `t.v1.M1` contains itself, which has no query form."
+            &"route::query_field: The HTTP rule of `t.v1.S.Get0` cannot send `next` as a query \
+              parameter: `t.v1.M1` contains itself."
                 .to_owned()
         ),
         "{}",
@@ -559,12 +559,12 @@ service S {
     assert_eq!(
         messages,
         [
-            "route::query_field: The HTTP rule of `t.v1.S.GetA` sends `b` as a query parameter, \
-             but `t.v1.B` contains itself, which has no query form.",
-            "route::query_field: The HTTP rule of `t.v1.S.GetA` sends `c` as a query parameter, \
-             but `t.v1.C` contains itself, which has no query form.",
-            "route::query_field: The HTTP rule of `t.v1.S.GetSide` sends `c` as a query \
-             parameter, but `t.v1.C` contains itself, which has no query form.",
+            "route::query_field: The HTTP rule of `t.v1.S.GetA` cannot send `b` as a query \
+             parameter: `t.v1.B` contains itself.",
+            "route::query_field: The HTTP rule of `t.v1.S.GetA` cannot send `c` as a query \
+             parameter: `t.v1.C` contains itself.",
+            "route::query_field: The HTTP rule of `t.v1.S.GetSide` cannot send `c` as a query \
+             parameter: `t.v1.C` contains itself.",
         ]
     );
 }
@@ -621,9 +621,8 @@ fn a_query_stops_at_the_nesting_limit() {
     assert_eq!(
         messages[0],
         format!(
-            "route::query_field: The HTTP rule of `t.v1.S.Get0` sends `{deep}` as a query \
-             parameter, but it is nested 101 messages deep, past protobuf's limit of 100, \
-             which has no query form."
+            "route::query_field: The HTTP rule of `t.v1.S.Get0` cannot send `{deep}` as a query \
+             parameter: it is nested 101 messages deep, past protobuf's limit of 100."
         )
     );
     assert!(messages[1].contains("`t.v1.S.Get1`"), "{}", messages[1]);
@@ -689,9 +688,27 @@ message Thing { string name = 1; }
 }}
 "#
     );
-    let rendered = problem_lines(&source);
-    assert!(rendered.starts_with("route::query_field"), "{rendered}");
-    assert!(rendered.contains("well-known type"), "{rendered}");
+    let diagnostics = problems(&[("t.proto", source.as_str())], &["t.proto"]);
+    let found: Vec<(elm_connect_gen::Code, &str, &str)> = diagnostics
+        .iter()
+        .map(|problem| (problem.code(), problem.message(), problem.help_text()))
+        .collect();
+    assert_eq!(
+        found,
+        [(
+            elm_connect_gen::Code::RouteQueryField,
+            "The HTTP rule of `t.v1.S.At` cannot send the request as query parameters: \
+             `google.protobuf.Timestamp` is a well-known type, whose JSON is not an object of \
+             its fields.",
+            "Send the request as the body: set `body: \"*\"`, under `post`, `put` or `patch`. \
+             Without a `body`, a rule sends the request's fields as query parameters."
+        )]
+    );
+    // It points where a field's problem does: at the rule.
+    assert_eq!(
+        diagnostics.iter().next().unwrap().sites()[0].label,
+        "in this rule"
+    );
 }
 
 #[test]

@@ -1,42 +1,36 @@
 options::unknown_target
 
-  × The target `billing` of `int64` names nothing elm-connect generates; the
-  │ generated package is `billing.v1`.
-  help: No file declares the package `billing`, and a package target covers
-        only the package it names, not the packages below it. For
-        `billing.v1`, give `int64=billing.v1:int`, or give
-        `int64=billing.*:int` for every package below `billing`.
+  × `int64` is set for `billing`, which names nothing in the generated package
+  │ `billing.v1`.
+  help: Use `int64=billing.v1:int` for the package `billing.v1`, or
+        `int64=billing.*:int` for every package below `billing`. No file
+        declares a package `billing`.
 
 options::unknown_target
 
-  × The target `billing.v1.*` of `int64` names nothing elm-connect generates;
-  │ the generated package is `billing.v1`.
-  help: `billing.v1.*` covers the packages below `billing.v1`, not
-        `billing.v1` itself, and none is generated. For `billing.v1`, give
-        `int64=billing.v1:int`.
+  × `int64` is set for `billing.v1.*`, which covers no generated package.
+  help: Use `int64=billing.v1:int` for `billing.v1` itself. `billing.v1.*`
+        covers only the packages below it.
 
 options::invalid_target
 
-  × The target `billing.v1.Invoice.*` of `int64` puts a wildcard after a
+  × `int64` is set for `billing.v1.Invoice.*`, but a wildcard cannot follow a
   │ message.
-  help: A wildcard is the last part of a package name and covers the packages
-        below it, so it cannot follow a message. To cover
-        `billing.v1.Invoice`, name it: `int64=billing.v1.Invoice:int`.
+  help: To cover everything in `billing.v1.Invoice`, name it:
+        `int64=billing.v1.Invoice:int`. A wildcard covers the packages below a
+        name.
 
 options::unknown_target
 
-  × The target `ledger.*` of `int64` names nothing elm-connect generates; the
-  │ generated package is `billing.v1`.
-  help: A target of `int64` names a field, message or package by its proto
-        full name, as declared (`notes.v1.Note.page_count`, not `pageCount`),
-        nested names dotted.
+  × `int64` is set for `ledger.*`, which names nothing in the generated
+  │ package `billing.v1`.
+  help: Name a field, message or package by its proto full name, as declared:
+        `notes.v1.Note.page_count`, not `pageCount`.
 
 options::unknown_target
 
-  × The target `shared.*` of `int64` is a wildcard covering `shared.v1`, which
-  │ is not generated.
-  help: A target reaches only the generated packages, and only packages with a
-        file to generate are generated. To generate `shared.v1`, add `shared/
-        v1/money.proto` to the files to generate: with buf, run `buf generate
-        --include-imports`; with protoc, name `shared/v1/money.proto` on the
-        command line; with the elm-connect CLI, pass `--include-imports`.
+  × `int64` is set for `shared.*`, a wildcard covering `shared.v1`, which is
+  │ not generated.
+  help: To generate `shared.v1`, pass `--include-imports` to `elm-connect gen`
+        or `buf generate`, or name `shared/v1/money.proto` on the protoc
+        command line.

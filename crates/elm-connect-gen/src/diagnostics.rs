@@ -1,9 +1,14 @@
 //! Diagnostics shared by both entry points: what the generator reports
 //! about a user's protos, and how it renders.
 //!
-//! Every [`Problem`] has a short [`Code`], a message saying what was found,
-//! and a help sentence saying what was expected, in the register of Elm's
-//! compiler. A problem points at its proto sources through [`Site`]s:
+//! Every [`Problem`] has a short [`Code`], a message and a help, written
+//! for the person running the generator, who knows protobuf and Elm and
+//! not this crate. The message says what is wrong with which element, in
+//! one sentence, naming the element as its proto does. The help says what
+//! to do, the likeliest fix first and as something to type (an option in
+//! the front end's [`Spelling`], a proto edit), a "Did you mean" alone when
+//! there is one; then at most one sentence on why, when that helps choose
+//! the fix. A problem points at its proto sources through [`Site`]s:
 //! a file name and, when the compiler recorded source info, a line and
 //! column span. Turning those into snippets needs the source text, which
 //! the protoc plugin does not have; [`Diagnostics::attach_sources`] adds it
@@ -347,12 +352,12 @@ impl Problem {
         self.warning
     }
 
-    /// What was found.
+    /// What is wrong, and with which element.
     pub fn message(&self) -> &str {
         &self.message
     }
 
-    /// What was expected, and what to do about it.
+    /// What to do about it.
     pub fn help_text(&self) -> &str {
         &self.help
     }
@@ -362,7 +367,8 @@ impl Problem {
         &self.sites
     }
 
-    /// Two fields of `message` become the same Elm record field `elm_name`.
+    /// Two fields of `message`, or a field and a oneof, become the same
+    /// Elm record field `elm_name`.
     pub fn field_collision(
         message: &str,
         elm_name: &str,
@@ -373,16 +379,15 @@ impl Problem {
     ) -> Self {
         Problem::new(
             Code::FieldCollision,
-            format!("The message `{message}` has two fields that both become `{elm_name}` in Elm."),
             format!(
-                "Elm record fields are the proto field names in lowerCamelCase, so names that \
-                 differ only in underscores, the case of their leading capitals or reserved-word \
-                 escaping end up the same (`ID` and `id`), and a record cannot have two fields \
-                 with one name. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of them in the proto, or rename one with {rename}.")
-                )
+                "The message `{message}` has two names that both become the Elm field \
+                 `{elm_name}`."
+            ),
+            rename_escape(
+                renamed,
+                rename,
+                "Elm field names are the proto names in lowerCamelCase, so the two end up the \
+                 same.",
             ),
             vec![first, second],
         )
@@ -400,30 +405,18 @@ impl Problem {
         records: bool,
         renamed: Option<&str>,
     ) -> Self {
-        let (definitions, becomes, constructors) = if records {
-            (
-                "messages",
-                "the Elm type and record constructor",
-                " A message's record constructor takes its type's name, so the two collide as \
-                 constructors too, and one rename parts both.",
-            )
-        } else {
-            ("definitions", "the Elm type", "")
-        };
+        let two = if records { "messages" } else { "names" };
         Problem::new(
             Code::TypeCollision,
             format!(
-                "The package `{package}` has two {definitions} that both become {becomes} \
+                "The package `{package}` has two {two} that both become the Elm type \
                  `{elm_name}`."
             ),
-            format!(
-                "Every message, enum and oneof of a package becomes a type in one Elm module, \
-                 nested names joined (`Outer.Inner` becomes `OuterInner`), and a module cannot \
-                 define two types with one name.{constructors} {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of them in the proto, or rename one with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "A package's messages, enums and oneofs all become types in one Elm module, \
+                 with nested names joined (`Outer.Inner` becomes `OuterInner`).",
             ),
             vec![first, second],
         )
@@ -442,17 +435,14 @@ impl Problem {
         Problem::new(
             Code::ConstructorCollision,
             format!(
-                "The package `{package}` has two definitions that both become the Elm \
-                 constructor `{elm_name}`."
+                "The package `{package}` has two names that both become the Elm constructor \
+                 `{elm_name}`."
             ),
-            format!(
-                "Enum values, oneof cases and the record constructor of every message all share \
-                 one constructor namespace in an Elm module, so these cannot both keep this name. \
-                 {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of them in the proto, or rename one with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "Enum values, oneof cases and message record constructors share one set of \
+                 constructor names in an Elm module.",
             ),
             vec![first, second],
         )
@@ -469,20 +459,18 @@ impl Problem {
         renamed: Option<&str>,
     ) -> Self {
         let escape = match renamed {
-            Some(option) => format!("That name comes from {option}: give it another there."),
-            None => format!("Rename the other one with {rename}, or in the proto."),
+            Some(option) => format!("The name comes from {option}. Change it there."),
+            None => format!("Use {rename}, or rename that element in the proto."),
         };
         Problem::new(
             Code::ConstructorCollision,
             format!(
-                "The package `{package}` has two definitions that both become the Elm \
-                 constructor `{elm_name}`."
+                "The package `{package}` has two names that both become the Elm constructor \
+                 `{elm_name}`."
             ),
             format!(
-                "An enum that `unknown_enums` keeps gains a last constructor, its Elm name \
-                 followed by `Unrecognized`, which holds the number of a value the client does \
-                 not know. It shares one constructor namespace in the Elm module with enum \
-                 values, oneof cases and the record constructor of every message. {escape}"
+                "{escape} The other name is the extra constructor of an enum kept by \
+                 `unknown_enums`: its Elm name followed by `Unrecognized`."
             ),
             vec![first, second],
         )
@@ -493,9 +481,8 @@ impl Problem {
         let file = site.file.clone();
         Problem::new(
             Code::InvalidModule,
-            format!("The file `{file}` has no package declaration."),
-            "elm-connect generates one Elm module per proto package, so every generated file \
-             needs a package, like `package notes.v1;`.",
+            format!("The file `{file}` has no `package` statement."),
+            "Add one, such as `package notes.v1;`. Each package becomes an Elm module.",
             vec![site],
         )
     }
@@ -505,39 +492,39 @@ impl Problem {
         Problem::new(
             Code::InvalidModule,
             format!(
-                "The package `{package}` cannot become an Elm module name: its segment \
-                 `{segment}` does not start with a letter."
+                "The package `{package}` has no Elm module name: its part `{segment}` does not \
+                 start with a letter."
             ),
             format!(
-                "Each package segment becomes a segment of the Elm module name in PascalCase \
-                 (`notes.v1` becomes `Notes.V1`), and an Elm module segment must start with a \
-                 letter. Rename the package, or rename it with \
-                 {rename}."
+                "Rename the package, or give it an Elm name with {rename}. Each part of a \
+                 package name becomes a part of the module name (`notes.v1` becomes \
+                 `Notes.V1`)."
             ),
             vec![site],
         )
     }
 
     /// The type `proto_name` becomes `converted`, which is not an Elm type
-    /// name.
+    /// name; `converted` is empty for a name that is only underscores.
     pub fn invalid_type(proto_name: &str, converted: &str, site: Site, rename: &str) -> Self {
         Problem::new(
             Code::InvalidType,
-            format!(
-                "The type `{proto_name}` becomes `{converted}` in Elm, which is not a valid Elm \
-                 type name."
+            no_elm_name(
+                &format!("The type `{proto_name}`"),
+                converted,
+                "a valid type name",
             ),
             format!(
-                "Elm type names must start with an uppercase letter. Rename the proto type so its \
-                 PascalCase form starts with one, or rename it with \
-                 {rename}."
+                "Rename it in the proto, or give it an Elm name with {rename}. An Elm type \
+                 name must start with an uppercase letter."
             ),
             vec![site],
         )
     }
 
     /// The field (or oneof) `proto_name` of `message` becomes `converted`,
-    /// which is not an Elm record field name.
+    /// which is not an Elm record field name; `converted` is empty for a
+    /// name that is only underscores.
     pub fn invalid_field(
         message: &str,
         proto_name: &str,
@@ -547,15 +534,14 @@ impl Problem {
     ) -> Self {
         Problem::new(
             Code::InvalidField,
-            format!(
-                "The field `{proto_name}` of `{message}` becomes `{converted}` in Elm, which is \
-                 not a valid record field name."
+            no_elm_name(
+                &format!("The name `{proto_name}` in `{message}`"),
+                converted,
+                "a valid record field name",
             ),
             format!(
-                "Elm record fields must start with a letter. elm-connect drops a proto field \
-                 name's underscores and lowercases its leading capitals, so a name that is only \
-                 underscores, or has a digit before its first letter, has no Elm field name. \
-                 Rename it in the proto, or rename it with {rename}."
+                "Rename it in the proto, or give it an Elm name with {rename}. An Elm field \
+                 name must start with a lowercase letter."
             ),
             vec![site],
         )
@@ -563,7 +549,8 @@ impl Problem {
 
     /// The oneof member `proto_name` of `message` has a constructor whose
     /// ending, converted as a field name is, is `converted`, which is not an
-    /// Elm value name.
+    /// Elm value name; `converted` is empty for a name that is only
+    /// underscores.
     pub fn invalid_member_value(
         message: &str,
         proto_name: &str,
@@ -572,16 +559,13 @@ impl Problem {
     ) -> Self {
         Problem::new(
             Code::InvalidField,
-            format!(
-                "The oneof field `{proto_name}` of `{message}` has the descriptor value \
-                 `{converted}` in Elm, which is not a valid value name."
+            no_elm_name(
+                &format!("The oneof field `{proto_name}` of `{message}`"),
+                converted,
+                "a valid value name",
             ),
-            "A oneof member's descriptor, in its message's descriptor module, is named for \
-             the end of its constructor: the member's name in PascalCase, its leading \
-             capitals lowercased (`_legacy` becomes `legacy`, `URL` `url`). That must start \
-             with a letter, so a name that is only underscores, or has a digit before its \
-             first letter, has none. Rename it in the proto; a `rename` of the member renames \
-             its constructor, not this value.",
+            "Rename it in the proto so that its name starts with a letter. A `rename` changes \
+             the field's constructor, not this value in the message's descriptor module.",
             vec![site],
         )
     }
@@ -591,13 +575,9 @@ impl Problem {
     pub fn unsupported_well_known(referrer: &Referrer, type_name: &str, site: Site) -> Self {
         Problem::new(
             Code::UnsupportedWellKnown,
-            format!(
-                "{referrer} has type `{type_name}`, a well-known type elm-connect has no Elm \
-                 mapping for."
-            ),
-            "The supported well-known types are Timestamp, Duration, FieldMask, Empty, Any, \
-             Struct, Value, ListValue and the wrappers like Int32Value. Use one of those, or a \
-             message of your own.",
+            format!("{referrer} has type `{type_name}`, which elm-connect does not support."),
+            "Use a message of your own, or a supported well-known type: Timestamp, Duration, \
+             FieldMask, Empty, Any, Struct, Value, ListValue or a wrapper such as Int32Value.",
             vec![site],
         )
     }
@@ -614,16 +594,10 @@ impl Problem {
         Problem::new(
             Code::NotGenerated,
             format!(
-                "{referrer} refers to `{type_name}`, but the package `{package}` is not being \
+                "{referrer} refers to `{type_name}`, but the package `{package}` is not \
                  generated."
             ),
-            format!(
-                "Generated Elm modules import the modules of every package they refer to, so \
-                 those packages must be generated too, and only packages with a file to \
-                 generate are. Add `{file}` to the files to generate: with buf, run `buf \
-                 generate --include-imports`; with protoc, name `{file}` on the command line; \
-                 with the elm-connect CLI, pass `--include-imports`."
-            ),
+            generate_package(package, file),
             vec![site],
         )
     }
@@ -635,14 +609,12 @@ impl Problem {
         Problem::new(
             Code::Streaming,
             format!(
-                "The method `{method}` is {which} streaming, and streaming methods are not \
-                 supported."
+                "The method `{method}` is {which} streaming, and elm-connect generates unary \
+                 calls only."
             ),
             format!(
-                "elm-connect generates unary calls only: Connect streaming and the transcoders' \
-                 streaming each frame messages differently, and neither has an Elm design yet. \
-                 Pass {} to leave this method out, or {} to leave every streaming method out, \
-                 and generate the rest.",
+                "To generate the rest, leave this method out with {}, or every streaming method \
+                 with {}.",
                 spelling.option("streaming_methods", &format!("{method}:skip")),
                 spelling.option("streaming_methods", "skip")
             ),
@@ -652,23 +624,14 @@ impl Problem {
 
     /// The method `method` streams (`which`, as for [`Problem::streaming`])
     /// and `streaming_methods` is `skip` for it, which leaves it out of its
-    /// service's module: a warning. `spelling` writes the settings that
-    /// skip it.
+    /// service's module: a warning. `spelling` writes the option's name.
     pub fn streaming_skipped(method: &str, which: &str, site: Site, spelling: Spelling) -> Self {
         Problem::new(
             Code::Streaming,
+            format!("The method `{method}` is {which} streaming, so no call is generated for it."),
             format!(
-                "The method `{method}` is {which} streaming, so it is left out of the \
-                 generated code."
-            ),
-            format!(
-                "elm-connect generates unary calls only, and {} is `skip` for this method, which \
-                 {} sets for it alone and {} for every streaming method, so it is left out of its \
-                 service's module rather than failing. Calls to this method are not generated; \
-                 drop the setting that skips it to make it an error again.",
-                spelling.key("streaming_methods"),
-                spelling.option("streaming_methods", &format!("{method}:skip")),
-                spelling.option("streaming_methods", "skip")
+                "{} is `skip` for this method. elm-connect generates unary calls only.",
+                spelling.key("streaming_methods")
             ),
             vec![site],
         )
@@ -679,22 +642,19 @@ impl Problem {
     /// `unbound_methods` is `error` for it. `spelling` writes the settings
     /// the help names.
     pub fn unbound_method(method: &str, site: Site, spelling: Spelling) -> Self {
+        let route = match method.rsplit_once('.') {
+            Some((service, name)) => format!("POST /{service}/{name}"),
+            None => format!("POST /{method}"),
+        };
         Problem::new(
             Code::UnboundMethod,
-            format!("The method `{method}` has no `google.api.http` rule."),
             format!(
-                "{} is `error` for this method, which {} sets for it alone and {} for every \
-                 method, so the method needs a rule. Without one, a call over transcoding takes \
-                 the implicit route, \
-                 `POST /<package>.<Service>/<Method>` with the request as its body, which \
-                 grpc-gateway serves with `generate_unbound_methods`, Envoy's transcoder with \
-                 `auto_mapping`, and a Connect handler always (Vanguard v0.5 serves rules alone, \
-                 and leaves the route to a Connect handler mounted beside it). Add a rule to the \
-                 method, or, if the server serves that route, set {} for this method or {} (the \
-                 default) for every method.",
-                spelling.key("unbound_methods"),
-                spelling.option("unbound_methods", &format!("{method}:error")),
-                spelling.option("unbound_methods", "error"),
+                "The method `{method}` has no `google.api.http` rule, and `unbound_methods` is \
+                 `error` for it."
+            ),
+            format!(
+                "Add a rule to the method. If the server serves `{route}` for it, set {} \
+                 instead, or {} for every method.",
                 spelling.option("unbound_methods", &format!("{method}:implicit")),
                 spelling.option("unbound_methods", "implicit")
             ),
@@ -717,14 +677,11 @@ impl Problem {
                 "The service `{service}` has two methods that both become the Elm value \
                  `{elm_name}`."
             ),
-            format!(
-                "A service's module defines one value per method, its name with its leading \
-                 capitals lowercased and underscores dropped, so names that differ only in those \
-                 ways end up the same, and a module cannot define two values with one name. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of the methods in the proto, or rename one with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "A method's Elm name is its proto name with underscores dropped and leading \
+                 capitals lowercased.",
             ),
             vec![first, second],
         )
@@ -744,19 +701,13 @@ impl Problem {
             Code::ValueCollision,
             format!(
                 "The service `{service}` has a method that becomes the Elm value \
-                 `{elm_name}`, which is another method's descriptor."
+                 `{elm_name}`, the name of another method's descriptor."
             ),
-            format!(
-                "A service's module defines two values per method: its call, its name with its \
-                 leading capitals lowercased and underscores dropped, and its descriptor, \
-                 `descriptor` followed by the call's name with the first letter uppercased. So a \
-                 method named for another's descriptor (`DescriptorGetNote` beside `GetNote`) \
-                 takes that descriptor's name, and a module cannot define two values with one \
-                 name. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of the methods in the proto, or rename one with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "Every method also gets a descriptor value, named `descriptor` followed by its \
+                 Elm name (`descriptorGetNote` for `GetNote`).",
             ),
             vec![first, second],
         )
@@ -776,18 +727,14 @@ impl Problem {
             Code::ValueCollision,
             format!(
                 "The service `{service}` has a method that becomes the Elm value \
-                 `{elm_name}`, which is another method's route function."
+                 `{elm_name}`, the name of another method's route function."
             ),
-            format!(
-                "A service's module defines a route function per HTTP binding of a method: \
-                 `route` followed by the call's name with the first letter uppercased and the \
-                 binding's number. So a method named for another's route function \
-                 (`RouteGetNote0` beside `GetNote`) takes that function's name, and a module \
-                 cannot define two values with one name. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of the methods in the proto, or rename one with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "Every HTTP binding of a method gets a route function, named `route` followed \
+                 by the method's Elm name and the binding's number (`routeGetNote0` for \
+                 `GetNote`).",
             ),
             vec![first, second],
         )
@@ -800,14 +747,13 @@ impl Problem {
         Problem::new(
             Code::UntypedRoute,
             format!(
-                "elm-connect cannot write the route function of binding {binding} of \
-                 `{method}`, `{verb} {template}`, although the binding resolved."
+                "elm-connect cannot generate the route function of binding {binding} of \
+                 `{method}` (`{verb} {template}`)."
             ),
-            "Every HTTP binding the generator accepts becomes a route function, so this is a \
-             bug in elm-connect, not in your protos. Please report it at \
+            "This is a bug in elm-connect, not in your protos. Please report it at \
              https://github.com/bruckner/elm-connect/issues with the method's request message \
-             and its `google.api.http` rule. Meanwhile, the method can be generated without \
-             this binding.",
+             and its `google.api.http` rule. Until it is fixed, remove this binding from the \
+             rule to generate the rest.",
             Vec::new(),
         )
     }
@@ -826,20 +772,14 @@ impl Problem {
         Problem::new(
             Code::CodecCollision,
             format!(
-                "The package `{package}` has two definitions whose codecs both become the Elm \
+                "The package `{package}` has two types whose codecs both become the Elm \
                  {values}."
             ),
-            format!(
-                "A message's protobuf binary codecs are named for its JSON codecs with `Binary` \
-                 at the end (`encodeNoteBinary` beside `encodeNote`), as is a oneof's binary \
-                 encoder, so the JSON codecs of a type named for a message or oneof with \
-                 `Binary` at the end (`NoteBinary` beside `Note`) take the same names, and a \
-                 module cannot define two values with one name. Every message has both codecs, \
-                 whatever the `codec` option says. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of them in the proto, or rename one with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "A binary codec is named with `Binary` at the end (`encodeNoteBinary` for \
+                 `Note`), which is also the name of a JSON codec of a type named `NoteBinary`.",
             ),
             vec![first, second],
         )
@@ -859,19 +799,15 @@ impl Problem {
         Problem::new(
             Code::CodecCollision,
             format!(
-                "The package `{package}` has two definitions whose codecs both become the Elm \
+                "The package `{package}` has two types whose codecs both become the Elm \
                  {values}."
             ),
-            format!(
-                "Every enum has a second JSON decoder, giving `Nothing` for a value it does not \
-                 know, named with `Maybe` before the enum's name (`decodeMaybeStatus` beside \
-                 `decodeStatus`), so the JSON decoder of a type named for an enum with `Maybe` \
-                 in front (`MaybeStatus` beside `Status`) takes the same name, and a module \
-                 cannot define two values with one name. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of them in the proto, or rename one with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "Every enum has a JSON decoder named with `Maybe` in front \
+                 (`decodeMaybeStatus` for `Status`), which is also the name of the JSON \
+                 decoder of a type named `MaybeStatus`.",
             ),
             vec![first, second],
         )
@@ -892,19 +828,15 @@ impl Problem {
         Problem::new(
             Code::CodecCollision,
             format!(
-                "The package `{package}` has two definitions whose codecs both become the Elm \
+                "The package `{package}` has two types whose codecs both become the Elm \
                  {values}."
             ),
-            format!(
-                "The JSON decoder of a message or oneof that holds a \
-                 `google.protobuf.Any`, directly or through its fields, takes the registry and \
-                 is named with `With` at the end (`decodeNoteWith`), so the JSON decoder of a \
-                 type named for it with `With` at the end (`NoteWith` beside `Note`) takes the \
-                 same name, and a module cannot define two values with one name. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of them in the proto, or rename one with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "A type that can contain a `google.protobuf.Any` has a JSON decoder named with \
+                 `With` at the end (`decodeNoteWith` for `Note`), which is also the name of \
+                 the JSON decoder of a type named `NoteWith`.",
             ),
             vec![first, second],
         )
@@ -923,19 +855,14 @@ impl Problem {
         Problem::new(
             Code::ValueCollision,
             format!(
-                "The descriptor module of `{message}` would define the Elm value \
-                 `{elm_name}` twice."
+                "The message `{message}` has two fields that both become the Elm value \
+                 `{elm_name}` in its descriptor module."
             ),
-            format!(
-                "A message's descriptor module (`Notes.V1.Note` for `notes.v1.Note`) defines \
-                 `descriptor`, the message's descriptor, and one value per field, named as its \
-                 record field is (a oneof member's for the end of its constructor; a field \
-                 named `descriptor` takes `descriptor_`), so two fields whose values meet cannot \
-                 both be defined. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename the field in the proto, or rename it with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "The descriptor module has a value for each field, named as the field is in \
+                 the record, or for a oneof field after the field itself.",
             ),
             vec![first, second],
         )
@@ -953,18 +880,12 @@ impl Problem {
     ) -> Self {
         Problem::new(
             Code::ModuleCollision,
-            format!("Two generated modules both become the Elm module `{elm_module}`."),
-            format!(
-                "Every package becomes an Elm module (`notes.v1` becomes `Notes.V1`), and every \
-                 service, message and enum becomes a module inside its package's \
-                 (`notes.v1.NotesService` becomes `Notes.V1.NotesService`, the descriptors of \
-                 `notes.v1.Note` are in `Notes.V1.Note`), each segment in PascalCase, so one can \
-                 take the name of another or of a package nested in its own, and names that \
-                 differ only in case or underscores end up the same. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of them in the proto, or rename one with {rename}.")
-                )
+            format!("Two proto names both become the Elm module `{elm_module}`."),
+            rename_escape(
+                renamed,
+                rename,
+                "Packages, services, messages and enums each become an Elm module, with every \
+                 part of the name in PascalCase (`notes.v1.Note` becomes `Notes.V1.Note`).",
             ),
             vec![first, second],
         )
@@ -981,14 +902,11 @@ impl Problem {
         Problem::new(
             Code::ModuleCollision,
             format!(
-                "The generated modules `{first}` and `{second}` differ only in case, so they \
-                 are written to the same file on macOS and Windows."
+                "The Elm modules `{first}` and `{second}` differ only in case, so macOS and \
+                 Windows would write them to the same file."
             ),
             format!(
-                "Each module is written to a file named for it (`Notes.V1` to \
-                 `Notes/V1.elm`), and the default file systems of macOS and Windows ignore \
-                 case, so one of these would overwrite the other. Rename one of them in the \
-                 proto, or rename one with {escapes}."
+                "Rename one of them in the proto, or give one another Elm name with {escapes}."
             ),
             vec![sites.0, sites.1],
         )
@@ -1008,9 +926,8 @@ impl Problem {
             Code::ReservedModule,
             format!("The {what} becomes the Elm module `{module}`, which is a module of {owner}."),
             format!(
-                "An application that depends on {owner} cannot define a module of the same \
-                 name: every `import {module}`, in the generated code or the application's, \
-                 becomes ambiguous. Move the module with {escapes}."
+                "Move it with {escapes}. With two modules named `{module}`, every `import \
+                 {module}` is ambiguous."
             ),
             vec![site],
         )
@@ -1033,12 +950,9 @@ impl Problem {
                  file name on Windows."
             ),
             format!(
-                "Each module is written to a file named for it (`Notes.V1.Note` to \
-                 `Notes/V1/Note.elm`), and Windows reserves `CON`, `PRN`, `AUX`, `NUL`, \
-                 `COM1` to `COM9` and `LPT1` to `LPT9` as file names in any case and with any \
-                 extension, so `{segment}.elm` or a directory `{segment}` cannot be created \
-                 there and git refuses to check it out. It is refused on every OS so that \
-                 generated code can be checked out anywhere. Rename it with {rename}."
+                "Give it another Elm name with {rename}. Windows cannot create a file \
+                 `{segment}.elm` or a directory `{segment}`, so the generated code could not \
+                 be checked out there."
             ),
             vec![site],
         )
@@ -1046,27 +960,39 @@ impl Problem {
 
     /// The generated modules `modules`, sorted, are named for the runtime's
     /// namespaces or sit inside them; `module_prefix` and `rename` are the
-    /// options that move them, as their reader writes them. A warning.
-    pub fn runtime_namespace(modules: &[String], module_prefix: &str, rename: &str) -> Self {
+    /// options that move them, as their reader writes them. `prefix` is
+    /// the `module_prefix` option as given (`` `module_prefix=Proto` ``),
+    /// when the prefix is itself in one of those namespaces: every module
+    /// is then inside it, a renamed package's too, so only another prefix
+    /// moves them. A warning.
+    pub fn runtime_namespace(
+        modules: &[String],
+        module_prefix: &str,
+        rename: &str,
+        prefix: Option<&str>,
+    ) -> Self {
         let names: Vec<String> = modules.iter().map(|module| format!("`{module}`")).collect();
-        let (subject, verb) = match names.as_slice() {
-            [_] => ("module", "is"),
-            _ => ("modules", "are"),
+        let (subject, verb, it, packages) = match names.as_slice() {
+            [_] => ("module", "begins", "it", "its package"),
+            _ => ("modules", "begin", "them", "their packages"),
+        };
+        let fix = match prefix {
+            Some(given) => {
+                format!("Change {given} to a prefix that does not begin with `Rpc` or `Proto`.")
+            }
+            None => format!("Move {it} with {module_prefix}, or rename {packages} with {rename}."),
         };
         Problem::new(
             Code::RuntimeNamespace,
             format!(
-                "The generated {subject} {} {verb} in a namespace of the runtime package \
-                 {}.",
+                "The generated {subject} {} {verb} with `Rpc` or `Proto`, the names the \
+                 runtime package {} uses for its own modules.",
                 join_words(&names),
                 crate::naming::RUNTIME_PACKAGE
             ),
             format!(
-                "The runtime package's modules are named `Rpc` and `Proto` or sit inside them, \
-                 and it may add modules there in any release, a minor or patch one included. \
-                 A generated module there compiles today, but one the runtime adds later of the \
-                 same name makes every import of it ambiguous. Move them with {module_prefix}, \
-                 or rename their packages with {rename}."
+                "{fix} A later release of the runtime may add a module of the same name, which \
+                 would make its imports ambiguous."
             ),
             Vec::new(),
         )
@@ -1088,9 +1014,9 @@ impl Problem {
             Code::ShadowingModule,
             format!("The {what} becomes the Elm module `{module}`, which is a module of {owner}."),
             format!(
-                "Generated code does not import {owner}, so this compiles, but an application \
-                 that depends on {owner} cannot import `{module}`: the import is ambiguous. \
-                 Move the module with {escapes}."
+                "Move it with {escapes}. The generated code compiles, but an application that \
+                 also uses {owner} cannot import `{module}`, because two modules have that \
+                 name."
             ),
             vec![site],
         )
@@ -1113,15 +1039,10 @@ impl Problem {
         Problem::new(
             Code::ReservedName,
             format!(
-                "The {what} becomes the Elm {kind} `{name}`, but its module also uses \
-                 `{home}.{name}` as `{name}`."
+                "The {what} becomes the Elm {kind} `{name}`, which its module already uses for \
+                 `{home}.{name}`."
             ),
-            format!(
-                "Generated code refers to some types and constructors of elm/core \
-                 unqualified, as Elm code conventionally does, so a {kind} of the same name in \
-                 the same module takes their place and the module does not compile. Rename it \
-                 with {rename}."
-            ),
+            format!("Give it another Elm name with {rename}."),
             site.into_iter().collect(),
         )
     }
@@ -1132,14 +1053,12 @@ impl Problem {
         Problem::new(
             Code::InvalidService,
             format!(
-                "The service `{service}` cannot become an Elm module name: its name does not \
-                 start with a letter."
+                "The service `{service}` has no Elm module name: its name does not start with \
+                 a letter."
             ),
             format!(
-                "Each service becomes an Elm module inside its package's, named for the service \
-                 in PascalCase (`notes.v1.Notes` becomes `Notes.V1.Notes`), and an Elm module \
-                 segment must start with a letter. Rename the service, or rename it with \
-                 {rename}."
+                "Rename the service, or give it an Elm name with {rename}. A service becomes \
+                 an Elm module named after it (`notes.v1.Notes` becomes `Notes.V1.Notes`)."
             ),
             vec![site],
         )
@@ -1153,8 +1072,8 @@ impl Problem {
             E::NoPattern => (
                 Code::RouteRule,
                 format!("{binding} has no path."),
-                "A rule sets one of `get`, `put`, `post`, `delete` or `patch` to a path \
-                 template, or `custom` to a kind and a path."
+                "Set one of `get`, `put`, `post`, `delete` or `patch` to a path, or `custom` to \
+                 a kind and a path."
                     .into(),
             ),
             E::CustomKind { kind, reason } => (
@@ -1163,31 +1082,29 @@ impl Problem {
                     "{binding} has the custom kind `{}`, which {reason}.",
                     kind.escape_debug()
                 ),
-                "A `custom` rule's kind is the request's HTTP method: a token of letters, \
-                 digits and ``!#$%&'*+-.^_`|~`` (RFC 9110), and not `CONNECT`, `TRACE` or \
-                 `TRACK`, which browsers refuse."
+                "Use an HTTP method name, such as `HEAD` or `OPTIONS`. Browsers refuse to send \
+                 `CONNECT`, `TRACE` and `TRACK`."
                     .into(),
             ),
             E::NestedBindings => (
                 Code::RouteRule,
                 format!("{binding} has additional bindings of its own."),
-                "`google/api/http.proto` allows additional bindings one level deep only. Move \
-                 the nested bindings up into the rule's own `additional_bindings`."
+                "Move them into the rule's own `additional_bindings`. Bindings nest only one \
+                 level deep."
                     .into(),
             ),
             E::Syntax { template, error } => (
                 Code::RouteTemplate,
-                format!("{binding} has the path `{template}`, which does not parse: {error}."),
-                "A path template is `/` and segments separated by `/`, each a literal, `*`, \
-                 `**` (last only) or a variable like `{name}` or `{name=messages/*}`, \
-                 optionally followed by a custom verb like `:cancel`."
+                format!("{binding} has the path `{template}`, which is not valid: {error}."),
+                "A path is `/` followed by segments separated by `/`. Each segment is a \
+                 literal, `*`, `**` (last only) or a variable such as `{name}` or \
+                 `{name=messages/*}`, and a custom verb such as `:cancel` may end the path."
                     .into(),
             ),
             E::UnboundWildcard { template } => (
                 Code::RouteTemplate,
                 format!("{binding} has the path `{template}`, with a wildcard outside a variable."),
-                "A client fills each path segment from a request field, and a bare `*` or `**` \
-                 names none. Bind it to a field, like `{name=*}`."
+                "Put it in a variable, such as `{name=*}`, so that a request field fills it."
                     .into(),
             ),
             E::PathField {
@@ -1197,18 +1114,17 @@ impl Problem {
             } => (
                 Code::RoutePathField,
                 format!("{binding} binds `{{{field}}}` in its path, but {reason}."),
-                format!(
-                    "{}A path variable names a non-repeated field of the request, possibly \
-                     through singular message fields (`{{book.name}}`), that holds a scalar, \
-                     an enum, or a Timestamp, Duration, FieldMask or wrapper, whose JSON is \
-                     one value.",
-                    did_you_mean(suggestion.as_deref())
-                ),
+                suggest(suggestion.as_deref(), || {
+                    "Name a field of the request that is not repeated and holds a scalar, an \
+                     enum, or a Timestamp, Duration, FieldMask or wrapper. A field inside a \
+                     message field is written `{book.name}`."
+                        .to_owned()
+                }),
             ),
             E::PathFieldTwice { field } => (
                 Code::RoutePathField,
                 format!("{binding} binds `{{{field}}}` in its path twice."),
-                "Each field can fill one path variable. Remove one of them.".into(),
+                "Remove one of them. A field fills only one path variable.".into(),
             ),
             E::BodyField {
                 field,
@@ -1217,11 +1133,11 @@ impl Problem {
             } => (
                 Code::RouteBodyField,
                 format!("{binding} has `body: \"{field}\"`, but {reason}."),
-                format!(
-                    "{}`body` is `*` for every field not in the path, or the name of a \
-                     top-level singular message field of the request, or left out for no body.",
-                    did_you_mean(suggestion.as_deref())
-                ),
+                suggest(suggestion.as_deref(), || {
+                    "Set `body` to `*` for every field not in the path, or to a non-repeated \
+                     message field of the request, or leave it out."
+                        .to_owned()
+                }),
             ),
             E::GetBody { method, body } => (
                 Code::RouteGetBody,
@@ -1232,11 +1148,8 @@ impl Problem {
                     body.escape_debug(),
                     method.escape_debug()
                 ),
-                "`google/api/http.proto` maps `body` for the methods that allow a request \
-                 body, and a browser drops a GET's or a HEAD's, so the server would read the \
-                 request without those fields. Leave `body` out, to send the fields outside \
-                 the path as query parameters, or bind the method with `post`, `put` or \
-                 `patch`."
+                "Leave `body` out, which sends the fields outside the path as query \
+                 parameters, or bind the method with `post`, `put` or `patch`."
                     .into(),
             ),
             E::ResponseBodyField {
@@ -1246,22 +1159,29 @@ impl Problem {
             } => (
                 Code::RouteResponseBody,
                 format!("{binding} has `response_body: \"{field}\"`, but {reason}."),
+                suggest(suggestion.as_deref(), || {
+                    "Name one of the response's own fields, or leave `response_body` out to \
+                     read the whole response."
+                        .to_owned()
+                }),
+            ),
+            E::QueryRequest { request } => (
+                Code::RouteQueryField,
                 format!(
-                    "{}`response_body` names a top-level field of the response, a generated \
-                     message, or is left out for the whole response.",
-                    did_you_mean(suggestion.as_deref())
+                    "{binding} cannot send the request as query parameters: `{request}` is a \
+                     well-known type, whose JSON is not an object of its fields."
                 ),
+                "Send the request as the body: set `body: \"*\"`, under `post`, `put` or \
+                 `patch`. Without a `body`, a rule sends the request's fields as query \
+                 parameters."
+                    .into(),
             ),
             E::QueryField { field, reason } => (
                 Code::RouteQueryField,
-                format!(
-                    "{binding} sends `{field}` as a query parameter, but {reason}, which has no \
-                     query form."
-                ),
-                "Every request field outside the path and the body is a query parameter, and \
-                 a parameter holds scalars, enums and well-known types with a string form. \
-                 Send the field in the body (`body: \"*\"`, or a body field holding it), or \
-                 move it out of the request."
+                format!("{binding} cannot send `{field}` as a query parameter: {reason}."),
+                "Send the field in the body (`body: \"*\"`, or a body field that contains it), \
+                 or move it out of the request. A query parameter carries a scalar, an enum or \
+                 a well-known type with a string form."
                     .into(),
             ),
         };
@@ -1282,11 +1202,8 @@ impl Problem {
                 "{} matches the same requests as {first}: both are `{shape}`.",
                 capitalized(second)
             ),
-            "`google/api/http.proto` does not say which of two such bindings serves a request, \
-             and no router serves both: Envoy's transcoder answers neither (docs/envoy.md), \
-             Vanguard refuses the second, and grpc-gateway lets one of them win. The client \
-             cannot tell which it faces and sends its method's binding regardless. Give one \
-             of them a different path or HTTP method.",
+            "Give one of them a different path or HTTP method. Servers disagree on which of \
+             the two answers such a request, and none serves both.",
             site.into_iter().collect(),
         )
         .warning()
@@ -1305,8 +1222,6 @@ impl Problem {
         site: Option<Site>,
     ) -> Self {
         const SHOWN: usize = 3;
-        const NESTS: &str = "a message on a cycle of references, a `Value`, `Struct` or \
-                             `ListValue`, or an `Any`";
         let named: Vec<String> = chain.iter().map(|name| format!("`{name}`")).collect();
         let listed = if named.len() > 2 * SHOWN + 1 {
             format!(
@@ -1318,66 +1233,44 @@ impl Problem {
             named.join(", ")
         };
         let through = recursive.map_or_else(String::new, |name| {
-            format!(
-                " It passes through `{name}`, which is on a cycle of references, so it can \
-                 nest deeper still."
-            )
+            format!(" `{name}` is recursive, so the nesting can go deeper still.")
         });
-        let shorten = format!(
-            "Shorten the chain to {limit} messages: merge levels into one message, or hold \
-             the deep part as `bytes`."
-        );
-        let help = if counted > limit {
-            format!(
-                "Most protobuf runtimes refuse to parse a message nested more than {limit} \
-                 deep, and so do elm-connect's reads: they count each message that reaches \
-                 something that nests ({NESTS}), the first {counted} of this chain, so a \
-                 message that fills it fails to read past {limit} levels. {shorten}"
-            )
+        let reads = if counted > limit {
+            "and the generated Elm code refuses this chain too"
         } else {
-            let which = if counted == 0 {
-                "none of this chain's messages does, so they read it to its end".to_owned()
-            } else {
-                format!(
-                    "only the first {counted} of this chain's messages do, so they read the \
-                     rest to its end"
-                )
-            };
-            format!(
-                "Most protobuf runtimes refuse to parse a message nested more than {limit} \
-                 deep, so a server or client on one of them fails on a message that fills this \
-                 chain. elm-connect's reads count only the messages that reach something that \
-                 nests ({NESTS}), and {which}; a chain deep enough overflows the JavaScript \
-                 stack. {shorten}"
-            )
+            "though the generated Elm code does not refuse this chain"
         };
         Problem::new(
             Code::DeepNesting,
             format!(
-                "The message `{}` holds messages nested {} deep: {listed}.{through}",
+                "The message `{}` starts a chain of {} nested messages: {listed}.{through}",
                 chain[0],
                 chain.len()
             ),
-            help,
+            format!(
+                "Shorten the chain to {limit} messages: merge levels into one message, or hold \
+                 the deep part as `bytes`. Most protobuf runtimes refuse a message nested more \
+                 than {limit} deep, {reads}."
+            ),
             site.into_iter().collect(),
         )
         .warning()
     }
 
     /// The method `method`'s name becomes `converted`, which is not an Elm
-    /// value name.
+    /// value name; `converted` is empty for a name that is only
+    /// underscores.
     pub fn invalid_method(method: &str, converted: &str, site: Site, rename: &str) -> Self {
         Problem::new(
             Code::InvalidMethod,
-            format!(
-                "The method `{method}` becomes `{converted}` in Elm, which is not a valid Elm \
-                 value name."
+            no_elm_name(
+                &format!("The method `{method}`"),
+                converted,
+                "a valid value name",
             ),
             format!(
-                "A method's Elm value is its name with underscores dropped and its leading \
-                 capitals lowercased, and must start with a letter, so a name that is only \
-                 underscores, or has a digit before its first letter, has none. Rename the \
-                 method, or rename it with {rename}."
+                "Rename it in the proto, or give it an Elm name with {rename}. An Elm value \
+                 name must start with a lowercase letter."
             ),
             vec![site],
         )
@@ -1396,15 +1289,15 @@ impl Problem {
                 "The packages {} refer to each other in a cycle.",
                 join_words(&names)
             ),
-            "Each proto package becomes one Elm module, and Elm modules cannot import each \
-             other in a cycle. Move the types that refer to each other into one package.",
+            "Move the types that refer to each other into one package. Each package becomes \
+             an Elm module, and Elm modules cannot import each other in a cycle.",
             sites,
         )
     }
 
     /// The `rename` of `proto` gives `elm`, which `proto`, being `what`
     /// (such as "a message"), cannot take: it becomes `becomes` (such as
-    /// "an Elm type"), whose names follow `rule`.
+    /// "an Elm type"), whose names must `rule`.
     pub fn invalid_rename(
         proto: &str,
         elm: &str,
@@ -1415,10 +1308,12 @@ impl Problem {
     ) -> Self {
         Problem::new(
             Code::InvalidRename,
-            format!("The rename of `{proto}` gives `{elm}`, which {what} cannot be named."),
             format!(
-                "`{proto}` is {what}, which becomes {becomes}, and a rename's name is used \
-                 as it is, so it must be {rule}."
+                "The rename of `{proto}` gives `{elm}`, which is not a valid Elm name for {what}."
+            ),
+            format!(
+                "{} becomes {becomes}, so the name must {rule}.",
+                capitalized(what)
             ),
             vec![site],
         )
@@ -1430,8 +1325,8 @@ impl Problem {
         Problem::new(
             Code::InvalidRename,
             format!("The rename of `{proto}` names an enum value alias."),
-            "An alias shares the constructor of the first value declared with its number, and \
-             has no Elm name of its own. Rename that first value instead.",
+            "Rename the first value declared with its number instead. An alias shares that \
+             value's Elm constructor.",
             vec![site],
         )
     }
@@ -1440,16 +1335,13 @@ impl Problem {
     /// element: `packages` are the generated packages, and `suggestion` the
     /// name it most likely meant, if any is close.
     pub fn unknown_rename(proto: &str, packages: &[String], suggestion: Option<&str>) -> Self {
-        let quoted: Vec<String> = packages.iter().map(|p| format!("`{p}`")).collect();
-        let generated = match quoted.as_slice() {
-            [] => "no package is generated".to_owned(),
-            [only] => format!("the generated package is {only}"),
-            _ => format!("the generated packages are {}", join_words(&quoted)),
-        };
         Problem::new(
             Code::UnknownRename,
-            format!("`{proto}` names nothing elm-connect generates; {generated}."),
-            format!("{}{RENAME_PATH_HELP}", did_you_mean(suggestion)),
+            format!(
+                "The rename of `{proto}` names nothing{}.",
+                among_generated(packages)
+            ),
+            suggest(suggestion, || RENAME_PATH_HELP.to_owned()),
             Vec::new(),
         )
     }
@@ -1470,10 +1362,11 @@ impl Problem {
         Problem::new(
             Code::UnknownRename,
             format!(
-                "`{element}` is {what}, and has no {members} `{missing}`{}.",
-                renaming(proto, &format!("{element}.{missing}"))
+                "The rename of `{proto}` names nothing: the {} `{element}` has no {members} \
+                 `{missing}`.",
+                without_article(what)
             ),
-            format!("{}{RENAME_PATH_HELP}", did_you_mean(suggestion)),
+            suggest(suggestion, || RENAME_PATH_HELP.to_owned()),
             vec![site],
         )
     }
@@ -1485,10 +1378,11 @@ impl Problem {
         Problem::new(
             Code::UnknownRename,
             format!(
-                "`{element}` is {what}, and nothing under {what} can be renamed{}.",
-                renaming(proto, element)
+                "The rename of `{proto}` names nothing: the {} `{element}` has nothing inside \
+                 it to rename.",
+                without_article(what)
             ),
-            RENAME_PATH_HELP,
+            format!("Name `{element}` itself instead."),
             vec![site],
         )
     }
@@ -1503,36 +1397,34 @@ impl Problem {
         package: &str,
         file: &str,
     ) -> Self {
-        let of = if element == package {
-            String::new()
+        let not_generated = if element == package {
+            format!("{what} that is not generated")
         } else {
-            format!(" of `{package}`")
+            format!("{what} of `{package}`, which is not generated")
+        };
+        let message = if element == proto {
+            format!("The rename of `{proto}` names {not_generated}.")
+        } else {
+            format!("The rename of `{proto}` names nothing: `{element}` is {not_generated}.")
         };
         let help = if package == "google.protobuf" {
-            "A rename reaches only the generated packages, and elm-connect never generates \
-             `google.protobuf`: its well-known types map to the runtime's Elm types, whose \
-             names are fixed."
+            "The well-known types of `google.protobuf` have fixed Elm types in the runtime, \
+             which cannot be renamed."
                 .to_owned()
         } else {
-            not_generated_help("A rename", package, file)
+            generate_package(package, file)
         };
-        Problem::new(
-            Code::UnknownRename,
-            format!(
-                "`{element}` is {what}{of}, which is not generated{}.",
-                renaming(proto, element)
-            ),
-            help,
-            Vec::new(),
-        )
+        Problem::new(Code::UnknownRename, message, help, Vec::new())
     }
 
     /// The plugin parameter holds `pair`, which has no `=`.
     pub fn option_without_value(pair: &str) -> Self {
         Problem::new(
             Code::UnknownOption,
-            format!("The plugin parameter holds `{pair}`, which is not a `key=value` pair."),
-            OPTION_KEYS_HELP,
+            format!("`{pair}` in the plugin parameter is not a `key=value` pair."),
+            format!(
+                "Write each option as `key=value`, with commas between them. {OPTION_KEYS_HELP}"
+            ),
             Vec::new(),
         )
     }
@@ -1544,7 +1436,7 @@ impl Problem {
         Problem::new(
             Code::UnknownOption,
             format!("There is no option `{key}`."),
-            format!("{}{OPTION_KEYS_HELP}", did_you_mean(suggestion.as_deref())),
+            suggest(suggestion.as_deref(), || OPTION_KEYS_HELP.to_owned()),
             Vec::new(),
         )
     }
@@ -1552,15 +1444,15 @@ impl Problem {
     /// The option `key` is given `value`, which is not among `values`, the
     /// values it takes, its default first.
     pub fn unknown_option_value(key: &str, value: &str, values: &[&str]) -> Self {
-        let quoted: Vec<String> = values.iter().map(|value| format!("`{value}`")).collect();
-        let default = quoted.first().cloned().unwrap_or_default();
+        let message = if value.is_empty() {
+            format!("`{key}` is given no value.")
+        } else {
+            format!("`{value}` is not a value of `{key}`.")
+        };
         Problem::new(
             Code::UnknownOption,
-            format!("The option `{key}` is `{value}`, which is not one of its values."),
-            format!(
-                "`{key}` is {}; left out, it is {default}.",
-                join_alternatives(&quoted)
-            ),
+            message,
+            format!("`{key}` takes {}.", values_with_default(values)),
             Vec::new(),
         )
     }
@@ -1568,18 +1460,20 @@ impl Problem {
     /// The option `key`, which takes no targets and `values`, its default
     /// first, is given `text`, a target.
     pub fn untargeted_option(key: &str, text: &str, values: &[&str]) -> Self {
-        let quoted = |words: &[&str]| -> Vec<String> {
-            words.iter().map(|word| format!("`{word}`")).collect()
-        };
-        let default = quoted(values).first().cloned().unwrap_or_default();
+        let targeted: Vec<String> = crate::options::TAKE_TARGETS
+            .iter()
+            .map(|key| format!("`{key}`"))
+            .collect();
         Problem::new(
             Code::UnknownOption,
-            format!("The option `{key}` is `{text}`, a target, but `{key}` takes none."),
             format!(
-                "`{key}` is {} for everything; left out, it is {default}. A target, \
-                 `<proto full name>:<value>`, is for an option that takes them: {}.",
-                join_alternatives(&quoted(values)),
-                join_alternatives(&quoted(&crate::options::TAKE_TARGETS))
+                "`{key}` is `{text}`, but it takes a value alone, not \
+                 `<proto full name>:<value>`."
+            ),
+            format!(
+                "`{key}` takes {}. The options that can be set for one proto element are {}.",
+                values_with_default(values),
+                join_words(&targeted)
             ),
             Vec::new(),
         )
@@ -1589,10 +1483,9 @@ impl Problem {
     pub fn duplicate_option(key: &str) -> Self {
         Problem::new(
             Code::DuplicateOption,
-            format!("The option `{key}` is given more than once."),
-            "An option's value for everything is given once: a second would silently replace \
-             the first, so keep the one you mean. `rename`, and an option that takes targets, \
-             may also be given once for each proto element they name.",
+            format!("`{key}` is given more than once."),
+            "Keep the one you mean. Only a rename, or a setting for one proto element \
+             (`<proto full name>:<value>`), may repeat.",
             Vec::new(),
         )
     }
@@ -1601,8 +1494,8 @@ impl Problem {
     pub fn duplicate_rename(proto: &str) -> Self {
         Problem::new(
             Code::DuplicateOption,
-            format!("The options rename `{proto}` more than once."),
-            "A proto element has one Elm name, so it takes one rename. Keep the one you mean.",
+            format!("`{proto}` is renamed more than once."),
+            "Keep the one you mean.",
             Vec::new(),
         )
     }
@@ -1613,8 +1506,7 @@ impl Problem {
         Problem::new(
             Code::InvalidRename,
             format!("The rename `{entry}` is not `<proto full name>:<Elm name>`."),
-            "A rename names a proto element by its full name and gives its Elm name, the two \
-             separated by `:`, such as `notes.v1.Note:Memo`; neither may be empty.",
+            "For example, `notes.v1.Note:Memo`. Neither side may be empty.",
             Vec::new(),
         )
     }
@@ -1635,14 +1527,8 @@ impl Problem {
         );
         Problem::new(
             Code::InvalidTarget,
-            format!(
-                "The option `{key}` is `{text}`, which is neither one of its values nor \
-                 `<proto full name>:<value>`."
-            ),
-            format!(
-                "A target names a proto element by its full name and gives the option's value \
-                 for it, the two separated by `:`, such as {example}; neither may be empty."
-            ),
+            format!("`{key}` is `{text}`, which is not `<proto full name>:<value>`."),
+            format!("For example, {example}. Neither side may be empty."),
             Vec::new(),
         )
     }
@@ -1656,16 +1542,13 @@ impl Problem {
         values: &[&str],
         spelling: Spelling,
     ) -> Self {
-        let quoted: Vec<String> = values.iter().map(|value| format!("`{value}`")).collect();
         let example = spelling.option(key, &format!("{name}:{}", example_value(values)));
         Problem::new(
             Code::UnknownOption,
+            format!("`{value}` is not a value of `{key}` (given for `{name}`)."),
             format!(
-                "The option `{key}` is `{value}` for `{name}`, which is not one of its values."
-            ),
-            format!(
-                "`{key}` is {}, for everything or for one element: {example}.",
-                join_alternatives(&quoted)
+                "`{key}` takes {}, as in {example}.",
+                values_with_default(values)
             ),
             Vec::new(),
         )
@@ -1675,10 +1558,9 @@ impl Problem {
     pub fn duplicate_target(key: &str, name: &str, spelling: Spelling) -> Self {
         Problem::new(
             Code::DuplicateOption,
-            format!("The option `{key}` is given more than once for `{name}`."),
+            format!("`{key}` is given more than once for `{name}`."),
             format!(
-                "Give {} once, with the value you mean: a second would silently replace the \
-                 first.",
+                "Give {} once.",
                 spelling.option(key, &format!("{name}:<value>"))
             ),
             Vec::new(),
@@ -1707,27 +1589,23 @@ impl Problem {
     ) -> Self {
         let wildcard = spelling.option(key, &format!("{name}.*:{value}"));
         let help = match below {
-            [] => format!(
-                "{}A target of {} names {} by its proto full name, as declared ({}), nested \
-                 names dotted.",
-                did_you_mean(suggestion),
-                spelling.key(key),
-                with_article(kinds),
-                full_name_example(element)
-            ),
+            [] => suggest(suggestion, || {
+                format!(
+                    "Name {} by its proto full name, as declared: {}.",
+                    with_article(kinds),
+                    full_name_example(element)
+                )
+            }),
             [only] => format!(
-                "No file declares the package `{name}`, and a package target covers only the \
-                 package it names, not the packages below it. For `{only}`, give {}, or give \
-                 {wildcard} for every package below `{name}`.",
+                "Use {} for the package `{only}`, or {wildcard} for every package below \
+                 `{name}`. No file declares a package `{name}`.",
                 spelling.option(key, &format!("{only}:{value}"))
             ),
             [first, ..] => {
                 let quoted: Vec<String> = below.iter().map(|p| format!("`{p}`")).collect();
                 format!(
-                    "No file declares the package `{name}`, and a package target covers only \
-                     the package it names, not the packages below it ({}). Give each the \
-                     target you mean, such as {}, or give {wildcard} for every package below \
-                     `{name}`.",
+                    "Use {wildcard} for every package below `{name}` ({}), or name one of \
+                     them, as in {}. No file declares a package `{name}`.",
                     join_words(&quoted),
                     spelling.option(key, &format!("{first}:{value}"))
                 )
@@ -1735,7 +1613,10 @@ impl Problem {
         };
         Problem::new(
             Code::UnknownTarget,
-            names_nothing(key, name, packages),
+            format!(
+                "`{key}` is set for `{name}`, which names nothing{}.",
+                among_generated(packages)
+            ),
             help,
             Vec::new(),
         )
@@ -1756,7 +1637,7 @@ impl Problem {
     ) -> Self {
         let instead = match instead {
             Some((instead, noun)) => format!(
-                " For the {noun}, give {}.",
+                "Set it for the {noun} instead: {}. ",
                 spelling.option(key, &format!("{instead}:{value}"))
             ),
             None => String::new(),
@@ -1764,33 +1645,29 @@ impl Problem {
         Problem::new(
             Code::UnknownTarget,
             format!(
-                "The target `{name}` of `{key}` names the entry of the map field `{map}`, which \
-                 elm-connect does not generate as a message."
+                "`{key}` is set for `{name}`, the entry type of the map field `{map}`, which \
+                 elm-connect does not generate."
             ),
-            format!(
-                "A map is a `Dict` in its message's record, with no record of its own.{instead}"
-            ),
+            format!("{instead}A map field becomes a `Dict`, with no type for its entries."),
             Vec::new(),
         )
     }
 
     /// The option `key`'s wildcard target `name`, giving `value`, covers
-    /// no package, and its `prefix` is itself one of `packages`, the
-    /// generated packages, with none below it.
+    /// no package, and its `prefix` is itself a generated package, with
+    /// none below it.
     pub fn empty_wildcard(
         key: &str,
         name: &str,
         prefix: &str,
         value: &str,
-        packages: &[String],
         spelling: Spelling,
     ) -> Self {
         Problem::new(
             Code::UnknownTarget,
-            names_nothing(key, name, packages),
+            format!("`{key}` is set for `{name}`, which covers no generated package."),
             format!(
-                "`{name}` covers the packages below `{prefix}`, not `{prefix}` itself, and none \
-                 is generated. For `{prefix}`, give {}.",
+                "Use {} for `{prefix}` itself. `{name}` covers only the packages below it.",
                 spelling.option(key, &format!("{prefix}:{value}"))
             ),
             Vec::new(),
@@ -1799,42 +1676,50 @@ impl Problem {
 
     /// The option `key`'s target `name`, giving `value`, holds a `*` that
     /// is not a whole last part of its name or, when `after` is
-    /// `(prefix, what)`, puts the wildcard after `prefix`, which is `what`
-    /// ("a message") rather than a package.
+    /// `(prefix, what, takes)`, puts the wildcard after `prefix`, which is
+    /// `what` ("a message") rather than a package; `takes` says whether
+    /// the option takes a target of that kind, and so whether `prefix`
+    /// itself is one to give.
     pub fn wildcard_form(
         key: &str,
         name: &str,
         value: &str,
-        after: Option<(&str, &str)>,
+        after: Option<(&str, &str, bool)>,
         spelling: Spelling,
     ) -> Self {
-        let wildcard = "A wildcard is the last part of a package name and covers the packages \
-                        below it";
+        let example = format!(
+            "{} covers `notes.v1` and `notes.admin.v1`",
+            spelling.option(key, &format!("notes.*:{value}"))
+        );
         let (message, help) = match after {
             None if name.trim_start_matches('.') == "*" => (
-                format!("The target `{name}` of `{key}` is a wildcard with no package name."),
+                format!("`{key}` is set for `{name}`, a wildcard with no package name."),
                 format!(
-                    "{wildcard}: {} covers `notes.v1` and `notes.admin.v1`. To set `{key}` for \
-                     everything, give the value alone: {}.",
-                    spelling.option(key, &format!("notes.*:{value}")),
+                    "To set `{key}` for everything, give the value alone: {}. A wildcard \
+                     follows a package name: {example}.",
                     spelling.option(key, value)
                 ),
             ),
             None => (
                 format!(
-                    "The target `{name}` of `{key}` holds a `*` that is not its whole last part."
+                    "`{key}` is set for `{name}`, where `*` is not the whole last part of the \
+                     name."
                 ),
+                format!("Put the `*` last, after a `.`: {example}."),
+            ),
+            Some((prefix, what, true)) => (
+                format!("`{key}` is set for `{name}`, but a wildcard cannot follow {what}."),
                 format!(
-                    "{wildcard}: {} covers `notes.v1` and `notes.admin.v1`. Name anything else \
-                     by its proto full name.",
-                    spelling.option(key, &format!("notes.*:{value}"))
+                    "To cover everything in `{prefix}`, name it: {}. A wildcard covers the \
+                     packages below a name.",
+                    spelling.option(key, &format!("{prefix}:{value}"))
                 ),
             ),
-            Some((prefix, what)) => (
-                format!("The target `{name}` of `{key}` puts a wildcard after {what}."),
+            Some((_, what, false)) => (
+                format!("`{key}` is set for `{name}`, but a wildcard cannot follow {what}."),
                 format!(
-                    "{wildcard}, so it cannot follow {what}. To cover `{prefix}`, name it: {}.",
-                    spelling.option(key, &format!("{prefix}:{value}"))
+                    "A wildcard covers the packages below a name, and `{key}` cannot be set \
+                     for {what}."
                 ),
             ),
         };
@@ -1845,6 +1730,8 @@ impl Problem {
     /// ("a message"), of `package`, declared in `file`, and `package` is
     /// not generated. For a package or wildcard target, `element` is the
     /// target and `package` the first package it names or covers.
+    /// `fields` says whether the option takes a field as a target, which
+    /// is then what to name in place of a `google.protobuf` type.
     pub fn target_not_generated(
         key: &str,
         name: &str,
@@ -1852,28 +1739,33 @@ impl Problem {
         what: &str,
         package: &str,
         file: &str,
+        fields: bool,
     ) -> Self {
-        let of = match package.strip_prefix(element) {
-            Some("") => String::new(),
-            _ if element.ends_with(".*") => format!(" covering `{package}`"),
-            _ => format!(" of `{package}`"),
+        let not_generated = match package.strip_prefix(element) {
+            Some("") => format!("{what} that is not generated"),
+            _ if element.ends_with(".*") => {
+                format!("{what} covering `{package}`, which is not generated")
+            }
+            _ => format!("{what} of `{package}`, which is not generated"),
         };
-        let target = if element == name {
-            String::new()
+        let message = if element == name {
+            format!("`{key}` is set for `{name}`, {not_generated}.")
         } else {
-            format!(" (in the target `{name}` of `{key}`)")
+            format!("`{key}` is set for `{name}`, but `{element}` is {not_generated}.")
         };
-        let subject = if element == name {
-            format!("The target `{name}` of `{key}` is")
+        let help = if package != "google.protobuf" {
+            generate_package(package, file)
+        } else if fields {
+            format!(
+                "Set `{key}` for the field that uses one instead. elm-connect never generates \
+                 `google.protobuf`: its well-known types have fixed Elm types in the runtime."
+            )
         } else {
-            format!("`{element}` is")
+            "elm-connect never generates `google.protobuf`: its well-known types have fixed \
+             Elm types in the runtime."
+                .to_owned()
         };
-        Problem::new(
-            Code::UnknownTarget,
-            format!("{subject} {what}{of}, which is not generated{target}."),
-            not_generated_help("A target", package, file),
-            Vec::new(),
-        )
+        Problem::new(Code::UnknownTarget, message, help, Vec::new())
     }
 
     /// The option `key`'s target `name` names `what` ("an enum"), which is
@@ -1894,7 +1786,7 @@ impl Problem {
                 noun,
                 value,
             }) => format!(
-                " For the {noun} that holds it, give {}.",
+                "Set it for its {noun} instead: {}. ",
                 spelling.option(key, &format!("{element}:{value}"))
             ),
             Some(Instead::Held {
@@ -1902,37 +1794,35 @@ impl Problem {
                 noun,
                 value,
             }) => format!(
-                " For the {noun} it holds, give {}.",
+                "Set it for the {noun} the field uses instead: {}. ",
                 spelling.option(key, &format!("{element}:{value}"))
             ),
             Some(Instead::Nested {
                 first,
                 count: 1,
                 noun,
-            }) => format!(" The {noun} nested in it, `{first}`, is a target of its own."),
+            }) => format!("Set it for the {noun} nested in it instead: `{first}`. "),
             Some(Instead::Nested { first, count, noun }) => format!(
-                " The {noun}s nested in it are targets of their own: `{first}` and {} more.",
+                "Set it for each {noun} nested in it instead: `{first}` and {} more. ",
                 count - 1
             ),
             Some(Instead::Using {
                 first,
                 count: 1,
                 noun,
-            }) => {
-                format!(" The {noun} that takes or returns it, `{first}`, is a target of its own.")
-            }
+            }) => format!("Set it for the {noun} that takes or returns it instead: `{first}`. "),
             Some(Instead::Using { first, count, noun }) => format!(
-                " The {noun}s that take or return it are targets of their own: `{first}` and {} \
-                 more.",
+                "Set it for each {noun} that takes or returns it instead: `{first}` and {} \
+                 more. ",
                 count - 1
             ),
             None => String::new(),
         };
         Problem::new(
             Code::InvalidTarget,
-            format!("The target `{name}` of `{key}` is {what}, which `{key}` does not take."),
+            format!("`{key}` cannot be set for `{name}`, which is {what}."),
             format!(
-                "A target of {} names {}, and covers what is inside it.{instead}",
+                "{instead}{} can be set for {}.",
                 spelling.key(key),
                 with_article(kinds)
             ),
@@ -1941,29 +1831,22 @@ impl Problem {
     }
 
     /// The option `key`'s target `name`, giving `value`, names a field
-    /// whose generated code is the same whichever of `values` the option
-    /// takes. `kinds` are the kinds of element the option takes ("field,
-    /// message or package"); `site` is the field's declaration.
+    /// whose generated code is the same whatever value the option takes.
+    /// `kinds` are the kinds of element the option takes ("field, message
+    /// or package"); `site` is the field's declaration.
     pub fn inapplicable_target(
         key: &str,
         name: &str,
         value: &str,
-        values: &[&str],
         kinds: &str,
         site: Site,
         spelling: Spelling,
     ) -> Self {
-        let quoted: Vec<String> = values.iter().map(|value| format!("`{value}`")).collect();
         Problem::new(
             Code::InvalidTarget,
+            format!("`{key}` has no effect on the field `{name}`."),
             format!(
-                "The target `{name}` of `{key}` is a field whose generated code `{key}` does not \
-                 change."
-            ),
-            format!(
-                "The field's Elm type and codecs are the same whether `{key}` is {}, so {} does \
-                 nothing. Remove it, or name the {kinds} you meant.",
-                join_alternatives(&quoted),
+                "Remove {}, or name the {kinds} you meant.",
                 spelling.option(key, &format!("{name}:{value}"))
             ),
             vec![site],
@@ -1971,31 +1854,24 @@ impl Problem {
     }
 
     /// The option `key`'s target `name`, giving `value`, names a method
-    /// the option says nothing about: `is` says what the method is ("a
-    /// method that does not stream"), `decides` what the option decides
-    /// ("what a streaming method gets"), `because` why that is not this
-    /// method ("this method is unary") and `meant` what the reader may
-    /// have meant ("streaming method, service or package"). `site` is the
+    /// the option says nothing about: `is` says what the method is
+    /// ("which does not stream") and `meant` what the reader may have
+    /// meant ("streaming method, service or package"). `site` is the
     /// method's declaration.
-    #[allow(clippy::too_many_arguments)]
     pub fn inapplicable_method_target(
         key: &str,
         name: &str,
         value: &str,
         is: &str,
-        decides: &str,
-        because: &str,
         meant: &str,
         site: Site,
         spelling: Spelling,
     ) -> Self {
         Problem::new(
             Code::InvalidTarget,
-            format!("The target `{name}` of `{key}` is {is}."),
+            format!("`{key}` has no effect on the method `{name}`, {is}."),
             format!(
-                "{} decides {decides}, and {because}, so {} does nothing. Remove it, or name \
-                 the {meant} you meant.",
-                spelling.key(key),
+                "Remove {}, or name the {meant} you meant.",
                 spelling.option(key, &format!("{name}:{value}"))
             ),
             vec![site],
@@ -2007,8 +1883,8 @@ impl Problem {
         Problem::new(
             Code::InvalidModulePrefix,
             format!("The module prefix `{value}` is not an Elm module name."),
-            "A module prefix is dot-separated Elm module segments, such as `Api.Notes`, each \
-             an uppercase letter followed by letters, digits or underscores.",
+            "Use a name like `Api.Notes`: each part starts with an uppercase letter, followed \
+             by letters, digits or underscores.",
             Vec::new(),
         )
     }
@@ -2017,9 +1893,8 @@ impl Problem {
     pub fn unknown_file(file: &str) -> Self {
         Problem::new(
             Code::UnknownFile,
-            format!("The file `{file}` is to be generated, but no such file was compiled."),
-            "Every file to generate must be among the compiled files. Check its name against \
-             the include paths.",
+            format!("The file `{file}` was asked for, but is not among the compiled files."),
+            "Check its name against the include paths.",
             Vec::new(),
         )
     }
@@ -2027,31 +1902,30 @@ impl Problem {
     /// `file` uses `syntax`, not proto3; `None` when it declares no
     /// syntax, which makes it proto2.
     pub fn not_proto3(file: &str, syntax: Option<&str>, site: Site) -> Self {
-        let (message, add) = match syntax {
+        let (message, help) = match syntax {
+            Some("proto2") => (
+                format!(
+                    "The file `{file}` uses proto2 syntax, and elm-connect supports only proto3."
+                ),
+                "Use `syntax = \"proto3\";`. proto2 features such as `required` and default \
+                 values have no Elm form.",
+            ),
             Some(syntax) => (
                 format!(
-                    "The file `{file}` uses {syntax} syntax, but elm-connect generates proto3."
+                    "The file `{file}` uses {syntax} syntax, and elm-connect supports only \
+                     proto3."
                 ),
                 "Use `syntax = \"proto3\";`.",
             ),
             None => (
                 format!(
-                    "The file `{file}` has no `syntax` statement, which makes it proto2, but \
-                     elm-connect generates proto3."
+                    "The file `{file}` has no `syntax` statement, which makes it proto2, and \
+                     elm-connect supports only proto3."
                 ),
-                "A file without a `syntax` statement is proto2. Add `syntax = \"proto3\";` as \
-                 its first statement.",
+                "Add `syntax = \"proto3\";` as its first statement.",
             ),
         };
-        Problem::new(
-            Code::NotProto3,
-            message,
-            format!(
-                "elm-connect implements the proto3 JSON mapping; proto2 features like \
-                 `required` and default values have no Elm mapping. {add}"
-            ),
-            vec![site],
-        )
+        Problem::new(Code::NotProto3, message, help, vec![site])
     }
 
     /// `file`, named on the command line, or imported at `imported` (a
@@ -2067,13 +1941,14 @@ impl Problem {
         let (message, site) = match imported {
             Some(site) => (
                 format!(
-                    "The file `{}` imports `{file}`, which is under none of the include paths.",
+                    "The file `{}` imports `{file}`, which was not found under any include \
+                     path.",
                     site.file
                 ),
                 site,
             ),
             None => (
-                format!("The file `{file}` is under none of the include paths."),
+                format!("The file `{file}` was not found under any include path."),
                 Site {
                     file: file.to_owned(),
                     span: None,
@@ -2085,16 +1960,15 @@ impl Problem {
         let searched: Vec<String> = searched.iter().map(|path| format!("`{path}`")).collect();
         let absent: String = absent
             .iter()
-            .map(|(path, why)| format!(" `{path}` {why}."))
+            .map(|(path, why)| format!("The include path `{path}` {why}. "))
             .collect();
         Problem::new(
             Code::FileNotFound,
             message,
             format!(
-                "The include paths searched were {} (`-I`, `.` when none is given), then the \
-                 `google/protobuf` files and the `google/api` annotations elm-connect bundles.\
-                 {absent} Add the directory the file is under with `-I`, and name it relative \
-                 to that directory.",
+                "{absent}Add the directory the file is under with `-I`, and name the file \
+                 relative to that directory. The paths searched were {}, then the \
+                 `google/protobuf` and `google/api` files elm-connect bundles.",
                 searched.join(", ")
             ),
             vec![site],
@@ -2109,11 +1983,8 @@ impl Problem {
         };
         Problem::new(
             Code::Editions,
-            format!("The file `{file}` {declares}, but elm-connect generates proto3 only."),
-            "This release of elm-connect does not support editions: it implements the proto3 \
-             JSON mapping, and an edition's features (closed enums, required fields, \
-             explicit presence by default) have no Elm form here yet. Declare \
-             `syntax = \"proto3\";` instead, if the file uses no feature beyond proto3's.",
+            format!("The file `{file}` {declares}, and elm-connect supports only proto3."),
+            "If the file uses nothing beyond proto3, declare `syntax = \"proto3\";` instead.",
             vec![site],
         )
     }
@@ -2124,12 +1995,11 @@ impl Problem {
         Problem::new(
             Code::FileName,
             format!(
-                "The file name `{}` holds a control character.",
+                "The file name `{}` contains a control character.",
                 file.escape_debug()
             ),
-            "The first line of a generated module is a comment naming the files it was \
-             generated from, which a newline or another control character in a name would \
-             break. Rename the file.",
+            "Rename the file. Its name goes into the first line of the generated module, \
+             which a control character would break.",
             Vec::new(),
         )
     }
@@ -2154,15 +2024,12 @@ impl Problem {
         Problem::new(
             Code::FieldNameConflict,
             format!(
-                "The fields `{first}` and `{second}` of {of} have names that are the same once \
-                 lowercased without underscores, and elm-connect cannot read the file."
+                "The fields `{first}` and `{second}` of {of} differ only in case and \
+                 underscores, which elm-connect does not accept."
             ),
             format!(
-                "Fields of one message whose names differ only in case and underscores are \
-                 refused in any file but a proto2 one, when elm-connect reads the file and \
-                 before any option applies, so {} cannot help: rename one of them in the \
-                 proto. protoc accepts the file, since it compares the fields' exact JSON \
-                 names, which differ.",
+                "Rename one of them in the proto. {} cannot help: the file is refused before \
+                 any option applies.",
                 spelling.rename_key()
             ),
             sites,
@@ -2213,24 +2080,40 @@ impl Problem {
     }
 }
 
-/// The end of a collision's help: `default`, which names the escape, or,
-/// when `renamed` is the option (written with its Elm name) that gave one
-/// claimant the name, a pointer at that option instead.
-fn rename_escape(renamed: Option<&str>, default: String) -> String {
+/// A collision's help: how to part the two, then `why` they met. The two
+/// are parted by a rename in the proto or by `rename`, the option that
+/// renames one of them, as its reader writes it; or, when `renamed` is the
+/// option (written with its Elm name) that gave one of them the name, by
+/// changing that option, with no `why`: the names' derivation is not what
+/// made them meet.
+fn rename_escape(renamed: Option<&str>, rename: &str, why: &str) -> String {
     match renamed {
         Some(option) => format!(
-            "That name comes from {option}: give it another there, or rename the other one in \
-             the proto."
+            "The name comes from {option}. Change it there, or rename the other one in the \
+             proto."
         ),
-        None => default,
+        None => format!(
+            "Rename one of them in the proto, or give one another Elm name with {rename}. {why}"
+        ),
+    }
+}
+
+/// The message of a proto name with no Elm name: `subject` ("The type
+/// `a.B`") becomes `converted`, which is not `kind` ("a valid type name"),
+/// or becomes nothing, when the name is only underscores.
+fn no_elm_name(subject: &str, converted: &str, kind: &str) -> String {
+    if converted.is_empty() {
+        format!("{subject} has no Elm name: it is only underscores.")
+    } else {
+        format!("{subject} becomes `{converted}` in Elm, which is not {kind}.")
     }
 }
 
 /// The options of the plugin parameter, as an option problem's help
 /// lists them.
-const OPTION_KEYS_HELP: &str = "The plugin parameter is comma-separated `key=value` pairs, and \
-     its options are `int64`, `bytes`, `unbound_methods`, `streaming_methods`, `codec`, \
-     `unknown_fields`, `unknown_json_fields`, `unknown_enums`, `rename` and `module_prefix`.";
+const OPTION_KEYS_HELP: &str = "The options are `int64`, `bytes`, `unbound_methods`, \
+     `streaming_methods`, `codec`, `unknown_fields`, `unknown_json_fields`, `unknown_enums`, \
+     `rename` and `module_prefix`.";
 
 /// A proto full name of the kind `kind` beside the Elm name it is not, as
 /// an option problem's help shows how to name an element.
@@ -2258,28 +2141,18 @@ fn target_example(kind: TargetKind) -> &'static str {
     }
 }
 
-/// How a rename writes the element it names, as a rename problem's help
-/// ends.
-const RENAME_PATH_HELP: &str = "A rename names an element by its proto full name, as declared \
-     (`notes.v1.Note.page_count`, not `pageCount`), nested names dotted, an enum value under \
-     its enum (`notes.v1.Visibility.VISIBILITY_PUBLIC`).";
+/// How a rename writes the element it names: a rename problem's help
+/// when it has no nearer name to suggest.
+const RENAME_PATH_HELP: &str = "Name the element by its proto full name, as declared: \
+     `notes.v1.Note.page_count`, not `pageCount`. An enum value goes under its enum: \
+     `notes.v1.Visibility.VISIBILITY_PUBLIC`.";
 
-/// Why an option naming an element of `package`, declared in `file`,
-/// reaches nothing, and how to generate `package`; `who` begins it ("A
-/// rename").
-fn not_generated_help(who: &str, package: &str, file: &str) -> String {
-    if package == "google.protobuf" {
-        return format!(
-            "{who} reaches only the generated packages, and elm-connect never generates \
-             `google.protobuf`, whose well-known types map to the runtime's Elm types. Name \
-             the field that holds one instead."
-        );
-    }
+/// How to generate `package`, declared in `file`: the help of a problem
+/// about something in a package that is not generated.
+fn generate_package(package: &str, file: &str) -> String {
     format!(
-        "{who} reaches only the generated packages, and only packages with a file to generate \
-         are generated. To generate `{package}`, add `{file}` to the files to generate: with \
-         buf, run `buf generate --include-imports`; with protoc, name `{file}` on the command \
-         line; with the elm-connect CLI, pass `--include-imports`."
+        "To generate `{package}`, pass `--include-imports` to `elm-connect gen` or `buf \
+         generate`, or name `{file}` on the protoc command line."
     )
 }
 
@@ -2293,15 +2166,23 @@ fn example_value<'a>(values: &[&'a str]) -> &'a str {
         .unwrap_or("<value>")
 }
 
-/// " (in the rename of `proto`)", naming the rename a problem is about when its
-/// message names only `named`, a part of it; empty when `named` is all of
-/// it.
-fn renaming(proto: &str, named: &str) -> String {
-    if proto == named {
-        String::new()
-    } else {
-        format!(" (in the rename of `{proto}`)")
-    }
+/// `what` without its indefinite article: "message" for "a message".
+fn without_article(what: &str) -> &str {
+    what.split_once(' ').map_or(what, |(_, noun)| noun)
+}
+
+/// The values an option takes, as alternatives, the first of them, its
+/// default, marked: "`string` (the default) or `int`".
+fn values_with_default(values: &[&str]) -> String {
+    let quoted: Vec<String> = values
+        .iter()
+        .enumerate()
+        .map(|(index, value)| match index {
+            0 => format!("`{value}` (the default)"),
+            _ => format!("`{value}`"),
+        })
+        .collect();
+    join_alternatives(&quoted)
 }
 
 /// `a`, `a or b`, `a, b or c`.
@@ -2707,22 +2588,22 @@ fn edit_distance(a: &str, b: &str) -> usize {
     previous[b.len()]
 }
 
-/// The message of a target `name` of the option `key` that names nothing
-/// generated, naming `packages`, the generated packages.
-fn names_nothing(key: &str, name: &str, packages: &[String]) -> String {
+/// Where a name that names nothing was looked for, as the end of a
+/// message: " in the generated package `notes.v1`", naming `packages`,
+/// the generated packages.
+fn among_generated(packages: &[String]) -> String {
     let quoted: Vec<String> = packages.iter().map(|p| format!("`{p}`")).collect();
-    let generated = match quoted.as_slice() {
-        [] => "no package is generated".to_owned(),
-        [only] => format!("the generated package is {only}"),
-        _ => format!("the generated packages are {}", join_words(&quoted)),
-    };
-    format!("The target `{name}` of `{key}` names nothing elm-connect generates; {generated}.")
+    match quoted.as_slice() {
+        [] => ": no package is generated".to_owned(),
+        [only] => format!(" in the generated package {only}"),
+        _ => format!(" in the generated packages {}", join_words(&quoted)),
+    }
 }
 
-/// "Did you mean `x`? ", the start of a help, for a suggestion; empty for
-/// none.
-fn did_you_mean(suggestion: Option<&str>) -> String {
-    suggestion.map_or_else(String::new, |s| format!("Did you mean `{s}`? "))
+/// A help that is "Did you mean `x`?" for a suggestion, and `otherwise`
+/// for none: a name to try is all a reader with one needs.
+fn suggest(suggestion: Option<&str>, otherwise: impl FnOnce() -> String) -> String {
+    suggestion.map_or_else(otherwise, |s| format!("Did you mean `{s}`?"))
 }
 
 /// The width [`render_narrow`] wraps at.
@@ -2774,7 +2655,12 @@ mod tests {
     }
 
     fn warning() -> Problem {
-        Problem::runtime_namespace(&["Proto.A".into()], "module_prefix=<Elm module>", "rename")
+        Problem::runtime_namespace(
+            &["Proto.A".into()],
+            "module_prefix=<Elm module>",
+            "rename",
+            None,
+        )
     }
 
     fn narrow(errors: Vec<Problem>, warnings: Vec<Problem>) -> String {

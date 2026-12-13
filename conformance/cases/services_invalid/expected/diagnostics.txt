@@ -1,25 +1,22 @@
 generate::not_generated
 
   × The request of `jobs.v1.Jobs.Adopt` refers to `other.v1.Thing`, but the
-  │ package `other.v1` is not being generated.
+  │ package `other.v1` is not generated.
     ╭─[jobs.proto:14:13]
  13 │   // other.v1 is imported but not generated.
  14 │   rpc Adopt(other.v1.Thing) returns (Job);
     ·             ───────┬──────
-    ·                    ╰── `other.v1` is not being generated
+    ·                    ╰── `other.v1` is not generated
  15 │
     ╰────
-  help: Generated Elm modules import the modules of every package they refer
-        to, so those packages must be generated too, and only packages with a
-        file to generate are. Add `other/v1/thing.proto` to the files to
-        generate: with buf, run `buf generate --include-imports`; with protoc,
-        name `other/v1/thing.proto` on the command line; with the elm-connect
-        CLI, pass `--include-imports`.
+  help: To generate `other.v1`, pass `--include-imports` to `elm-connect gen`
+        or `buf generate`, or name `other/v1/thing.proto` on the protoc
+        command line.
 
 naming::invalid_method
 
   × The method `jobs.v1.Jobs._9Lives` becomes `9Lives` in Elm, which is not a
-  │ valid Elm value name.
+  │ valid value name.
     ╭─[jobs.proto:17:7]
  16 │   // A name with no Elm form.
  17 │   rpc _9Lives(Job) returns (Job);
@@ -27,11 +24,9 @@ naming::invalid_method
     ·          ╰── this name
  18 │
     ╰────
-  help: A method's Elm value is its name with underscores dropped and its
-        leading capitals lowercased, and must start with a letter, so a name
-        that is only underscores, or has a digit before its first letter, has
-        none. Rename the method, or rename it with
-        `rename=jobs.v1.Jobs._9Lives:<Elm name>`.
+  help: Rename it in the proto, or give it an Elm name with
+        `rename=jobs.v1.Jobs._9Lives:<Elm name>`. An Elm value name must start
+        with a lowercase letter.
 
 route::rule
 
@@ -44,8 +39,8 @@ route::rule
     · ╰──── in this rule
  24 │       }
     ╰────
-  help: A rule sets one of `get`, `put`, `post`, `delete` or `patch` to a path
-        template, or `custom` to a kind and a path.
+  help: Set one of `get`, `put`, `post`, `delete` or `patch` to a path, or
+        `custom` to a kind and a path.
 
 route::rule
 
@@ -60,14 +55,13 @@ route::rule
     · ╰──── nested here
  38 │           }
     ╰────
-  help: `google/api/http.proto` allows additional bindings one level deep
-        only. Move the nested bindings up into the rule's own
-        `additional_bindings`.
+  help: Move them into the rule's own `additional_bindings`. Bindings nest
+        only one level deep.
 
 naming::invalid_service
 
-  × The service `jobs.v1._2Jobs` cannot become an Elm module name: its name
-  │ does not start with a letter.
+  × The service `jobs.v1._2Jobs` has no Elm module name: its name does not
+  │ start with a letter.
     ╭─[jobs.proto:44:9]
  43 │ // A service name with no Elm module form.
  44 │ service _2Jobs {
@@ -75,7 +69,6 @@ naming::invalid_service
     ·            ╰── this name
  45 │   rpc Ping(Job) returns (Job);
     ╰────
-  help: Each service becomes an Elm module inside its package's, named for the
-        service in PascalCase (`notes.v1.Notes` becomes `Notes.V1.Notes`), and
-        an Elm module segment must start with a letter. Rename the service, or
-        rename it with `rename=jobs.v1._2Jobs:<Elm name>`.
+  help: Rename the service, or give it an Elm name with
+        `rename=jobs.v1._2Jobs:<Elm name>`. A service becomes an Elm module
+        named after it (`notes.v1.Notes` becomes `Notes.V1.Notes`).

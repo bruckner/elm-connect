@@ -404,7 +404,7 @@ mod tests {
             ),
             "{error}"
         );
-        assert!(error.contains("`string` or `int`"), "{error}");
+        assert!(error.contains("`string` (the default) or `int`"), "{error}");
     }
 
     #[test]
@@ -869,7 +869,7 @@ service Uploads {
             "{error}"
         );
         assert!(
-            error.contains("p.proto:3:35: has the same name as this one once lowercased"),
+            error.contains("p.proto:3:35: differs from this one only in case and underscores"),
             "{error}"
         );
         assert!(error.contains("`rename` cannot help"), "{error}");
@@ -905,15 +905,13 @@ errors:
 naming::type_collision
 
   × library/v1/library.proto:5:9: The package `library.v1` has two messages
-  │ that both become the Elm type and record constructor `Book`.
+  │ that both become the Elm type `Book`.
   │ library/v1/library.proto:5:9: message `library.v1.Book` becomes `Book`
-  │ library/v1/library.proto:6:9: and so does message `library.v1.book`
-  help: Every message, enum and oneof of a package becomes a type in one Elm
-        module, nested names joined (`Outer.Inner` becomes `OuterInner`), and
-        a module cannot define two types with one name. A message's record
-        constructor takes its type's name, so the two collide as constructors
-        too, and one rename parts both. Rename one of them in the proto, or
-        rename one with `rename=library.v1.book:<Elm name>`.
+  │ library/v1/library.proto:6:9: message `library.v1.book` becomes `Book`
+  help: Rename one of them in the proto, or give one another Elm name with
+        `rename=library.v1.book:<Elm name>`. A package's messages, enums and
+        oneofs all become types in one Elm module, with nested names joined
+        (`Outer.Inner` becomes `OuterInner`).
 "
         );
     }

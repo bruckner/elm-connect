@@ -410,7 +410,7 @@ fn a_failing_run_prints_one_report_with_its_warnings_before_its_errors() {
                 .lines()
                 .last()
                 .unwrap_or_default()
-                .starts_with("Codes and their escapes:"),
+                .starts_with("Each code and its fix:"),
             "the pointer is the last line:\n{stderr}"
         );
     }
@@ -462,7 +462,7 @@ fn a_successful_run_prints_its_warnings_as_a_report() {
         "{stderr}"
     );
     assert!(!stderr.contains("errors:"), "{stderr}");
-    assert!(!stderr.contains("Codes and their escapes:"), "{stderr}");
+    assert!(!stderr.contains("Each code and its fix:"), "{stderr}");
     let report = stderr.find("services::streaming").expect("a warning");
     let wrote = stderr.find("Wrote 3 modules under").expect("the summary");
     assert!(report < wrote, "{stderr}");

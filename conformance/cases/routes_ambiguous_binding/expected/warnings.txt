@@ -11,12 +11,8 @@ route::ambiguous_binding
     ·                                          ╰── this path
  29 │     };
     ╰────
-  help: `google/api/http.proto` does not say which of two such bindings serves
-        a request, and no router serves both: Envoy's transcoder answers
-        neither (docs/envoy.md), Vanguard refuses the second, and grpc-gateway
-        lets one of them win. The client cannot tell which it faces and sends
-        its method's binding regardless. Give one of them a different path or
-        HTTP method.
+  help: Give one of them a different path or HTTP method. Servers disagree on
+        which of the two answers such a request, and none serves both.
 
 route::ambiguous_binding
 
@@ -31,12 +27,8 @@ route::ambiguous_binding
     ·                                               ╰── this path
  59 │     };
     ╰────
-  help: `google/api/http.proto` does not say which of two such bindings serves
-        a request, and no router serves both: Envoy's transcoder answers
-        neither (docs/envoy.md), Vanguard refuses the second, and grpc-gateway
-        lets one of them win. The client cannot tell which it faces and sends
-        its method's binding regardless. Give one of them a different path or
-        HTTP method.
+  help: Give one of them a different path or HTTP method. Servers disagree on
+        which of the two answers such a request, and none serves both.
 
 route::ambiguous_binding
 
@@ -51,12 +43,8 @@ route::ambiguous_binding
     ·                             ╰── this path
  66 │       body: "*"
     ╰────
-  help: `google/api/http.proto` does not say which of two such bindings serves
-        a request, and no router serves both: Envoy's transcoder answers
-        neither (docs/envoy.md), Vanguard refuses the second, and grpc-gateway
-        lets one of them win. The client cannot tell which it faces and sends
-        its method's binding regardless. Give one of them a different path or
-        HTTP method.
+  help: Give one of them a different path or HTTP method. Servers disagree on
+        which of the two answers such a request, and none serves both.
 
 route::ambiguous_binding
 
@@ -71,9 +59,5 @@ route::ambiguous_binding
     ·                                             ╰── this path
  75 │   }
     ╰────
-  help: `google/api/http.proto` does not say which of two such bindings serves
-        a request, and no router serves both: Envoy's transcoder answers
-        neither (docs/envoy.md), Vanguard refuses the second, and grpc-gateway
-        lets one of them win. The client cannot tell which it faces and sends
-        its method's binding regardless. Give one of them a different path or
-        HTTP method.
+  help: Give one of them a different path or HTTP method. Servers disagree on
+        which of the two answers such a request, and none serves both.

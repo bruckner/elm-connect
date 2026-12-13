@@ -1,176 +1,162 @@
 options::invalid_target
 
-  × The target `files.v1.File` of `unknown_enums` is a message, which
-  │ `unknown_enums` does not take.
+  × `unknown_enums` cannot be set for `files.v1.File`, which is a message.
    ╭─[files.proto:8:9]
  7 │
  8 │ message File {
    ·         ──┬─
-   ·           ╰── the message here
+   ·           ╰── this message
  9 │   enum Kind {
    ╰────
-  help: A target of `unknown_enums` names an enum or package, and covers what
-        is inside it. The enums nested in it are targets of their own:
-        `files.v1.File.Kind` and 1 more.
+  help: Set it for each enum nested in it instead: `files.v1.File.Kind` and 1
+        more. `unknown_enums` can be set for an enum or package.
 
 options::invalid_target
 
-  × The target `files.v1.File.Kind.KIND_TEXT` of `unknown_enums` is an enum
-  │ value, which `unknown_enums` does not take.
+  × `unknown_enums` cannot be set for `files.v1.File.Kind.KIND_TEXT`, which is
+  │ an enum value.
     ╭─[files.proto:11:5]
  10 │     KIND_UNSPECIFIED = 0;
  11 │     KIND_TEXT = 1;
     ·     ────┬────
-    ·         ╰── the enum value here
+    ·         ╰── this enum value
  12 │   }
     ╰────
-  help: A target of `unknown_enums` names an enum or package, and covers what
-        is inside it. For the enum that holds it, give
-        `unknown_enums=files.v1.File.Kind:keep`.
+  help: Set it for its enum instead: `unknown_enums=files.v1.File.Kind:keep`.
+        `unknown_enums` can be set for an enum or package.
 
 options::unknown_target
 
-  × The target `files.v1.File.KindsByLabelEntry` of `unknown_enums` names the
-  │ entry of the map field `files.v1.File.kinds_by_label`, which elm-connect
-  │ does not generate as a message.
-  help: A map is a `Dict` in its message's record, with no record of its own.
-        For the enum of its values, give
-        `unknown_enums=files.v1.File.Kind:keep`.
+  × `unknown_enums` is set for `files.v1.File.KindsByLabelEntry`, the entry
+  │ type of the map field `files.v1.File.kinds_by_label`, which elm-connect
+  │ does not generate.
+  help: Set it for the enum of its values instead:
+        `unknown_enums=files.v1.File.Kind:keep`. A map field becomes a `Dict`,
+        with no type for its entries.
 
 options::unknown_target
 
-  × The target `files.v1.File.Knd` of `unknown_enums` names nothing elm-
-  │ connect generates; the generated package is `files.v1`.
-  help: Did you mean `files.v1.File.Kind`? A target of `unknown_enums` names
-        an enum or package by its proto full name, as declared
-        (`notes.v1.Note.Kind`, not `NoteKind`), nested names dotted.
+  × `unknown_enums` is set for `files.v1.File.Knd`, which names nothing in the
+  │ generated package `files.v1`.
+  help: Did you mean `files.v1.File.Kind`?
 
 options::invalid_target
 
-  × The target `files.v1.File.Meta` of `unknown_enums` is a message, which
-  │ `unknown_enums` does not take.
+  × `unknown_enums` cannot be set for `files.v1.File.Meta`, which is a
+  │ message.
     ╭─[files.proto:13:11]
  12 │   }
  13 │   message Meta {
     ·           ──┬─
-    ·             ╰── the message here
+    ·             ╰── this message
  14 │     enum Source {
     ╰────
-  help: A target of `unknown_enums` names an enum or package, and covers what
-        is inside it. The enum nested in it, `files.v1.File.Meta.Source`, is a
-        target of its own.
+  help: Set it for the enum nested in it instead: `files.v1.File.Meta.Source`.
+        `unknown_enums` can be set for an enum or package.
 
 options::invalid_target
 
-  × The target `files.v1.File.derived` of `unknown_enums` is a field of a
-  │ oneof, which `unknown_enums` does not take.
+  × `unknown_enums` cannot be set for `files.v1.File.derived`, which is a
+  │ field of a oneof.
     ╭─[files.proto:23:10]
  22 │   oneof origin {
  23 │     Kind derived = 4;
     ·          ───┬───
-    ·             ╰── the field of a oneof here
+    ·             ╰── this field of a oneof
  24 │     string path = 5;
     ╰────
-  help: A target of `unknown_enums` names an enum or package, and covers what
-        is inside it. For the enum it holds, give
-        `unknown_enums=files.v1.File.Kind:keep`.
+  help: Set it for the enum the field uses instead:
+        `unknown_enums=files.v1.File.Kind:keep`. `unknown_enums` can be set
+        for an enum or package.
 
 options::invalid_target
 
-  × The target `files.v1.File.kind` of `unknown_enums` is a field, which
-  │ `unknown_enums` does not take.
+  × `unknown_enums` cannot be set for `files.v1.File.kind`, which is a field.
     ╭─[files.proto:20:8]
  19 │   string name = 1;
  20 │   Kind kind = 2;
     ·        ──┬─
-    ·          ╰── the field here
+    ·          ╰── this field
  21 │   map<string, Kind> kinds_by_label = 3;
     ╰────
-  help: A target of `unknown_enums` names an enum or package, and covers what
-        is inside it. For the enum it holds, give
-        `unknown_enums=files.v1.File.Kind:keep`.
+  help: Set it for the enum the field uses instead:
+        `unknown_enums=files.v1.File.Kind:keep`. `unknown_enums` can be set
+        for an enum or package.
 
 options::invalid_target
 
-  × The target `files.v1.File.kinds_by_label` of `unknown_enums` is a field,
-  │ which `unknown_enums` does not take.
+  × `unknown_enums` cannot be set for `files.v1.File.kinds_by_label`, which is
+  │ a field.
     ╭─[files.proto:21:21]
  20 │   Kind kind = 2;
  21 │   map<string, Kind> kinds_by_label = 3;
     ·                     ───────┬──────
-    ·                            ╰── the field here
+    ·                            ╰── this field
  22 │   oneof origin {
     ╰────
-  help: A target of `unknown_enums` names an enum or package, and covers what
-        is inside it. For the enum it holds, give
-        `unknown_enums=files.v1.File.Kind:keep`.
+  help: Set it for the enum the field uses instead:
+        `unknown_enums=files.v1.File.Kind:keep`. `unknown_enums` can be set
+        for an enum or package.
 
 options::invalid_target
 
-  × The target `files.v1.File.name` of `unknown_enums` is a field, which
-  │ `unknown_enums` does not take.
+  × `unknown_enums` cannot be set for `files.v1.File.name`, which is a field.
     ╭─[files.proto:19:10]
  18 │   }
  19 │   string name = 1;
     ·          ──┬─
-    ·            ╰── the field here
+    ·            ╰── this field
  20 │   Kind kind = 2;
     ╰────
-  help: A target of `unknown_enums` names an enum or package, and covers what
-        is inside it.
+  help: `unknown_enums` can be set for an enum or package.
 
 options::invalid_target
 
-  × The target `files.v1.File.origin` of `unknown_enums` is a oneof, which
-  │ `unknown_enums` does not take.
+  × `unknown_enums` cannot be set for `files.v1.File.origin`, which is a
+  │ oneof.
     ╭─[files.proto:22:9]
  21 │   map<string, Kind> kinds_by_label = 3;
  22 │   oneof origin {
     ·         ───┬──
-    ·            ╰── the oneof here
+    ·            ╰── this oneof
  23 │     Kind derived = 4;
     ╰────
-  help: A target of `unknown_enums` names an enum or package, and covers what
-        is inside it.
+  help: `unknown_enums` can be set for an enum or package.
 
 options::invalid_target
 
-  × The target `files.v1.FileService` of `unknown_enums` is a service, which
-  │ `unknown_enums` does not take.
+  × `unknown_enums` cannot be set for `files.v1.FileService`, which is a
+  │ service.
     ╭─[files.proto:33:9]
  32 │
  33 │ service FileService {
     ·         ─────┬─────
-    ·              ╰── the service here
+    ·              ╰── this service
  34 │   rpc GetFile(File) returns (File);
     ╰────
-  help: A target of `unknown_enums` names an enum or package, and covers what
-        is inside it.
+  help: `unknown_enums` can be set for an enum or package.
 
 options::invalid_target
 
-  × The target `files.v1.FileService.GetFile` of `unknown_enums` is a method,
-  │ which `unknown_enums` does not take.
+  × `unknown_enums` cannot be set for `files.v1.FileService.GetFile`, which is
+  │ a method.
     ╭─[files.proto:34:7]
  33 │ service FileService {
  34 │   rpc GetFile(File) returns (File);
     ·       ───┬───
-    ·          ╰── the method here
+    ·          ╰── this method
  35 │ }
     ╰────
-  help: A target of `unknown_enums` names an enum or package, and covers what
-        is inside it.
+  help: `unknown_enums` can be set for an enum or package.
 
 options::invalid_target
 
-  × The target `files.v1.Plain` of `unknown_enums` is a message, which
-  │ `unknown_enums` does not take.
+  × `unknown_enums` cannot be set for `files.v1.Plain`, which is a message.
     ╭─[files.proto:29:9]
  28 │
  29 │ message Plain {
     ·         ──┬──
-    ·           ╰── the message here
+    ·           ╰── this message
  30 │   string text = 1;
     ╰────
-  help: A target of `unknown_enums` names an enum or package, and covers what
-        is inside it.
+  help: `unknown_enums` can be set for an enum or package.

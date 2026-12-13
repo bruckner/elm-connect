@@ -233,10 +233,19 @@ pub fn build_with_imports(
     builder.check_nesting(pool, &packages);
     if !builder.runtime_namespace.is_empty() {
         let modules: Vec<String> = builder.runtime_namespace.iter().cloned().collect();
+        // A prefix in a runtime namespace puts every module there, a
+        // renamed package's too: the prefix is then the one thing to change.
+        let prefix = options
+            .module_prefix
+            .as_ref()
+            .map(ToString::to_string)
+            .filter(|prefix| naming::in_runtime_namespace(prefix))
+            .map(|prefix| builder.spelling.option("module_prefix", &prefix));
         builder.diagnostics.push(Problem::runtime_namespace(
             &modules,
             builder.spelling.module_prefix(),
             &builder.spelling.rename("<package>"),
+            prefix.as_deref(),
         ));
     }
 
@@ -406,17 +415,14 @@ impl Origin {
 
     /// The label of this claim of `name`: "message `a.B` becomes `B`",
     /// or, when its rename gives the name, "... is renamed to `B` by
-    /// `rename`". `and` labels the second claim of a clash.
-    fn label(&self, name: &str, and: bool) -> String {
-        match (&self.given, and) {
-            (Some((_, option)), false) if self.renamed_to(name) => {
+    /// `rename`". Each of a clash's two labels stands alone, since a
+    /// snippet shows them in the file's order, not the claims'.
+    fn label(&self, name: &str) -> String {
+        match &self.given {
+            Some((_, option)) if self.renamed_to(name) => {
                 format!("{} is renamed to `{name}` by {option}", self.what)
             }
-            (Some((_, option)), true) if self.renamed_to(name) => {
-                format!("and {} is renamed to it by {option}", self.what)
-            }
-            (_, false) => format!("{} becomes `{name}`", self.what),
-            (_, true) => format!("and so does {}", self.what),
+            _ => format!("{} becomes `{name}`", self.what),
         }
     }
 }
@@ -450,11 +456,11 @@ impl Namespace {
                     .and_then(|claim| Some((claim.proto.clone()?, claim.given.clone()?.0)));
                 Some(Clash {
                     first: Site {
-                        label: first.label(name, false),
+                        label: first.label(name),
                         ..first.site.clone()
                     },
                     second: Site {
-                        label: origin.label(name, true),
+                        label: origin.label(name),
                         ..origin.site
                     },
                     rename: origin.proto.or_else(|| first.proto.clone()),
@@ -1797,11 +1803,7 @@ impl Builder {
         }
 
         if !self.generated.contains(&package) {
-            let site = self.site(
-                file,
-                type_path,
-                format!("`{package}` is not being generated"),
-            );
+            let site = self.site(file, type_path, format!("`{package}` is not generated"));
             self.diagnostics.push(Problem::not_generated(
                 referrer,
                 &full_name,

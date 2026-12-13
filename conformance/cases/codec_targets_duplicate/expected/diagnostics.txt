@@ -1,5 +1,4 @@
 options::duplicate_option
 
-  × The option `codec` is given more than once for `files.v1.Files`.
-  help: Give `codec=files.v1.Files:<value>` once, with the value you mean: a
-        second would silently replace the first.
+  × `codec` is given more than once for `files.v1.Files`.
+  help: Give `codec=files.v1.Files:<value>` once.

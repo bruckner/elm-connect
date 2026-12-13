@@ -1,7 +1,7 @@
 naming::reserved_name
 
-  × The message `reserved.v1.Dict` becomes the Elm type `Dict`, but its module
-  │ also uses `Dict.Dict` as `Dict`.
+  × The message `reserved.v1.Dict` becomes the Elm type `Dict`, which its
+  │ module already uses for `Dict.Dict`.
    ╭─[reserved.proto:8:9]
  7 │ // well as `String` and `Nothing` given by a rename.
  8 │ message Dict {
@@ -9,15 +9,12 @@ naming::reserved_name
    ·           ╰── message `reserved.v1.Dict` becomes `Dict`
  9 │   map<string, string> labels = 1;
    ╰────
-  help: Generated code refers to some types and constructors of elm/core
-        unqualified, as Elm code conventionally does, so a type of the same
-        name in the same module takes their place and the module does not
-        compile. Rename it with `rename=reserved.v1.Dict:<Elm name>`.
+  help: Give it another Elm name with `rename=reserved.v1.Dict:<Elm name>`.
 
 naming::reserved_name
 
-  × The message `reserved.v1.Just` becomes the Elm constructor `Just`, but its
-  │ module also uses `Maybe.Just` as `Just`.
+  × The message `reserved.v1.Just` becomes the Elm constructor `Just`, which
+  │ its module already uses for `Maybe.Just`.
     ╭─[reserved.proto:12:9]
  11 │
  12 │ message Just {
@@ -25,15 +22,12 @@ naming::reserved_name
     ·           ╰── message `reserved.v1.Just` becomes `Just`
  13 │   optional int32 count = 1;
     ╰────
-  help: Generated code refers to some types and constructors of elm/core
-        unqualified, as Elm code conventionally does, so a constructor of the
-        same name in the same module takes their place and the module does not
-        compile. Rename it with `rename=reserved.v1.Just:<Elm name>`.
+  help: Give it another Elm name with `rename=reserved.v1.Just:<Elm name>`.
 
 naming::reserved_name
 
-  × The message `reserved.v1.Note` becomes the Elm type `String`, but its
-  │ module also uses `String.String` as `String`.
+  × The message `reserved.v1.Note` becomes the Elm type `String`, which its
+  │ module already uses for `String.String`.
     ╭─[reserved.proto:16:9]
  15 │
  16 │ message Note {
@@ -41,15 +35,12 @@ naming::reserved_name
     ·           ╰── message `reserved.v1.Note` is renamed to `String` by `rename`
  17 │   string title = 1;
     ╰────
-  help: Generated code refers to some types and constructors of elm/core
-        unqualified, as Elm code conventionally does, so a type of the same
-        name in the same module takes their place and the module does not
-        compile. Rename it with `rename=reserved.v1.Note:<Elm name>`.
+  help: Give it another Elm name with `rename=reserved.v1.Note:<Elm name>`.
 
 naming::reserved_name
 
-  × The enum `reserved.v1.Maybe` becomes the Elm type `Maybe`, but its module
-  │ also uses `Maybe.Maybe` as `Maybe`.
+  × The enum `reserved.v1.Maybe` becomes the Elm type `Maybe`, which its
+  │ module already uses for `Maybe.Maybe`.
     ╭─[reserved.proto:20:6]
  19 │
  20 │ enum Maybe {
@@ -57,16 +48,12 @@ naming::reserved_name
     ·        ╰── enum `reserved.v1.Maybe` becomes `Maybe`
  21 │   MAYBE_UNSPECIFIED = 0;
     ╰────
-  help: Generated code refers to some types and constructors of elm/core
-        unqualified, as Elm code conventionally does, so a type of the same
-        name in the same module takes their place and the module does not
-        compile. Rename it with `rename=reserved.v1.Maybe:<Elm name>`.
+  help: Give it another Elm name with `rename=reserved.v1.Maybe:<Elm name>`.
 
 naming::reserved_name
 
   × The enum value `SHADE_DARK` of `reserved.v1.Shade` becomes the Elm
-  │ constructor `Nothing`, but its module also uses `Maybe.Nothing` as
-  │ `Nothing`.
+  │ constructor `Nothing`, which its module already uses for `Maybe.Nothing`.
     ╭─[reserved.proto:26:3]
  25 │   SHADE_UNSPECIFIED = 0;
  26 │   SHADE_DARK = 1;
@@ -74,8 +61,5 @@ naming::reserved_name
     ·        ╰── enum value `SHADE_DARK` of `reserved.v1.Shade` is renamed to `Nothing` by `rename`
  27 │ }
     ╰────
-  help: Generated code refers to some types and constructors of elm/core
-        unqualified, as Elm code conventionally does, so a constructor of the
-        same name in the same module takes their place and the module does not
-        compile. Rename it with `rename=reserved.v1.Shade.SHADE_DARK:<Elm
-        name>`.
+  help: Give it another Elm name with
+        `rename=reserved.v1.Shade.SHADE_DARK:<Elm name>`.

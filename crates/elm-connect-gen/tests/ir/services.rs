@@ -228,7 +228,7 @@ service Notes {
     let rendered = render(&diagnostics, &files);
     for expected in [
         "method `t.v1.Notes.GetNote` becomes `getNote`",
-        "and so does method `t.v1.Notes.Get_Note`",
+        "method `t.v1.Notes.Get_Note` becomes `getNote`",
     ] {
         assert!(rendered.contains(expected), "{expected}\n{rendered}");
     }
@@ -271,7 +271,7 @@ service A {
 #[test]
 fn a_method_named_for_another_methods_descriptor_collides() {
     let message = "The service `t.v1.Notes` has a method that becomes the Elm value \
-                   `descriptorGetNote`, which is another method's descriptor.";
+                   `descriptorGetNote`, the name of another method's descriptor.";
     // In either order, and once: the call that clashes is not also
     // reported through its own descriptor.
     for (methods, labels) in [
@@ -279,14 +279,14 @@ fn a_method_named_for_another_methods_descriptor_collides() {
             "rpc GetNote(Note) returns (Note);\n  rpc DescriptorGetNote(Note) returns (Note);",
             [
                 "the descriptor of method `t.v1.Notes.GetNote` becomes `descriptorGetNote`",
-                "and so does method `t.v1.Notes.DescriptorGetNote`",
+                "method `t.v1.Notes.DescriptorGetNote` becomes `descriptorGetNote`",
             ],
         ),
         (
             "rpc DescriptorGetNote(Note) returns (Note);\n  rpc GetNote(Note) returns (Note);",
             [
                 "method `t.v1.Notes.DescriptorGetNote` becomes `descriptorGetNote`",
-                "and so does the descriptor of method `t.v1.Notes.GetNote`",
+                "the descriptor of method `t.v1.Notes.GetNote` becomes `descriptorGetNote`",
             ],
         ),
     ] {
@@ -325,9 +325,9 @@ service Notes {
     assert_eq!(codes(&diagnostics), [Code::ModuleCollision]);
     let rendered = render(&diagnostics, &files);
     for expected in [
-        "Two generated modules both become the Elm module `T.V1.Notes`",
+        "Two proto names both become the Elm module `T.V1.Notes`",
         "message `t.v1.notes` becomes `T.V1.Notes`",
-        "and so does service `t.v1.Notes`",
+        "service `t.v1.Notes` becomes `T.V1.Notes`",
     ] {
         assert!(rendered.contains(expected), "{expected}\n{rendered}");
     }
@@ -350,9 +350,9 @@ service notes {
     assert_eq!(codes(&diagnostics), [Code::ModuleCollision]);
     let rendered = render(&diagnostics, &files);
     for expected in [
-        "Two generated modules both become the Elm module `T.V1.Notes`",
+        "Two proto names both become the Elm module `T.V1.Notes`",
         "service `t.v1.Notes` becomes `T.V1.Notes`",
-        "and so does service `t.v1.notes`",
+        "service `t.v1.notes` becomes `T.V1.Notes`",
     ] {
         assert!(rendered.contains(expected), "{expected}\n{rendered}");
     }
@@ -375,7 +375,7 @@ service NotesService {
     for expected in [
         "`Notes.V1.NotesService`",
         "package `notes.v1.notes_service` becomes `Notes.V1.NotesService`",
-        "and so does service `notes.v1.NotesService`",
+        "service `notes.v1.NotesService` becomes `Notes.V1.NotesService`",
     ] {
         assert!(rendered.contains(expected), "{expected}\n{rendered}");
     }
@@ -409,7 +409,7 @@ service _1Notes {
     assert_eq!(codes(&diagnostics), [Code::InvalidService]);
     let rendered = render(&diagnostics, &files);
     assert!(
-        rendered.contains("The service `t.v1._1Notes` cannot become an Elm module name"),
+        rendered.contains("The service `t.v1._1Notes` has no Elm module name"),
         "{rendered}"
     );
 }

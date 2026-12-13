@@ -379,8 +379,8 @@ fn guide() -> String {
 /// but the binary.
 fn diagnostics_pointer() -> String {
     format!(
-        "Codes and their escapes: {REPOSITORY_FILES}docs/diagnostics.md; `elm-connect guide` \
-         says how to choose one."
+        "Each code and its fix: {REPOSITORY_FILES}docs/diagnostics.md. `elm-connect guide` \
+         explains how to choose between fixes."
     )
 }
 
@@ -766,7 +766,7 @@ mod tests {
         assert!(!rendered.contains("warnings:"), "{rendered}");
         assert!(!rendered.contains("Error:"), "{rendered}");
         assert!(
-            rendered.contains("rename `a.B` more than once"),
+            rendered.contains("`a.B` is renamed more than once"),
             "{rendered}"
         );
     }
@@ -785,9 +785,7 @@ mod tests {
         for invalid in ["", "api.Notes", "Api.", "Api-Notes"] {
             let error = module_prefix(&["--module-prefix", invalid]).unwrap_err();
             assert!(
-                error
-                    .to_string()
-                    .contains("A module prefix is dot-separated Elm module segments"),
+                error.to_string().contains("Use a name like `Api.Notes`"),
                 "{invalid}: {error}"
             );
         }
@@ -840,7 +838,7 @@ mod tests {
         // read, with the problem's text in the flags' spelling.
         for (value, says) in [
             (":int", "`--int64 notes.v1.Note.revision:int`"),
-            ("notes.v1.Note.revision:", "neither may be empty"),
+            ("notes.v1.Note.revision:", "Neither side may be empty"),
             (
                 "notes.v1.Note.revision:long",
                 "`--int64 notes.v1.Note.revision:int`",

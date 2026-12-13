@@ -104,7 +104,11 @@ message Memo { bytes content = 1; }
     let diagnostics = build(source, Codec::Both, &["t.Memo:NoteBinary"]).expect_err("a collision");
     assert_eq!(collisions(&diagnostics).len(), 1);
     let help = diagnostics.iter().next().unwrap().help_text();
-    assert!(help.contains("That name comes from"), "{help}");
+    assert_eq!(
+        help,
+        "The name comes from `rename=t.Memo:NoteBinary`. Change it there, or rename the other \
+         one in the proto."
+    );
 }
 
 #[test]

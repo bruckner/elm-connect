@@ -586,6 +586,13 @@ pub enum RouteError {
         /// Why, as a phrase.
         reason: String,
     },
+    /// The request is a well-known type other than `Empty`, whose JSON is
+    /// not an object of its fields, and the rule has no `body`, so those
+    /// fields would be its query parameters.
+    QueryRequest {
+        /// The request type's full name.
+        request: String,
+    },
     /// An additional binding has additional bindings of its own.
     NestedBindings,
     /// A `custom` rule's kind is not a method a client can send.
@@ -753,9 +760,8 @@ pub fn resolve(
     {
         // Its JSON is not an object of its fields, so they cannot be
         // parameters; `Empty` has none to send.
-        errors.push(RouteError::QueryField {
-            field: request.full_name().to_owned(),
-            reason: "the request is a well-known type, whose JSON has no fields".into(),
+        errors.push(RouteError::QueryRequest {
+            request: request.full_name().to_owned(),
         });
     } else if let Some(body) = body
         .as_ref()
