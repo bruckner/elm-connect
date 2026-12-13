@@ -116,19 +116,31 @@ struct GenArgs {
     #[arg(long, value_name = "string|bytes|PROTO:VALUE", value_parser = setting::<Bytes>)]
     bytes: Vec<Setting<Bytes>>,
     /// What a method without a `google.api.http` rule gets: `implicit` or
-    /// `error`.
+    /// `error`; for one method, service or package,
+    /// `<proto full name>:<value>`.
     ///
     /// `implicit`: a call the runtime sends over the implicit route,
-    /// `POST /<package>.<Service>/<Method>`. `error`: a diagnostic.
-    #[arg(long, value_name = "implicit|error", default_value = "implicit")]
-    unbound_methods: UnboundMethods,
-    /// What a streaming method gets: `error` or `skip`.
+    /// `POST /<package>.<Service>/<Method>`. `error`: a diagnostic. Left
+    /// out, it is `implicit`. Repeatable: `--unbound-methods error
+    /// --unbound-methods notes.v1.NotesService.Ping:implicit` reports every
+    /// method without a rule but `Ping`. A service covers its methods, a
+    /// package the services declared in it (`'notes.*'` covers the
+    /// packages below `notes`), and the most specific wins.
+    #[arg(long, value_name = "implicit|error|PROTO:VALUE", value_parser = setting::<UnboundMethods>)]
+    unbound_methods: Vec<Setting<UnboundMethods>>,
+    /// What a streaming method gets: `error` or `skip`; for one method,
+    /// service or package, `<proto full name>:<value>`.
     ///
     /// A client, server or bidirectional streaming method. `error`: a
     /// diagnostic. `skip`: left out of its service's module, with a
-    /// warning; the rest is generated.
-    #[arg(long, value_name = "error|skip", default_value = "error")]
-    streaming_methods: StreamingMethods,
+    /// warning; the rest is generated. Left out, it is `error`.
+    /// Repeatable: `--streaming-methods error --streaming-methods
+    /// connectrpc.eliza.v1.ElizaService.Introduce:skip` leaves out that
+    /// method alone and reports any other. A service covers its methods, a
+    /// package the services declared in it (`'notes.*'` covers the
+    /// packages below `notes`), and the most specific wins.
+    #[arg(long, value_name = "error|skip|PROTO:VALUE", value_parser = setting::<StreamingMethods>)]
+    streaming_methods: Vec<Setting<StreamingMethods>>,
     /// The codec a method's generated calls are typed at: `both`, `json`
     /// or `binary`. It does not decide which codecs exist: every message
     /// gets both whatever it says.
@@ -218,8 +230,6 @@ impl GenArgs {
     /// The generator's options the flags set.
     fn options(&self) -> miette::Result<Options> {
         let mut options = Options::default();
-        options.unbound_methods = self.unbound_methods;
-        options.streaming_methods = self.streaming_methods;
         options.codec = self.codec;
         options.unknown_json_fields = self.unknown_json_fields;
         options.module_prefix = self.module_prefix.clone();
@@ -227,6 +237,16 @@ impl GenArgs {
         let mut problems = Diagnostics::new();
         add_settings(&mut options.int64, &self.int64, &mut problems);
         add_settings(&mut options.bytes, &self.bytes, &mut problems);
+        add_settings(
+            &mut options.unbound_methods,
+            &self.unbound_methods,
+            &mut problems,
+        );
+        add_settings(
+            &mut options.streaming_methods,
+            &self.streaming_methods,
+            &mut problems,
+        );
         add_settings(
             &mut options.unknown_fields,
             &self.unknown_fields,
@@ -469,8 +489,8 @@ mod tests {
         let options = args.options().expect("valid options");
         assert_eq!(options.int64.global(), Int64::Int);
         assert_eq!(options.bytes.global(), Bytes::Bytes);
-        assert_eq!(options.unbound_methods, UnboundMethods::Error);
-        assert_eq!(options.streaming_methods, StreamingMethods::Skip);
+        assert_eq!(options.unbound_methods.global(), UnboundMethods::Error);
+        assert_eq!(options.streaming_methods.global(), StreamingMethods::Skip);
         assert_eq!(options.unknown_json_fields, UnknownJsonFields::Reject);
         assert_eq!(options.unknown_enums.global(), UnknownEnums::Keep);
         assert_eq!(options.spelling, Spelling::Flags);
@@ -499,38 +519,83 @@ mod tests {
         rendered
     }
 
-    fn unbound_methods(args: &[&str]) -> Result<UnboundMethods, clap::Error> {
-        gen_args(args).map(|args| args.unbound_methods)
+    fn unbound_methods(args: &[&str]) -> Result<Targeted<UnboundMethods>, String> {
+        let args = gen_args(args).map_err(|error| error.to_string())?;
+        args.options()
+            .map(|options| options.unbound_methods)
+            .map_err(|report| rendered(&report))
     }
 
     #[test]
-    fn unbound_methods_default_to_implicit_and_take_error() {
+    fn unbound_methods_default_to_implicit_and_take_error_and_targets() {
+        let global = |args: &[&str]| unbound_methods(args).map(|option| option.global());
+        assert_eq!(global(&[]), Ok(UnboundMethods::Implicit));
         assert_eq!(
-            unbound_methods(&[]).expect("parses"),
-            UnboundMethods::Implicit
+            global(&["--unbound-methods", "error"]),
+            Ok(UnboundMethods::Error)
         );
+        assert!(global(&["--unbound-methods", "drop"]).is_err());
+        let option = unbound_methods(&[
+            "--unbound-methods",
+            "error",
+            "--unbound-methods",
+            "notes.v1.NotesService.Ping:implicit",
+            "--unbound-methods",
+            "notes.*:implicit",
+        ])
+        .expect("valid");
+        assert_eq!(option.global(), UnboundMethods::Error);
         assert_eq!(
-            unbound_methods(&["--unbound-methods", "error"]).expect("parses"),
-            UnboundMethods::Error
+            option.targets().keys().collect::<Vec<_>>(),
+            ["notes.*", "notes.v1.NotesService.Ping"]
         );
-        assert!(unbound_methods(&["--unbound-methods", "drop"]).is_err());
+        let twice = unbound_methods(&["--unbound-methods", "error", "--unbound-methods", "error"])
+            .expect_err("given twice");
+        assert!(twice.contains("options::duplicate_option"), "{twice}");
     }
 
-    fn streaming_methods(args: &[&str]) -> Result<StreamingMethods, clap::Error> {
-        gen_args(args).map(|args| args.streaming_methods)
+    fn streaming_methods(args: &[&str]) -> Result<Targeted<StreamingMethods>, String> {
+        let args = gen_args(args).map_err(|error| error.to_string())?;
+        args.options()
+            .map(|options| options.streaming_methods)
+            .map_err(|report| rendered(&report))
     }
 
     #[test]
-    fn streaming_methods_defaults_to_error_and_takes_skip() {
+    fn streaming_methods_defaults_to_error_and_takes_skip_and_targets() {
+        let global = |args: &[&str]| streaming_methods(args).map(|option| option.global());
+        assert_eq!(global(&[]), Ok(StreamingMethods::Error));
         assert_eq!(
-            streaming_methods(&[]).expect("parses"),
-            StreamingMethods::Error
+            global(&["--streaming-methods", "skip"]),
+            Ok(StreamingMethods::Skip)
         );
+        assert!(global(&["--streaming-methods", "drop"]).is_err());
+        let option = streaming_methods(&[
+            "--streaming-methods",
+            "notes.v1.NotesService:skip",
+            "--streaming-methods",
+            "notes.v1.NotesService.Watch:error",
+        ])
+        .expect("valid");
+        assert_eq!(option.global(), StreamingMethods::Error);
         assert_eq!(
-            streaming_methods(&["--streaming-methods", "skip"]).expect("parses"),
-            StreamingMethods::Skip
+            option.targets().iter().collect::<Vec<_>>(),
+            [
+                (&"notes.v1.NotesService".to_owned(), &StreamingMethods::Skip),
+                (
+                    &"notes.v1.NotesService.Watch".to_owned(),
+                    &StreamingMethods::Error
+                )
+            ]
         );
-        assert!(streaming_methods(&["--streaming-methods", "drop"]).is_err());
+        let twice = streaming_methods(&[
+            "--streaming-methods",
+            "a.S:skip",
+            "--streaming-methods",
+            "a.S:skip",
+        ])
+        .expect_err("given twice");
+        assert!(twice.contains("options::duplicate_option"), "{twice}");
     }
 
     fn unknown_json_fields(args: &[&str]) -> Result<UnknownJsonFields, clap::Error> {

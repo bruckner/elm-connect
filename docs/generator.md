@@ -52,7 +52,7 @@ otherwise.
 | a type of another generated package | the type from that package's module, `Users.V1.User` |
 | `service NotesService` | a module `Notes.V1.NotesService`: per unary method a call, `getNote : Notes.V1.GetNoteRequest -> Rpc.Call Rpc.Json Notes.V1.GetNoteRequest Notes.V1.Note`; per binding of its `google.api.http` rule a route function, `routeGetNote0 : Notes.V1.GetNoteRequest -> Proto.Route.Route` (for a method with a body that holds a value a JSON write can refuse, such as an `Any`, a `Timestamp` or a `Value`, a function of the request and the JSON the send writes, `Notes.V1.CreateNoteRequest -> Json.Encode.Value -> Proto.Route.Route`), which the call holds ([transcoding.md](transcoding.md)); and its method descriptor, `descriptorGetNote`, the proto's facts about it as data, which the call does not hold |
 | a request message whose bindings put fields in the query | `queryOfListNotesRequest : ListNotesRequest -> List ( String, String )` in its package's module, the query parameters its route functions share. It exists when a service generated in the same run binds the message's fields to the query, so a service's module and its request messages' module generated in separate runs can disagree, and the compiler reports the missing `queryOf`: generate a service with the packages it uses in one run. A `Timestamp`, `Duration` or `FieldMask` parameter's text is its type's `toString`, which has none for a value that is not valid, or a mask with no JSON form: a singular one is then left out, as an unset one is (`Maybe.andThen`), and a repeated parameter leaves that element out and keeps the rest (`List.filterMap`). A send over JSON refuses such a request before it builds the route |
-| a streaming method | a diagnostic; under `streaming_methods=skip`, left out with a warning |
+| a streaming method | a diagnostic; where `streaming_methods` is `skip` for it, left out with a warning |
 | comments and `deprecated` | each type, call and descriptor is documented with the proto's comment for it, its one-line declaration, and `Deprecated.` where the proto says so; a call also names its Connect path, its HTTP bindings and its codecs (`Codecs: JSON.`), and a package's module carries the comment on its `package` statement |
 | `google.protobuf` itself | nothing: the well-known types map to the runtime |
 
@@ -105,8 +105,9 @@ everything. The element is named by its full name, as `rename` names
 one, and a target may be given once per element, any number of times;
 the value for everything is given once. On the CLI the flag repeats
 and takes either form. A target covers what is inside its element: a
-message its fields and the messages nested in it, and a package the
-messages declared in it. A package target names a package that a
+message its fields and the messages nested in it, a service its
+methods, and a package the messages and services declared in it. A
+package target names a package that a
 generated file declares, exactly: `notes` covers `notes`, not
 `notes.v1`, which is a package of its own. To cover the packages below
 a name, end it in a wildcard: `notes.*` covers `notes.v1` and
@@ -116,22 +117,24 @@ whole last part, as in `google.api`'s selectors, and an option that
 takes package targets takes it. Where several settings cover an
 element, the most specific wins: a target naming the element, then the
 target of each message enclosing it from the inside out (a field's own
-message first), then its package's, then each wildcard covering its
-package from the longest prefix to the shortest, then the value for
-everything, then the default. Today `int64` and `bytes`, which decide
-how a field holds its values, take targets naming a field, a message, a
-package or the packages below a name; `unknown_fields`, which a message
-decides for itself, takes targets naming a message, a package or the
-packages below a name; `unknown_enums`, which an enum decides for
-itself, takes targets naming an enum, a package or the packages below a
-name.
+message first) or of a method's service, then its package's, then each
+wildcard covering its package from the longest prefix to the shortest,
+then the value for everything, then the default. Today `int64` and
+`bytes`, which decide how a field holds its values, take targets naming
+a field, a message, a package or the packages below a name;
+`unknown_fields`, which a message decides for itself, takes targets
+naming a message, a package or the packages below a name;
+`unknown_enums`, which an enum decides for itself, takes targets naming
+an enum, a package or the packages below a name; `streaming_methods`
+and `unbound_methods`, which decide what a method gets, take targets
+naming a method, a service, a package or the packages below a name.
 
 | Option | CLI flag | Values | Effect |
 |---|---|---|---|
 | `int64` | `--int64` | `string` (default), `int`; targets: field, message, package | How 64-bit integers are held, map values and the `Int64Value` and `UInt64Value` wrappers included; a map's keys are text under either. `string` is exact; `int` gives Elm `Int`s, and a value outside ±(2^53 − 1) fails to decode. A field's `jstype` option (`JS_NUMBER`, `JS_STRING`) beats every value but a target naming that field. A target naming a field whose code it does not change (a `string` field, a message field) is `options::invalid_target`: name the message instead. One record may hold one field as `Int` and another as `String`. |
 | `bytes` | `--bytes` | `string` (default), `bytes`; targets: field, message, package | How `bytes` fields are held, map values and the `BytesValue` wrapper included. `string` is the base64 text as received; `bytes` gives elm/bytes' `Bytes` (add elm/bytes to your `elm.json`). `Proto.Bytes` converts either way under both. A target naming a field whose code it does not change (a `string` field, a message field) is `options::invalid_target`: name the message instead. One record may hold one field as `String` and another as `Bytes`. Beware: Elm's `==` does not look inside a `Bytes`, so any two compare equal: a record differing only in a `Bytes` field equals the other, `Expect.equal` passes when the bytes differ, and a check for whether your model changed misses a change to them. |
-| `unbound_methods` | `--unbound-methods` | `implicit` (default), `error` | What a method without a `google.api.http` rule gets. `implicit`: a call like any other, sent over transcoding on the implicit route ([transcoding.md](transcoding.md#methods-without-an-http-rule)). `error`: a `services::unbound_method` diagnostic, for servers that serve rules alone. |
-| `streaming_methods` | `--streaming-methods` | `error` (default), `skip` | What a client, server or bidirectional streaming method gets. `error`: a `services::streaming` diagnostic. `skip`: left out of its service's module, with a warning on stderr, and the rest generated. |
+| `unbound_methods` | `--unbound-methods` | `implicit` (default), `error`; targets: method, service, package | What a method without a `google.api.http` rule gets. `implicit`: a call like any other, sent over transcoding on the implicit route ([transcoding.md](transcoding.md#methods-without-an-http-rule)). `error`: a `services::unbound_method` diagnostic, for servers that serve rules alone. Each method gets what its own setting says, so one service may be checked and another not. A target naming a method that has a rule is `options::invalid_target`, as is one naming a message, field, oneof, enum or enum value. |
+| `streaming_methods` | `--streaming-methods` | `error` (default), `skip`; targets: method, service, package | What a client, server or bidirectional streaming method gets. `error`: a `services::streaming` diagnostic. `skip`: left out of its service's module, with a warning on stderr, and the rest generated. Each streaming method gets what its own setting says, so one run may skip some and report others. A service left with no method gets no module. A target naming a unary method is `options::invalid_target`, as is one naming a message, field, oneof, enum or enum value. |
 | `codec` | `--codec` | `both` (default), `json`, `binary` | The codec each method's calls are typed at, the `codec` in `Rpc.Call codec req res`, and so which clients send them. It does not decide which codecs exist: every message gets both, its typed value and its package's `registry` whatever it says. `both`: free in the codec; calls are `Rpc.Call codec req res`, which any client sends. `json`: proto3 JSON alone, which Connect's JSON codec and transcoding speak; calls are `Rpc.Call Rpc.Json req res`. `binary`: protobuf binary alone, which Connect's binary codec (its `application/proto`) and gRPC-Web speak; calls are `Rpc.Call Rpc.Binary req res`. `json` and `binary` are for an application that speaks one codec: narrower call types, and the other codec's code behind each call left out of its bundle; a minimal JSON client is 7.2 KB gzipped (40 %) smaller and starts 1.3 ms sooner under `json` than under the default. See [Binary codecs](#binary-codecs) and [calling.md](calling.md#choosing-the-codec). |
 | `unknown_fields` | `--unknown-fields` | `drop` (default), `keep`; targets: message, package | What becomes of a field that protobuf binary carries and the message's schema does not know, such as one a newer server added. `drop`: skipped, so a message read and written back loses it. `keep`: the message's record gains a last field, `unknownFields_ : Proto.Unknown.Fields`, in which a binary read keeps such fields (and a declared field in a wire type its declaration does not take); a binary write puts them back after the known fields, and `==` sees them. Proto3 JSON carries none: a JSON read gives none and a JSON write leaves them out. Every record literal of a message that keeps them then names the field, `unknownFields_ = Proto.Unknown.empty`; a record built from the default (`{ note \| title = "x" }`) needs nothing. Each message follows its own setting, its record, default and codecs alike: a kept message may hold a dropped one and the reverse, and each keeps or drops its own. A target naming a field, oneof, enum, service or method is `options::invalid_target`: name the message. Messages the runtime holds as its own types (the well-known types) and map entries keep nothing. The `Proto.Unknown` module documents the field and what `==` calls equal. The cost: about 0.7 KB gzipped on the notes example and 0.5 KB on a minimal binary client; a binary decode 1 to 2 % slower with no unknown fields to keep, and slower as more arrive (decisions.md, "Unknown fields kept in the record, by option"). |
 | `unknown_json_fields` | `--unknown-json-fields` | `ignore` (default), `reject` | What proto3 JSON does with a name the client's schema does not have: an object key its message has no field for, and an enum value name its enum does not declare. `ignore`: the key is skipped and the enum name dropped, read as if the field, list element, map entry or oneof member holding it had not been sent (a field without presence reads it as the zero value), so a field or value a newer server adds does not fail the message it is in, as protobuf-go and protobuf-es read JSON when told to ignore unknown input, which connect-go and connect-es do by default. `reject`: the decode fails at that key or name, as protobuf's own parsers do by default; a key fails naming the message (`Expecting only the fields of notes.v1.Note`), a name naming the enum (`Expecting a value of enum "Visibility"`), each at its place in the failure's path. A field is known under its JSON name and its proto name. Under `reject` a `google.protobuf.Empty` reads from `{}` alone, and an `Any` holding a well-known type in its `"value"` form takes no key but `"@type"` and `"value"`. An unknown enum number is not a name: `unknown_enums` decides it. What stays lenient under `reject`: a Connect error body and `google.rpc.Status`, the runtime's own typed values (the well-known types, `Proto.ErrorDetails`), and an `Any` whose packed type was generated without the option, since the registry's entry for the type reads its fields. An error detail of a type generated under `reject` that holds an unknown key reads as an `Err` for that detail alone; the error and its other details still arrive. It applies to every message and enum of the invocation. Packages can take different values only from separate invocations, each into its own out directory and checked the same way, and only when no message of one refers to a type of another, since a reference to a package the invocation does not generate is `generate::not_generated`. |
@@ -204,6 +207,32 @@ elm-connect gen -I proto notes/v1/notes.proto --out generated \
   --unknown-enums drop --unknown-enums notes.v1.Visibility:keep
 ```
 
+`streaming_methods` and `unbound_methods` take targets naming a method,
+a service or a package. To require a rule of every method of the notes
+example but `Ping`, which its server serves on the implicit route:
+
+```sh
+protoc -I proto -I googleapis --elm-connect_out=generated \
+  --elm-connect_opt=unbound_methods=error,unbound_methods=notes.v1.NotesService.Ping:implicit \
+  notes/v1/notes.proto
+elm-connect gen -I proto notes/v1/notes.proto --out generated \
+  --unbound-methods error --unbound-methods notes.v1.NotesService.Ping:implicit
+```
+
+To leave out one streaming method of Eliza's service, `Introduce`, and
+still report any other:
+
+```sh
+protoc -I proto --elm-connect_out=generated \
+  --elm-connect_opt=streaming_methods=connectrpc.eliza.v1.ElizaService.Introduce:skip \
+  connectrpc/eliza/v1/eliza.proto
+elm-connect gen -I proto connectrpc/eliza/v1/eliza.proto --out generated \
+  --streaming-methods connectrpc.eliza.v1.ElizaService.Introduce:skip
+```
+
+Eliza's `Converse` streams too, so that run reports it; the service's
+target, `connectrpc.eliza.v1.ElizaService:skip`, would leave out both.
+
 A kept enum and a dropped one, side by side, from one package:
 
 ```elm conformance/cases/unknown_enums_targets_default/expected/UnknownEnumsTargetsDefault/V1.elm excerpt
@@ -255,13 +284,16 @@ creates it. The CLI needs no googleapis for `google/api/annotations.proto`,
 googleapis files it carries ([install.md](install.md#googleapis)).
 
 `rename` and targets take the proto's names as declared
-(`notes.v1.Note.page_count`, not `pageCount`). A target that names
+(`notes.v1.Note.page_count`, not `pageCount`;
+`notes.v1.NotesService.ListNotes`, not `listNotes`). A target that names
 nothing generated, or a wildcard that covers no generated package, is
 `options::unknown_target`, as is a map field's entry message
 (`notes.v1.Note.LabelsEntry`), which is a `Dict` in its message's
 record rather than a message of its own; one naming a kind of element
-the option does not take, a field whose code it does not change, or a
-`*` anywhere but as the whole last part of a package name, is
+the option does not take, a field whose code it does not change, a
+method the option decides nothing for (a unary method for
+`streaming_methods`, one with a rule for `unbound_methods`), or a `*`
+anywhere but as the whole last part of a package name, is
 `options::invalid_target`.
 
 The second line of every generated module records the options it was

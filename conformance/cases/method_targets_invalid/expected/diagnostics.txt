@@ -1,0 +1,125 @@
+options::invalid_target
+
+  × The target `files.v1.File` of `streaming_methods` is a message, which
+  │ `streaming_methods` does not take.
+    ╭─[files.proto:17:9]
+ 16 │
+ 17 │ message File {
+    ·         ──┬─
+    ·           ╰── the message here
+ 18 │   string name = 1;
+    ╰────
+  help: A target of `streaming_methods` names a method, service or package,
+        and covers what is inside it. The methods that take or return it are
+        targets of their own: `files.v1.Files.GetFile` and 1 more.
+
+options::invalid_target
+
+  × The target `files.v1.File.name` of `streaming_methods` is a field, which
+  │ `streaming_methods` does not take.
+    ╭─[files.proto:18:10]
+ 17 │ message File {
+ 18 │   string name = 1;
+    ·          ──┬─
+    ·            ╰── the field here
+ 19 │   oneof origin {
+    ╰────
+  help: A target of `streaming_methods` names a method, service or package,
+        and covers what is inside it.
+
+options::invalid_target
+
+  × The target `files.v1.Kind.KIND_TEXT` of `streaming_methods` is an enum
+  │ value, which `streaming_methods` does not take.
+    ╭─[files.proto:14:3]
+ 13 │   KIND_UNSPECIFIED = 0;
+ 14 │   KIND_TEXT = 1;
+    ·   ────┬────
+    ·       ╰── the enum value here
+ 15 │ }
+    ╰────
+  help: A target of `streaming_methods` names a method, service or package,
+        and covers what is inside it.
+
+options::invalid_target
+
+  × The target `files.v1.Plain` of `streaming_methods` is a message, which
+  │ `streaming_methods` does not take.
+    ╭─[files.proto:25:9]
+ 24 │
+ 25 │ message Plain {
+    ·         ──┬──
+    ·           ╰── the message here
+ 26 │   string text = 1;
+    ╰────
+  help: A target of `streaming_methods` names a method, service or package,
+        and covers what is inside it.
+
+options::invalid_target
+
+  × The target `files.v1.File.origin` of `unbound_methods` is a oneof, which
+  │ `unbound_methods` does not take.
+    ╭─[files.proto:19:9]
+ 18 │   string name = 1;
+ 19 │   oneof origin {
+    ·         ───┬──
+    ·            ╰── the oneof here
+ 20 │     string path = 2;
+    ╰────
+  help: A target of `unbound_methods` names a method, service or package, and
+        covers what is inside it.
+
+options::unknown_target
+
+  × The target `files.v1.Files.GetFil` of `unbound_methods` names nothing elm-
+  │ connect generates; the generated package is `files.v1`.
+  help: Did you mean `files.v1.Files.GetFile`? A target of `unbound_methods`
+        names a method, service or package by its proto full name, as declared
+        (`notes.v1.NotesService.ListNotes`, not `listNotes`), nested names
+        dotted.
+
+options::invalid_target
+
+  × The target `files.v1.Kind` of `unbound_methods` is an enum, which
+  │ `unbound_methods` does not take.
+    ╭─[files.proto:12:6]
+ 11 │
+ 12 │ enum Kind {
+    ·      ──┬─
+    ·        ╰── the enum here
+ 13 │   KIND_UNSPECIFIED = 0;
+    ╰────
+  help: A target of `unbound_methods` names a method, service or package, and
+        covers what is inside it.
+
+options::invalid_target
+
+  × The target `files.v1.Files.GetFile` of `streaming_methods` is a method
+  │ that does not stream.
+    ╭─[files.proto:30:7]
+ 29 │ service Files {
+ 30 │   rpc GetFile(File) returns (File) {
+    ·       ───┬───
+    ·          ╰── the method here
+ 31 │     option (google.api.http) = {
+    ╰────
+  help: `streaming_methods` decides what a client, server or bidirectional
+        streaming method gets, and this method is unary, so
+        `streaming_methods=files.v1.Files.GetFile:skip` does nothing. Remove
+        it, or name the streaming method, service or package you meant.
+
+options::invalid_target
+
+  × The target `files.v1.Files.GetFile` of `unbound_methods` is a method with
+  │ a `google.api.http` rule.
+    ╭─[files.proto:30:7]
+ 29 │ service Files {
+ 30 │   rpc GetFile(File) returns (File) {
+    ·       ───┬───
+    ·          ╰── the method here
+ 31 │     option (google.api.http) = {
+    ╰────
+  help: `unbound_methods` decides what a method without a `google.api.http`
+        rule gets, and this method has one, so
+        `unbound_methods=files.v1.Files.GetFile:error` does nothing. Remove
+        it, or name the method without a rule, service or package you meant.

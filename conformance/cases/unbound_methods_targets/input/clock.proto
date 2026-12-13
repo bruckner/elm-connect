@@ -1,0 +1,31 @@
+// unbound_methods takes targets (options.txt): `error` for everything,
+// and each method without a rule here allowed by a target, so it is
+// generated on the implicit route.
+syntax = "proto3";
+
+package clock.v1;
+
+import "google/api/annotations.proto";
+
+message NowRequest {}
+
+message Time {
+  string iso = 1;
+}
+
+service Clock {
+  rpc Now(NowRequest) returns (Time) {
+    option (google.api.http) = {
+      get: "/v1/now"
+    };
+  }
+
+  // Allowed by a method target.
+  rpc Tick(NowRequest) returns (Time);
+}
+
+// Allowed by the service's target.
+service Alarm {
+  rpc Set(Time) returns (Time);
+  rpc Ring(NowRequest) returns (Time);
+}

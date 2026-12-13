@@ -1,0 +1,1 @@
+unbound_methods=implicit,unbound_methods=clock.v1.Strict:error

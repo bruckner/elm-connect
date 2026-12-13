@@ -182,7 +182,11 @@ that route as follows:
 For a server that serves rules alone, generate with
 `unbound_methods=error`, and a method without a rule is a diagnostic
 rather than a call that fails at run time
-([generator.md](generator.md#options)).
+([generator.md](generator.md#options)). The option takes targets, so a
+setting may cover one method, a service or a package: for an API served
+in part by a server that serves rules alone, give `error` for its
+services alone, or `implicit` to the one method its server serves on the
+implicit route (`unbound_methods=error,unbound_methods=notes.v1.NotesService.Ping:implicit`).
 
 ## Responses: server options the client reads
 

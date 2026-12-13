@@ -11,8 +11,10 @@ services::streaming
     ╰────
   help: elm-connect generates unary calls only: Connect streaming and the
         transcoders' streaming each frame messages differently, and neither
-        has an Elm design yet. Pass `streaming_methods=skip` to leave
-        streaming methods out and generate the rest.
+        has an Elm design yet. Pass
+        `streaming_methods=chat.v1.Chat.Listen:skip` to leave this method out,
+        or `streaming_methods=skip` to leave every streaming method out, and
+        generate the rest.
 
 services::streaming
 
@@ -27,5 +29,6 @@ services::streaming
     ╰────
   help: elm-connect generates unary calls only: Connect streaming and the
         transcoders' streaming each frame messages differently, and neither
-        has an Elm design yet. Pass `streaming_methods=skip` to leave
-        streaming methods out and generate the rest.
+        has an Elm design yet. Pass `streaming_methods=chat.v1.Chat.Talk:skip`
+        to leave this method out, or `streaming_methods=skip` to leave every
+        streaming method out, and generate the rest.

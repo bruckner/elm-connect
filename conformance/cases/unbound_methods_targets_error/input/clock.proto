@@ -1,0 +1,28 @@
+// unbound_methods is `implicit` for everything and `error` for one
+// service (options.txt): only that service's methods without a rule are
+// reported.
+syntax = "proto3";
+
+package clock.v1;
+
+import "google/api/annotations.proto";
+
+message NowRequest {}
+
+message Time {
+  string iso = 1;
+}
+
+service Lenient {
+  rpc Tick(NowRequest) returns (Time);
+}
+
+service Strict {
+  rpc Now(NowRequest) returns (Time) {
+    option (google.api.http) = {
+      get: "/v1/now"
+    };
+  }
+  rpc Tick(NowRequest) returns (Time);
+  rpc Tock(NowRequest) returns (Time);
+}

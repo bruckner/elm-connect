@@ -1831,6 +1831,7 @@ mod tests {
             output,
             idempotency: crate::ir::Idempotency::Unknown,
             http: None,
+            unbound_methods: Default::default(),
             routes: Vec::new(),
             doc: crate::ir::Doc::default(),
         };
@@ -1992,6 +1993,7 @@ mod tests {
             output: TypeRef::WellKnown(WellKnown::Empty),
             idempotency: crate::ir::Idempotency::Unknown,
             http: Some(rule("/v1/all", vec![rule("/v1/{x}", Vec::new())])),
+            unbound_methods: Default::default(),
             routes: vec![
                 route(vec![
                     crate::route::PathSegment::Literal("v1".into()),

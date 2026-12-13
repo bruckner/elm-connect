@@ -31,7 +31,8 @@ use super::{Counted, declaration, nesting};
 use crate::diagnostics::{Diagnostics, LineColSpan, Problem, Referrer, Site, Spans, tag};
 use crate::naming::{self, NameError};
 use crate::options::{
-    Bytes, Int64, Options, Spelling, StreamingMethods, Targeted, UnknownEnums, UnknownFields,
+    Bytes, Int64, Options, Spelling, StreamingMethods, Targeted, UnboundMethods, UnknownEnums,
+    UnknownFields,
 };
 
 /// What a rename's help names in place of the proto element's full name.
@@ -72,8 +73,9 @@ pub struct Built {
     pub warnings: Diagnostics,
 }
 
-/// [`build`], under the options that shape the IR: `streaming_methods=skip`
-/// leaves streaming methods out of their services, each a warning, and
+/// [`build`], under the options that shape the IR: `streaming_methods`
+/// leaves out of its service each streaming method it skips, each a
+/// warning, `unbound_methods` is resolved for each method, and
 /// the rename map gives Elm names in place of derived ones, each checked
 /// against what it renames (design §3.7), and `module_prefix` puts every
 /// generated module inside it (design §3.1).
@@ -102,7 +104,8 @@ pub fn build_with_imports(
     options: &Options,
 ) -> Result<Built, Diagnostics> {
     let mut builder = Builder {
-        streaming_methods: options.streaming_methods,
+        streaming_methods: options.streaming_methods.clone(),
+        unbound_methods: options.unbound_methods.clone(),
         spelling: options.spelling,
         unknown_enums: options.unknown_enums.clone(),
         unknown_fields: options.unknown_fields.clone(),
@@ -156,6 +159,8 @@ pub fn build_with_imports(
     builder.check_targets(pool, &options.bytes, &by_package);
     builder.check_targets(pool, &options.unknown_fields, &by_package);
     builder.check_targets(pool, &options.unknown_enums, &by_package);
+    builder.check_targets(pool, &options.streaming_methods, &by_package);
+    builder.check_targets(pool, &options.unbound_methods, &by_package);
 
     for (package, files) in &by_package {
         let module = match builder.renames.get(package) {
@@ -278,8 +283,8 @@ fn whole_packages(
 }
 
 /// A `services::unbound_method` problem for every method of `packages`
-/// (built from `pool`) without a `google.api.http` rule, at the method's
-/// name: what `unbound_methods=error` reports (design §4).
+/// (built from `pool`) without a `google.api.http` rule whose
+/// `unbound_methods` is `error`, at the method's name (design §4).
 pub fn unbound_methods(
     pool: &DescriptorPool,
     packages: &[Package],
@@ -299,7 +304,9 @@ pub fn unbound_methods(
                 .methods
                 .iter()
                 .find(|m| m.proto_name == method.name());
-            if built.is_some_and(|built| built.http.is_none()) {
+            if built.is_some_and(|built| {
+                built.http.is_none() && built.unbound_methods == UnboundMethods::Error
+            }) {
                 let path = [method.path(), &[tag::METHOD_NAME]].concat();
                 let site = builder.site(&file, &path, "no `google.api.http` rule".into());
                 builder.diagnostics.push(Problem::unbound_method(
@@ -501,8 +508,12 @@ struct Builder {
     spelling: Spelling,
     types: HashMap<String, TypeName>,
     references: Vec<Reference>,
-    /// What a streaming method gets.
-    streaming_methods: StreamingMethods,
+    /// What a streaming method gets, resolved for each method as it is
+    /// built.
+    streaming_methods: Targeted<StreamingMethods>,
+    /// What a method without a `google.api.http` rule gets, resolved for
+    /// each method as it is built.
+    unbound_methods: Targeted<UnboundMethods>,
     /// Whether enums gain a constructor holding a number they do not
     /// declare, which claims its name, resolved for each enum as it is
     /// built.
@@ -950,9 +961,11 @@ impl Builder {
             (false, true) => Some(("server", tag::METHOD_SERVER_STREAMING)),
             (true, true) => Some(("bidirectional", tag::METHOD_CLIENT_STREAMING)),
         };
+        let streaming_methods: StreamingMethods = self.method_setting(file, method);
+        let unbound_methods: UnboundMethods = self.method_setting(file, method);
         if let Some((which, stream_tag)) = streaming {
             let site = self.site(file, &[path, &[stream_tag]].concat(), "streams here".into());
-            self.diagnostics.push(match self.streaming_methods {
+            self.diagnostics.push(match streaming_methods {
                 StreamingMethods::Error => {
                     Problem::streaming(full_name, which, site, self.spelling)
                 }
@@ -1019,6 +1032,7 @@ impl Builder {
             output: output?,
             idempotency: idempotency(method),
             http,
+            unbound_methods,
             routes,
             doc,
         };

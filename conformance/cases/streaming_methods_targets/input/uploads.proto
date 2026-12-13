@@ -1,0 +1,13 @@
+// A streaming method skipped by its package's target.
+syntax = "proto3";
+
+package uploads.v1;
+
+message Chunk {
+  bytes data = 1;
+}
+
+service Uploads {
+  rpc Status(Chunk) returns (Chunk);
+  rpc Upload(stream Chunk) returns (Chunk);
+}

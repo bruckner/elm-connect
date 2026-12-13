@@ -2113,7 +2113,8 @@ The policy: diagnostics are the default, and
 each diagnostic names its escape, a generator option (§6) that gets the
 user past it, in its help text. An escape either generates the
 construct some other way or leaves it out; what it leaves out it
-reports as a warning (`services::streaming` under `streaming_methods=skip`),
+reports as a warning (`services::streaming` for a method
+`streaming_methods` skips),
 which never fails the run: the CLI prints warnings to stderr, the
 protoc plugin likewise (protoc has no other channel for them), and the
 library returns them beside the files. Custom proto options spelling
@@ -2171,9 +2172,14 @@ case names it):
   case): client, server and bidirectional (§1.3). Escape:
   `streaming_methods=skip` leaves each one out of its service's module, a
   `services::streaming` warning, and generates the rest
-  (`services_streaming_skip` case). A service left with no methods gets
-  no module, as one declared without methods does: Elm rejects a module
-  that declares nothing.
+  (`services_streaming_skip` case); a target leaves out one method, a
+  service's methods or a package's, and each streaming method gets what
+  its own setting says (§6), so one run may skip some and report others
+  (`streaming_methods_targets`, `streaming_methods_targets_error`
+  cases). The help names the target for the method first, then the
+  value for everything. A service left with no methods gets no module,
+  as one declared without methods does: Elm rejects a module that
+  declares nothing.
 - **HTTP rules a client cannot follow** (`route::*`, `routes_invalid`
   case): a template that does not parse or has a bare wildcard, a path
   variable, `body` or `response_body` naming no suitable field, a
@@ -2226,11 +2232,14 @@ case names it):
   writes them as the front end in use takes them (`--rename` and
   `--module-prefix` from the CLI). Whether to qualify the library names
   in an affected module instead is open (§9).
-- **Methods without an HTTP rule, when asked**: under
-  `unbound_methods=error`, each one is `services::unbound_method`
-  (`services_unbound_error` case; §4). The option is the user's own
-  choice, and its escape is the default, `unbound_methods=implicit`,
-  which the help names.
+- **Methods without an HTTP rule, when asked**: where
+  `unbound_methods` is `error`, each one is `services::unbound_method`
+  (`services_unbound_error` case; §4), and a target makes it `error` or
+  `implicit` for one method, a service's or a package's
+  (`unbound_methods_targets`, `unbound_methods_targets_error` cases;
+  §6). The option is the user's own choice, and its escape is
+  `implicit`, the default, which the help names for the method first,
+  then for everything.
 
 ### 3.9 Descriptors
 
@@ -3024,7 +3033,11 @@ binding whose rule names a `response_body`:
 - **`unbound_methods`** (§6) is `implicit` by default, the behaviour
   above. With `error`, each method without a rule is
   `services::unbound_method`, pointing at the method, for a server that
-  serves rules alone. Lenient is the default because grpc-gateway and
+  serves rules alone. It takes targets naming a method, a service or a
+  package (§6), and each method gets what its own setting says: the IR
+  carries it (`Method::unbound_methods`), and the check runs after the
+  IR is built, over the methods whose setting is `error`. Lenient is the
+  default because grpc-gateway and
   Envoy's transcoder serve the implicit route when asked, a server with
   a Connect handler serves it always (Vanguard's beside it included),
   and an API whose
@@ -3079,8 +3092,9 @@ In the IR (`ir::Service`, `ir::Method`):
   type outside the generate set is `generate::not_generated`, worded for
   the method ("The request of `notes.v1.Notes.Get` refers to ...").
 - A streaming method is `services::streaming`, pointing at its
-  `stream` keyword, rather than being skipped; `streaming_methods=skip` skips it
-  instead, with the same code as a warning (§3.8).
+  `stream` keyword, rather than being skipped; where `streaming_methods`
+  is `skip` for it (§6) it is skipped instead, with the same code as a
+  warning (§3.8).
 - `google/api/http.proto`, `google/api/annotations.proto` and
   `google/api/field_behavior.proto` (§3.9) are embedded in
   `elm-connect-gen` (`googleapis` module; Apache-2.0,
@@ -4718,9 +4732,9 @@ value as two halves with its decimal text.
   holds the output to `elm-format --validate` and `elm make`.
 - Options (`--elm-connect_opt=` or CLI flags): `int64=string|int` and
   `bytes=string|bytes` (both also with targets, below),
-  `unbound_methods=implicit|error`, `streaming_methods=error|skip`,
-  `codec=both|json|binary`, `unknown_fields=drop|keep` (also with
-  targets),
+  `unbound_methods=implicit|error`, `streaming_methods=error|skip`
+  (both also with targets), `codec=both|json|binary`,
+  `unknown_fields=drop|keep` (also with targets),
   `unknown_json_fields=ignore|reject`, `unknown_enums=drop|keep` (also
   with targets),
   `rename=<proto full name>:<Elm name>` (repeatable) and
@@ -4731,9 +4745,9 @@ value as two halves with its decimal text.
   repeated with targets),
   `unbound_methods` (§4;
   `--elm-connect_opt=unbound_methods=error`, or `elm-connect gen
-  --unbound-methods error`), `streaming_methods` (§3.8;
-  `--elm-connect_opt=streaming_methods=skip`, or `elm-connect gen --streaming-methods
-  skip`), `codec` (§3.10;
+  --unbound-methods error`; repeated with targets), `streaming_methods`
+  (§3.8; `--elm-connect_opt=streaming_methods=skip`, or `elm-connect gen
+  --streaming-methods skip`; repeated with targets), `codec` (§3.10;
   `--elm-connect_opt=codec=json`, or `elm-connect gen --codec json`),
   `unknown_fields` (§3.2, §5.5;
   `--elm-connect_opt=unknown_fields=keep`, or `elm-connect gen
@@ -4768,7 +4782,9 @@ value as two halves with its decimal text.
   property of a message and takes targets naming a message or a
   package; `unknown_enums` is a property of an enum and takes targets
   naming an enum or a package, not a message, whose fields hold enums
-  without keeping their numbers. The IR builder resolves every option the same way: as it
+  without keeping their numbers; `streaming_methods` and
+  `unbound_methods` are properties of a method and take targets naming
+  a method, a service or a package. The IR builder resolves every option the same way: as it
   builds an element of the option's kind it asks one function,
   `Builder::setting`, for the option's value there, given the element's
   full name and package (`ElementOption` says where the builder keeps
@@ -4776,10 +4792,15 @@ value as two halves with its decimal text.
   in place of the options. An option of fields also says how a value
   sets a field's `Holding` (`FieldOption`), the one slot each field
   carries for them; a message carries its `unknown_fields`, an enum its
-  `unknown_enums`.
+  `unknown_enums`, a method its `unbound_methods`. A streaming method's
+  `streaming_methods` is used where it is resolved: the method is
+  reported, or left out with a warning, and built no further. An option
+  of methods also says which methods it decides anything for
+  (`MethodOption::applies`).
   - Coverage: a target covers what is inside its element. A field is
     inside its message, a nested message inside the message declaring
-    it, and a message inside its package. A package is inside no other:
+    it, a method inside its service, and a message or service inside its
+    package. A package is inside no other:
     `notes.v1` and `notes` are separate `package` statements that share
     a prefix of their names, so a target `notes` covers what is
     declared in `notes` alone. A wildcard, `notes.*`, covers every
@@ -4797,7 +4818,9 @@ value as two halves with its decimal text.
     message's from the inside out, then the same from its package's
     on; `unknown_fields` has no proto annotation. For an enum: a target
     naming it, then the same from its package's on; `unknown_enums` has
-    no proto annotation either.
+    no proto annotation either. For a method: a target naming it, its
+    service's, then the same from its package's on; neither option of
+    methods has a proto annotation.
     `Targeted::resolve` is that order, given the element's full name
     and its package; the IR builder resolves each element once and the
     IR carries the result, which every emitter path reads.
@@ -4805,8 +4828,8 @@ value as two halves with its decimal text.
     resolution of a full name against the same files, reaching only the
     generated packages; a package target names a generated package
     exactly, and a wildcard matches when a generated package is below
-    its prefix. A message, package or wildcard target is a scope,
-    accepted whether or not it holds anything the option changes.
+    its prefix. A message, service, package or wildcard target is a
+    scope, accepted whether or not it holds anything the option changes.
   - Errors, all reported together with the parameter's other problems:
     an empty name or value, a `*` anywhere but as the whole last part,
     or a value the option does not take (`options::invalid_target`,
@@ -4833,7 +4856,12 @@ value as two halves with its decimal text.
     `unknown_enums` anything but an enum or package, a message too,
     the help naming the enum that holds a value, the enum a field or
     oneof member holds, or the enums a message nests, and a map entry's
-    help the enum of its values); and a
+    help the enum of its values; for `streaming_methods` and
+    `unbound_methods` a message, field, oneof, enum or enum value, a
+    message's help naming the generated methods that take or return
+    it); a method the option decides nothing for
+    (`options::invalid_target`: a unary method for `streaming_methods`,
+    one with a `google.api.http` rule for `unbound_methods`); and a
     field whose generated code
     the option does not change, that is whose Elm type and codecs are
     the same under each of its values (`options::invalid_target`: for

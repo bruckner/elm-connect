@@ -1,0 +1,16 @@
+services::streaming
+
+  × The method `chat.v1.Chat.Talk` is bidirectional streaming, and streaming
+  │ methods are not supported.
+    ╭─[chat.proto:14:12]
+ 13 │   rpc Listen(Line) returns (stream Line);
+ 14 │   rpc Talk(stream Line) returns (stream Line);
+    ·            ───┬──
+    ·               ╰── streams here
+ 15 │ }
+    ╰────
+  help: elm-connect generates unary calls only: Connect streaming and the
+        transcoders' streaming each frame messages differently, and neither
+        has an Elm design yet. Pass `streaming_methods=chat.v1.Chat.Talk:skip`
+        to leave this method out, or `streaming_methods=skip` to leave every
+        streaming method out, and generate the rest.

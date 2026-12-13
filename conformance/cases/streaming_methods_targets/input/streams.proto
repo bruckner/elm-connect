@@ -1,0 +1,23 @@
+// streaming_methods takes targets (options.txt), its value for everything
+// left at `error`: each streaming method here is skipped by a target of
+// its own kind, and every unary method is generated.
+syntax = "proto3";
+
+package streams.v1;
+
+message Note {
+  string text = 1;
+}
+
+// One streaming method skipped by a method target.
+service Notes {
+  rpc Get(Note) returns (Note);
+  rpc Watch(Note) returns (stream Note);
+}
+
+// Every streaming method skipped by the service's target.
+service Feeds {
+  rpc Post(Note) returns (Note);
+  rpc Follow(Note) returns (stream Note);
+  rpc Chat(stream Note) returns (stream Note);
+}

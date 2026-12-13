@@ -1,0 +1,14 @@
+// `media.v2:error`, an exact package target, overrides the wildcard
+// `media.*:skip` here; the package has no streaming method, so it is
+// generated whole.
+syntax = "proto3";
+
+package media.v2;
+
+message Frame {
+  string id = 1;
+}
+
+service Player {
+  rpc Info(Frame) returns (Frame);
+}

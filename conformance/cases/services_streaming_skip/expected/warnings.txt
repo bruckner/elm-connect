@@ -9,10 +9,13 @@ services::streaming
     ·                                ╰── streams here
  15 │   rpc Talk(stream Line) returns (stream Line);
     ╰────
-  help: elm-connect generates unary calls only, and `streaming_methods=skip`
-        leaves each streaming method out of its service's module rather than
-        failing. Calls to this method are not generated; drop the option to
-        make it an error again.
+  help: elm-connect generates unary calls only, and `streaming_methods` is
+        `skip` for this method, which
+        `streaming_methods=chat.v1.Chat.Listen:skip` sets for it alone and
+        `streaming_methods=skip` for every streaming method, so it is left out
+        of its service's module rather than failing. Calls to this method are
+        not generated; drop the setting that skips it to make it an error
+        again.
 
 services::streaming
 
@@ -25,10 +28,13 @@ services::streaming
     ·               ╰── streams here
  16 │ }
     ╰────
-  help: elm-connect generates unary calls only, and `streaming_methods=skip`
-        leaves each streaming method out of its service's module rather than
-        failing. Calls to this method are not generated; drop the option to
-        make it an error again.
+  help: elm-connect generates unary calls only, and `streaming_methods` is
+        `skip` for this method, which
+        `streaming_methods=chat.v1.Chat.Talk:skip` sets for it alone and
+        `streaming_methods=skip` for every streaming method, so it is left out
+        of its service's module rather than failing. Calls to this method are
+        not generated; drop the setting that skips it to make it an error
+        again.
 
 services::streaming
 
@@ -41,7 +47,10 @@ services::streaming
     ·                 ╰── streams here
  20 │ }
     ╰────
-  help: elm-connect generates unary calls only, and `streaming_methods=skip`
-        leaves each streaming method out of its service's module rather than
-        failing. Calls to this method are not generated; drop the option to
-        make it an error again.
+  help: elm-connect generates unary calls only, and `streaming_methods` is
+        `skip` for this method, which
+        `streaming_methods=chat.v1.Uploads.Upload:skip` sets for it alone and
+        `streaming_methods=skip` for every streaming method, so it is left out
+        of its service's module rather than failing. Calls to this method are
+        not generated; drop the setting that skips it to make it an error
+        again.

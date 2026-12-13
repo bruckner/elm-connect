@@ -3,7 +3,7 @@
 
 use elm_connect_gen::diagnostics::{Code, Diagnostics};
 use elm_connect_gen::ir::{self, Message, Package};
-use elm_connect_gen::{Options, UnknownEnums, UnknownFields};
+use elm_connect_gen::{Options, UnboundMethods, UnknownEnums, UnknownFields};
 
 use crate::common::pool;
 
@@ -280,5 +280,200 @@ fn a_target_naming_what_holds_or_nests_an_enum_points_at_the_enum() {
     assert!(
         text.ends_with("For the enum of its values, give `unknown_enums=f.v1.Shade:keep`."),
         "{text}"
+    );
+}
+
+const SERVICES: &str = r#"syntax = "proto3";
+package s.v1;
+import "google/api/annotations.proto";
+message M { string id = 1; }
+service A {
+  rpc Get(M) returns (M) { option (google.api.http) = { get: "/v1/m/{id}" }; }
+  rpc Tick(M) returns (M);
+  rpc Watch(M) returns (stream M);
+  rpc Chat(stream M) returns (stream M);
+}
+service B {
+  rpc Tick(M) returns (M);
+  rpc Watch(M) returns (stream M);
+}
+"#;
+
+const OTHER_SERVICES: &str = r#"syntax = "proto3";
+package t.v1;
+message N { string id = 1; }
+service C {
+  rpc Tick(N) returns (N);
+  rpc Watch(N) returns (stream N);
+}
+"#;
+
+fn build_services(parameter: &str) -> Result<ir::Built, Diagnostics> {
+    let options = Options::from_parameter(parameter).expect("valid options");
+    let pool = pool(&[("s.proto", SERVICES), ("t.proto", OTHER_SERVICES)]);
+    ir::build_with(&pool, &["s.proto", "t.proto"], &options)
+}
+
+/// Each generated method, as `<service full name>.<method>`, with its
+/// resolved `unbound_methods`; and the methods each warning leaves out.
+fn methods(parameter: &str) -> (Vec<(String, UnboundMethods)>, Vec<String>) {
+    let built = build_services(parameter)
+        .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d)));
+    let methods = built
+        .packages
+        .iter()
+        .flat_map(|package| &package.services)
+        .flat_map(|service| {
+            service.methods.iter().map(move |method| {
+                (
+                    format!("{}.{}", service.proto_full_name, method.proto_name),
+                    method.unbound_methods,
+                )
+            })
+        })
+        .collect();
+    let skipped = built
+        .warnings
+        .iter()
+        .map(|problem| problem.message().to_owned())
+        .collect();
+    (methods, skipped)
+}
+
+fn method_texts(parameter: &str) -> Vec<(Code, String)> {
+    build_services(parameter)
+        .expect_err("problems")
+        .iter()
+        .map(|problem| {
+            (
+                problem.code(),
+                format!("{} {}", problem.message(), problem.help_text()),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn each_streaming_method_gets_what_its_own_streaming_methods_says() {
+    let (methods, skipped) = methods(
+        "streaming_methods=s.v1.A.Watch:skip,streaming_methods=s.v1.A.Chat:skip,\
+         streaming_methods=s.v1.B:skip,streaming_methods=t.v1:skip",
+    );
+    let names: Vec<&str> = methods.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["s.v1.A.Get", "s.v1.A.Tick", "s.v1.B.Tick", "t.v1.C.Tick"]
+    );
+    assert_eq!(skipped.len(), 4, "{skipped:?}");
+    // One left at the value for everything is reported, beside the others
+    // skipped.
+    let problems = method_texts("streaming_methods=s.v1.A:skip,streaming_methods=t.*:skip");
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert_eq!(problems[0].0, Code::Streaming);
+    assert!(
+        problems[0]
+            .1
+            .starts_with("The method `s.v1.B.Watch` is server streaming"),
+        "{problems:?}"
+    );
+    // A method's target beats its service's, and its service's its
+    // package's.
+    let problems = method_texts(
+        "streaming_methods=skip,streaming_methods=s.v1:error,streaming_methods=s.v1.A:skip,\
+         streaming_methods=s.v1.A.Chat:error",
+    );
+    let reported: Vec<&str> = problems
+        .iter()
+        .map(|(_, text)| text.split('`').nth(1).expect("a method"))
+        .collect();
+    assert_eq!(reported, ["s.v1.A.Chat", "s.v1.B.Watch"]);
+}
+
+#[test]
+fn each_method_carries_its_own_unbound_methods() {
+    use UnboundMethods::{Error, Implicit};
+    let options = "streaming_methods=skip,unbound_methods=error,unbound_methods=s.v1.A.Tick:implicit,\
+         unbound_methods=s.v1.B:implicit,unbound_methods=t.v1:implicit";
+    let (methods, _) = methods(options);
+    assert_eq!(
+        methods,
+        [
+            ("s.v1.A.Get".to_owned(), Error),
+            ("s.v1.A.Tick".to_owned(), Implicit),
+            ("s.v1.B.Tick".to_owned(), Implicit),
+            ("t.v1.C.Tick".to_owned(), Implicit),
+        ]
+    );
+}
+
+#[test]
+fn a_method_target_that_changes_nothing_is_refused() {
+    let problems = method_texts(
+        "streaming_methods=skip,streaming_methods=s.v1.A.Tick:error,\
+         unbound_methods=s.v1.A.Get:implicit,unbound_methods=s.v1.A.Tick:error,\
+         streaming_methods=s.v1.B.Watch:error",
+    );
+    assert_eq!(
+        problems,
+        [
+            (
+                Code::InvalidTarget,
+                "The target `s.v1.A.Get` of `unbound_methods` is a method with a \
+                 `google.api.http` rule. `unbound_methods` decides what a method without a \
+                 `google.api.http` rule gets, and this method has one, so \
+                 `unbound_methods=s.v1.A.Get:implicit` does nothing. Remove it, or name the \
+                 method without a rule, service or package you meant."
+                    .to_owned()
+            ),
+            (
+                Code::InvalidTarget,
+                "The target `s.v1.A.Tick` of `streaming_methods` is a method that does not \
+                 stream. `streaming_methods` decides what a client, server or bidirectional \
+                 streaming method gets, and this method is unary, so \
+                 `streaming_methods=s.v1.A.Tick:error` does nothing. Remove it, or name the \
+                 streaming method, service or package you meant."
+                    .to_owned()
+            ),
+            (
+                Code::Streaming,
+                "The method `s.v1.B.Watch` is server streaming, and streaming methods are not \
+                 supported. elm-connect generates unary calls only: Connect streaming and the \
+                 transcoders' streaming each frame messages differently, and neither has an Elm \
+                 design yet. Pass `streaming_methods=s.v1.B.Watch:skip` to leave this method \
+                 out, or `streaming_methods=skip` to leave every streaming method out, and \
+                 generate the rest."
+                    .to_owned()
+            ),
+        ]
+    );
+    // A service or package target is a scope, whatever it holds.
+    assert!(
+        build_services(
+            "streaming_methods=skip,streaming_methods=t.v1.C:skip,unbound_methods=s.v1.A:error"
+        )
+        .is_ok()
+    );
+}
+
+#[test]
+fn a_target_naming_a_message_points_at_the_methods_using_it() {
+    let problems = method_texts(
+        "streaming_methods=skip,streaming_methods=t.v1.N:skip,unbound_methods=s.v1.M.id:error",
+    );
+    assert_eq!(problems.len(), 2, "{problems:?}");
+    assert!(
+        problems[0].1.ends_with(
+            "A target of `streaming_methods` names a method, service or package, and covers \
+             what is inside it. The methods that take or return it are targets of their own: \
+             `t.v1.C.Tick` and 1 more."
+        ),
+        "{problems:?}"
+    );
+    assert!(
+        problems[1].1.ends_with(
+            "A target of `unbound_methods` names a method, service or package, and covers what \
+             is inside it."
+        ),
+        "{problems:?}"
     );
 }
