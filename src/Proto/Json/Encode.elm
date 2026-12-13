@@ -174,6 +174,12 @@ import Proto.Value
 -- every part they are given is finished, so only a refusal or a deferred
 -- part leaves that path. A refusal gathers the path to it, outermost first,
 -- on the way out, and builds its error from that path only when it is run.
+--
+-- A deferred part carries the slow path that finishes a run, a map or a list
+-- around it once the registry is known (`Resume`). Only `deferred`, which
+-- writes an `Any`, makes one, so the slow path is reached only through a
+-- value a program that holds no `Any` never builds, and such a program
+-- carries none of it.
 
 
 {-| A proto3 JSON encoder: what a generated `encodeNote : Note -> Encoder x`
@@ -187,7 +193,25 @@ with `x` as `Never`; the others are `Encoder Proto.Error.Error`.
 type Encoder x
     = Ready Json.Encode.Value
     | Refused (List String) (List String -> x)
-    | Deferred (Registry -> Result ( List String, List String -> x ) Json.Encode.Value)
+    | Deferred (Registry -> Result ( List String, List String -> x ) Json.Encode.Value) (Resume x)
+
+
+{-| The slow path of the combinators that meet a deferred part most: the
+rest of a message's runs, or of a list's items, written once the registry
+is known. A map's pairs keep theirs where they are, so that a program
+holding an `Any` but no map that can be refused carries none of it.
+-}
+type alias Resume x =
+    { runs : Registry -> List ( String, Field x ) -> List (Fields x) -> List ( String, Json.Encode.Value ) -> Bool -> Result ( List String, List String -> x ) Json.Encode.Value
+    , items : Registry -> Encoder x -> List (Encoder x) -> Int -> List Json.Encode.Value -> Result ( List String, List String -> x ) Json.Encode.Value
+    }
+
+
+{-| The slow paths every deferred part carries.
+-}
+resume : Resume x
+resume =
+    { runs = slowChecked, items = repeatedSlow }
 
 
 {-| Write an encoder's JSON, or refuse the first value it holds that proto3
@@ -220,7 +244,7 @@ encodeWith registry encoder =
         Refused path problem ->
             Err (problem path)
 
-        Deferred write ->
+        Deferred write _ ->
             case write registry of
                 Ok json ->
                     Ok json
@@ -247,7 +271,7 @@ encodeTotal encoder =
         Refused path problem ->
             never (problem path)
 
-        Deferred write ->
+        Deferred write _ ->
             case write (InternalRegistry.Registry InternalRegistry.Strict 0 Dict.empty) of
                 Ok json ->
                     json
@@ -392,8 +416,8 @@ as it is, with no count.
 deeper : Field x -> Field x
 deeper field =
     case field of
-        Present (Deferred write) ->
-            Present (Deferred (\registry -> write (InternalRegistry.atLeast (max 1 (InternalRegistry.depthOf registry) + 1) registry)))
+        Present (Deferred write slow) ->
+            Present (Deferred (\registry -> write (InternalRegistry.atLeast (max 1 (InternalRegistry.depthOf registry) + 1) registry)) slow)
 
         _ ->
             field
@@ -420,6 +444,7 @@ deferred write =
                 Err problem ->
                     Err ( [], \_ -> problem )
         )
+        resume
 
 
 runPart : Registry -> Encoder x -> Result ( List String, List String -> x ) Json.Encode.Value
@@ -431,7 +456,7 @@ runPart registry encoder =
         Refused path problem ->
             Err ( path, problem )
 
-        Deferred write ->
+        Deferred write _ ->
             write registry
 
 
@@ -483,8 +508,8 @@ fastChecked run rest done proto =
                 Present (Refused path problem) ->
                     Refused (key :: path) problem
 
-                Present (Deferred _) ->
-                    Deferred (\registry -> slowChecked (InternalRegistry.atLeast 1 registry) run rest done proto)
+                Present (Deferred _ slow) ->
+                    Deferred (\registry -> slow.runs (InternalRegistry.atLeast 1 registry) run rest done proto) slow
 
 
 slowRuns : Registry -> List (Fields x) -> List ( String, Json.Encode.Value ) -> Bool -> Result ( List String, List String -> x ) Json.Encode.Value
@@ -554,8 +579,8 @@ fastPairs entries done proto =
                 Refused path problem ->
                     Refused (key :: path) problem
 
-                Deferred _ ->
-                    Deferred (\registry -> slowPairs registry entries done proto)
+                Deferred _ slow ->
+                    Deferred (\registry -> slowPairs registry entries done proto) slow
 
 
 slowPairs : Registry -> List ( String, Encoder x ) -> List ( String, Json.Encode.Value ) -> Bool -> Result ( List String, List String -> x ) Json.Encode.Value
@@ -587,12 +612,12 @@ repeatedFast write items index done =
                 Refused path problem ->
                     Refused (String.fromInt index :: path) problem
 
-                (Deferred _) as first ->
-                    Deferred (\registry -> repeatedSlow registry write first rest index done)
+                (Deferred _ slow) as first ->
+                    Deferred (\registry -> slow.items registry first (List.map write rest) index done) slow
 
 
-repeatedSlow : Registry -> (a -> Encoder x) -> Encoder x -> List a -> Int -> List Json.Encode.Value -> Result ( List String, List String -> x ) Json.Encode.Value
-repeatedSlow registry write current rest index done =
+repeatedSlow : Registry -> Encoder x -> List (Encoder x) -> Int -> List Json.Encode.Value -> Result ( List String, List String -> x ) Json.Encode.Value
+repeatedSlow registry current rest index done =
     case runPart registry current of
         Ok json ->
             case rest of
@@ -600,7 +625,7 @@ repeatedSlow registry write current rest index done =
                     Ok (Json.Encode.list identity (List.reverse (json :: done)))
 
                 next :: more ->
-                    repeatedSlow registry write (write next) more (index + 1) (json :: done)
+                    repeatedSlow registry next more (index + 1) (json :: done)
 
         Err problem ->
             Err (under (String.fromInt index) problem)

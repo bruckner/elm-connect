@@ -4,3 +4,7 @@
 - A client without a retry policy no longer carries the retry loop's
   clock (elm/time's kernel) or the bounding of an attempt by a
   deadline: such a program is about 160 B smaller gzipped.
+- A client that writes a message holding a `Timestamp`, `Duration`,
+  `FieldMask` or `Struct` field to JSON but holds no `Any` no longer
+  carries the JSON writer's `Any`-only path: such a program is about
+  270 B smaller gzipped; one that holds an `Any` pays about 30 B more.
