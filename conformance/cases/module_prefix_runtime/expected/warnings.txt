@@ -3,6 +3,6 @@ naming::runtime_namespace
   ⚠ The generated modules `Proto.Notes.V1` and `Proto.Notes.V1.Note` begin
   │ with `Rpc` or `Proto`, the names the runtime package bruckner/elm-connect
   │ uses for its own modules.
-  help: Move them with `module_prefix=<Elm module>`, or rename their packages
-        with `rename=<package>:<Elm name>`. A later release of the runtime may
-        add a module of the same name, which would make its imports ambiguous.
+  help: Change `module_prefix=Proto` to a prefix that does not begin with
+        `Rpc` or `Proto`. A later release of the runtime may add a module of
+        the same name, which would make its imports ambiguous.

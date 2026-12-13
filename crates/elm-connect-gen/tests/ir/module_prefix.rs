@@ -78,3 +78,65 @@ fn a_module_collision_names_the_prefixed_module() {
         problems[0].message()
     );
 }
+
+/// The `naming::runtime_namespace` warning of building the two files under
+/// `options`: its message and help.
+fn namespace_warning(options: &Options) -> (String, String) {
+    let files = [("notes.proto", NOTES), ("users.proto", USERS)];
+    let built =
+        ir::build_with(&pool(&files), &["notes.proto", "users.proto"], options).expect("builds");
+    let warnings: Vec<_> = built.warnings.iter().collect();
+    assert_eq!(warnings.len(), 1, "{warnings:#?}");
+    assert_eq!(warnings[0].code(), Code::RuntimeNamespace);
+    (
+        warnings[0].message().to_owned(),
+        warnings[0].help_text().to_owned(),
+    )
+}
+
+#[test]
+fn a_prefix_in_a_runtime_namespace_is_the_thing_to_change() {
+    // Every module is inside the prefix, a renamed package's too, so the
+    // help offers no rename: only another prefix moves them.
+    let options = Options::from_parameter("module_prefix=Proto.Api,rename=users.v1:Members")
+        .expect("options");
+    assert_eq!(
+        namespace_warning(&options),
+        (
+            "The generated modules `Proto.Api.Members`, `Proto.Api.Members.User`, \
+             `Proto.Api.Notes.V1`, `Proto.Api.Notes.V1.Note` and \
+             `Proto.Api.Notes.V1.NotesService` begin with `Rpc` or `Proto`, the names the \
+             runtime package bruckner/elm-connect uses for its own modules."
+                .to_owned(),
+            "Change `module_prefix=Proto.Api` to a prefix that does not begin with `Rpc` or \
+             `Proto`. A later release of the runtime may add a module of the same name, which \
+             would make its imports ambiguous."
+                .to_owned()
+        )
+    );
+
+    // As the CLI's flags write it.
+    let mut flags = Options::default();
+    flags.spelling = elm_connect_gen::Spelling::Flags;
+    flags.module_prefix = elm_connect_gen::parse_module_prefix("Rpc").ok();
+    assert!(
+        namespace_warning(&flags)
+            .1
+            .starts_with("Change `--module-prefix Rpc` to a prefix that does not begin with"),
+        "{}",
+        namespace_warning(&flags).1
+    );
+}
+
+#[test]
+fn modules_in_a_runtime_namespace_by_their_packages_can_be_moved_or_renamed() {
+    // No prefix: the rename puts the package's module in `Proto`, and a
+    // prefix or another rename moves it out.
+    let options = Options::from_parameter("rename=users.v1:Proto.Members").expect("options");
+    assert_eq!(
+        namespace_warning(&options).1,
+        "Move them with `module_prefix=<Elm module>`, or rename their packages with \
+         `rename=<package>:<Elm name>`. A later release of the runtime may add a module of \
+         the same name, which would make its imports ambiguous."
+    );
+}

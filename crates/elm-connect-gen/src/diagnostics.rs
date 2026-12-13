@@ -960,12 +960,27 @@ impl Problem {
 
     /// The generated modules `modules`, sorted, are named for the runtime's
     /// namespaces or sit inside them; `module_prefix` and `rename` are the
-    /// options that move them, as their reader writes them. A warning.
-    pub fn runtime_namespace(modules: &[String], module_prefix: &str, rename: &str) -> Self {
+    /// options that move them, as their reader writes them. `prefix` is
+    /// the `module_prefix` option as given (`` `module_prefix=Proto` ``),
+    /// when the prefix is itself in one of those namespaces: every module
+    /// is then inside it, a renamed package's too, so only another prefix
+    /// moves them. A warning.
+    pub fn runtime_namespace(
+        modules: &[String],
+        module_prefix: &str,
+        rename: &str,
+        prefix: Option<&str>,
+    ) -> Self {
         let names: Vec<String> = modules.iter().map(|module| format!("`{module}`")).collect();
         let (subject, verb, it, packages) = match names.as_slice() {
             [_] => ("module", "begins", "it", "its package"),
             _ => ("modules", "begin", "them", "their packages"),
+        };
+        let fix = match prefix {
+            Some(given) => {
+                format!("Change {given} to a prefix that does not begin with `Rpc` or `Proto`.")
+            }
+            None => format!("Move {it} with {module_prefix}, or rename {packages} with {rename}."),
         };
         Problem::new(
             Code::RuntimeNamespace,
@@ -976,9 +991,8 @@ impl Problem {
                 crate::naming::RUNTIME_PACKAGE
             ),
             format!(
-                "Move {it} with {module_prefix}, or rename {packages} with {rename}. A later \
-                 release of the runtime may add a module of the same name, which would make \
-                 its imports ambiguous."
+                "{fix} A later release of the runtime may add a module of the same name, which \
+                 would make its imports ambiguous."
             ),
             Vec::new(),
         )
@@ -1150,6 +1164,17 @@ impl Problem {
                      read the whole response."
                         .to_owned()
                 }),
+            ),
+            E::QueryRequest { request } => (
+                Code::RouteQueryField,
+                format!(
+                    "{binding} cannot send the request as query parameters: `{request}` is a \
+                     well-known type, whose JSON is not an object of its fields."
+                ),
+                "Send the request as the body: set `body: \"*\"`, under `post`, `put` or \
+                 `patch`. Without a `body`, a rule sends the request's fields as query \
+                 parameters."
+                    .into(),
             ),
             E::QueryField { field, reason } => (
                 Code::RouteQueryField,
@@ -2630,7 +2655,12 @@ mod tests {
     }
 
     fn warning() -> Problem {
-        Problem::runtime_namespace(&["Proto.A".into()], "module_prefix=<Elm module>", "rename")
+        Problem::runtime_namespace(
+            &["Proto.A".into()],
+            "module_prefix=<Elm module>",
+            "rename",
+            None,
+        )
     }
 
     fn narrow(errors: Vec<Problem>, warnings: Vec<Problem>) -> String {

@@ -233,10 +233,19 @@ pub fn build_with_imports(
     builder.check_nesting(pool, &packages);
     if !builder.runtime_namespace.is_empty() {
         let modules: Vec<String> = builder.runtime_namespace.iter().cloned().collect();
+        // A prefix in a runtime namespace puts every module there, a
+        // renamed package's too: the prefix is then the one thing to change.
+        let prefix = options
+            .module_prefix
+            .as_ref()
+            .map(ToString::to_string)
+            .filter(|prefix| naming::in_runtime_namespace(prefix))
+            .map(|prefix| builder.spelling.option("module_prefix", &prefix));
         builder.diagnostics.push(Problem::runtime_namespace(
             &modules,
             builder.spelling.module_prefix(),
             &builder.spelling.rename("<package>"),
+            prefix.as_deref(),
         ));
     }
 

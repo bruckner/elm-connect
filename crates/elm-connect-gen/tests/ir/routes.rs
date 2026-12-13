@@ -688,9 +688,27 @@ message Thing { string name = 1; }
 }}
 "#
     );
-    let rendered = problem_lines(&source);
-    assert!(rendered.starts_with("route::query_field"), "{rendered}");
-    assert!(rendered.contains("well-known type"), "{rendered}");
+    let diagnostics = problems(&[("t.proto", source.as_str())], &["t.proto"]);
+    let found: Vec<(elm_connect_gen::Code, &str, &str)> = diagnostics
+        .iter()
+        .map(|problem| (problem.code(), problem.message(), problem.help_text()))
+        .collect();
+    assert_eq!(
+        found,
+        [(
+            elm_connect_gen::Code::RouteQueryField,
+            "The HTTP rule of `t.v1.S.At` cannot send the request as query parameters: \
+             `google.protobuf.Timestamp` is a well-known type, whose JSON is not an object of \
+             its fields.",
+            "Send the request as the body: set `body: \"*\"`, under `post`, `put` or `patch`. \
+             Without a `body`, a rule sends the request's fields as query parameters."
+        )]
+    );
+    // It points where a field's problem does: at the rule.
+    assert_eq!(
+        diagnostics.iter().next().unwrap().sites()[0].label,
+        "in this rule"
+    );
 }
 
 #[test]
