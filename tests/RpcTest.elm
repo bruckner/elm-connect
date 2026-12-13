@@ -1641,7 +1641,7 @@ sendLimits =
                         (List.concat
                             (List.repeat 3
                                 [ Nothing
-                                , Just ( { limit = 12, size = 13 }, ResourceExhausted, "message size 13 is larger than configured writeMaxBytes 12" )
+                                , Just ( "message size 13 is larger than configured writeMaxBytes 12", ResourceExhausted, "message size 13 is larger than configured writeMaxBytes 12" )
                                 ]
                             )
                         )
@@ -1658,7 +1658,7 @@ sendLimits =
                 , Rpc.Protocol.withWriteMaxBytes 1 Rpc.Protocol.connect
                 ]
                     |> List.map (\protocol -> tooLarge protocol call)
-                    |> Expect.equal [ Nothing, Nothing, Nothing, Just { limit = 1, size = 13 } ]
+                    |> Expect.equal [ Nothing, Nothing, Nothing, Just "message size 13 is larger than configured writeMaxBytes 1" ]
         , test "the knob keeps the protocol and its other options" <|
             \_ ->
                 ( List.map (Rpc.Protocol.withWriteMaxBytes 10 >> Rpc.Protocol.name) [ Rpc.Protocol.connect, Rpc.Protocol.transcode ]

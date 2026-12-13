@@ -54,6 +54,12 @@ and macOS. In order:
   unused imports, bindings, parameters, patterns, constructors,
   dependencies and Internal-module exports. An export an Internal module
   keeps for a test counts as used; generated modules are not reviewed.
+- `pay-for-use-check`: two probes in `conformance/pay-for-use/`
+  compiled with `--optimize`: a generated call with no size limit and
+  no retry policy must hold neither the limits' error texts nor the
+  clock (`_Time_now`), and a JSON write of a message with a refusable
+  field but no `Any` must hold none of the JSON writer's slow path
+  (conformance/README.md, "Code a program does not use").
 - `error-details-check`: the hand-written `Proto.ErrorDetails` compiled
   and tested beside the generator's `google/rpc/error_details.proto`
   under the default `codec=both`; on a failure, port the difference from the

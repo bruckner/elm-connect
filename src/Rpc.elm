@@ -560,7 +560,11 @@ attempt (Client.Client _ _ policy _) c plan checked =
             Task.succeed { attempts = 0, metadata = Nothing, result = Err error }
 
         Ok sent ->
-            Rpc.Internal.Retry.run (Rpc.Internal.Call.retryIn policy c)
+            let
+                inEffect =
+                    Rpc.Internal.Call.retryIn policy c
+            in
+            Rpc.Internal.Retry.run inEffect
                 (Rpc.Call.idempotency c)
                 Rpc.Internal.Retry.retryable
                 (\left ->
@@ -572,7 +576,7 @@ attempt (Client.Client _ _ policy _) c plan checked =
                             BytesReader read ->
                                 Http.bytesResolver (read >> Ok)
                         )
-                        (Plan.withBudget plan left sent)
+                        (Rpc.Internal.Retry.budgeted inEffect plan.timeoutHeader left sent)
                 )
 
 

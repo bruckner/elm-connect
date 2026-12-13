@@ -179,6 +179,14 @@ Each layer proves one thing and has a known gap. A path that starts with
 - **The Elm unit and fuzz tests** (`tests/Proto/`, `tests/Rpc/`,
   `tests/RpcTest.elm`, `tests/RpcFuzzTest.elm`): the runtime's own laws,
   with no reference implementation.
+- **The pay-for-use guards** (`conformance/json-only/`, `just
+  json-only-check`; `conformance/pay-for-use/`, `just
+  pay-for-use-check`): small programs compiled with `--optimize`
+  whose output must not hold code for a feature they do not use:
+  elm/bytes' kernel in a JSON-only client; the size limits' texts and
+  the retry clock without a limit or a policy; the JSON writer's
+  `Any`-only path without an `Any`. Gap: each guards only the units
+  its probes name.
 - **The live suite** (`conformance/live/`, `just live`): the runtime,
   compiled into a headless program driven from Node, against the example
   server over Connect, and over transcoding under Vanguard, under

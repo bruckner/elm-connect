@@ -455,7 +455,7 @@ limits =
             \_ ->
                 [ 4, 3 ]
                     |> List.map (\limit -> (Rpc.Internal.Plan.plan (over (Rpc.Protocol.withWriteMaxBytes limit Rpc.Protocol.grpcWeb)) (getNote { name = "hi" })).tooLarge ())
-                    |> Expect.equal [ Nothing, Just { limit = 3, size = 4 } ]
+                    |> Expect.equal [ Nothing, Just "message size 4 is larger than configured writeMaxBytes 3" ]
         ]
 
 

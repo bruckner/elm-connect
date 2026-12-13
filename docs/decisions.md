@@ -2972,6 +2972,21 @@ Measured on a minimal `wire=json` client (Elm 0.19.2, terser, gzip):
 binary program pays about 20 B gzipped for the two wire fields, and a
 proto client's modifiers cost what they did.
 
+2026-12-13: the limits' error texts went behind the modifiers too. The
+read check builds its error itself and the write check gives the
+message of the request it refuses, so the readers and the plan name no
+wording. A program that sets no limit is 116 to 133 B smaller gzipped
+(Elm 0.19.3, terser, gzip -9); one that sets a limit is 14 to 45 B
+smaller too, the size no longer travelling as a record.
+
+2026-12-13: the policy's math also holds the clock (`Time.now`, whose
+kernel elm/time brings whole) and the bounding of an attempt's request
+by what is left of a deadline, which the loop and the attempt reach only
+through a policy. Policies built alike still hold the same math record,
+so `==` holds as before. A program that builds no policy is 155 to
+182 B smaller gzipped; one that does pays 80 to 124 B minified, 34 to
+59 B gzipped, for the two fields and the dispatch.
+
 Where: design §5.1.
 
 ### `codec=proto`
