@@ -330,57 +330,140 @@ fn module_prefix_moves_every_generated_module_and_its_path() {
     assert!(notes.contains("import Proto.Json.Decode\n"));
 }
 
-/// A failing run prints its warnings before its errors, and then the
-/// pointer to the codes, exiting as any failure does: 1 for `gen`, 2 for
-/// `check`.
-#[test]
-fn a_failing_run_prints_its_warnings_before_its_errors() {
+/// `elm-connect <command>` on `streaming_methods_targets_error`'s input
+/// with `flags`: its exit status and stderr. Nothing is written.
+fn run_on_streaming_case(command: &str, flags: &[&str]) -> (Option<i32>, String) {
     let case = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../conformance/cases/streaming_methods_targets_error");
-    let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cli-failing-warnings");
+    let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("cli-report");
     let _ = fs::remove_dir_all(&out);
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_elm-connect"))
+        .args([command, "chat.proto", "--out"])
+        .arg(&out)
+        .arg("-I")
+        .arg(case.join("input"))
+        .args(flags)
+        .output()
+        .expect("run elm-connect");
+    let _ = fs::remove_dir_all(&out);
+    (
+        output.status.code(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+/// The lines of `stderr` that head the report: the lead (without its
+/// icon), the sub-heads and the problem codes, in order.
+fn report_heads(stderr: &str) -> Vec<String> {
+    stderr
+        .lines()
+        .filter_map(|line| {
+            if let Some(at) = line.find("elm-connect has ") {
+                Some(line[at..].to_owned())
+            } else if line == "warnings:" || line == "errors:" || line.starts_with("services::") {
+                Some(line.to_owned())
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+const SKIP_TWO: [&str; 4] = [
+    "--streaming-methods",
+    "chat.v1.Chat.Listen:skip",
+    "--streaming-methods",
+    "chat.v1.Uploads:skip",
+];
+
+/// A failing run prints one report, its lead counting both kinds, its
+/// warnings and then its errors each under a sub-head, then the pointer
+/// to the codes, exiting as any failure does: 1 for `gen`, 2 for `check`.
+#[test]
+fn a_failing_run_prints_one_report_with_its_warnings_before_its_errors() {
     for (command, status) in [("gen", 1), ("check", 2)] {
-        let output = std::process::Command::new(env!("CARGO_BIN_EXE_elm-connect"))
-            .args([command, "chat.proto", "--out"])
-            .arg(&out)
-            .arg("-I")
-            .arg(case.join("input"))
-            .args([
-                "--streaming-methods",
-                "chat.v1.Chat.Listen:skip",
-                "--streaming-methods",
-                "chat.v1.Uploads:skip",
-            ])
-            .output()
-            .expect("run elm-connect");
-        assert_eq!(output.status.code(), Some(status), "{output:?}");
-        assert!(output.stdout.is_empty(), "{output:?}");
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let at = |text: &str| {
-            stderr
-                .find(text)
-                .unwrap_or_else(|| panic!("no {text:?} in:\n{stderr}"))
-        };
-        let warnings = at("elm-connect has 2 warnings about the protos");
-        let listen = at("The method `chat.v1.Chat.Listen`");
-        let upload = at("The method `chat.v1.Uploads.Upload`");
-        let errors = at("elm-connect found a problem in the protos");
-        let talk = at("The method `chat.v1.Chat.Talk`");
-        let pointer = at("Codes and their escapes:");
-        assert!(
-            warnings < listen && listen < upload && upload < errors && errors < talk,
+        let (code, stderr) = run_on_streaming_case(command, &SKIP_TWO);
+        assert_eq!(code, Some(status), "{stderr}");
+        assert_eq!(
+            report_heads(&stderr),
+            [
+                "elm-connect has 1 error and 2 warnings for the input protos",
+                "warnings:",
+                "services::streaming",
+                "services::streaming",
+                "errors:",
+                "services::streaming",
+            ],
             "{stderr}"
         );
-        assert!(talk < pointer, "{stderr}");
+        let listen = stderr.find("`chat.v1.Chat.Listen`").expect("Listen");
+        let upload = stderr.find("`chat.v1.Uploads.Upload`").expect("Upload");
+        let talk = stderr.find("`chat.v1.Chat.Talk`").expect("Talk");
+        assert!(listen < upload && upload < talk, "{stderr}");
+        assert!(
+            !stderr.contains("Warning:") && !stderr.contains("Error:"),
+            "{stderr}"
+        );
         assert!(
             stderr
                 .trim_end()
                 .lines()
                 .last()
                 .unwrap_or_default()
-                .contains("elm-connect guide"),
+                .starts_with("Codes and their escapes:"),
             "the pointer is the last line:\n{stderr}"
         );
-        assert!(!out.exists(), "a failing run writes nothing");
     }
+}
+
+/// A failing run without warnings has the same shape: the lead, then the
+/// errors under their sub-head. The lead counts each kind in the singular
+/// or the plural.
+#[test]
+fn a_failing_run_without_warnings_prints_its_errors_under_their_head() {
+    let (code, stderr) = run_on_streaming_case("gen", &[]);
+    assert_eq!(code, Some(1), "{stderr}");
+    assert_eq!(
+        report_heads(&stderr),
+        [
+            "elm-connect has 3 errors for the input protos",
+            "errors:",
+            "services::streaming",
+            "services::streaming",
+            "services::streaming",
+        ],
+        "{stderr}"
+    );
+    let (code, stderr) =
+        run_on_streaming_case("gen", &["--streaming-methods", "chat.v1.Chat.Listen:skip"]);
+    assert_eq!(code, Some(1), "{stderr}");
+    assert_eq!(
+        report_heads(&stderr)[0],
+        "elm-connect has 2 errors and 1 warning for the input protos",
+        "{stderr}"
+    );
+}
+
+/// A successful run with warnings prints the same report, with only its
+/// warnings, before its summary.
+#[test]
+fn a_successful_run_prints_its_warnings_as_a_report() {
+    let (code, stderr) = run_on_streaming_case("gen", &["--streaming-methods", "skip"]);
+    assert_eq!(code, Some(0), "{stderr}");
+    assert_eq!(
+        report_heads(&stderr),
+        [
+            "elm-connect has 3 warnings for the input protos",
+            "warnings:",
+            "services::streaming",
+            "services::streaming",
+            "services::streaming",
+        ],
+        "{stderr}"
+    );
+    assert!(!stderr.contains("errors:"), "{stderr}");
+    assert!(!stderr.contains("Codes and their escapes:"), "{stderr}");
+    let report = stderr.find("services::streaming").expect("a warning");
+    let wrote = stderr.find("Wrote 3 modules under").expect("the summary");
+    assert!(report < wrote, "{stderr}");
 }

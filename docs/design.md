@@ -2116,9 +2116,10 @@ construct some other way or leaves it out; what it leaves out it
 reports as a warning (`services::streaming` for a method
 `streaming_methods` skips),
 which never fails the run, and is reported whether the run succeeds or
-fails: the CLI prints warnings to stderr, the protoc plugin likewise
-(protoc has no other channel for them), and the library returns them
-beside the files, or beside the errors of a failed run. Custom proto options spelling
+fails: in the run's report, which the CLI prints to stderr and the
+protoc plugin prints there too for a successful run (protoc has no
+other channel for it) and sends as its error for a failed one, and by
+the library beside the files, or beside the errors of a failed run. Custom proto options spelling
 the same escapes in the protos are on the roadmap. The entries
 below each say their escape, or "no escape yet".
 
@@ -4941,14 +4942,23 @@ value as two halves with its decimal text.
   and the escape where the Elm compiler's error would name neither.
   A diagnostic is an error, failing the run, or a warning, reporting
   what an escape left out (§3.8) without failing it: rendered the
-  same way with miette's warning styling (`⚠`), printed to stderr by
-  both binaries (the plugin sets the response's `error` only for
-  errors), and returned by the library as `Generated::warnings` beside
-  `Generated::files`, or, for a failed run, as `Failure::warnings`
-  beside `Failure::errors`. Warnings and errors are independent
-  findings: a run reports every warning it found whether or not it
-  fails, and a failed run prints its warnings first and its errors last,
-  so that the end of the output is what failed. A warning an error of
+  same way with miette's warning styling (`⚠`), and returned by the
+  library as `Generated::warnings` beside `Generated::files`, or, for
+  a failed run, as `Failure::warnings` beside `Failure::errors`.
+  Warnings and errors are independent findings: a run reports every
+  warning it found whether or not it fails. Both binaries print a run's
+  problems as one report (`diagnostics::report`): one lead line for the
+  whole run, `elm-connect has 1 error and 2 warnings for the input
+  protos` (only the kinds present, errors first; the subject is the
+  input protos, the options, or both; an error's `×` when there is an
+  error, a warning's `⚠` otherwise), then the warnings under
+  `warnings:` and the errors under `errors:`, each section only when it
+  has a problem, each problem rendered on its own as the corpus shows
+  it. The errors come last, so that the end of the report is what
+  failed. The CLI prints a successful run's report when it has warnings
+  and a failed run's always, then the pointer to the catalogue; the
+  plugin prints a successful run's to stderr and sends a failed run's
+  whole report as the response's `error`, printing nothing else. A warning an error of
   the same run causes is left out: a module inside a package module
   reported as `naming::reserved_module`, or the derived name a refused
   rename of a package or service leaves in place, gets no module-name

@@ -103,7 +103,7 @@ fn fields_the_descriptor_library_refuses_get_a_code() {
         "{rendered}"
     );
     assert!(
-        rendered.contains("elm-connect found a problem in the protos"),
+        rendered.contains("elm-connect has 1 error for the input protos"),
         "{rendered}"
     );
     assert!(rendered.contains("╭─[p.proto:2:20]"), "{rendered}");
@@ -122,7 +122,7 @@ fn fields_the_descriptor_library_refuses_get_a_code() {
         .expect("run elm-connect");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("Error: input::field_name_conflict"),
+        stderr.contains("\n\nerrors:\n\ninput::field_name_conflict\n"),
         "{stderr}"
     );
     assert!(stderr.contains("Codes and their escapes:"), "{stderr}");
@@ -213,7 +213,7 @@ fn a_missing_import_names_the_include_paths_searched() {
     .expect_err("the import is on no include path");
     let rendered = render_at(&report, 400);
     assert!(
-        rendered.contains("elm-connect found a problem in the protos"),
+        rendered.contains("elm-connect has 1 error for the input protos"),
         "{rendered}"
     );
     assert!(rendered.contains("input::file_not_found"), "{rendered}");
@@ -267,7 +267,7 @@ fn a_missing_file_is_a_report_without_a_snippet() {
         .expect_err("no such file");
     let rendered = render(&report);
     assert!(
-        rendered.contains("elm-connect found a problem in the protos"),
+        rendered.contains("elm-connect has 1 error for the input protos"),
         "{rendered}"
     );
     assert!(
@@ -288,9 +288,12 @@ fn a_missing_file_is_a_report_without_a_snippet() {
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("elm-connect found a problem in the protos"),
+        stderr.contains("elm-connect has 1 error for the input protos"),
         "{stderr}"
     );
-    assert!(stderr.contains("Error: input::file_not_found"), "{stderr}");
+    assert!(
+        stderr.contains("\n\nerrors:\n\ninput::file_not_found\n"),
+        "{stderr}"
+    );
     assert!(stderr.contains("Codes and their escapes:"), "{stderr}");
 }

@@ -5,9 +5,8 @@
 //!
 //! Warnings, such as the streaming methods `streaming_methods` skips, go
 //! to stderr, which protoc passes through: a response has no field for
-//! them, and its `error` would fail the run. A run that fails still
-//! prints its warnings there, and puts its errors in `error`, which protoc
-//! prints after them.
+//! them, and its `error` would fail the run. A run that fails puts its
+//! whole report, warnings and errors, in `error`, and prints nothing.
 //!
 //! `--version` and `--help` are answered before stdin is read, and run
 //! from a terminal without either, the plugin prints its usage rather
@@ -17,8 +16,8 @@ use std::io::{self, IsTerminal, Read, Write};
 use std::process::ExitCode;
 
 use elm_connect_gen::diagnostics::{
-    Diagnostics, FIELD_NAME_CONFLICT_SECOND, Failure, Problem, Site, field_name_conflict_names,
-    field_name_conflicts, render_narrow,
+    self, Diagnostics, FIELD_NAME_CONFLICT_SECOND, Failure, Problem, Site,
+    field_name_conflict_names, field_name_conflicts, render_narrow_one,
 };
 use elm_connect_gen::naming::REPOSITORY_FILES;
 use elm_connect_gen::{Options, Spelling, VERSION, generate, googleapis};
@@ -93,10 +92,7 @@ fn pool(raw: &RawProtoFiles, spelling: Spelling) -> Result<DescriptorPool, Strin
     for file in &raw.proto_file {
         if let Err(err) = pool.decode_file_descriptor_proto(file.as_slice()) {
             return Err(match field_name_conflict(raw, &err, spelling) {
-                Some(mut diagnostics) => {
-                    diagnostics.locate();
-                    render_narrow(&diagnostics)
-                }
+                Some(diagnostics) => rendered(diagnostics, Diagnostics::new()),
                 None => format!("elm-connect: reading the descriptors: {err}"),
             });
         }
@@ -151,10 +147,11 @@ fn field_name_conflict(
     Some(Diagnostics::from(problem))
 }
 
-/// Answers one plugin request, given its encoded bytes, with the warnings
-/// to print, rendered (empty for none). Errors in the user's protos travel
-/// back to protoc in `error`; only a failure to talk to protoc is a process
-/// error.
+/// Answers one plugin request, given its encoded bytes, with what to
+/// print: a successful run's report of its warnings (empty for none).
+/// A failed run's whole report, warnings and errors, travels back to
+/// protoc in `error`, with nothing to print; only a failure to talk to
+/// protoc is a process error.
 ///
 /// protoc sends no proto sources, so problems render without snippets,
 /// naming the proto elements, and each site as `file:line:col` from the
@@ -178,7 +175,7 @@ fn run(bytes: &[u8]) -> (CodeGeneratorResponse, String) {
     let options = match Options::from_parameter(request.parameter()) {
         Ok(options) => options,
         Err(problems) => {
-            let error = render_narrow(&problems);
+            let error = rendered(problems, Diagnostics::new());
             return (response(Some(error), Vec::new()), String::new());
         }
     };
@@ -189,10 +186,9 @@ fn run(bytes: &[u8]) -> (CodeGeneratorResponse, String) {
             return (response(Some(error), Vec::new()), String::new());
         }
     };
-    let mut unsupported = editions(&raw);
+    let unsupported = editions(&raw);
     if !unsupported.is_empty() {
-        unsupported.locate();
-        let error = render_narrow(&unsupported);
+        let error = rendered(unsupported, Diagnostics::new());
         return (response(Some(error), Vec::new()), String::new());
     }
     let pool = match pool(&raw, options.spelling) {
@@ -220,28 +216,28 @@ fn run(bytes: &[u8]) -> (CodeGeneratorResponse, String) {
                     ..File::default()
                 })
                 .collect();
-            (response(None, files), rendered_warnings(generated.warnings))
+            let warnings = if generated.warnings.is_empty() {
+                String::new()
+            } else {
+                rendered(Diagnostics::new(), generated.warnings)
+            };
+            (response(None, files), warnings)
         }
-        Err(Failure {
-            mut errors,
-            warnings,
-        }) => {
-            errors.locate();
-            (
-                response(Some(render_narrow(&errors)), Vec::new()),
-                rendered_warnings(warnings),
-            )
-        }
+        // The whole report goes back in `error`, so protoc shows one
+        // report, as the CLI prints it.
+        Err(Failure { errors, warnings }) => (
+            response(Some(rendered(errors, warnings)), Vec::new()),
+            String::new(),
+        ),
     }
 }
 
-/// `warnings` rendered for stderr, each site located; empty for none.
-fn rendered_warnings(mut warnings: Diagnostics) -> String {
-    if warnings.is_empty() {
-        return String::new();
-    }
+/// The report of a run with `errors` and `warnings`
+/// ([`diagnostics::report`]), rendered narrow, each site located.
+fn rendered(mut errors: Diagnostics, mut warnings: Diagnostics) -> String {
+    errors.locate();
     warnings.locate();
-    render_narrow(&warnings)
+    diagnostics::report(&errors, &warnings, render_narrow_one)
 }
 
 /// What `--help` prints, and what a run without a request on stdin prints
@@ -402,7 +398,12 @@ mod tests {
         let mut request = scalars_request();
         request.parameter = Some("int64=long".into());
         let error = round_trip(request).error.expect("an error");
-        assert!(error.starts_with("options::unknown_option\n"), "{error}");
+        assert!(
+            error.starts_with(
+                "  × elm-connect has 1 error for the options\n\nerrors:\n\noptions::unknown_option\n"
+            ),
+            "{error}"
+        );
         assert!(error.contains("`string` or `int`"), "{error}");
     }
 
@@ -413,7 +414,12 @@ mod tests {
         let response = round_trip(request);
 
         let error = response.error.expect("an error");
-        assert!(error.starts_with("input::unknown_file\n"), "{error}");
+        assert!(
+            error.starts_with(
+                "  × elm-connect has 1 error for the input protos\n\nerrors:\n\ninput::unknown_file\n"
+            ),
+            "{error}"
+        );
         assert!(error.contains("`missing.proto`"), "{error}");
         assert!(response.file.is_empty());
     }
@@ -443,7 +449,14 @@ mod tests {
             names,
             ["Chat/V1.elm", "Chat/V1/Chat.elm", "Chat/V1/Line.elm"]
         );
-        assert!(warnings.starts_with("services::streaming\n"), "{warnings}");
+        assert!(
+            warnings.starts_with(
+                "  ⚠ elm-connect has 3 warnings for the input protos\n\nwarnings:\n\n\
+                 services::streaming\n"
+            ),
+            "{warnings}"
+        );
+        assert!(!warnings.contains("errors:"), "{warnings}");
         assert!(warnings.contains("`chat.v1.Chat.Listen`"), "{warnings}");
         assert!(warnings.contains("`chat.v1.Uploads.Upload`"), "{warnings}");
 
@@ -453,7 +466,7 @@ mod tests {
     }
 
     #[test]
-    fn a_failing_run_prints_its_warnings_too() {
+    fn a_failing_run_sends_its_whole_report_in_error() {
         let case = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../conformance/cases/streaming_methods_targets_error");
         let mut compiler = protox::Compiler::new([case.join("input")]).expect("an include path");
@@ -471,14 +484,35 @@ mod tests {
         let (response, warnings) = run(&request.encode_to_vec());
 
         let error = response.error.expect("an error");
-        assert!(error.starts_with("services::streaming\n"), "{error}");
-        assert!(error.contains("`chat.v1.Chat.Talk`"), "{error}");
-        assert!(!error.contains("`chat.v1.Chat.Listen`"), "{error}");
         assert!(response.file.is_empty());
-        assert!(warnings.starts_with("services::streaming\n"), "{warnings}");
-        assert!(warnings.contains("`chat.v1.Chat.Listen`"), "{warnings}");
-        assert!(warnings.contains("`chat.v1.Uploads.Upload`"), "{warnings}");
-        assert!(!warnings.contains("`chat.v1.Chat.Talk`"), "{warnings}");
+        assert_eq!(warnings, "", "nothing on stderr beside the report");
+        let heads: Vec<&str> = error
+            .lines()
+            .filter(|line| {
+                line.contains("elm-connect has ")
+                    || ["warnings:", "errors:", "services::streaming"].contains(line)
+            })
+            .collect();
+        assert_eq!(
+            heads,
+            [
+                "  × elm-connect has 1 error and 2 warnings for the input protos",
+                "warnings:",
+                "services::streaming",
+                "services::streaming",
+                "errors:",
+                "services::streaming",
+            ],
+            "{error}"
+        );
+        let listen = error.find("`chat.v1.Chat.Listen`").expect("Listen");
+        let upload = error.find("`chat.v1.Uploads.Upload`").expect("Upload");
+        let errors = error.find("\nerrors:\n").expect("the errors");
+        let talk = error.find("`chat.v1.Chat.Talk`").expect("Talk");
+        assert!(
+            listen < upload && upload < errors && errors < talk,
+            "{error}"
+        );
     }
 
     #[test]
@@ -795,7 +829,10 @@ service Uploads {
 
         let (response, warnings) = run(&request);
         let error = response.error.expect("an error");
-        assert!(error.starts_with("input::editions\n"), "{error}");
+        assert!(
+            error.contains("\n\nerrors:\n\ninput::editions\n"),
+            "{error}"
+        );
         assert!(error.contains("`ed.proto`"), "{error}");
         assert!(error.contains("`edition = \"2023\"`"), "{error}");
         assert!(error.contains("syntax = \"proto3\""), "{error}");
@@ -823,7 +860,10 @@ service Uploads {
 
         let (response, warnings) = run(&request.encode_to_vec());
         let error = response.error.expect("an error");
-        assert!(error.starts_with("input::field_name_conflict\n"), "{error}");
+        assert!(
+            error.contains("\n\nerrors:\n\ninput::field_name_conflict\n"),
+            "{error}"
+        );
         assert!(
             error.contains("p.proto:3:20: The fields `aB` and `ab` of the message `p.v1.M`"),
             "{error}"
@@ -858,7 +898,11 @@ service Uploads {
         let error = round_trip(request).error.expect("an error");
         assert_eq!(
             error,
-            "naming::type_collision
+            "  × elm-connect has 1 error for the input protos
+
+errors:
+
+naming::type_collision
 
   × library/v1/library.proto:5:9: The package `library.v1` has two messages
   │ that both become the Elm type and record constructor `Book`.

@@ -621,10 +621,37 @@ that match the same requests, and messages nested deeper than most
 protobuf runtimes read. A run reports its warnings whether it succeeds
 or fails, on stderr, but leaves out one that an error of the same run
 causes, such as a module-name warning about the name a refused rename
-leaves in place. When it fails, the warnings come first and the
-errors last, so the end of the output is what failed: the CLI prints
-both to stderr, and the plugin prints the warnings to stderr and sends
-the errors to protoc, which prints them after.
+leaves in place.
+
+Both binaries print one report for a run: a lead line counting what it
+found, then the warnings under `warnings:` and the errors under
+`errors:`, each section only when it has a problem, so the end of the
+report is what failed:
+
+```
+  × elm-connect has 1 error and 2 warnings for the input protos
+
+warnings:
+
+services::streaming
+
+  ⚠ The method `chat.v1.Chat.Listen` is server streaming, so it is left out of
+  │ the generated code.
+  …
+
+errors:
+
+services::streaming
+
+  × The method `chat.v1.Chat.Talk` is bidirectional streaming, and streaming
+  │ methods are not supported.
+  …
+```
+
+The CLI prints it to stderr, a successful run's when it has warnings,
+a failed run's followed by a pointer to [diagnostics.md](diagnostics.md).
+The plugin prints a successful run's to stderr, and sends a failed
+run's whole report to protoc as its error, which protoc and buf print.
 
 The design ([§3](design.md#3-generated-types) for the generated types,
 [§4](design.md#4-calls) for calls, [§6](design.md#6-generator) for the

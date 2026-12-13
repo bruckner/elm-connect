@@ -3,8 +3,8 @@
 //!
 //! Every case of the conformance corpus (`conformance/cases`) is sent as
 //! the request protoc would send for it, and the response must carry the
-//! case's expected modules, or its errors in `error`, and stderr its
-//! warnings either way. The corpus's
+//! case's expected modules, with the report of its warnings on stderr, or
+//! its whole report, warnings and errors, in `error`. The corpus's
 //! warnings and diagnostics are rendered with the proto sources attached;
 //! protoc sends none, so the plugin names the proto elements instead, and
 //! its rendering is compared with the generator's own without sources and,
@@ -16,7 +16,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
-use elm_connect_gen::diagnostics::{Diagnostics, Failure, render_narrow};
+use elm_connect_gen::diagnostics::{Diagnostics, Failure, render_narrow_one, report};
 use elm_connect_gen::{Options, VERSION, generate};
 use prost::Message;
 use prost_types::compiler::{CodeGeneratorRequest, CodeGeneratorResponse};
@@ -140,23 +140,8 @@ fn check(case: &Path) -> Vec<String> {
         errors
     });
     warnings.locate();
-    let warnings = if warnings.is_empty() {
-        String::new()
-    } else {
-        render_narrow(&warnings)
-    };
     let expected = case.join("expected");
-    if stderr != warnings {
-        problems.push(format!("stderr is not the generator's warnings:\n{stderr}"));
-    }
     let golden_warnings = fs::read_to_string(expected.join(WARNINGS)).unwrap_or_default();
-    if codes(&stderr) != codes(&golden_warnings) {
-        problems.push(format!(
-            "warning codes {:?}, expected {:?}",
-            codes(&stderr),
-            codes(&golden_warnings)
-        ));
-    }
 
     if is_diagnostics_case(case) {
         let Some(error) = response.error.as_deref() else {
@@ -166,21 +151,23 @@ fn check(case: &Path) -> Vec<String> {
         if !response.file.is_empty() {
             problems.push("files beside the error".into());
         }
+        if !stderr.is_empty() {
+            problems.push(format!("stderr beside the error: {stderr}"));
+        }
         match &direct {
-            Err(diagnostics) if render_narrow(diagnostics) == error => {}
-            _ => problems.push(format!(
-                "the error is not the generator's rendering:\n{error}"
-            )),
+            Err(errors) if report(errors, &warnings, render_narrow_one) == error => {}
+            _ => problems.push(format!("the error is not the generator's report:\n{error}")),
         }
         let golden = read(&expected.join(DIAGNOSTICS));
         if codes(&golden).is_empty() {
             problems.push(format!("no problem codes in expected/{DIAGNOSTICS}"));
         }
-        if codes(error) != codes(&golden) {
+        let want = [codes(&golden_warnings), codes(&golden)].concat();
+        if codes(error) != want {
             problems.push(format!(
                 "problem codes {:?}, expected {:?}",
                 codes(error),
-                codes(&golden)
+                want
             ));
         }
         return problems;
@@ -222,6 +209,21 @@ fn check(case: &Path) -> Vec<String> {
     }
     if direct.is_err() {
         problems.push("the generator fails".into());
+    }
+    let want = if warnings.is_empty() {
+        String::new()
+    } else {
+        report(&Diagnostics::new(), &warnings, render_narrow_one)
+    };
+    if stderr != want {
+        problems.push(format!("stderr is not the generator's report:\n{stderr}"));
+    }
+    if codes(&stderr) != codes(&golden_warnings) {
+        problems.push(format!(
+            "warning codes {:?}, expected {:?}",
+            codes(&stderr),
+            codes(&golden_warnings)
+        ));
     }
     problems
 }
@@ -268,7 +270,10 @@ fn a_bad_request_is_an_error_in_the_response() {
     assert!(output.status.success(), "{output:?}");
     let response = CodeGeneratorResponse::decode(output.stdout.as_slice()).expect("a response");
     let error = response.error.expect("an error");
-    assert!(error.starts_with("input::unknown_file\n"), "{error}");
+    assert!(
+        error.contains("\n\nerrors:\n\ninput::unknown_file\n"),
+        "{error}"
+    );
     assert!(response.file.is_empty());
 }
 

@@ -4304,8 +4304,15 @@ fixing the error moves it. A warning the same protos and options give on
 a successful run is still reported, beside unrelated errors too. Both
 binaries print the warnings first and the errors last, each in the
 order found, so the last thing on a terminal is what failed; the CLI's
-pointer to the diagnostics catalogue stays the final line. Where:
-design §6.
+pointer to the diagnostics catalogue stays the final line. A run's
+problems print as one report: one lead line for the whole run, counting
+both kinds (`elm-connect has 1 error and 2 warnings for the input
+protos`), in the same form whether the run has errors, warnings or
+both, then the `warnings:` and `errors:` sections under those plain
+sub-heads, errors last. Two leads, one opening the warnings and another
+the errors, read as two reports. The plugin sends a failed run's whole
+report as its error, so protoc and buf show one report as the CLI does.
+Where: design §6.
 
 ## Verification
 
