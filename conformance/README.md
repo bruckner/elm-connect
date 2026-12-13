@@ -349,6 +349,20 @@ constructor built
 (design §5.1), so a client that never speaks protobuf binary carries none
 of it.
 
+## Code a program does not use
+
+`just pay-for-use-check`, part of the gate, compiles the two programs in
+`pay-for-use/` with `--optimize` and fails if the output holds code for a
+feature the program does not use, listing what it found. `Plain` sends a
+generated call over a protocol given no size limit, from a client given no
+retry policy: it must hold neither the limits' error texts (`is larger than
+configured …`), which the limit modifiers install, nor `_Time_now`, the
+clock the retry loop reads only through a policy, which brings elm/time's
+kernel. `Checked` writes a message with a `Timestamp` and a list but no
+`Any` as JSON: it must hold none of the JSON writer's slow path
+(`Proto.Json.Encode.slowChecked` and its kin), which only an `Any`'s
+deferred part reaches (design §5.1).
+
 ## Live verification
 
 The corpus and the fixtures pin what is generated and what request a

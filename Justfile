@@ -4,7 +4,7 @@
 # configuration, the live runner, the browser example with its tests, and the Eliza example. The conformance corpus is checked by its own test (`cargo test
 # --test conformance`), which runs `elm-format --validate` over the expected
 # output.
-elm_dirs := "src tests review/src conformance/error-details/tests conformance/live/src conformance/protobuf/src examples/notes/elm/src examples/notes/elm/tests examples/eliza/src"
+elm_dirs := "src tests review/src conformance/error-details/tests conformance/live/src conformance/pay-for-use/src conformance/protobuf/src examples/notes/elm/src examples/notes/elm/tests examples/eliza/src"
 
 # Cargo's build directory, which the live suite's binaries share
 # (target/live). CARGO_TARGET_DIR moves it, as it does for cargo; never
@@ -16,7 +16,7 @@ default:
     @just --list
 
 # The gate: everything CI runs, in order.
-check: fmt-check clippy test elm-check elm-review json-only-check error-details-check snippets changelog-check release-check zizmor gitleaks deny license package
+check: fmt-check clippy test elm-check elm-review json-only-check pay-for-use-check error-details-check snippets changelog-check release-check zizmor gitleaks deny license package
 
 # Format Rust and Elm sources in place.
 fmt:
@@ -197,6 +197,35 @@ json-only-check:
         exit 1
     fi
     echo "json-only-check: no elm/bytes kernel in a JSON-only client"
+
+# Compile the probes in conformance/pay-for-use with --optimize and fail if
+# one links code a feature it does not use installs: a generated call over a
+# protocol with no size limit, from a client with no retry policy, must hold
+# neither the limits' error texts nor the clock the retry loop reads
+# (`_Time_now`, which brings elm/time's kernel); a message with a field a JSON
+# write can refuse and no `Any`, written as JSON, must hold none of the JSON
+# writer's slow path, which only an `Any` reaches. The bare `elm make`
+# resolves dependencies first, as in elm-check.
+pay-for-use-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd conformance/pay-for-use
+    elm make >/dev/null 2>&1 || true
+    status=0
+    found() {
+        if grep -qE "$2" "elm-stuff/$1.js"; then
+            echo "pay-for-use-check: $1 links $3:" >&2
+            grep -oE "$2" "elm-stuff/$1.js" | sort -u >&2
+            status=1
+        fi
+    }
+    elm make src/Plain.elm --optimize --output=elm-stuff/Plain.js >/dev/null
+    found Plain 'is larger than configured [a-zA-Z]+' "the size limits' error texts"
+    found Plain '_Time_now' "the retry loop's clock"
+    elm make src/Checked.elm --optimize --output=elm-stuff/Checked.js >/dev/null
+    found Checked 'Proto\$Json\$Encode\$(slow[A-Za-z]+|repeatedSlow)' "the JSON writer's slow path"
+    [ $status = 0 ] && echo "pay-for-use-check: no limit texts, clock or JSON slow path where unused"
+    exit $status
 
 snippets:
     examples/check-snippets.sh README.md docs/install.md docs/migrating.md docs/quickstart.md docs/generator.md docs/calling.md docs/descriptors.md docs/transcoding.md docs/envoy.md docs/compared.md docs/trying.md examples/notes/README.md examples/eliza/README.md

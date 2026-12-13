@@ -3254,7 +3254,9 @@ builder, `withReadMaxBytes` and `withWriteMaxBytes` the limit checks
 and the wording of their errors, and `Rpc.Retry.on` puts the policy's
 math (`wait`, `budget`, the clock and the bounding of an attempt by the
 deadline) on the policy (`Retry Policy Math`); a protocol or a policy
-that names none of them carries none of their code. Two rules keep this safe
+that names none of them carries none of their code, which `just
+pay-for-use-check` holds the limits and the retry clock to. Two rules
+keep this safe
 (decisions.md: Modifiers install behaviour):
 
 - every modifier that installs a function also writes the data, and the

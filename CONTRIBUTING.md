@@ -64,7 +64,9 @@ rewrite the corpus with output that is not its own.
 [`conformance/README.md`](conformance/README.md)), the runtime
 package's build and Elm tests, an [elm-review](https://package.elm-lang.org/packages/jfmengels/elm-review/latest/)
 pass over the runtime and its tests for unused code (`just elm-review`,
-configured in `review/`), a comparison of the hand-written
+configured in `review/`), two checks that a program does not link code
+for features it does not use (`just json-only-check`, `just
+pay-for-use-check`), a comparison of the hand-written
 `Proto.ErrorDetails` with what the generator gives for
 `google/rpc/error_details.proto` (`just error-details-check`; when it
 fails, port the difference from the generated module by hand, as
