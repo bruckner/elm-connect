@@ -1,92 +1,644 @@
 # Diagnostics
 
 Every problem elm-connect reports carries a code, such as
-`naming::type_collision`, printed above its message by both the CLI and
-the protoc plugin. This file lists every code.
+`naming::type_collision`, printed above its message. This page has one
+entry for each code: what it reports and how to fix it. Search the page
+for the code you were given.
 
-Codes are additive within a major version ([design §8.3](design.md#83-the-surfaces-and-their-promises)): codes are added,
-and none is removed or changes meaning. A diagnostic's message, help text
-and rendering are not a contract, and may change in any release.
+- An **error** fails the run. A **warning** does not: its entry here
+  begins "A warning."
+- A run prints one report: a line counting what it found, then its
+  warnings under `warnings:` and its errors under `errors:`. Warnings are
+  printed whether the run fails or not.
+- The help under each message names the fix for your case, with your
+  names in it. This page says what the fixes are in general.
+- A fix that is an option is written here as the protoc plugin takes it,
+  then as the CLI does: `rename=notes.v1.Note:Memo` /
+  `--rename notes.v1.Note:Memo`. The plugin's options go in
+  `--elm-connect_opt=`, or under `opt:` in `buf.gen.yaml`;
+  [generator.md](generator.md#options) describes each option.
+- `<proto full name>` is an element's name as the proto declares it:
+  `notes.v1.Note.page_count`, not `pageCount`.
 
-Each code is an error, which fails the run, unless the table says
-otherwise. A run reports its warnings whether it succeeds or fails; when
-it fails, they are printed before the errors, and a warning an error of
-the same run causes is left out (a module-name warning about a module
-inside a package module reported as `naming::reserved_module`, or about
-the name a refused rename leaves in place). The escape is what gets past it: an option, given as the CLI's
-flag / the plugin's parameter, or an edit to the protos.
+## `input::`
 
-| Code | What it reports | Escape |
+The files the generator was given, and their syntax.
+
+### `input::unknown_file`
+
+A file was asked for that is not among the compiled files. Only a
+program that calls the generator as a library can cause this: the CLI
+and protoc ask for files they compiled.
+
+- **Fix:** ask for a file the compiler was given. Check its name against
+  the include paths.
+
+### `input::file_not_found`
+
+From the CLI only: a file named on the command line, or a file it
+imports, was not found under any include path. For an import, the
+snippet shows the `import` statement. The help says which include path
+does not exist, if one does not, and lists the paths searched.
+
+- **Fix:** add the directory the file is under with `-I`, and name the
+  file relative to that directory.
+- A `google/api` file other than the annotations the CLI carries needs a
+  googleapis checkout on an include path
+  ([install.md](install.md#googleapis)).
+
+protoc reports a missing file in its own words.
+
+### `input::not_proto3`
+
+A file to generate is proto2: it declares `syntax = "proto2";`, or has no
+`syntax` statement at all.
+
+- **Fix:** make `syntax = "proto3";` the file's first statement.
+- A file written as proto2 needs more than that line: `required` fields
+  and default values have no Elm form.
+
+### `input::editions`
+
+A file declares an edition (`edition = "2023";`). elm-connect supports
+only proto3.
+
+- **Fix:** if the file uses nothing beyond proto3, declare
+  `syntax = "proto3";` instead.
+
+### `input::file_name`
+
+A file's name contains a newline or another control character.
+
+- **Fix:** rename the file.
+
+### `input::field_name_conflict`
+
+Two fields of one message have names that differ only in case and
+underscores (`aB` and `ab`, `ID` and `Id`). protoc accepts such a file;
+elm-connect does not.
+
+- **Fix:** rename one of the fields in the proto. `rename` cannot help:
+  the file is refused before any option applies.
+
+## `options::`
+
+The options: the plugin's parameter or the CLI's flags.
+
+### `options::unknown_option`
+
+The plugin parameter holds something that is not an option and its
+value.
+
+- **An option that does not exist** (`int_64=int`). The help asks "Did
+  you mean `int64`?" when one is close.
+- **A value the option does not take** (`int64=long`, `codec=proto`),
+  for everything or for one element
+  (`int64=notes.v1.Note.revision:long`). The help lists the values:
+  "`int64` takes `string` (the default) or `int`".
+- **A setting for one element given to an option that takes a value
+  alone** (`unknown_json_fields=notes.v1:reject`).
+- **A pair without `=`** (`streaming_methods`).
+
+- **Fix:** correct the key or the value.
+  [generator.md](generator.md#options) lists both.
+
+The CLI's argument parser reports the same mistakes in its flags
+itself, without the code.
+
+### `options::duplicate_option`
+
+An option is given twice.
+
+- **Its value for everything, twice** (`bytes=string,bytes=bytes`).
+- **Two settings for one element** (`int64=a.v1.B:int,int64=a.v1.B:string`),
+  with the same value or not.
+- **Two renames of one element.**
+
+- **Fix:** keep the one you mean. An option may repeat only as `rename`,
+  or to set it for different elements.
+
+### `options::invalid_rename`
+
+A `rename` is malformed, or gives a name its element cannot take.
+
+- **Not `<proto full name>:<Elm name>`** (`rename=notes.v1.Note`). Give
+  both sides: `rename=notes.v1.Note:Memo` / `--rename notes.v1.Note:Memo`.
+- **A name that is not valid for the element.** The name is used as
+  given, so it must be a valid Elm name of the right kind:
+
+  | Element | Name | Example |
+  |---|---|---|
+  | message, enum, enum value, field of a oneof | starts with an uppercase letter; only ASCII letters and digits | `Memo` |
+  | field, oneof, method | starts with a lowercase letter; only ASCII letters, digits and underscores; no underscore at the end; not an Elm reserved word | `heading` |
+  | package | dot-separated parts, each starting with an uppercase letter; only ASCII letters, digits and underscores | `Notes.Api` |
+  | service | one such part, without dots | `Notes` |
+
+- **An enum value alias.** An alias shares the Elm constructor of the
+  first value declared with its number: rename that value instead.
+
+### `options::unknown_rename`
+
+A `rename` names nothing in the generated packages. The message says
+how far the name was followed; where that reached an element, the
+snippet shows it.
+
+- **A misspelled name.** The help asks "Did you mean …?" when a name is
+  close. Name the element by its proto full name, as declared:
+  `notes.v1.Note.page_count`, not `pageCount`. An enum value goes under
+  its enum: `notes.v1.Visibility.VISIBILITY_PUBLIC`.
+- **Something inside a field, a oneof, a method or an enum value.**
+  Nothing is inside one: name the element itself.
+- **An element of a package that is not generated.** Generate the
+  package: pass `--include-imports` to `elm-connect gen` or
+  `buf generate`, or name its file on protoc's command line.
+- **A `google.protobuf` type.** These have fixed Elm types in the runtime
+  and cannot be renamed.
+
+### `options::invalid_target`
+
+An option is set for one element, `key=<proto full name>:<value>`, in a
+way it cannot be.
+
+- **An empty name or value** (`int64=:int`). Give both:
+  `int64=notes.v1.Note.revision:int` / `--int64 notes.v1.Note.revision:int`.
+- **A misplaced wildcard.** A `*` is only ever the whole last part of a
+  name, and covers the packages below that name: `notes.*` covers
+  `notes.v1` and `notes.admin.v1`.
+  - `no*es`, `notes.*.v1`: put the `*` last, after a `.`.
+  - `*`, `.*`: to set the option for everything, give the value alone,
+    `int64=int`.
+  - `notes.v1.Note.*`, after something that is not a package: name the
+    element itself, `int64=notes.v1.Note:int`, if the option can be set
+    for it (next case).
+- **A kind of element the option cannot be set for** (`codec` for a
+  method, `unknown_enums` for a message). The snippet shows the element.
+
+  | Option | Can be set for |
+  |---|---|
+  | `int64`, `bytes` | a field, message or package |
+  | `unknown_fields` | a message or package |
+  | `unknown_enums` | an enum or package |
+  | `streaming_methods`, `unbound_methods` | a method, service or package |
+  | `codec` | a service or package |
+
+  Where there is an element to set it for instead, the help names it: a
+  field's message for `unknown_fields`; a field's enum, an enum value's
+  enum or the enums nested in a message for `unknown_enums`; a method's
+  service for `codec`; the methods that take or return a message for
+  `streaming_methods` and `unbound_methods`.
+- **A method the option has no effect on**: `streaming_methods` for a
+  method that does not stream, `unbound_methods` for a method that has a
+  `google.api.http` rule. Remove the setting, or name the method,
+  service or package you meant.
+- **A field the option has no effect on**: `int64` for a field that
+  holds no 64-bit integer or wrapper of one (a map's 64-bit keys do not
+  count), `bytes` for a field that holds no `bytes` or `BytesValue`.
+  Remove the setting, or name the field, message or package you meant.
+
+### `options::unknown_target`
+
+An option is set for something that is not in the generated packages.
+
+- **A misspelled name.** The help asks "Did you mean …?" when a name is
+  close. Name the element by its proto full name, as declared.
+- **The start of a package name** (`notes`, where the files declare
+  `notes.v1`). A package is named exactly: `int64=notes.v1:int`. For
+  every package below a name, use a wildcard: `int64=notes.*:int` /
+  `--int64 'notes.*:int'`.
+- **A wildcard that covers no generated package.** If the packages below
+  the name are not generated, generate them (next case). If the name is
+  itself a package with none below it (`notes.v1.*`), name the package:
+  `int64=notes.v1:int`.
+- **An element of a package that is not generated.** Generate the
+  package: pass `--include-imports` to `elm-connect gen` or
+  `buf generate`, or name its file on protoc's command line.
+- **A `google.protobuf` type.** elm-connect never generates
+  `google.protobuf`. For `int64` and `bytes`, set the option for the
+  field that uses the type instead.
+- **A map field's entry message** (`notes.v1.Note.LabelsEntry`). A map
+  field becomes a `Dict`, with no type for its entries. Set the option
+  for the map field (`int64`, `bytes`), for the field's message
+  (`unknown_fields`) or for the enum of its values (`unknown_enums`).
+
+### `options::invalid_module_prefix`
+
+`module_prefix` is not an Elm module name.
+
+- **Fix:** `module_prefix=Api.Notes` / `--module-prefix Api.Notes`: parts
+  separated by dots, each starting with an uppercase letter, followed by
+  letters, digits or underscores.
+
+## `naming::`
+
+An Elm name that cannot be formed, or that another element already has.
+
+Most of these have the same two fixes. Renaming the element in the proto
+changes it for every client. Giving it an Elm name with
+`rename=<proto full name>:<Elm name>` /
+`--rename <proto full name>:<Elm name>` changes only the generated Elm.
+The help writes the `rename` out for the element at fault.
+
+### `naming::invalid_module`
+
+A package has no Elm module name.
+
+- **A part of the package name does not start with a letter**
+  (`inventory.v1._2024`). Rename the package, or give it a module name:
+  `rename=inventory.v1._2024:Inventory.V1.Y2024` /
+  `--rename inventory.v1._2024:Inventory.V1.Y2024`.
+- **A file to generate has no `package` statement.** Add one, such as
+  `package notes.v1;`. No `rename` can name such a file.
+
+### `naming::invalid_type`
+
+A message or enum has no valid Elm type name: its name is only
+underscores, or has a digit before its first letter (`_3dModel`).
+
+- **Fix:** rename it in the proto, or
+  `rename=<proto full name>:<Elm name>` /
+  `--rename <proto full name>:<Elm name>`.
+
+### `naming::invalid_field`
+
+A field or oneof has no valid Elm record field name: its name is only
+underscores, or has a digit before its first letter (`_2nd_label`).
+Any other name is converted, not refused: `Label` becomes `label`.
+
+- **Fix:** rename it in the proto, or
+  `rename=<proto full name>:<Elm name>` /
+  `--rename <proto full name>:<Elm name>`.
+- **A field of a oneof** (`_1x`) is reported for its value in the
+  message's descriptor module, which follows its proto name. Rename it in
+  the proto: a `rename` changes its constructor, not that value.
+
+### `naming::invalid_method`
+
+A method has no valid Elm value name: its name is only underscores, or
+has a digit before its first letter (`_9Lives`). Any other name is
+converted, not refused: `HTTPGet` becomes `httpGet`.
+
+- **Fix:** rename it in the proto, or
+  `rename=<proto full name>:<Elm name>` /
+  `--rename <proto full name>:<Elm name>`.
+
+### `naming::invalid_service`
+
+A service's name does not start with a letter (`_2Jobs`), so it has no
+Elm module name.
+
+- **Fix:** rename it in the proto, or
+  `rename=<proto full name>:<Elm name>` /
+  `--rename <proto full name>:<Elm name>`.
+
+### `naming::field_collision`
+
+Two fields of a message, or a field and a oneof, become the same Elm
+record field (`display_name` beside a oneof `displayName`).
+
+- **Fix:** rename one of them in the proto, or give one another Elm name:
+  `rename=<proto full name>:<Elm name>` /
+  `--rename <proto full name>:<Elm name>`.
+- If a `rename` gave one of them the name, the help points at it: change
+  it there.
+
+### `naming::type_collision`
+
+Two messages, enums or oneofs of a package become the same Elm type. A
+package's types all go in one Elm module, with nested names joined:
+`Outer.Inner` becomes `OuterInner`, which a message `OuterInner` also
+is.
+
+- **Fix:** rename one of them in the proto, or give one another Elm name:
+  `rename=<proto full name>:<Elm name>` /
+  `--rename <proto full name>:<Elm name>`.
+
+### `naming::constructor_collision`
+
+Two names of a package become the same Elm constructor. Enum values,
+oneof cases and message record constructors share one set of names: an
+enum value `STATUS_ACTIVE` meets a message `StatusActive`.
+
+- **Fix:** rename one of them in the proto, or give one another Elm name:
+  `rename=<proto full name>:<Elm name>` /
+  `--rename <proto full name>:<Elm name>`.
+- **An enum kept by `unknown_enums`** gets an extra constructor, its Elm
+  name followed by `Unrecognized`, which an enum value
+  `STATUS_UNRECOGNIZED` meets. Rename the other element; the extra
+  constructor has no name of its own to change.
+
+### `naming::value_collision`
+
+Two values of one generated module get the same name.
+
+- **Two methods of a service** (`GetSettings` beside `Get_Settings`).
+- **A method and another method's descriptor or route function.** Each
+  method `GetNote` also gets `descriptorGetNote` and, for each HTTP
+  binding, `routeGetNote0`, which methods named `DescriptorGetNote` or
+  `RouteGetNote0` meet. A service whose `codec` is `binary` has no route
+  functions.
+- **Two fields of a message, in its descriptor module.** This can
+  happen when a `rename` gives a field the name a field of a oneof has.
+
+- **Fix:** rename one of them in the proto, or give one another Elm name:
+  `rename=<proto full name>:<Elm name>` /
+  `--rename <proto full name>:<Elm name>`.
+
+### `naming::codec_collision`
+
+A type is named for another type of its package with a codec's affix,
+so the two get codecs of the same name. It is reported whatever `codec`
+is set to.
+
+- **`Binary` at the end** (`NoteBinary` beside a message or oneof
+  `Note`): `encodeNoteBinary` is both `Note`'s binary encoder and
+  `NoteBinary`'s JSON encoder. An enum has no binary codecs, so a type
+  named for an enum this way meets nothing.
+- **`Maybe` in front of an enum's name** (`MaybeStatus` beside an enum
+  `Status`): both get the JSON decoder `decodeMaybeStatus`.
+- **`With` at the end** (`NoteWith` beside a `Note` that can contain a
+  `google.protobuf.Any`): both get the JSON decoder `decodeNoteWith`.
+
+- **Fix:** rename one of them in the proto, or give one another Elm name:
+  `rename=<proto full name>:<Elm name>` /
+  `--rename <proto full name>:<Elm name>`.
+
+### `naming::module_collision`
+
+Two proto names become the same Elm module, or modules whose names
+differ only in case, which are one file on macOS and Windows. Packages,
+services, messages and enums each become a module: `notes.v1.Note`
+becomes `Notes.V1.Note`, which a package `notes.v1.note` also is.
+
+- **Fix:** rename one of them in the proto, or give one another Elm name:
+  `rename=<proto full name>:<Elm name>` /
+  `--rename <proto full name>:<Elm name>`.
+
+### `naming::reserved_name`
+
+A generated type or constructor takes a name its module already uses
+for one of elm/core's: `String`, `Maybe`, `Nothing`, or `Dict` in a
+package with a map field. It is reported only where the module uses the
+name, so a message `Dict` in a package without a map field is fine.
+
+- **Fix:** `rename=<proto full name>:<Elm name>` /
+  `--rename <proto full name>:<Elm name>`, or rename it in the proto.
+
+### `naming::reserved_module`
+
+A generated module has a name it cannot have.
+
+- **The name of a module of the runtime, or of a package the runtime
+  depends on** (`Time`, `Json.Decode`, `Proto.Json.Encode`). Give it
+  another name with `rename=<proto full name>:<Elm name>` /
+  `--rename <proto full name>:<Elm name>`, or move every generated
+  module with `module_prefix=Api` / `--module-prefix Api`.
+- **A part that is a file name Windows reserves** (`CON`, `PRN`, `AUX`,
+  `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`, in any case: a message
+  `Con`, a package `devices.aux`). It is reported on every system, so
+  that the generated code can be checked out anywhere. Give it another
+  name with `rename`; a prefix does not help.
+
+### `naming::runtime_namespace`
+
+A warning. Generated modules are named `Rpc` or `Proto`, or sit inside
+one (`Rpc.V1`, `Proto.Notes`). Those names are the runtime's: a later
+release may add a module of the same name, and imports of it would then
+be ambiguous. One warning per run lists the modules.
+
+- **Fix:** move every generated module with `module_prefix=Api` /
+  `--module-prefix Api`, or rename the packages with
+  `rename=<package>:<Elm name>` / `--rename <package>:<Elm name>`.
+- **If `module_prefix` itself begins with `Rpc` or `Proto`**, change the
+  prefix. Renaming a package does not help: its module goes under the
+  prefix too.
+
+### `naming::shadowing_module`
+
+A warning. A generated module takes the name of a module of elm/html,
+elm/browser, elm/url, elm/svg, elm/file, elm/random, elm/regex,
+elm/parser or elm/virtual-dom (`Html`, `Url.Parser`). The generated code
+compiles, but an application that also uses that package cannot import
+the module. One warning per module.
+
+- **Fix:** give it another name with
+  `rename=<proto full name>:<Elm name>` /
+  `--rename <proto full name>:<Elm name>`, or move every generated
+  module with `module_prefix=Api` / `--module-prefix Api`.
+
+## `types::`
+
+A proto type with no Elm form, or types nested deeper than most
+runtimes read.
+
+### `types::unsupported_well_known`
+
+A field, request or response uses a `google.protobuf` type that
+elm-connect does not support, such as `Api` or `Type`.
+
+- **Fix:** use a message of your own, or a supported well-known type:
+  `Timestamp`, `Duration`, `FieldMask`, `Empty`, `Any`, `Struct`,
+  `Value`, `ListValue` or a wrapper such as `Int32Value`.
+
+### `types::deep_nesting`
+
+A warning. The generated messages hold each other in a chain of more
+than 100, counting the outermost. Most protobuf runtimes refuse a
+message nested more than 100 deep. The help says whether the generated
+Elm code refuses this chain too
+([calling.md](calling.md#nesting-depth) says when it does). One warning
+per run, for the longest chain.
+
+- **Fix:** shorten the chain to 100 messages: merge levels into one
+  message, or hold the deep part as `bytes`.
+
+## `services::`
+
+A method the generator refuses or leaves out.
+
+### `services::streaming`
+
+A method streams requests, responses or both. elm-connect generates
+unary calls only.
+
+- **Fix:** leave the method out and generate the rest:
+  `streaming_methods=<proto full name>:skip` /
+  `--streaming-methods <proto full name>:skip` for one method (or, with
+  its name, for a service or a package), or `streaming_methods=skip` /
+  `--streaming-methods skip` for every streaming method.
+
+It is a warning, not an error, for a method `streaming_methods` already
+skips: no call is generated for it.
+
+### `services::unbound_method`
+
+A method has no `google.api.http` rule, and `unbound_methods` is `error`
+for it.
+
+- **Fix:** add a rule to the method.
+- If the server serves the method at
+  `POST /<package>.<Service>/<Method>`
+  ([transcoding.md](transcoding.md#methods-without-an-http-rule) says
+  which servers do), allow that instead:
+  `unbound_methods=<proto full name>:implicit` /
+  `--unbound-methods <proto full name>:implicit` for the method, or
+  `unbound_methods=implicit` / `--unbound-methods implicit` for every
+  method.
+
+## `route::`
+
+A `google.api.http` rule the client cannot follow, or two that no
+server serves side by side.
+
+### `route::rule`
+
+An HTTP rule is not one a client can send.
+
+- **No path.** Set one of `get`, `put`, `post`, `delete` or `patch` to a
+  path, or `custom` to a kind and a path.
+- **A `custom` kind that is not an HTTP method name**, or is `CONNECT`,
+  `TRACE` or `TRACK`, which browsers refuse to send. Use a method name
+  such as `HEAD`.
+- **Additional bindings inside an additional binding.** Move them into
+  the rule's own `additional_bindings`.
+
+### `route::template`
+
+An HTTP rule's path is not valid.
+
+- **It does not parse.** The message says why. A path is `/` followed by
+  segments separated by `/`: literals, `*`, `**` (last only) and
+  variables such as `{name}` or `{name=messages/*}`. A custom verb such
+  as `:cancel` may end it.
+- **A `*` or `**` outside a variable.** Put it in one, such as
+  `{name=*}`, so that a request field fills it.
+
+### `route::path_field`
+
+A path variable names something a path cannot hold.
+
+- **No such field in the request.** The help asks "Did you mean …?" when
+  a field is close.
+- **A field that is repeated, a map or a message.** A path variable holds
+  one value: a scalar, an enum, or a `Timestamp`, `Duration`, `FieldMask`
+  or wrapper.
+- **A field inside a well-known type** (`{at.seconds}`). Name the field
+  that holds the type: `{at}`.
+- **The same field twice.** Remove one.
+
+- **Fix:** name a field of the request that is not repeated and holds one
+  of those. A field inside a message field is written `{book.name}`.
+
+### `route::body_field`
+
+`body` names something that is not a message field of the request. The
+help asks "Did you mean …?" when a field is close.
+
+- **Fix:** set `body` to `*` for every field not in the path, or to the
+  name of a non-repeated message field of the request, or leave it out.
+
+### `route::get_body`
+
+A `get` rule, or a `custom` one of kind `GET` or `HEAD`, has a `body`.
+A browser sends those without one, so the body's fields would never
+reach the server.
+
+- **Fix:** leave `body` out, which sends the fields outside the path as
+  query parameters, or bind the method with `post`, `put` or `patch`.
+
+### `route::response_body`
+
+`response_body` names something that is not a field of the response.
+The help asks "Did you mean …?" when a field is close.
+
+- **Fix:** name one of the response's own fields, or leave
+  `response_body` out to read the whole response.
+
+### `route::query_field`
+
+A rule would send something as query parameters that cannot be sent
+that way. Every request field outside the path and the body is a query
+parameter.
+
+- **A field that is a map, a repeated message, a message that contains
+  itself, an `Any`, a `Struct`, `Value` or `ListValue`, or nested more
+  than 100 messages deep.** Send the field in the body (`body: "*"`, or
+  a `body` field that contains it), or move it out of the request.
+- **The request itself is a well-known type** other than `Empty`, and
+  the rule has no `body`. Send the request as the body: `body: "*"`,
+  under `post`, `put` or `patch`.
+
+### `route::ambiguous_binding`
+
+A warning. Two bindings have the same HTTP method and the same path
+shape, so they match the same requests: `/v1/{name=messages/*}` and
+`/v1/messages/{id}` are both `/v1/messages/*`. Additional bindings
+count, and so does every method's own route,
+`POST /<package>.<Service>/<Method>`. Servers disagree on which of the
+two answers such a request, and none serves both
+([envoy.md](envoy.md#where-envoy-and-the-fixtures-part)). One warning
+per pair, at the second binding.
+
+- **Fix:** give one of them a different path or HTTP method.
+
+## `generate::`
+
+The set of packages to generate, and how they refer to each other.
+
+### `generate::not_generated`
+
+A generated package refers to a type of a package that is not
+generated.
+
+- **Fix:** generate that package too. Pass `--include-imports` to
+  `elm-connect gen` or `buf generate`, or name the package's file on
+  protoc's command line.
+
+### `generate::import_cycle`
+
+Generated packages refer to each other in a cycle. Each package becomes
+an Elm module, and Elm modules cannot import each other in a cycle.
+
+- **Fix:** move the types that refer to each other into one package.
+
+## `internal::`
+
+A bug in elm-connect, reported instead of generating wrong code.
+
+### `internal::untyped_route`
+
+The generator accepted a `google.api.http` binding and then could not
+write its route function. The message names the method, the binding's
+number (0 for the rule's own, then each additional binding) and its
+HTTP method and path.
+
+- **Fix:** none in your protos. Please report it at
+  <https://github.com/bruckner/elm-connect/issues> with the method's
+  request message and its rule. Until it is fixed, removing that binding
+  from the rule lets the rest generate.
+
+## Notes
+
+**What may change.** Within a major version codes are added, and none is
+removed or changes its meaning
+([design §8.3](design.md#83-the-surfaces-and-their-promises)). The words
+of a message or a help, and how they are rendered, may change in any
+release.
+
+**Warnings an error explains.** A run leaves out a warning that one of
+its errors causes: a module-name warning about a module inside a package
+reported as `naming::reserved_module`, or about the name a refused
+`rename` leaves in place.
+
+**For contributors: where each is tested.** A case in
+[`conformance/cases`](../conformance/cases) pins each code's rendered
+output, from the case's `input/` protos and its `options.txt`
+parameter. Six codes the corpus cannot reach are tested elsewhere:
+
+| Code | Why not the corpus | Tested by |
 |---|---|---|
-| **`input::`** | **What the generator was handed: the files and their syntax.** | |
-| `input::unknown_file` | A file asked for is not among the compiled files. Only a caller of the library can ask for one: the CLI and protoc request what they compiled. | Ask for a file the compiler was given; check its name against the include paths. |
-| `input::file_not_found` | The CLI alone: a file named on its command line, or a file one of them imports, is under none of the include paths. The message names the file, and for an import the file importing it, whose import statement the snippet shows. The help lists the paths searched, then the `google/protobuf` files and the `google/api` ones the CLI carries, and says which `-I` path does not exist. protoc reports the same in its own words. | Add the directory the file is under with `-I`, and name the file relative to it; for another `google/api` file, add a googleapis checkout ([install.md](install.md#googleapis)). |
-| `input::not_proto3` | A file to generate declares `syntax = "proto2"`, or no syntax, which makes it proto2; the message says which, and for a file without a `syntax` statement points at its first line. The CLI reports it in place of the parser's errors when such a file does not parse, as a proto3 file whose `syntax` line was changed does not (its fields have no labels). | `syntax = "proto3";` as the file's first statement. |
-| `input::editions` | A file declares an edition (`edition = "2023";`). | `syntax = "proto3";` in place of the edition, if the file uses nothing beyond proto3. |
-| `input::file_name` | A file name holds a newline or another control character, which would break the generated header comment. | Rename the file. |
-| `input::field_name_conflict` | Two fields of one message have names that are the same once lowercased without underscores (`aB` and `ab`, `ID` and `Id`), which prost-reflect, the descriptor library both binaries use, refuses in any file but a proto2 one. protoc accepts such a file, since it compares the fields' exact JSON names, so through protoc it is the plugin that refuses it. | Rename one of the fields in the proto: the file is refused before any option applies, so `rename` cannot help. |
-| **`options::`** | **The options: the CLI's flags or the plugin's parameter.** | |
-| `options::unknown_option` | The plugin parameter names an option that does not exist (with a did-you-mean when one is close: `int_64` → `int64`), gives one a value it does not take (`codec=proto`, where the binary codec is `binary`), alone or in a target (`int64=notes.v1.Note.revision:long`), gives a target to an option that takes none (`unknown_json_fields=notes.v1:reject`), or holds a pair without `=`. The CLI's argument parser reports the same mistakes in its flags itself. | Fix the key or value; [generator.md](generator.md#options) lists them. |
-| `options::duplicate_option` | An option's value for everything is given twice, `rename` renames one proto element twice, or an option is given two targets for one element, with the same value or not. | Give it once. |
-| `options::invalid_rename` | A `rename` is not `<proto full name>:<Elm name>`, renames an enum value alias, or gives a name the element it renames cannot take (a type's must be a type name, a field's a record field name, and so on; a field's, oneof's or method's cannot end in `_`, which marks the generator's own values, such as `elmConnectVersion_`). | `--rename notes.v1.Note:Memo` / `rename=notes.v1.Note:Memo`, with an Elm name of the right form. |
-| `options::unknown_rename` | A `rename` names nothing in the generated packages. The message says which part of the name failed and where: the longest prefix that resolves, the kind of element it is (sited on its declaration) and the member it lacks; or that the element's package is not generated; or, when nothing resolves, the generated packages. | Name the element by its proto full name, as declared: `notes.v1.Note.page_count`, not `pageCount`. For a package that is not generated, generate it (`--include-imports`, or name its file). |
-| `options::invalid_target` | An option's target, `key=<proto full name>:<value>`, has an empty name or value (`int64=:int`); holds a `*` that is not the whole last part of its name (`no*es`, `notes.*.v1`), is a wildcard with no package name (`*`, `.*`; the value alone, `int64=int`, is the setting for everything), or puts the wildcard after a message or other element but a package (`notes.v1.Note.*`); names a kind of element the option does not take (for `int64` and `bytes`, anything but a field, message or package: an enum, an enum value, a oneof, a service, a method; for `unknown_fields`, anything but a message or package, a field too; for `unknown_enums`, anything but an enum or package, a message too; for `streaming_methods` and `unbound_methods`, anything but a method, service or package: a message, a field, a oneof, an enum, an enum value; for `codec`, anything but a service or package, a method too), sited on its declaration, the help naming the element that holds it when it is a member of the kind the option is a property of (a field or oneof's message for `unknown_fields`, an enum value's enum for `unknown_enums`, a method's service for `codec`), and for `unknown_enums` the enum a field or oneof member holds (a map field's values) or the enums a message nests, and for `streaming_methods` and `unbound_methods` the generated methods that take or return a message; or names a method the option decides nothing for (a unary method for `streaming_methods`, a method with a `google.api.http` rule for `unbound_methods`), sited on the method's name; or names a field whose generated code the option does not change, its Elm type and codecs the same under every value (for `int64`, a field that holds no 64-bit integer or wrapper of one, such as a `string` field, a message field or a map whose keys alone are 64-bit; for `bytes`, a field that holds no `bytes` or `BytesValue`), sited on the field. | Give the name and the value: `--int64 notes.v1.Note.revision:int` / `int64=notes.v1.Note.revision:int`. Name the element the option is a property of or one that holds it (for `int64`, the field, message or package that holds the values; for `unknown_fields`, the message or package; for `unknown_enums`, the enum or package; for `streaming_methods` and `unbound_methods`, the method, service or package; for `codec`, the service or package); for a field or method the option does not change, remove the target. |
-| `options::unknown_target` | An option's target names nothing in the generated packages, matched as a `rename` is. The message says what the name reaches in a package that is not generated, or, when it reaches nothing, the generated packages; the help names the packages below it by name when no file declares it but some declare packages under it (`notes` where only `notes.v1` is declared: a package target names one package exactly), and the wildcard form; a wildcard (`notes.*`) that covers no generated package says that the packages below its prefix are not generated, or, when its prefix is a generated package with none below it, that the wildcard does not cover that package and gives the exact form; a map field's entry message (`notes.v1.Note.LabelsEntry`), a `Dict` in its message's record rather than a message, gets a help naming the map field, or for `unknown_fields` the message that holds it, or for `unknown_enums` the enum of its values; otherwise the help gives the generated name it most nearly spells. | Name the element by its proto full name, as declared, a package as a file declares it. For a package that is not generated, generate it (`--include-imports`, or name its file). |
-| `options::invalid_module_prefix` | `module_prefix` is not dot-separated Elm module segments. | `--module-prefix Api.Notes` / `module_prefix=Api.Notes`. |
-| **`naming::`** | **An Elm name that cannot be formed, or that collides with another.** | |
-| `naming::invalid_module` | A package segment does not start with a letter, so it has no Elm module name, or a file to generate has no package. | `--rename <package>:<Elm module>` / `rename=<package>:<Elm module>`, or rename the package. A file without a package has no rename; add a package. |
-| `naming::invalid_type` | A message or enum has no valid Elm type name. | `--rename <proto full name>:<Elm name>` / `rename=<proto full name>:<Elm name>`, or rename it in the proto. |
-| `naming::invalid_field` | A field or oneof has no valid Elm record field name, or a oneof member's descriptor value has no valid Elm value name: the name is only underscores, or has a digit before its first letter (`_1x`). Leading capitals and underscores are converted, not refused (`Label` → `label`). | `--rename` / `rename=` the field or oneof, or rename it in the proto. A oneof member's descriptor value follows its proto name, not its rename: rename it in the proto. |
-| `naming::invalid_method` | A method has no valid Elm value name: the name is only underscores, or has a digit before its first letter. Leading capitals and underscores are converted, not refused (`HTTPGet` → `httpGet`). | `--rename` / `rename=` the method, or rename it in the proto. |
-| `naming::invalid_service` | A service has no valid Elm module name. | `--rename` / `rename=` the service, or rename it in the proto. |
-| `naming::field_collision` | Two fields, or a field and a oneof, of a message become the same Elm record field. | `--rename` / `rename=` one of them, or rename it in the proto. |
-| `naming::type_collision` | Two messages, enums or oneofs of a package become the same Elm type. Two messages also share their record constructor's name, which this one problem reports. | `--rename` / `rename=` one of them, or rename it in the proto. |
-| `naming::constructor_collision` | Two enum values, oneof cases or message record constructors of a package become the same Elm constructor, where their types do not also collide: an enum value `STATUS_ACTIVE` beside a message `StatusActive`. For an enum that `unknown_enums` keeps, also a declared value, or another definition, that becomes its added constructor `<Enum>Unrecognized`: an enum value `STATUS_UNRECOGNIZED`; a dropped enum adds none. | `--rename` / `rename=` one of them, or rename it in the proto; for the added constructor, the other definition. |
-| `naming::value_collision` | Two values of one generated module meet: two methods' calls, a call and another method's descriptor or route function (which a service whose `codec` is `binary` does not have), or two fields' descriptor values. | `--rename` / `rename=` one of them, or rename it in the proto. |
-| `naming::codec_collision` | Whatever the `codec` option, a type named for a message or oneof with `Binary` at the end (`NoteBinary` beside `Note`) has JSON codecs that take the names of the other's binary codecs (`encodeNoteBinary`, `decodeNoteBinary`); an enum has none, so a type named for one with `Binary` at the end meets nothing; or a type named for an enum with `Maybe` in front (`MaybeStatus` beside `Status`) has a JSON decoder that takes the name of the enum's decoder that gives a `Maybe` (`decodeMaybeStatus`), which every enum has. | `--rename` / `rename=` one of them, or rename it in the proto. |
-| `naming::module_collision` | Two generated modules (a package's, a service's, or a message's or enum's descriptor module) get the same Elm module name, or names that differ only in case. | `--rename` / `rename=` one of them, or rename it in the proto. |
-| `naming::reserved_name` | A generated type or constructor takes a name the module also uses unqualified for one of elm/core's (`String`, `Maybe` in a package with an enum or an `optional` field, `Nothing`, `Dict` beside a map field). The runtime's types are written qualified and reserve no name. | `--rename` / `rename=` it. |
-| `naming::reserved_module` | A generated module takes the name of a module of the runtime package or of a package it depends on (`Time`, `Json.Decode`, `Proto.Json.Encode`), or a segment of its name is a file name Windows reserves (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, in any case: a message `Con`, a package `devices.aux`), on every OS. | `--rename` / `rename=` it, or `--module-prefix Api` / `module_prefix=Api` to move every module; for a Windows device name, `--rename` / `rename=` it. |
-| `naming::runtime_namespace` | A warning, which does not fail the run: generated modules are named `Rpc` or `Proto` or sit inside them (`Rpc.V1`, `Proto.Notes`, or any module under `module_prefix=Proto`), the runtime's namespaces, where it may add modules in any release. One per run, listing the modules. | `--module-prefix Api` / `module_prefix=Api`, or `--rename` / `rename=` the packages. Under a `module_prefix` that is itself in a namespace, another prefix alone: a renamed package's module goes under the prefix too. |
-| `naming::shadowing_module` | A warning, which does not fail the run: a generated module takes the name of a module of elm/html, elm/browser, elm/url, elm/svg, elm/file, elm/random, elm/regex, elm/parser or elm/virtual-dom (`Html`, `Url.Parser`). The generated code compiles, but an application depending on that package cannot import the module. One per module. | `--rename` / `rename=` it, or `--module-prefix Api` / `module_prefix=Api`. |
-| **`types::`** | **A proto type with no Elm form, or types that nest past what a reader reads.** | |
-| `types::unsupported_well_known` | A field, request or response uses a `google.protobuf` type elm-connect has no mapping for, such as `Api` or `Type`. | None: use a supported well-known type or a message of your own. |
-| `types::deep_nesting` | A warning, which does not fail the run: the generated messages hold each other in a chain of more than 100, counting the outermost (fields, repeated fields, maps' values and oneof members alike, across packages). Most protobuf runtimes refuse a message nested more than 100 deep. A read here counts the messages that nest, those that reach a message on a cycle, a `Value`, `Struct` or `ListValue`, or an `Any` ([calling.md](calling.md#nesting-depth)): it refuses a chain of them past 100 too, and the help says so; it reads a chain of messages that do not nest to its end, and the help says that it does not refuse the chain. A cycle along the chain counts its members once, and the message names it; a well-known type ends a chain (an `Any`'s message is not in the schema). One, for the longest chain, at its outermost message. | Shorten the chain to 100 messages: merge levels, or hold the deep part as `bytes`. |
-| **`services::`** | **A method the generator refuses, or leaves out, as a method.** | |
-| `services::streaming` | A method streams requests, responses or both. An error; a warning, which does not fail the run, where `streaming_methods` is `skip` for the method, which leaves it out. The error's help names the setting for the method, then the one for everything. | `--streaming-methods connectrpc.eliza.v1.ElizaService.Introduce:skip` / `streaming_methods=connectrpc.eliza.v1.ElizaService.Introduce:skip` for the method; `--streaming-methods skip` / `streaming_methods=skip` for every streaming method. |
-| `services::unbound_method` | A method has no `google.api.http` rule, and `unbound_methods` is `error` for it. The help names the setting for the method, then the one for everything. | Add a rule, or, if the server serves the implicit route, `--unbound-methods notes.v1.NotesService.Ping:implicit` / `unbound_methods=notes.v1.NotesService.Ping:implicit` for the method, or `--unbound-methods implicit` / `unbound_methods=implicit` (the default) for every method. |
-| **`route::`** | **A `google.api.http` rule that does not resolve, or that no router serves beside another.** | |
-| `route::rule` | A rule has no path, a `custom` kind that is not an HTTP method a browser sends, or additional bindings nested in an additional binding. | Fix the rule. |
-| `route::template` | A path template does not parse, or has a wildcard outside a variable. | Fix the template. |
-| `route::path_field` | A path variable names no non-repeated scalar, enum or well-known field with a one-value JSON form (`Timestamp`, `Duration`, `FieldMask`, a wrapper) of the request, runs through a well-known type (`{at.seconds}`), or names a field twice. | Fix the variable's field path. |
-| `route::body_field` | `body` names no top-level singular message field of the request. | `body: "*"`, a message field's name, or no `body`. |
-| `route::get_body` | A `get` rule, or a `custom` one of kind `GET` or `HEAD`, has a `body`. `google/api/http.proto` maps a body for the methods that allow one, and a browser drops a GET's or a HEAD's body, so its fields would never reach the server. | Leave `body` out (the fields go in the query), or bind with `post`, `put` or `patch`. |
-| `route::response_body` | `response_body` names no top-level field of the response. | A field of the response, or no `response_body`. |
-| `route::query_field` | A request field that would be a query parameter has no query form, such as a message that is not a well-known type with a string form. | Send the field in the body (`body: "*"`, or a body field holding it), or move it out of the request. |
-| `route::ambiguous_binding` | A warning, which does not fail the run: two bindings of the generated methods (rules, additional bindings, and every method's implicit `POST /<package>.<Service>/<Method>` route) have one HTTP method (a `custom` rule's kind) and one path shape, the template with each variable written as what it matches (`*`, `**`, or its own template), so `/v1/{name=messages/*}` and `/v1/messages/{id}` are both `/v1/messages/*`. They match the same requests, and no router serves both: Envoy answers neither ([envoy.md](envoy.md#where-envoy-and-the-fixtures-part)), Vanguard refuses the second, grpc-gateway lets one win. One per pair, at the second. | Give one of them a different path or HTTP method. |
-| **`generate::`** | **The set of packages to generate, and the graph between them.** | |
-| `generate::not_generated` | A generated package refers to a type of a package that is not generated. | `--include-imports` on the CLI; with protoc, name the file on the command line; with buf, `buf generate --include-imports`. |
-| `generate::import_cycle` | Generated packages refer to each other in a cycle, which Elm modules cannot. | Move the types that refer to each other into one package. |
-| **`internal::`** | **A bug in elm-connect, reported rather than generated wrong.** | |
-| `internal::untyped_route` | A `google.api.http` binding passed the route resolver, but the generator cannot write its route function. Every binding the resolver accepts is meant to become one, so this is a bug; the message names the method, the binding's number (0 for the rule's own, then each additional binding's) and its HTTP method and template. | None in elm-connect: report it with the method's request message and rule. Leaving the binding out of the rule lets the rest generate. |
-
-## Where each is tested
-
-For contributors: each code's rendered output is pinned by a case in
-[`conformance/cases`](../conformance/cases), which feeds the generator
-`input/` protos and an `options.txt` parameter, except six the corpus
-cannot reach. `input::unknown_file` (the corpus requests every file it
-compiles) is covered by `crates/elm-connect-gen/tests/ir/build.rs` and
-the plugin's tests; `input::editions` (the corpus's compiler cannot
-parse an editions file) by `crates/elm-connect/tests/compile_errors.rs`
-and the plugin's tests; `input::file_name` (the corpus cannot hold such
-a file) by `crates/elm-connect-gen/tests/ir/build.rs`; `input::file_not_found` (the
-corpus's compiler stops first) by `crates/elm-connect/tests/compile_errors.rs`; and `input::field_name_conflict` (the
-corpus's compiler refuses the file itself) by
-`crates/elm-connect/tests/compile_errors.rs`, the plugin's tests and
-`crates/elm-connect-gen/src/diagnostics/field_names.rs`, which pins
-the library's wording; and `internal::untyped_route` (no binding the
-resolver accepts reaches it; the corpus case `routes_typed_shapes` holds
-every shape the generator once could not type) by
-`crates/elm-connect-gen/src/emit.rs`'s unit tests, which hand the
-emitter a binding the resolver refuses.
+| `input::unknown_file` | the corpus asks for every file it compiles | `crates/elm-connect-gen/tests/ir/build.rs`, the plugin's tests |
+| `input::editions` | the corpus's compiler cannot parse an editions file | `crates/elm-connect/tests/compile_errors.rs`, the plugin's tests |
+| `input::file_name` | the corpus cannot hold such a file | `crates/elm-connect-gen/tests/ir/build.rs` |
+| `input::file_not_found` | the corpus's compiler stops first | `crates/elm-connect/tests/compile_errors.rs` |
+| `input::field_name_conflict` | the corpus's compiler refuses the file itself | `crates/elm-connect/tests/compile_errors.rs`, the plugin's tests, `crates/elm-connect-gen/src/diagnostics/field_names.rs` |
+| `internal::untyped_route` | no binding the generator accepts reaches it | unit tests in `crates/elm-connect-gen/src/emit.rs` |
