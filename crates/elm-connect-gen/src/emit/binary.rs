@@ -234,6 +234,16 @@ fn field_wires(field: &Field, shape: FieldShape) -> u32 {
 /// faster within elm/bytes").
 const RECORD_LITERAL_MAX: usize = 64;
 
+/// The cap in force: `ELM_CONNECT_RECORD_LITERAL_MAX` when it is set to a
+/// number (a measuring spike's switch, so one build serves every cap),
+/// else [`RECORD_LITERAL_MAX`].
+fn record_literal_max() -> usize {
+    std::env::var("ELM_CONNECT_RECORD_LITERAL_MAX")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(RECORD_LITERAL_MAX)
+}
+
 /// How a merge step sets fields of the record it is given: `{ value | name
 /// = update }`, or, for a record of at most [`RECORD_LITERAL_MAX`] fields,
 /// the whole record with `name` replaced and every other field copied.
@@ -257,7 +267,7 @@ impl Setter {
             names.push(UNKNOWN_FIELDS.to_owned());
         }
         Setter {
-            names: (names.len() <= RECORD_LITERAL_MAX).then_some(names),
+            names: (names.len() <= record_literal_max()).then_some(names),
         }
     }
 
