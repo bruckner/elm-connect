@@ -18,8 +18,8 @@ use crate::diagnostics::{Instead, Problem, closest, tag};
 use crate::ir::rename::{self, Role};
 use crate::ir::{Holding, TypeRef};
 use crate::options::{
-    Bytes, Int64, StreamingMethods, TargetKind, Targetable, Targeted, UnboundMethods, UnknownEnums,
-    UnknownFields, wildcard,
+    Bytes, Codec, Int64, StreamingMethods, TargetKind, Targetable, Targeted, UnboundMethods,
+    UnknownEnums, UnknownFields, wildcard,
 };
 
 /// Whether the package `package` is below `name` by its name: whether it
@@ -508,6 +508,12 @@ impl ElementOption for StreamingMethods {
 impl ElementOption for UnboundMethods {
     fn option(builder: &Builder) -> &Targeted<Self> {
         &builder.unbound_methods
+    }
+}
+
+impl ElementOption for Codec {
+    fn option(builder: &Builder) -> &Targeted<Self> {
+        &builder.codec
     }
 }
 

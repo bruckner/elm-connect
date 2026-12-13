@@ -383,13 +383,7 @@ pub fn emit_with_queries(
     emitter.write_reach = AnyReach::refusable(packages.iter().chain(std::iter::once(package)));
     let mut decls = emitter.package(package);
     let mut encoders = Vec::new();
-    // Route functions take JSON, which `codec=binary` does not generate,
-    // so it generates no routes, and no query encoders for them.
-    for message in package
-        .messages
-        .iter()
-        .filter(|_| options.codec != Codec::Binary)
-    {
+    for message in &package.messages {
         if let Some(params) = queries.get(&message.proto_full_name)
             && let Some(decl) = emitter.query_encoder(&messages, message, params)
         {
@@ -531,6 +525,7 @@ pub fn emit_service(
 ) -> Result<Module, Vec<UntypedRoute>> {
     let messages = all_messages(package, packages);
     let mut emitter = Emitter::new(&service.module, options);
+    emitter.codec = service.codec;
     emitter.reach = AnyReach::of(packages.iter().chain(std::iter::once(package)));
     emitter.counted = Counted::of(packages.iter().chain(std::iter::once(package)));
     emitter.write_reach = AnyReach::refusable(packages.iter().chain(std::iter::once(package)));
@@ -683,8 +678,9 @@ struct Emitter {
     /// Whether JSON decoders fail on an object key naming no field and an
     /// enum value name the enum does not declare.
     unknown_json_fields: UnknownJsonFields,
-    /// The codec the `codec` option types methods' calls at, and so which
-    /// codecs they carry; package modules emit both whatever it says.
+    /// The codec the calls of the service whose module is written are
+    /// typed at, and so which codecs they carry; package modules emit both
+    /// whatever any service's is.
     codec: Codec,
     /// The messages of the build that reach a `google.protobuf.Any`, whose
     /// JSON decoders take the registry.
@@ -733,7 +729,7 @@ impl Emitter {
             unqualified: BTreeMap::new(),
             holding: Holding::of(options),
             unknown_json_fields: options.unknown_json_fields,
-            codec: options.codec,
+            codec: Codec::default(),
             reach: AnyReach::default(),
             counted: Counted::default(),
             write_reach: AnyReach::default(),
@@ -1139,6 +1135,7 @@ mod tests {
             module: IrModule::new(vec!["T".into(), "V1".into(), "S".into()]).expect("valid"),
             methods: Vec::new(),
             doc: crate::ir::Doc::default(),
+            codec: Codec::Both,
         };
         let module = emit_service(
             &package(Vec::new()),
@@ -1856,10 +1853,10 @@ mod tests {
                 ),
             ],
             doc: crate::ir::Doc::default(),
+            codec: Codec::Json,
         };
         let options = Options {
             int64: crate::options::Targeted::new(Int64::Int),
-            codec: Codec::Json,
             ..Options::default()
         };
         let module = emit_service(
@@ -2011,6 +2008,7 @@ mod tests {
             module: IrModule::new(vec!["T".into(), "V1".into(), "S".into()]).expect("valid"),
             methods: vec![method],
             doc: crate::ir::Doc::default(),
+            codec: Codec::Both,
         };
         let untyped = emit_service(
             &package(Vec::new()),

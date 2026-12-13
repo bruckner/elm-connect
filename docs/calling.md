@@ -210,6 +210,13 @@ one JSON call is 7.2 KB gzipped (40 %) larger and starts 1.3 ms later
 under `both` than under `json`, where the notes example, whose typed
 values hold both codecs already, is 76 B larger.
 
+The option is set for everything or for one service or package: the
+calls of each service are typed at its own setting. An application
+that sends one service's calls over gRPC-Web and the rest over
+transcoding generates that service at `binary` and the others at `json`
+(`--codec json --codec notes.v1.NotesService:binary`), and gives each
+call to the client of its codec ([generator.md](generator.md#options)).
+
 A client sends only calls of its codec, and the compiler says where one
 does not, so a call never reaches the network without the codec its
 client sends, and never falls back to the other one. `transcode` is

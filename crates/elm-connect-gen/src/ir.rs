@@ -132,6 +132,10 @@ pub struct Service {
     /// diagnostics, or under `streaming_methods=skip` left out, so every method
     /// here is unary.
     pub methods: Vec<Method>,
+    /// The codec its methods' calls are typed at (`codec=`), which decides
+    /// the codecs they carry and whether they have routes: none under
+    /// `binary`, as a route takes the request's JSON.
+    pub codec: crate::options::Codec,
 }
 
 /// A unary RPC method: one Elm value in its service's module (design §4).

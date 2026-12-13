@@ -1,0 +1,68 @@
+// codec is a property of a service (options.txt): one package holds a
+// service typed at JSON, one at protobuf binary and one left at both.
+// ListItemsRequest's query parameters are used by a JSON service's route
+// and by a binary service, so its query encoder is generated;
+// TallyRequest's only by the binary service, which has no routes, so it
+// has none.
+syntax = "proto3";
+
+package shop.v1;
+
+import "google/api/annotations.proto";
+
+message Item {
+  string name = 1;
+  int32 price = 2;
+}
+
+message ListItemsRequest {
+  int32 page_size = 1;
+  string filter = 2;
+}
+
+message ListItemsResponse {
+  repeated Item items = 1;
+}
+
+message TallyRequest {
+  string day = 1;
+  bool closed = 2;
+}
+
+message Tally {
+  int64 total = 1;
+}
+
+message FindRequest {
+  string query = 1;
+  int32 limit = 2;
+}
+
+service Catalog {
+  rpc ListItems(ListItemsRequest) returns (ListItemsResponse) {
+    option (google.api.http) = {
+      get: "/v1/items"
+    };
+  }
+}
+
+service Ledger {
+  rpc ListPriced(ListItemsRequest) returns (ListItemsResponse) {
+    option (google.api.http) = {
+      get: "/v1/ledger/items"
+    };
+  }
+  rpc GetTally(TallyRequest) returns (Tally) {
+    option (google.api.http) = {
+      get: "/v1/ledger/tally"
+    };
+  }
+}
+
+service Search {
+  rpc Find(FindRequest) returns (ListItemsResponse) {
+    option (google.api.http) = {
+      get: "/v1/search/{query}"
+    };
+  }
+}

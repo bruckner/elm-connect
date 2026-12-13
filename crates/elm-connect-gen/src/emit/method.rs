@@ -76,8 +76,8 @@ impl Emitter {
     /// its service's full name, its name and its codecs by
     /// `Proto.Method.initJson` (the request's JSON encoder, the response's
     /// JSON decoder), `Proto.Method.initBinary` (their binary codecs) or
-    /// `Proto.Method.init` (the JSON codecs and the binary codecs) as the
-    /// `codec` option says, the JSON codecs taking the client's registry
+    /// `Proto.Method.init` (the JSON codecs and the binary codecs) as its
+    /// service's codec says, the JSON codecs taking the client's registry
     /// (ignored by a type that reaches no `Any`), then
     /// `withIdempotency` when the proto declares one, `withRoutes` with its
     /// route functions ([`Self::method_routes`]), or `withJsonRoutes` when

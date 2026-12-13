@@ -1,0 +1,12 @@
+// The wildcard media.* covers media.v1: protobuf binary.
+syntax = "proto3";
+
+package media.v1;
+
+message Frame {
+  bytes data = 1;
+}
+
+service Player {
+  rpc Next(Frame) returns (Frame);
+}

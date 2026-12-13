@@ -119,15 +119,18 @@ element, the most specific wins: a target naming the element, then the
 target of each message enclosing it from the inside out (a field's own
 message first) or of a method's service, then its package's, then each
 wildcard covering its package from the longest prefix to the shortest,
-then the value for everything, then the default. Today `int64` and
-`bytes`, which decide how a field holds its values, take targets naming
-a field, a message, a package or the packages below a name;
-`unknown_fields`, which a message decides for itself, takes targets
-naming a message, a package or the packages below a name;
+then the value for everything, then the default. Every option but
+`unknown_json_fields`, `rename` and `module_prefix` takes targets.
+`int64` and `bytes`, which decide how a field holds its values, take
+targets naming a field, a message, a package or the packages below a
+name; `unknown_fields`, which a message decides for itself, takes
+targets naming a message, a package or the packages below a name;
 `unknown_enums`, which an enum decides for itself, takes targets naming
 an enum, a package or the packages below a name; `streaming_methods`
 and `unbound_methods`, which decide what a method gets, take targets
-naming a method, a service, a package or the packages below a name.
+naming a method, a service, a package or the packages below a name;
+`codec`, which a service decides for itself, takes targets naming a
+service, a package or the packages below a name.
 
 | Option | CLI flag | Values | Effect |
 |---|---|---|---|
@@ -135,7 +138,7 @@ naming a method, a service, a package or the packages below a name.
 | `bytes` | `--bytes` | `string` (default), `bytes`; targets: field, message, package | How `bytes` fields are held, map values and the `BytesValue` wrapper included. `string` is the base64 text as received; `bytes` gives elm/bytes' `Bytes` (add elm/bytes to your `elm.json`). `Proto.Bytes` converts either way under both. A target naming a field whose code it does not change (a `string` field, a message field) is `options::invalid_target`: name the message instead. One record may hold one field as `String` and another as `Bytes`. Beware: Elm's `==` does not look inside a `Bytes`, so any two compare equal: a record differing only in a `Bytes` field equals the other, `Expect.equal` passes when the bytes differ, and a check for whether your model changed misses a change to them. |
 | `unbound_methods` | `--unbound-methods` | `implicit` (default), `error`; targets: method, service, package | What a method without a `google.api.http` rule gets. `implicit`: a call like any other, sent over transcoding on the implicit route ([transcoding.md](transcoding.md#methods-without-an-http-rule)). `error`: a `services::unbound_method` diagnostic, for servers that serve rules alone. Each method gets what its own setting says, so one service may be checked and another not. A target naming a method that has a rule is `options::invalid_target`, as is one naming a message, field, oneof, enum or enum value. |
 | `streaming_methods` | `--streaming-methods` | `error` (default), `skip`; targets: method, service, package | What a client, server or bidirectional streaming method gets. `error`: a `services::streaming` diagnostic. `skip`: left out of its service's module, with a warning on stderr, and the rest generated. Each streaming method gets what its own setting says, so one run may skip some and report others. A service left with no method gets no module. A target naming a unary method is `options::invalid_target`, as is one naming a message, field, oneof, enum or enum value. |
-| `codec` | `--codec` | `both` (default), `json`, `binary` | The codec each method's calls are typed at, the `codec` in `Rpc.Call codec req res`, and so which clients send them. It does not decide which codecs exist: every message gets both, its typed value and its package's `registry` whatever it says. `both`: free in the codec; calls are `Rpc.Call codec req res`, which any client sends. `json`: proto3 JSON alone, which Connect's JSON codec and transcoding speak; calls are `Rpc.Call Rpc.Json req res`. `binary`: protobuf binary alone, which Connect's binary codec (its `application/proto`) and gRPC-Web speak; calls are `Rpc.Call Rpc.Binary req res`. `json` and `binary` are for an application that speaks one codec: narrower call types, and the other codec's code behind each call left out of its bundle; a minimal JSON client is 7.2 KB gzipped (40 %) smaller and starts 1.3 ms sooner under `json` than under the default. See [Binary codecs](#binary-codecs) and [calling.md](calling.md#choosing-the-codec). |
+| `codec` | `--codec` | `both` (default), `json`, `binary`; targets: service, package | The codec each method's calls are typed at, the `codec` in `Rpc.Call codec req res`, and so which clients send them. It does not decide which codecs exist: every message gets both, its typed value and its package's `registry` whatever it says. `both`: free in the codec; calls are `Rpc.Call codec req res`, which any client sends. `json`: proto3 JSON alone, which Connect's JSON codec and transcoding speak; calls are `Rpc.Call Rpc.Json req res`. `binary`: protobuf binary alone, which Connect's binary codec (its `application/proto`) and gRPC-Web speak; calls are `Rpc.Call Rpc.Binary req res`. `json` and `binary` are for an application that speaks one codec: narrower call types, and the other codec's code behind each call left out of its bundle; a minimal JSON client is 7.2 KB gzipped (40 %) smaller and starts 1.3 ms sooner under `json` than under the default. Each service's module follows its own setting, so one package may hold a service typed at JSON, one at binary and one at both; a request message gets a query encoder when a service whose calls carry JSON puts its fields in a query. A target naming a method is `options::invalid_target`: name its service, since the codec is the service's; as is one naming a message, field, oneof, enum or enum value. A service with no generated method takes a target too. See [Binary codecs](#binary-codecs) and [calling.md](calling.md#choosing-the-codec). |
 | `unknown_fields` | `--unknown-fields` | `drop` (default), `keep`; targets: message, package | What becomes of a field that protobuf binary carries and the message's schema does not know, such as one a newer server added. `drop`: skipped, so a message read and written back loses it. `keep`: the message's record gains a last field, `unknownFields_ : Proto.Unknown.Fields`, in which a binary read keeps such fields (and a declared field in a wire type its declaration does not take); a binary write puts them back after the known fields, and `==` sees them. Proto3 JSON carries none: a JSON read gives none and a JSON write leaves them out. Every record literal of a message that keeps them then names the field, `unknownFields_ = Proto.Unknown.empty`; a record built from the default (`{ note \| title = "x" }`) needs nothing. Each message follows its own setting, its record, default and codecs alike: a kept message may hold a dropped one and the reverse, and each keeps or drops its own. A target naming a field, oneof, enum, service or method is `options::invalid_target`: name the message. Messages the runtime holds as its own types (the well-known types) and map entries keep nothing. The `Proto.Unknown` module documents the field and what `==` calls equal. The cost: about 0.7 KB gzipped on the notes example and 0.5 KB on a minimal binary client; a binary decode 1 to 2 % slower with no unknown fields to keep, and slower as more arrive (decisions.md, "Unknown fields kept in the record, by option"). |
 | `unknown_json_fields` | `--unknown-json-fields` | `ignore` (default), `reject` | What proto3 JSON does with a name the client's schema does not have: an object key its message has no field for, and an enum value name its enum does not declare. `ignore`: the key is skipped and the enum name dropped, read as if the field, list element, map entry or oneof member holding it had not been sent (a field without presence reads it as the zero value), so a field or value a newer server adds does not fail the message it is in, as protobuf-go and protobuf-es read JSON when told to ignore unknown input, which connect-go and connect-es do by default. `reject`: the decode fails at that key or name, as protobuf's own parsers do by default; a key fails naming the message (`Expecting only the fields of notes.v1.Note`), a name naming the enum (`Expecting a value of enum "Visibility"`), each at its place in the failure's path. A field is known under its JSON name and its proto name. Under `reject` a `google.protobuf.Empty` reads from `{}` alone, and an `Any` holding a well-known type in its `"value"` form takes no key but `"@type"` and `"value"`. An unknown enum number is not a name: `unknown_enums` decides it. What stays lenient under `reject`: a Connect error body and `google.rpc.Status`, the runtime's own typed values (the well-known types, `Proto.ErrorDetails`), and an `Any` whose packed type was generated without the option, since the registry's entry for the type reads its fields. An error detail of a type generated under `reject` that holds an unknown key reads as an `Err` for that detail alone; the error and its other details still arrive. It applies to every message and enum of the invocation. Packages can take different values only from separate invocations, each into its own out directory and checked the same way, and only when no message of one refers to a type of another, since a reference to a package the invocation does not generate is `generate::not_generated`. |
 | `unknown_enums` | `--unknown-enums` | `drop` (default), `keep`; targets: enum, package | What becomes of the number of an enum value the proto does not declare, read from protobuf binary or as a proto3 JSON integer, such as one a newer server added. `drop`: read as if the field, list element, map entry or oneof member holding it had not been sent; a field without presence reads it as the zero value. `keep`: the enum gains a last constructor, `VisibilityUnrecognized (Proto.Enum.Unrecognized Visibility)`, holding the number: the field holds it, a list keeps it in its place, a map keeps the entry, an `optional` field is `Just` it and a oneof is set to that member; it is written back as the number, in binary, as a bare JSON integer, and as decimal digits in a URL path or query ([transcoding.md](transcoding.md#what-a-call-sends)). `Proto.Enum.number` reads the number and `==` compares it; only the generated conversion from a number makes one. An unknown name carries no number, so it stays `unknown_json_fields`'s, and a JSON integer outside `int32` reads as under `drop`. Every `case` on a kept enum then needs a branch for the new constructor, and a declared value whose constructor would take its name is `naming::constructor_collision` (rename the value). Each enum follows its own setting, wherever it is used: one message may hold a kept enum and a dropped one, in any placement and from any package. A target naming a message is `options::invalid_target`, even for the enums nested in it, since keeping is the enum's: name each enum (`notes.v1.Note.Kind`) or its package; a target naming a field names the enum it holds instead. The cost: 222 B minified, 82 B gzipped on the notes example, and decoding 100 packed enums about 5 % slower from binary and up to 11 % from JSON (decisions.md, "Unknown enum numbers kept by option, in an opaque payload"). |
@@ -232,6 +235,43 @@ elm-connect gen -I proto connectrpc/eliza/v1/eliza.proto --out generated \
 
 Eliza's `Converse` streams too, so that run reports it; the service's
 target, `connectrpc.eliza.v1.ElizaService:skip`, would leave out both.
+
+`codec` takes targets naming a service or a package. To type the calls
+of the notes example's `NotesService` at protobuf binary and those of
+every other service at JSON:
+
+```sh
+protoc -I proto -I googleapis --elm-connect_out=generated \
+  --elm-connect_opt=codec=json,codec=notes.v1.NotesService:binary \
+  notes/v1/notes.proto
+elm-connect gen -I proto notes/v1/notes.proto --out generated \
+  --codec json --codec notes.v1.NotesService:binary
+```
+
+Two services of one package, one targeted `json` and one `binary`:
+
+```elm conformance/cases/codec_targets/expected/Shop/V1/Catalog.elm excerpt
+listItems : Shop.V1.ListItemsRequest -> Rpc.Call Rpc.Json Shop.V1.ListItemsRequest Shop.V1.ListItemsResponse
+listItems =
+    Rpc.call
+        (Proto.Method.initJson "shop.v1.Catalog"
+            "ListItems"
+            Shop.V1.encodeListItemsRequest
+            (\_ -> Shop.V1.decodeListItemsResponse)
+            |> Proto.Method.withRoutes [ routeListItems0 ]
+        )
+```
+
+```elm conformance/cases/codec_targets/expected/Shop/V1/Ledger.elm excerpt
+listPriced : Shop.V1.ListItemsRequest -> Rpc.Call Rpc.Binary Shop.V1.ListItemsRequest Shop.V1.ListItemsResponse
+listPriced =
+    Rpc.call
+        (Proto.Method.initBinary "shop.v1.Ledger"
+            "ListPriced"
+            Shop.V1.encodeListItemsRequestBinary
+            Shop.V1.decodeListItemsResponseBinary
+        )
+```
 
 A kept enum and a dropped one, side by side, from one package:
 
@@ -372,8 +412,8 @@ on a whole body. A method generated under `codec=binary` is told apart
 by its type.
 Its calls are `Rpc.Call Rpc.Binary req res`, which only a
 `Rpc.Protocol.connectBinary` or `grpcWeb` client sends: transcoding
-speaks JSON only, so such a method gets no route functions and its
-messages no query encoders.
+speaks JSON only, so such a method gets no route functions, and a
+message that only such methods take gets no query encoder.
 
 `int64` and `bytes` apply to the binary codecs as to the JSON ones: the
 same Elm types, so a value read from binary is the record JSON would

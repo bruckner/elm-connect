@@ -142,18 +142,25 @@ struct GenArgs {
     #[arg(long, value_name = "error|skip|PROTO:VALUE", value_parser = setting::<StreamingMethods>)]
     streaming_methods: Vec<Setting<StreamingMethods>>,
     /// The codec a method's generated calls are typed at: `both`, `json`
-    /// or `binary`. It does not decide which codecs exist: every message
-    /// gets both whatever it says.
+    /// or `binary`; for one service or package, `<proto full
+    /// name>:<value>`. It does not decide which codecs exist: every
+    /// message gets both whatever it says.
     ///
     /// It is the `codec` in each call's type, `Rpc.Call codec req res`,
     /// and so decides which clients send the calls. `both`: free in the
     /// codec, so a method's calls go over any protocol. `json`: proto3
     /// JSON alone, for Connect's JSON codec and transcoding. `binary`:
-    /// protobuf binary alone, for Connect's binary codec and gRPC-Web.
-    /// One alone narrows each call's type to its codec, and leaves the
-    /// other's codecs out of a program's bundle.
-    #[arg(long, value_name = "both|json|binary", default_value = "both")]
-    codec: Codec,
+    /// protobuf binary alone, for Connect's binary codec and gRPC-Web,
+    /// with no routes, which take JSON. One alone narrows each call's
+    /// type to its codec, and leaves the other's codecs out of a
+    /// program's bundle. Left out, it is `both`. Repeatable: `--codec
+    /// json --codec notes.v1.NotesService:binary` types the calls of
+    /// `notes.v1.NotesService` at protobuf binary and every other
+    /// service's at JSON. A package covers the services declared in it
+    /// (`'notes.*'` covers the packages below `notes`), and the most
+    /// specific wins.
+    #[arg(long, value_name = "both|json|binary|PROTO:VALUE", value_parser = setting::<Codec>)]
+    codec: Vec<Setting<Codec>>,
     /// What a field protobuf binary carries and the schema does not know
     /// becomes: `drop` or `keep`; for one message or package,
     /// `<proto full name>:<value>`.
@@ -230,7 +237,6 @@ impl GenArgs {
     /// The generator's options the flags set.
     fn options(&self) -> miette::Result<Options> {
         let mut options = Options::default();
-        options.codec = self.codec;
         options.unknown_json_fields = self.unknown_json_fields;
         options.module_prefix = self.module_prefix.clone();
         options.spelling = Spelling::Flags;
@@ -247,6 +253,7 @@ impl GenArgs {
             &self.streaming_methods,
             &mut problems,
         );
+        add_settings(&mut options.codec, &self.codec, &mut problems);
         add_settings(
             &mut options.unknown_fields,
             &self.unknown_fields,
@@ -596,6 +603,55 @@ mod tests {
         ])
         .expect_err("given twice");
         assert!(twice.contains("options::duplicate_option"), "{twice}");
+    }
+
+    fn codec(args: &[&str]) -> Result<Targeted<Codec>, String> {
+        let args = gen_args(args).map_err(|error| error.to_string())?;
+        args.options()
+            .map(|options| options.codec)
+            .map_err(|report| rendered(&report))
+    }
+
+    #[test]
+    fn codec_defaults_to_both_and_takes_json_binary_and_targets() {
+        let global = |args: &[&str]| codec(args).map(|option| option.global());
+        assert_eq!(global(&[]), Ok(Codec::Both));
+        assert_eq!(global(&["--codec", "json"]), Ok(Codec::Json));
+        assert_eq!(global(&["--codec", "binary"]), Ok(Codec::Binary));
+        assert!(global(&["--codec", "proto"]).is_err());
+        let option = codec(&[
+            "--codec",
+            "json",
+            "--codec",
+            "notes.v1.NotesService:binary",
+            "--codec",
+            "notes.*:both",
+        ])
+        .expect("valid");
+        assert_eq!(option.global(), Codec::Json);
+        assert_eq!(
+            option.targets().iter().collect::<Vec<_>>(),
+            [
+                (&"notes.*".to_owned(), &Codec::Both),
+                (&"notes.v1.NotesService".to_owned(), &Codec::Binary)
+            ]
+        );
+        assert_eq!(
+            gen_args(&["--codec", "notes.v1.NotesService:binary", "--codec", "json"])
+                .expect("parses")
+                .options()
+                .expect("valid options")
+                .recorded(),
+            ["codec=json", "codec=notes.v1.NotesService:binary"]
+        );
+        let twice = codec(&["--codec", "json", "--codec", "both"]).expect_err("given twice");
+        assert!(twice.contains("options::duplicate_option"), "{twice}");
+        let target_twice =
+            codec(&["--codec", "a.S:json", "--codec", "a.S:json"]).expect_err("given twice");
+        assert!(
+            target_twice.contains("`--codec a.S:<value>` once"),
+            "{target_twice}"
+        );
     }
 
     fn unknown_json_fields(args: &[&str]) -> Result<UnknownJsonFields, clap::Error> {

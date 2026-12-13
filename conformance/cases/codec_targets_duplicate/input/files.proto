@@ -1,0 +1,12 @@
+// The same service targeted twice (options.txt).
+syntax = "proto3";
+
+package files.v1;
+
+message File {
+  string name = 1;
+}
+
+service Files {
+  rpc GetFile(File) returns (File);
+}

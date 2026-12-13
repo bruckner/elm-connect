@@ -1842,8 +1842,8 @@ settings for one element. The command line comes first; annotations
 in proto files for the other options (roadmap, "Options in the proto")
 are a later question, as is which of a proto option and a target then
 wins. `int64` takes targets now, at field, message and package level;
-the others are listed in the roadmap ("Targets for the other options").
-Where: design §3.4, §6; generator.md; diagnostics.md.
+the others follow below. Where: design §3.4, §6; generator.md;
+diagnostics.md.
 
 *2026-12-11, later:* `bytes` takes targets too, at the same three
 levels. It has no proto annotation, so nothing sits between a field's
@@ -1884,6 +1884,17 @@ target is a scope, accepted whatever it holds. The helps that name
 these options show the setting for the one method first and the
 setting for everything second, so the narrower escape is the one read
 first.
+
+*2026-12-12:* `codec` takes targets, at service and package level (and
+the wildcard), as a property of a service, and nothing finer: a
+service's module types every call it holds at its one codec. Each
+service follows its own setting, so one package may hold a service
+typed at JSON beside one typed at binary, and what a package module
+holds only for routes, its query encoders, follows the services that
+have routes. Every service has a codec, so a target is never refused
+for changing nothing; one naming a method is refused with its service
+as the target to give instead. Every option but `unknown_json_fields`,
+`rename` and `module_prefix` now takes targets.
 
 ## The runtime's API
 

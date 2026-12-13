@@ -3,7 +3,7 @@
 
 use elm_connect_gen::diagnostics::{Code, Diagnostics};
 use elm_connect_gen::ir::{self, Message, Package};
-use elm_connect_gen::{Options, UnboundMethods, UnknownEnums, UnknownFields};
+use elm_connect_gen::{Codec, Options, UnboundMethods, UnknownEnums, UnknownFields};
 
 use crate::common::pool;
 
@@ -476,4 +476,136 @@ fn a_target_naming_a_message_points_at_the_methods_using_it() {
         ),
         "{problems:?}"
     );
+}
+
+/// Each service, by full name, with its resolved `codec`.
+fn codecs(parameter: &str) -> Vec<(String, Codec)> {
+    build_services(parameter)
+        .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d)))
+        .packages
+        .iter()
+        .flat_map(|package| &package.services)
+        .map(|service| (service.proto_full_name.clone(), service.codec))
+        .collect()
+}
+
+#[test]
+fn each_service_carries_its_own_codec() {
+    use Codec::{Binary, Both, Json};
+    let named =
+        |pairs: [(&str, Codec); 3]| pairs.map(|(name, codec)| (name.to_owned(), codec)).to_vec();
+    assert_eq!(
+        codecs("streaming_methods=skip"),
+        named([("s.v1.A", Both), ("s.v1.B", Both), ("t.v1.C", Both)])
+    );
+    // A service's own target, then its package's, then a wildcard, then
+    // the value for everything.
+    assert_eq!(
+        codecs("streaming_methods=skip,codec=json,codec=s.v1.A:binary,codec=t.*:both"),
+        named([("s.v1.A", Binary), ("s.v1.B", Json), ("t.v1.C", Both)])
+    );
+    assert_eq!(
+        codecs("streaming_methods=skip,codec=s.v1:json,codec=s.v1.B:binary,codec=s.*:both"),
+        named([("s.v1.A", Json), ("s.v1.B", Binary), ("t.v1.C", Both)])
+    );
+}
+
+#[test]
+fn a_codec_target_names_a_service_or_package() {
+    let problems = method_texts(
+        "streaming_methods=skip,codec=s.v1.A.Get:json,codec=s.v1.M:binary,codec=s.v1.M.id:json,\
+         codec=s.v1.Nothing:json",
+    );
+    let texts: Vec<&str> = problems.iter().map(|(_, text)| text.as_str()).collect();
+    assert_eq!(
+        problems.iter().map(|(code, _)| *code).collect::<Vec<_>>(),
+        [
+            Code::InvalidTarget,
+            Code::InvalidTarget,
+            Code::InvalidTarget,
+            Code::UnknownTarget
+        ],
+        "{texts:#?}"
+    );
+    assert!(
+        texts[0].ends_with(
+            "A target of `codec` names a service or package, and covers what is inside it. \
+             For the service that holds it, give `codec=s.v1.A:json`."
+        ),
+        "{texts:#?}"
+    );
+    for text in &texts[1..3] {
+        assert!(
+            text.ends_with(
+                "A target of `codec` names a service or package, and covers what is inside it."
+            ),
+            "{texts:#?}"
+        );
+    }
+    assert!(
+        texts[3].contains("names a service or package by its proto full name"),
+        "{texts:#?}"
+    );
+}
+
+const QUIET: &str = r#"syntax = "proto3";
+package q.v1;
+import "google/api/annotations.proto";
+message M { string id = 1; }
+service Empty {}
+service Streams {
+  rpc Watch(M) returns (stream M);
+}
+service Routed {
+  rpc Get(M) returns (M) { option (google.api.http) = { get: "/v1/m/{id}" }; }
+  rpc RouteGet0(M) returns (M);
+}
+"#;
+
+fn build_quiet(parameter: &str) -> Result<ir::Built, Diagnostics> {
+    let options = Options::from_parameter(parameter).expect("valid options");
+    ir::build_with(&pool(&[("q.proto", QUIET)]), &["q.proto"], &options)
+}
+
+#[test]
+fn a_codec_target_on_a_service_without_methods_is_accepted() {
+    let built = build_quiet(
+        "streaming_methods=skip,codec=q.v1.Empty:json,codec=q.v1.Streams:binary,\
+         codec=q.v1.Routed:binary",
+    )
+    .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d)));
+    let codecs: Vec<(&str, Codec)> = built.packages[0]
+        .services
+        .iter()
+        .map(|service| (service.proto_full_name.as_str(), service.codec))
+        .collect();
+    assert_eq!(
+        codecs,
+        [
+            ("q.v1.Empty", Codec::Json),
+            ("q.v1.Streams", Codec::Binary),
+            ("q.v1.Routed", Codec::Binary)
+        ]
+    );
+}
+
+#[test]
+fn route_function_names_are_claimed_only_by_a_service_with_routes() {
+    // `RouteGet0` becomes `routeGet0`, the name of `Get`'s route function,
+    // which a service whose calls carry protobuf binary alone does not
+    // have.
+    let problems = build_quiet("streaming_methods=skip").expect_err("a collision");
+    assert_eq!(
+        problems
+            .iter()
+            .map(|problem| problem.message().to_owned())
+            .collect::<Vec<_>>(),
+        [
+            "The service `q.v1.Routed` has a method that becomes the Elm value `routeGet0`, which \
+          is another method's route function."
+        ]
+    );
+    assert!(build_quiet("streaming_methods=skip,codec=q.v1.Routed:binary").is_ok());
+    assert!(build_quiet("streaming_methods=skip,codec=binary").is_ok());
+    assert!(build_quiet("streaming_methods=skip,codec=binary,codec=q.v1:json").is_err());
 }
