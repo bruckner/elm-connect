@@ -189,9 +189,12 @@ type Codec a
     = Codec
         -- Its readers (`read`, `readBody`, `readInto`) are given the bytes
         -- left in the region they read in, never read past them, and say why
-        -- they failed.
+        -- they failed. A scalar's raw reader (`raw`) gives a negative width
+        -- for a failure instead (see `leaf`), so a field reads a scalar
+        -- through one map and one value.
         { wire : Int
         , read : Int -> Read a
+        , raw : Maybe (Int -> D.Decoder ( Int, a ))
         , write : a -> Encoder
         , isDefault : a -> Bool
         , zero : a
@@ -210,7 +213,15 @@ type Codec a
 {-| A value read and its width, or why it could not be.
 -}
 type alias Read a =
-    D.Decoder (Result Failure ( Int, a ))
+    D.Decoder (Got a)
+
+
+{-| A value read and its width (`Got`), or why it could not be read: one
+value where `Result Failure ( Int, a )` would allocate two.
+-}
+type Got a
+    = Got Int a
+    | Failed Failure
 
 
 {-| A scalar's codec from its raw reader given the bytes left, which gives
@@ -221,7 +232,7 @@ scalar : Int -> Int -> (Int -> D.Decoder ( Int, a )) -> (a -> Encoder) -> (a -> 
 scalar wire widest raw write isDefault zero =
     let
         free =
-            D.map checked (raw widest)
+            raw widest
     in
     rawCodec wire
         (\bound ->
@@ -229,7 +240,7 @@ scalar wire widest raw write isDefault zero =
                 free
 
             else
-                D.map checked (raw bound)
+                raw bound
         )
         write
         isDefault
@@ -241,32 +252,49 @@ against the bytes left.
 -}
 delimitedScalar : (Int -> D.Decoder ( Int, a )) -> (a -> Encoder) -> (a -> Bool) -> a -> Codec a
 delimitedScalar raw write isDefault zero =
-    rawCodec 2 (\bound -> D.map checked (raw bound)) write isDefault zero
+    rawCodec 2 raw write isDefault zero
 
 
-rawCodec : Int -> (Int -> Read a) -> (a -> Encoder) -> (a -> Bool) -> a -> Codec a
-rawCodec wire read write isDefault zero =
+rawCodec : Int -> (Int -> D.Decoder ( Int, a )) -> (a -> Encoder) -> (a -> Bool) -> a -> Codec a
+rawCodec wire raw write isDefault zero =
+    let
+        read bound =
+            D.map (setRaw identity) (raw bound)
+    in
     Codec
         { wire = wire
         , read = read
+        , raw = Just raw
         , write = write
         , isDefault = isDefault
         , zero = zero
         , packable = wire /= 2
         , writeBody = write
-        , readBody = \width -> D.map (Result.map Tuple.second) (read width)
+        , readBody = \width -> D.map toResult (read width)
         , readInto = \_ -> read
         , name = \_ -> ""
         }
 
 
-checked : ( Int, a ) -> Result Failure ( Int, a )
-checked (( width, _ ) as read) =
+{-| A raw read set with the function given, or its failure.
+-}
+setRaw : (v -> a) -> ( Int, v ) -> Got a
+setRaw set ( width, v ) =
     if width < 0 then
-        Err (leaf width)
+        Failed (leaf width)
 
     else
-        Ok read
+        Got width (set v)
+
+
+toResult : Got a -> Result Failure a
+toResult got =
+    case got of
+        Got _ v ->
+            Ok v
+
+        Failed failure ->
+            Err failure
 
 
 {-| The failure a raw reader's negative width stands for: -1 a varint longer
@@ -391,12 +419,12 @@ messageStep name width step finish ( remaining, acc ) =
                                 Field read ->
                                     read (remaining - keyWidth)
                                         |> D.map
-                                            (\result ->
-                                                case result of
-                                                    Ok ( fieldWidth, next ) ->
+                                            (\got ->
+                                                case got of
+                                                    Got fieldWidth next ->
                                                         Loop ( remaining - keyWidth - fieldWidth, next )
 
-                                                    Err failure ->
+                                                    Failed failure ->
                                                         Done (Err { reason = failure.reason, path = ( name, number ) :: failure.path, offset = failure.offset + start + keyWidth })
                                             )
                 )
@@ -409,20 +437,33 @@ leaving `current` as it is, as protobuf reads it: an unknown field.
 field : Codec v -> (v -> a) -> Int -> a -> Field a
 field (Codec c) set wire current =
     if wire == c.wire then
-        Field (\bound -> D.map (setWith set) (c.read bound))
+        Field (readSet c.raw c.read set)
 
     else
         skip wire current
 
 
-setWith : (v -> a) -> Result Failure ( Int, v ) -> Result Failure ( Int, a )
-setWith set result =
-    case result of
-        Ok ( width, v ) ->
-            Ok ( width, set v )
+{-| A value's reader set with the function given: a scalar's through its raw
+reader, in one map.
+-}
+readSet : Maybe (Int -> D.Decoder ( Int, v )) -> (Int -> Read v) -> (v -> a) -> Int -> Read a
+readSet raw read set =
+    case raw of
+        Just rawRead ->
+            \bound -> D.map (setRaw set) (rawRead bound)
 
-        Err failure ->
-            Err failure
+        Nothing ->
+            \bound -> D.map (setWith set) (read bound)
+
+
+setWith : (v -> a) -> Got v -> Got a
+setWith set got =
+    case got of
+        Got width v ->
+            Got width (set v)
+
+        Failed failure ->
+            Failed failure
 
 
 {-| Read a singular message field, or a oneof's message member, into the
@@ -451,56 +492,63 @@ skipped, leaving `current` as it is.
 repeated : Codec v -> (List v -> a) -> List v -> Int -> a -> Field a
 repeated (Codec c) set existing wire current =
     if wire == c.wire then
-        Field (\bound -> D.map (setWith (\v -> set (v :: existing))) (c.read bound))
-
-    else if c.packable && wire == 2 then
-        Field (\bound -> packed c.read set existing bound)
+        Field (readSet c.raw c.read (\v -> set (v :: existing)))
 
     else
-        skip wire current
+        case c.raw of
+            Just raw ->
+                if c.packable && wire == 2 then
+                    Field (packed raw set existing)
+
+                else
+                    skip wire current
+
+            Nothing ->
+                skip wire current
 
 
-packed : (Int -> Read v) -> (List v -> a) -> List v -> Int -> Read a
-packed read set existing bound =
+{-| A packed run of scalars, read with their raw reader.
+-}
+packed : (Int -> D.Decoder ( Int, v )) -> (List v -> a) -> List v -> Int -> Read a
+packed raw set existing bound =
     Wire.varint32 bound
         |> D.andThen
             (\( lengthWidth, length ) ->
                 if lengthWidth < 0 then
-                    D.succeed (Err (leaf lengthWidth))
+                    D.succeed (Failed (leaf lengthWidth))
 
                 else if length > bound - lengthWidth then
-                    D.succeed (Err pastEnd)
+                    D.succeed (Failed pastEnd)
 
                 else
-                    D.loop ( length, existing ) (packedStep read length)
+                    D.loop ( length, existing ) (packedStep raw length)
                         |> D.map
                             (\result ->
                                 case result of
                                     Ok vs ->
-                                        Ok ( lengthWidth + length, set vs )
+                                        Got (lengthWidth + length) (set vs)
 
                                     Err failure ->
-                                        Err (Internal.crossed lengthWidth failure)
+                                        Failed (Internal.crossed lengthWidth failure)
                             )
             )
 
 
-packedStep : (Int -> Read v) -> Int -> ( Int, List v ) -> D.Decoder (Step ( Int, List v ) (Result Failure (List v)))
-packedStep read length ( remaining, acc ) =
+packedStep : (Int -> D.Decoder ( Int, v )) -> Int -> ( Int, List v ) -> D.Decoder (Step ( Int, List v ) (Result Failure (List v)))
+packedStep raw length ( remaining, acc ) =
     if remaining == 0 then
         D.succeed (Done (Ok acc))
 
     else
         D.map
-            (\result ->
-                case result of
-                    Ok ( width, v ) ->
-                        Loop ( remaining - width, v :: acc )
+            (\( width, v ) ->
+                if width < 0 then
+                    Done (Err { reason = (leaf width).reason, path = [], offset = length - remaining })
 
-                    Err failure ->
-                        Done (Err { failure | offset = failure.offset + length - remaining })
+                else
+                    Loop ( remaining - width, v :: acc )
             )
-            (read remaining)
+            (raw remaining)
 
 
 {-| Read one entry of a map field, its key and value defaulting to their
@@ -523,10 +571,10 @@ locatedEntry keyWire readKey keyZero valueWire readItem valueZero insert bound =
         |> D.andThen
             (\( lengthWidth, length ) ->
                 if lengthWidth < 0 then
-                    D.succeed (Err (leaf lengthWidth))
+                    D.succeed (Failed (leaf lengthWidth))
 
                 else if length > bound - lengthWidth then
-                    D.succeed (Err pastEnd)
+                    D.succeed (Failed pastEnd)
 
                 else
                     D.loop ( length, ( keyZero, valueZero ) ) (entryStep length keyWire readKey valueWire readItem)
@@ -534,10 +582,10 @@ locatedEntry keyWire readKey keyZero valueWire readItem valueZero insert bound =
                             (\result ->
                                 case result of
                                     Ok ( key_, item ) ->
-                                        Ok ( lengthWidth + length, insert key_ item )
+                                        Got (lengthWidth + length) (insert key_ item)
 
                                     Err failure ->
-                                        Err (Internal.crossed lengthWidth failure)
+                                        Failed (Internal.crossed lengthWidth failure)
                             )
             )
 
@@ -568,22 +616,22 @@ entryStep length keyWire readKey valueWire readItem ( remaining, ( key_, item ) 
                         wire =
                             Bitwise.and 7 tag
 
-                        after result rebuild =
-                            case result of
-                                Ok ( width, next ) ->
+                        after got rebuild =
+                            case got of
+                                Got width next ->
                                     Loop ( remaining - tagWidth - width, rebuild next )
 
-                                Err failure ->
+                                Failed failure ->
                                     Done (Err { failure | offset = failure.offset + start + tagWidth })
                     in
                     if tagWidth < 0 then
                         D.succeed (Done (Err { reason = (leaf tagWidth).reason, path = [], offset = start }))
 
                     else if number == 1 && wire == keyWire then
-                        D.map (\result -> after result (\next -> ( next, item ))) (readKey (remaining - tagWidth))
+                        D.map (\got -> after got (\next -> ( next, item ))) (readKey (remaining - tagWidth))
 
                     else if number == 2 && wire == valueWire then
-                        D.map (\result -> after result (\next -> ( key_, next ))) (readItem (remaining - tagWidth))
+                        D.map (\got -> after got (\next -> ( key_, next ))) (readItem (remaining - tagWidth))
 
                     else if number == 0 then
                         D.succeed (Done (Err { reason = InvalidTag, path = [], offset = start }))
@@ -596,13 +644,13 @@ entryStep length keyWire readKey valueWire readItem ( remaining, ( key_, item ) 
                 )
 
 
-skipped : Int -> a -> Result Failure ( Int, a )
+skipped : Int -> a -> Got a
 skipped width unchanged =
     if width < 0 then
-        Err (leaf width)
+        Failed (leaf width)
 
     else
-        Ok ( width, unchanged )
+        Got width unchanged
 
 
 {-| Skip a field the message does not know, by its wire type, leaving the
@@ -644,14 +692,14 @@ enumRepeated toNumber fromNumber set existing wire current =
         enumField toNumber fromNumber (\v -> set (v :: existing)) wire current
 
     else if wire == 2 then
-        Field
-            (\bound ->
-                let
-                    (Codec c) =
-                        declared toNumber fromNumber
-                in
-                packed c.read (\read -> set (prependDeclared read existing)) [] bound
-            )
+        case declared toNumber fromNumber of
+            Codec { raw } ->
+                case raw of
+                    Just rawRead ->
+                        Field (packed rawRead (\read -> set (prependDeclared read existing)) [])
+
+                    Nothing ->
+                        skip wire current
 
     else
         skip wire current
@@ -1234,20 +1282,20 @@ embedded write into zero =
                 |> D.andThen
                     (\( width, length ) ->
                         if width < 0 then
-                            D.succeed (Err (leaf width))
+                            D.succeed (Failed (leaf width))
 
                         else if length > bound - width then
-                            D.succeed (Err pastEnd)
+                            D.succeed (Failed pastEnd)
 
                         else
                             D.map
                                 (\result ->
                                     case result of
                                         Ok v ->
-                                            Ok ( width + length, v )
+                                            Got (width + length) v
 
                                         Err failure ->
-                                            Err (Internal.crossed width failure)
+                                            Failed (Internal.crossed width failure)
                                 )
                                 (run (into existing) length)
                     )
@@ -1260,6 +1308,7 @@ embedded write into zero =
     Codec
         { wire = 2
         , read = readInto zero
+        , raw = Nothing
         , write = \v -> Wire.delimited (write v)
         , isDefault = \_ -> False
         , zero = zero
@@ -1323,18 +1372,22 @@ reading, and writes as [`embedded`](#embedded) does.
 tooDeep : (a -> Encoder) -> a -> Codec a
 tooDeep write zero =
     let
+        failure =
+            { reason = TooDeep, path = [], offset = 0 }
+
         deep =
-            D.succeed (Err { reason = TooDeep, path = [], offset = 0 })
+            D.succeed (Failed failure)
     in
     Codec
         { wire = 2
         , read = \_ -> deep
+        , raw = Nothing
         , write = \v -> Wire.delimited (write v)
         , isDefault = \_ -> False
         , zero = zero
         , packable = False
         , writeBody = write
-        , readBody = \_ -> deep
+        , readBody = \_ -> D.succeed (Err failure)
         , readInto = \_ _ -> deep
         , name = \_ -> ""
         }
