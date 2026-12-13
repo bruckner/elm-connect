@@ -100,7 +100,7 @@ registry =
 -}
 encodeNote : Note -> Proto.Json.Encode.Encoder x
 encodeNote value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "text", Proto.Json.Encode.implicit "" Json.Encode.string value.text )
         ]
 
@@ -115,7 +115,7 @@ decodeNote : Json.Decode.Decoder Note
 decodeNote =
     Proto.Json.Decode.message
         (Json.Decode.succeed Note
-            |> Proto.Json.Decode.field "text" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "text" "" Proto.Json.Decode.string
         )
 
 

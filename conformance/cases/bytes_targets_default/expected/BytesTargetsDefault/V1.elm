@@ -147,7 +147,7 @@ registry =
 -}
 encodeUpload : Upload -> Proto.Json.Encode.Encoder x
 encodeUpload value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "content", Proto.Json.Encode.implicitBytes value.content )
         , ( "preview", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.preview )
         , ( "size", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.size )
@@ -160,7 +160,7 @@ encodeUpload value =
 -}
 encodePart : Part -> Proto.Json.Encode.Encoder x
 encodePart value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "data", Proto.Json.Encode.implicitBytes value.data )
         , ( "index", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.index )
         ]
@@ -176,11 +176,11 @@ decodeUpload : Json.Decode.Decoder Upload
 decodeUpload =
     Proto.Json.Decode.message
         (Json.Decode.succeed Upload
-            |> Proto.Json.Decode.field "content" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
-            |> Proto.Json.Decode.field "preview" "" Proto.Json.Decode.bytes
-            |> Proto.Json.Decode.field "size" 0 Proto.Json.Decode.int64AsInt
-            |> Proto.Json.Decode.field "offset" "0" Proto.Json.Decode.int64
-            |> Proto.Json.Decode.field "first" Nothing (Json.Decode.map Just decodePart)
+            |> Proto.Json.Decode.fieldDirect "content" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
+            |> Proto.Json.Decode.fieldDirect "preview" "" Proto.Json.Decode.bytes
+            |> Proto.Json.Decode.fieldDirect "size" 0 Proto.Json.Decode.int64AsInt
+            |> Proto.Json.Decode.fieldDirect "offset" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.fieldDirect "first" Nothing (Json.Decode.map Just decodePart)
         )
 
 
@@ -190,8 +190,8 @@ decodePart : Json.Decode.Decoder Part
 decodePart =
     Proto.Json.Decode.message
         (Json.Decode.succeed Part
-            |> Proto.Json.Decode.field "data" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
-            |> Proto.Json.Decode.field "index" 0 Proto.Json.Decode.uint64AsInt
+            |> Proto.Json.Decode.fieldDirect "data" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
+            |> Proto.Json.Decode.fieldDirect "index" 0 Proto.Json.Decode.uint64AsInt
         )
 
 

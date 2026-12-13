@@ -1186,6 +1186,39 @@ would read a little shorter but double the step functions (each needs
 a two-name form too) and hide the zero value the reader otherwise sees.
 Where: design §3.4.
 
+*2026-12-13:* a step whose names no JavaScript object inherits has a
+`Direct` form, which generated code calls (Steps for names no object
+inherits).
+
+### Steps for names no object inherits
+
+*2026-12-13.*
+
+Every field step tested its names against the twelve properties every
+JavaScript object inherits, on every read, because `Json.Decode.field`
+finds a key with `in`; every message object was written through a test
+for a `__proto__` key. The generator knows each field's names, so it now
+decides: a field none of whose names is inherited calls the `Direct`
+form of its step (`fieldDirect`, `fieldEitherDirect`, `nullFieldDirect`,
+`nullFieldEitherDirect` and the four `member` forms), and a message none
+of whose keys is `__proto__` is written with `objectDirect` or
+`checkedObjectDirect`. A program whose messages have no such name
+carries none of the test: the minimal generated client is 278 to 291 B
+smaller gzipped, the notes example 232, Eliza 345 (Elm 0.19.3, terser,
+gzip -9). A program with such a field links both forms, about 30 B
+more gzipped than before.
+
+The direction: the forms without the suffix keep their behaviour, so a
+hand-written `Proto.Json.Decode.field "constructor"` still reads the
+object's own key, and the new names are the ones generated code calls,
+documented with the caller's guarantee. The other way, the existing
+names becoming direct and one new name for the rare inherited field,
+needs one exposed name instead of ten, but changes what a hand-written
+call reads, silently. A step taking a flag, or a list of names, would
+put an argument on every generated line to serve the rare case
+(Decoder steps). Map and `Struct` keys are data: they keep the safe
+paths. Where: design §3.4.
+
 ### Enum aliases as one constructor
 
 *2026-10-11.*

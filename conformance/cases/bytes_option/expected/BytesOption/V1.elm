@@ -137,7 +137,7 @@ registry =
 -}
 encodeBlob : Blob -> Proto.Json.Encode.Encoder x
 encodeBlob value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         ([ ( "data", Proto.Json.Encode.implicitBytes value.data )
          , ( "maybeData", Maybe.map Proto.Json.Encode.bytesAsBytes value.maybeData )
          , ( "chunks", Proto.Json.Encode.repeated Proto.Json.Encode.bytesAsBytes value.chunks )
@@ -177,14 +177,14 @@ decodeBlob : Json.Decode.Decoder Blob
 decodeBlob =
     Proto.Json.Decode.message
         (Json.Decode.succeed Blob
-            |> Proto.Json.Decode.field "data" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
-            |> Proto.Json.Decode.fieldEither "maybeData" "maybe_data" Nothing (Json.Decode.map Just Proto.Json.Decode.bytesAsBytes)
-            |> Proto.Json.Decode.field "chunks" [] (Json.Decode.list Proto.Json.Decode.bytesAsBytes)
-            |> Proto.Json.Decode.fieldEither "byName" "by_name" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.bytesAsBytes)
-            |> Proto.Json.Decode.field "wrapped" Nothing (Json.Decode.map Just Proto.Json.Decode.bytesAsBytes)
-            |> Proto.Json.Decode.fieldEither "wrappedChunks" "wrapped_chunks" [] (Json.Decode.list Proto.Json.Decode.bytesAsBytes)
+            |> Proto.Json.Decode.fieldDirect "data" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
+            |> Proto.Json.Decode.fieldEitherDirect "maybeData" "maybe_data" Nothing (Json.Decode.map Just Proto.Json.Decode.bytesAsBytes)
+            |> Proto.Json.Decode.fieldDirect "chunks" [] (Json.Decode.list Proto.Json.Decode.bytesAsBytes)
+            |> Proto.Json.Decode.fieldEitherDirect "byName" "by_name" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.bytesAsBytes)
+            |> Proto.Json.Decode.fieldDirect "wrapped" Nothing (Json.Decode.map Just Proto.Json.Decode.bytesAsBytes)
+            |> Proto.Json.Decode.fieldEitherDirect "wrappedChunks" "wrapped_chunks" [] (Json.Decode.list Proto.Json.Decode.bytesAsBytes)
             |> Proto.Json.Decode.oneof decodeBlobSource
-            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
         )
 
 
@@ -194,8 +194,8 @@ decodeBlobSource : Json.Decode.Decoder BlobSource
 decodeBlobSource =
     Proto.Json.Decode.members "source"
         BlobSourceNotSet
-        [ Proto.Json.Decode.member "inline" (Json.Decode.map BlobSourceInline Proto.Json.Decode.bytesAsBytes)
-        , Proto.Json.Decode.member "url" (Json.Decode.map BlobSourceUrl Proto.Json.Decode.string)
+        [ Proto.Json.Decode.memberDirect "inline" (Json.Decode.map BlobSourceInline Proto.Json.Decode.bytesAsBytes)
+        , Proto.Json.Decode.memberDirect "url" (Json.Decode.map BlobSourceUrl Proto.Json.Decode.string)
         ]
 
 

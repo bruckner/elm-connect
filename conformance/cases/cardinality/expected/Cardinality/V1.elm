@@ -163,7 +163,7 @@ registry =
 -}
 encodeAuthor : Author -> Proto.Json.Encode.Encoder x
 encodeAuthor value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -172,7 +172,7 @@ encodeAuthor value =
 -}
 encodeNote : Note -> Proto.Json.Encode.Encoder x
 encodeNote value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "subtitle", Maybe.map Json.Encode.string value.subtitle )
         , ( "stars", Maybe.map Json.Encode.int value.stars )
         , ( "score", Maybe.map Proto.Json.Encode.double value.score )
@@ -199,7 +199,7 @@ decodeAuthor : Json.Decode.Decoder Author
 decodeAuthor =
     Proto.Json.Decode.message
         (Json.Decode.succeed Author
-            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
         )
 
 
@@ -209,19 +209,19 @@ decodeNote : Json.Decode.Decoder Note
 decodeNote =
     Proto.Json.Decode.message
         (Json.Decode.succeed Note
-            |> Proto.Json.Decode.field "subtitle" Nothing (Json.Decode.map Just Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "stars" Nothing (Json.Decode.map Just Proto.Json.Decode.int32)
-            |> Proto.Json.Decode.field "score" Nothing (Json.Decode.map Just Proto.Json.Decode.double)
-            |> Proto.Json.Decode.field "views" Nothing (Json.Decode.map Just Proto.Json.Decode.int64)
-            |> Proto.Json.Decode.field "author" Nothing (Json.Decode.map Just decodeAuthor)
-            |> Proto.Json.Decode.field "editor" Nothing (Json.Decode.map Just decodeAuthor)
-            |> Proto.Json.Decode.field "tags" [] (Json.Decode.list Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "counts" [] (Json.Decode.list Proto.Json.Decode.int32)
-            |> Proto.Json.Decode.field "weights" [] (Json.Decode.list Proto.Json.Decode.float)
-            |> Proto.Json.Decode.field "reviewers" [] (Json.Decode.list decodeAuthor)
-            |> Proto.Json.Decode.fieldEither "relatedLinks" "related_links" [] (Json.Decode.list Proto.Json.Decode.string)
-            |> Proto.Json.Decode.fieldEither "isDraft" "is_draft" Nothing (Json.Decode.map Just Json.Decode.bool)
-            |> Proto.Json.Decode.field "title" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "subtitle" Nothing (Json.Decode.map Just Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "stars" Nothing (Json.Decode.map Just Proto.Json.Decode.int32)
+            |> Proto.Json.Decode.fieldDirect "score" Nothing (Json.Decode.map Just Proto.Json.Decode.double)
+            |> Proto.Json.Decode.fieldDirect "views" Nothing (Json.Decode.map Just Proto.Json.Decode.int64)
+            |> Proto.Json.Decode.fieldDirect "author" Nothing (Json.Decode.map Just decodeAuthor)
+            |> Proto.Json.Decode.fieldDirect "editor" Nothing (Json.Decode.map Just decodeAuthor)
+            |> Proto.Json.Decode.fieldDirect "tags" [] (Json.Decode.list Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "counts" [] (Json.Decode.list Proto.Json.Decode.int32)
+            |> Proto.Json.Decode.fieldDirect "weights" [] (Json.Decode.list Proto.Json.Decode.float)
+            |> Proto.Json.Decode.fieldDirect "reviewers" [] (Json.Decode.list decodeAuthor)
+            |> Proto.Json.Decode.fieldEitherDirect "relatedLinks" "related_links" [] (Json.Decode.list Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldEitherDirect "isDraft" "is_draft" Nothing (Json.Decode.map Just Json.Decode.bool)
+            |> Proto.Json.Decode.fieldDirect "title" "" Proto.Json.Decode.string
         )
 
 

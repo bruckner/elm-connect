@@ -133,7 +133,7 @@ registry =
 -}
 encodeNote : Note -> Proto.Json.Encode.Encoder x
 encodeNote value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
         , ( "tags", Proto.Json.Encode.totalRepeated encodeTag value.tags )
         ]
@@ -143,7 +143,7 @@ encodeNote value =
 -}
 encodeTag : Tag -> Proto.Json.Encode.Encoder x
 encodeTag value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "label", Proto.Json.Encode.implicit "" Json.Encode.string value.label )
         ]
 
@@ -158,8 +158,8 @@ decodeNote : Json.Decode.Decoder Note
 decodeNote =
     Proto.Json.Decode.message
         (Json.Decode.succeed Note
-            |> Proto.Json.Decode.field "title" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "tags" [] (Json.Decode.list decodeTag)
+            |> Proto.Json.Decode.fieldDirect "title" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "tags" [] (Json.Decode.list decodeTag)
         )
 
 
@@ -169,7 +169,7 @@ decodeTag : Json.Decode.Decoder Tag
 decodeTag =
     Proto.Json.Decode.message
         (Json.Decode.succeed Tag
-            |> Proto.Json.Decode.field "label" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "label" "" Proto.Json.Decode.string
         )
 
 

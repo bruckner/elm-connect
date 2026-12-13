@@ -458,7 +458,7 @@ encodeOuterInnerKind value =
 -}
 encodeOuter : Outer -> Proto.Json.Encode.Encoder x
 encodeOuter value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "inner", Proto.Json.Encode.totalOptional encodeOuterInner value.inner )
         , ( "kind", Proto.Json.Encode.implicit OuterInnerKindUnspecified encodeOuterInnerKind value.kind )
         , ( "all", Proto.Json.Encode.totalRepeated encodeOuterInnerDeepest value.all )
@@ -469,7 +469,7 @@ encodeOuter value =
 -}
 encodeOuterInner : OuterInner -> Proto.Json.Encode.Encoder x
 encodeOuterInner value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "deepest", Proto.Json.Encode.totalOptional encodeOuterInnerDeepest value.deepest )
         ]
 
@@ -478,7 +478,7 @@ encodeOuterInner value =
 -}
 encodeOuterInnerDeepest : OuterInnerDeepest -> Proto.Json.Encode.Encoder x
 encodeOuterInnerDeepest value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "kind", Proto.Json.Encode.implicit OuterInnerKindUnspecified encodeOuterInnerKind value.kind )
         ]
 
@@ -487,7 +487,7 @@ encodeOuterInnerDeepest value =
 -}
 encodeNode : Node -> Proto.Json.Encode.Encoder x
 encodeNode value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "label", Proto.Json.Encode.implicit "" Json.Encode.string value.label )
         , ( "children", Proto.Json.Encode.totalRepeated encodeNode_ value.children )
         , ( "byName", Proto.Json.Encode.dict identity (\entry -> Proto.Json.Encode.encodeTotal (encodeNode_ entry)) value.byName )
@@ -505,7 +505,7 @@ encodeNode_ (Node_ value) =
 -}
 encodePerson : Person -> Proto.Json.Encode.Encoder x
 encodePerson value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         , ( "employer", Proto.Json.Encode.totalOptional encodeCompany_ value.employer )
         ]
@@ -522,7 +522,7 @@ encodePerson_ (Person_ value) =
 -}
 encodeCompany : Company -> Proto.Json.Encode.Encoder x
 encodeCompany value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         , ( "staff", Proto.Json.Encode.totalRepeated encodePerson_ value.staff )
         ]
@@ -539,7 +539,7 @@ encodeCompany_ (Company_ value) =
 -}
 encodeForest : Forest -> Proto.Json.Encode.Encoder x
 encodeForest value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "trees", Proto.Json.Encode.totalRepeated encodeNode value.trees )
         ]
 
@@ -548,7 +548,7 @@ encodeForest value =
 -}
 encodeExpr : Expr -> Proto.Json.Encode.Encoder x
 encodeExpr value =
-    Proto.Json.Encode.object (encodeExprValue value.value)
+    Proto.Json.Encode.objectDirect (encodeExprValue value.value)
 
 
 {-| Encodes an [`ExprValue`](#ExprValue) as the members of its message's JSON object.
@@ -572,7 +572,7 @@ encodeExprValue value =
 -}
 encodeSum : Sum -> Proto.Json.Encode.Encoder x
 encodeSum value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "terms", Proto.Json.Encode.totalRepeated encodeExpr value.terms )
         ]
 
@@ -612,9 +612,9 @@ decodeOuter : Json.Decode.Decoder Outer
 decodeOuter =
     Proto.Json.Decode.message
         (Json.Decode.succeed Outer
-            |> Proto.Json.Decode.field "inner" Nothing (Json.Decode.map Just decodeOuterInner)
-            |> Proto.Json.Decode.field "kind" OuterInnerKindUnspecified decodeOuterInnerKind
-            |> Proto.Json.Decode.field "all" [] (Json.Decode.list decodeOuterInnerDeepest)
+            |> Proto.Json.Decode.fieldDirect "inner" Nothing (Json.Decode.map Just decodeOuterInner)
+            |> Proto.Json.Decode.fieldDirect "kind" OuterInnerKindUnspecified decodeOuterInnerKind
+            |> Proto.Json.Decode.fieldDirect "all" [] (Json.Decode.list decodeOuterInnerDeepest)
         )
 
 
@@ -624,7 +624,7 @@ decodeOuterInner : Json.Decode.Decoder OuterInner
 decodeOuterInner =
     Proto.Json.Decode.message
         (Json.Decode.succeed OuterInner
-            |> Proto.Json.Decode.field "deepest" Nothing (Json.Decode.map Just decodeOuterInnerDeepest)
+            |> Proto.Json.Decode.fieldDirect "deepest" Nothing (Json.Decode.map Just decodeOuterInnerDeepest)
         )
 
 
@@ -634,7 +634,7 @@ decodeOuterInnerDeepest : Json.Decode.Decoder OuterInnerDeepest
 decodeOuterInnerDeepest =
     Proto.Json.Decode.message
         (Json.Decode.succeed OuterInnerDeepest
-            |> Proto.Json.Decode.field "kind" OuterInnerKindUnspecified decodeOuterInnerKind
+            |> Proto.Json.Decode.fieldDirect "kind" OuterInnerKindUnspecified decodeOuterInnerKind
         )
 
 
@@ -653,9 +653,9 @@ decodeNestedNode =
         (\depth ->
             Proto.Json.Decode.message
                 (Json.Decode.succeed Node
-                    |> Proto.Json.Decode.field "label" "" Proto.Json.Decode.string
-                    |> Proto.Json.Decode.field "children" [] (Json.Decode.list (Json.Decode.map Node_ (Json.Decode.lazy (\_ -> decodeNestedNode (depth + 1)))))
-                    |> Proto.Json.Decode.fieldEither "byName" "by_name" Dict.empty (Proto.Json.Decode.stringDict (Json.Decode.map Node_ (Json.Decode.lazy (\_ -> decodeNestedNode (depth + 1)))))
+                    |> Proto.Json.Decode.fieldDirect "label" "" Proto.Json.Decode.string
+                    |> Proto.Json.Decode.fieldDirect "children" [] (Json.Decode.list (Json.Decode.map Node_ (Json.Decode.lazy (\_ -> decodeNestedNode (depth + 1)))))
+                    |> Proto.Json.Decode.fieldEitherDirect "byName" "by_name" Dict.empty (Proto.Json.Decode.stringDict (Json.Decode.map Node_ (Json.Decode.lazy (\_ -> decodeNestedNode (depth + 1)))))
                 )
         )
 
@@ -682,8 +682,8 @@ decodeNestedPerson =
         (\depth ->
             Proto.Json.Decode.message
                 (Json.Decode.succeed Person
-                    |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
-                    |> Proto.Json.Decode.field "employer" Nothing (Json.Decode.map Just (Json.Decode.map Company_ (Json.Decode.lazy (\_ -> decodeNestedCompany (depth + 1)))))
+                    |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+                    |> Proto.Json.Decode.fieldDirect "employer" Nothing (Json.Decode.map Just (Json.Decode.map Company_ (Json.Decode.lazy (\_ -> decodeNestedCompany (depth + 1)))))
                 )
         )
 
@@ -710,8 +710,8 @@ decodeNestedCompany =
         (\depth ->
             Proto.Json.Decode.message
                 (Json.Decode.succeed Company
-                    |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
-                    |> Proto.Json.Decode.field "staff" [] (Json.Decode.list (Json.Decode.map Person_ (Json.Decode.lazy (\_ -> decodeNestedPerson (depth + 1)))))
+                    |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+                    |> Proto.Json.Decode.fieldDirect "staff" [] (Json.Decode.list (Json.Decode.map Person_ (Json.Decode.lazy (\_ -> decodeNestedPerson (depth + 1)))))
                 )
         )
 
@@ -736,7 +736,7 @@ decodeNestedForest : Int -> Json.Decode.Decoder Forest
 decodeNestedForest depth =
     Proto.Json.Decode.message
         (Json.Decode.succeed Forest
-            |> Proto.Json.Decode.field "trees" [] (Json.Decode.list (decodeNestedNode (depth + 1)))
+            |> Proto.Json.Decode.fieldDirect "trees" [] (Json.Decode.list (decodeNestedNode (depth + 1)))
         )
 
 
@@ -771,8 +771,8 @@ decodeNestedExprValue : Int -> Json.Decode.Decoder ExprValue
 decodeNestedExprValue depth =
     Proto.Json.Decode.members "value"
         ExprValueNotSet
-        [ Proto.Json.Decode.member "number" (Json.Decode.map ExprValueNumber Proto.Json.Decode.int64)
-        , Proto.Json.Decode.member "sum" (Json.Decode.map ExprValueSum (Json.Decode.lazy (\_ -> decodeNestedSum (depth + 1))))
+        [ Proto.Json.Decode.memberDirect "number" (Json.Decode.map ExprValueNumber Proto.Json.Decode.int64)
+        , Proto.Json.Decode.memberDirect "sum" (Json.Decode.map ExprValueSum (Json.Decode.lazy (\_ -> decodeNestedSum (depth + 1))))
         ]
 
 
@@ -791,7 +791,7 @@ decodeNestedSum =
         (\depth ->
             Proto.Json.Decode.message
                 (Json.Decode.succeed Sum
-                    |> Proto.Json.Decode.field "terms" [] (Json.Decode.list (Json.Decode.lazy (\_ -> decodeNestedExpr (depth + 1))))
+                    |> Proto.Json.Decode.fieldDirect "terms" [] (Json.Decode.list (Json.Decode.lazy (\_ -> decodeNestedExpr (depth + 1))))
                 )
         )
 

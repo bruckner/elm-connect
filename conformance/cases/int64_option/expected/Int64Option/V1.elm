@@ -150,7 +150,7 @@ registry =
 -}
 encodeCounters : Counters -> Proto.Json.Encode.Encoder x
 encodeCounters value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         ([ ( "int64Value", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.int64Value )
          , ( "uint64Value", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.uint64Value )
          , ( "sint64Value", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.sint64Value )
@@ -195,18 +195,18 @@ decodeCounters : Json.Decode.Decoder Counters
 decodeCounters =
     Proto.Json.Decode.message
         (Json.Decode.succeed Counters
-            |> Proto.Json.Decode.fieldEither "int64Value" "int64_value" 0 Proto.Json.Decode.int64AsInt
-            |> Proto.Json.Decode.fieldEither "uint64Value" "uint64_value" 0 Proto.Json.Decode.uint64AsInt
-            |> Proto.Json.Decode.fieldEither "sint64Value" "sint64_value" 0 Proto.Json.Decode.int64AsInt
-            |> Proto.Json.Decode.fieldEither "fixed64Value" "fixed64_value" 0 Proto.Json.Decode.uint64AsInt
-            |> Proto.Json.Decode.fieldEither "sfixed64Value" "sfixed64_value" 0 Proto.Json.Decode.int64AsInt
-            |> Proto.Json.Decode.fieldEither "exactId" "exact_id" "0" Proto.Json.Decode.int64
-            |> Proto.Json.Decode.field "normal" 0 Proto.Json.Decode.int64AsInt
-            |> Proto.Json.Decode.fieldEither "maybeCount" "maybe_count" Nothing (Json.Decode.map Just Proto.Json.Decode.int64AsInt)
-            |> Proto.Json.Decode.field "samples" [] (Json.Decode.list Proto.Json.Decode.int64AsInt)
-            |> Proto.Json.Decode.fieldEither "exactSamples" "exact_samples" [] (Json.Decode.list Proto.Json.Decode.uint64)
-            |> Proto.Json.Decode.fieldEither "byId" "by_id" Dict.empty (Proto.Json.Decode.int64Dict Proto.Json.Decode.int64AsInt)
-            |> Proto.Json.Decode.field "wrapped" Nothing (Json.Decode.map Just Proto.Json.Decode.int64AsInt)
+            |> Proto.Json.Decode.fieldEitherDirect "int64Value" "int64_value" 0 Proto.Json.Decode.int64AsInt
+            |> Proto.Json.Decode.fieldEitherDirect "uint64Value" "uint64_value" 0 Proto.Json.Decode.uint64AsInt
+            |> Proto.Json.Decode.fieldEitherDirect "sint64Value" "sint64_value" 0 Proto.Json.Decode.int64AsInt
+            |> Proto.Json.Decode.fieldEitherDirect "fixed64Value" "fixed64_value" 0 Proto.Json.Decode.uint64AsInt
+            |> Proto.Json.Decode.fieldEitherDirect "sfixed64Value" "sfixed64_value" 0 Proto.Json.Decode.int64AsInt
+            |> Proto.Json.Decode.fieldEitherDirect "exactId" "exact_id" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.fieldDirect "normal" 0 Proto.Json.Decode.int64AsInt
+            |> Proto.Json.Decode.fieldEitherDirect "maybeCount" "maybe_count" Nothing (Json.Decode.map Just Proto.Json.Decode.int64AsInt)
+            |> Proto.Json.Decode.fieldDirect "samples" [] (Json.Decode.list Proto.Json.Decode.int64AsInt)
+            |> Proto.Json.Decode.fieldEitherDirect "exactSamples" "exact_samples" [] (Json.Decode.list Proto.Json.Decode.uint64)
+            |> Proto.Json.Decode.fieldEitherDirect "byId" "by_id" Dict.empty (Proto.Json.Decode.int64Dict Proto.Json.Decode.int64AsInt)
+            |> Proto.Json.Decode.fieldDirect "wrapped" Nothing (Json.Decode.map Just Proto.Json.Decode.int64AsInt)
             |> Proto.Json.Decode.oneof decodeCountersLimit
         )
 
@@ -217,8 +217,8 @@ decodeCountersLimit : Json.Decode.Decoder CountersLimit
 decodeCountersLimit =
     Proto.Json.Decode.members "limit"
         CountersLimitNotSet
-        [ Proto.Json.Decode.memberEither "atMost" "at_most" (Json.Decode.map CountersLimitAtMost Proto.Json.Decode.int64AsInt)
-        , Proto.Json.Decode.member "exactly" (Json.Decode.map CountersLimitExactly Proto.Json.Decode.int64)
+        [ Proto.Json.Decode.memberEitherDirect "atMost" "at_most" (Json.Decode.map CountersLimitAtMost Proto.Json.Decode.int64AsInt)
+        , Proto.Json.Decode.memberDirect "exactly" (Json.Decode.map CountersLimitExactly Proto.Json.Decode.int64)
         ]
 
 

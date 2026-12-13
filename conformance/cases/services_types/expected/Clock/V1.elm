@@ -100,7 +100,7 @@ registry =
 -}
 encodeAlarm : Alarm -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeAlarm value =
-    Proto.Json.Encode.checkedObject
+    Proto.Json.Encode.checkedObjectDirect
         [ Proto.Json.Encode.checkedFields
             [ ( "at", Proto.Json.Encode.optional Proto.Json.Encode.timestamp value.at )
             ]
@@ -117,7 +117,7 @@ decodeAlarm : Json.Decode.Decoder Alarm
 decodeAlarm =
     Proto.Json.Decode.message
         (Json.Decode.succeed Alarm
-            |> Proto.Json.Decode.field "at" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
+            |> Proto.Json.Decode.fieldDirect "at" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
         )
 
 

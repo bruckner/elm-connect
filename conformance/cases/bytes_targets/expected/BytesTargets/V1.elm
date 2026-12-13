@@ -286,7 +286,7 @@ registry =
 -}
 encodeBlob : Blob -> Proto.Json.Encode.Encoder x
 encodeBlob value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "digest", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.digest )
         , ( "body", Proto.Json.Encode.implicitBytes value.body )
         , ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
@@ -297,7 +297,7 @@ encodeBlob value =
 -}
 encodeArchive : Archive -> Proto.Json.Encode.Encoder x
 encodeArchive value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         ([ ( "header", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.header )
          , ( "checksum", Proto.Json.Encode.implicitBytes value.checksum )
          , ( "parts", Proto.Json.Encode.repeated Proto.Json.Encode.bytes value.parts )
@@ -337,7 +337,7 @@ encodeArchiveContent value =
 -}
 encodeArchiveEntry : ArchiveEntry -> Proto.Json.Encode.Encoder x
 encodeArchiveEntry value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "data", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.data )
         ]
 
@@ -346,7 +346,7 @@ encodeArchiveEntry value =
 -}
 encodeArchiveChunk : ArchiveChunk -> Proto.Json.Encode.Encoder x
 encodeArchiveChunk value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "data", Proto.Json.Encode.implicitBytes value.data )
         , ( "tail", Maybe.map Proto.Json.Encode.bytesAsBytes value.tail )
         ]
@@ -356,7 +356,7 @@ encodeArchiveChunk value =
 -}
 encodeGetBlobRequest : GetBlobRequest -> Proto.Json.Encode.Encoder x
 encodeGetBlobRequest value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "key", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.key )
         , ( "token", Proto.Json.Encode.implicitBytes value.token )
         ]
@@ -372,9 +372,9 @@ decodeBlob : Json.Decode.Decoder Blob
 decodeBlob =
     Proto.Json.Decode.message
         (Json.Decode.succeed Blob
-            |> Proto.Json.Decode.field "digest" "" Proto.Json.Decode.bytes
-            |> Proto.Json.Decode.field "body" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
-            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "digest" "" Proto.Json.Decode.bytes
+            |> Proto.Json.Decode.fieldDirect "body" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
+            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
         )
 
 
@@ -384,16 +384,16 @@ decodeArchive : Json.Decode.Decoder Archive
 decodeArchive =
     Proto.Json.Decode.message
         (Json.Decode.succeed Archive
-            |> Proto.Json.Decode.field "header" "" Proto.Json.Decode.bytes
-            |> Proto.Json.Decode.field "checksum" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
-            |> Proto.Json.Decode.field "parts" [] (Json.Decode.list Proto.Json.Decode.bytes)
-            |> Proto.Json.Decode.field "frames" [] (Json.Decode.list Proto.Json.Decode.bytesAsBytes)
-            |> Proto.Json.Decode.fieldEither "byName" "by_name" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.bytesAsBytes)
-            |> Proto.Json.Decode.field "label" Nothing (Json.Decode.map Just Proto.Json.Decode.bytes)
-            |> Proto.Json.Decode.field "signature" Nothing (Json.Decode.map Just Proto.Json.Decode.bytesAsBytes)
+            |> Proto.Json.Decode.fieldDirect "header" "" Proto.Json.Decode.bytes
+            |> Proto.Json.Decode.fieldDirect "checksum" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
+            |> Proto.Json.Decode.fieldDirect "parts" [] (Json.Decode.list Proto.Json.Decode.bytes)
+            |> Proto.Json.Decode.fieldDirect "frames" [] (Json.Decode.list Proto.Json.Decode.bytesAsBytes)
+            |> Proto.Json.Decode.fieldEitherDirect "byName" "by_name" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.bytesAsBytes)
+            |> Proto.Json.Decode.fieldDirect "label" Nothing (Json.Decode.map Just Proto.Json.Decode.bytes)
+            |> Proto.Json.Decode.fieldDirect "signature" Nothing (Json.Decode.map Just Proto.Json.Decode.bytesAsBytes)
             |> Proto.Json.Decode.oneof decodeArchiveContent
-            |> Proto.Json.Decode.field "first" Nothing (Json.Decode.map Just decodeArchiveEntry)
-            |> Proto.Json.Decode.field "last" Nothing (Json.Decode.map Just decodeArchiveChunk)
+            |> Proto.Json.Decode.fieldDirect "first" Nothing (Json.Decode.map Just decodeArchiveEntry)
+            |> Proto.Json.Decode.fieldDirect "last" Nothing (Json.Decode.map Just decodeArchiveChunk)
         )
 
 
@@ -403,9 +403,9 @@ decodeArchiveContent : Json.Decode.Decoder ArchiveContent
 decodeArchiveContent =
     Proto.Json.Decode.members "content"
         ArchiveContentNotSet
-        [ Proto.Json.Decode.member "raw" (Json.Decode.map ArchiveContentRaw Proto.Json.Decode.bytes)
-        , Proto.Json.Decode.member "packed" (Json.Decode.map ArchiveContentPacked Proto.Json.Decode.bytesAsBytes)
-        , Proto.Json.Decode.member "note" (Json.Decode.map ArchiveContentNote Proto.Json.Decode.string)
+        [ Proto.Json.Decode.memberDirect "raw" (Json.Decode.map ArchiveContentRaw Proto.Json.Decode.bytes)
+        , Proto.Json.Decode.memberDirect "packed" (Json.Decode.map ArchiveContentPacked Proto.Json.Decode.bytesAsBytes)
+        , Proto.Json.Decode.memberDirect "note" (Json.Decode.map ArchiveContentNote Proto.Json.Decode.string)
         ]
 
 
@@ -415,7 +415,7 @@ decodeArchiveEntry : Json.Decode.Decoder ArchiveEntry
 decodeArchiveEntry =
     Proto.Json.Decode.message
         (Json.Decode.succeed ArchiveEntry
-            |> Proto.Json.Decode.field "data" "" Proto.Json.Decode.bytes
+            |> Proto.Json.Decode.fieldDirect "data" "" Proto.Json.Decode.bytes
         )
 
 
@@ -425,8 +425,8 @@ decodeArchiveChunk : Json.Decode.Decoder ArchiveChunk
 decodeArchiveChunk =
     Proto.Json.Decode.message
         (Json.Decode.succeed ArchiveChunk
-            |> Proto.Json.Decode.field "data" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
-            |> Proto.Json.Decode.field "tail" Nothing (Json.Decode.map Just Proto.Json.Decode.bytesAsBytes)
+            |> Proto.Json.Decode.fieldDirect "data" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
+            |> Proto.Json.Decode.fieldDirect "tail" Nothing (Json.Decode.map Just Proto.Json.Decode.bytesAsBytes)
         )
 
 
@@ -436,8 +436,8 @@ decodeGetBlobRequest : Json.Decode.Decoder GetBlobRequest
 decodeGetBlobRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed GetBlobRequest
-            |> Proto.Json.Decode.field "key" "" Proto.Json.Decode.bytes
-            |> Proto.Json.Decode.field "token" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
+            |> Proto.Json.Decode.fieldDirect "key" "" Proto.Json.Decode.bytes
+            |> Proto.Json.Decode.fieldDirect "token" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
         )
 
 

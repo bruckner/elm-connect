@@ -286,7 +286,7 @@ encodeColor value =
 -}
 encodeCreated : Created -> Proto.Json.Encode.Encoder x
 encodeCreated value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
         ]
 
@@ -295,7 +295,7 @@ encodeCreated value =
 -}
 encodeNoteEvent : NoteEvent -> Proto.Json.Encode.Encoder x
 encodeNoteEvent value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         ([ ( "id", Proto.Json.Encode.implicit "" Json.Encode.string value.id )
          , ( "tags", Proto.Json.Encode.repeated Json.Encode.string value.tags )
          ]
@@ -358,7 +358,7 @@ encodeNoteEventSource value =
 -}
 encodeChoice : Choice -> Proto.Json.Encode.Encoder x
 encodeChoice value =
-    Proto.Json.Encode.object (encodeChoiceValue value.value)
+    Proto.Json.Encode.objectDirect (encodeChoiceValue value.value)
 
 
 {-| Encodes a [`ChoiceValue`](#ChoiceValue) as the members of its message's JSON object.
@@ -415,7 +415,7 @@ decodeCreated : Json.Decode.Decoder Created
 decodeCreated =
     Proto.Json.Decode.message
         (Json.Decode.succeed Created
-            |> Proto.Json.Decode.field "title" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "title" "" Proto.Json.Decode.string
         )
 
 
@@ -425,10 +425,10 @@ decodeNoteEvent : Json.Decode.Decoder NoteEvent
 decodeNoteEvent =
     Proto.Json.Decode.message
         (Json.Decode.succeed NoteEvent
-            |> Proto.Json.Decode.field "id" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "id" "" Proto.Json.Decode.string
             |> Proto.Json.Decode.oneof decodeNoteEventKind
             |> Proto.Json.Decode.oneof decodeNoteEventSource
-            |> Proto.Json.Decode.field "tags" [] (Json.Decode.list Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "tags" [] (Json.Decode.list Proto.Json.Decode.string)
         )
 
 
@@ -438,12 +438,12 @@ decodeNoteEventKind : Json.Decode.Decoder NoteEventKind
 decodeNoteEventKind =
     Proto.Json.Decode.filteredMembers "kind"
         NoteEventKindNotSet
-        [ Proto.Json.Decode.member "created" (Json.Decode.map (NoteEventKindCreated >> Just) decodeCreated)
-        , Proto.Json.Decode.memberEither "titleChanged" "title_changed" (Json.Decode.map (NoteEventKindTitleChanged >> Just) Proto.Json.Decode.string)
-        , Proto.Json.Decode.member "recolored" (Json.Decode.map (Maybe.map NoteEventKindRecolored) decodeMaybeColor)
-        , Proto.Json.Decode.memberEither "deletedAt" "deleted_at" (Json.Decode.map (NoteEventKindDeletedAt >> Just) Proto.Json.Decode.int64)
-        , Proto.Json.Decode.member "archived" (Json.Decode.map (\() -> Just NoteEventKindArchived) Proto.Json.Decode.empty)
-        , Proto.Json.Decode.memberEither "clearedAll" "cleared_all" (Json.Decode.map (\() -> Just NoteEventKindClearedAll) Proto.Json.Decode.empty)
+        [ Proto.Json.Decode.memberDirect "created" (Json.Decode.map (NoteEventKindCreated >> Just) decodeCreated)
+        , Proto.Json.Decode.memberEitherDirect "titleChanged" "title_changed" (Json.Decode.map (NoteEventKindTitleChanged >> Just) Proto.Json.Decode.string)
+        , Proto.Json.Decode.memberDirect "recolored" (Json.Decode.map (Maybe.map NoteEventKindRecolored) decodeMaybeColor)
+        , Proto.Json.Decode.memberEitherDirect "deletedAt" "deleted_at" (Json.Decode.map (NoteEventKindDeletedAt >> Just) Proto.Json.Decode.int64)
+        , Proto.Json.Decode.memberDirect "archived" (Json.Decode.map (\() -> Just NoteEventKindArchived) Proto.Json.Decode.empty)
+        , Proto.Json.Decode.memberEitherDirect "clearedAll" "cleared_all" (Json.Decode.map (\() -> Just NoteEventKindClearedAll) Proto.Json.Decode.empty)
         ]
 
 
@@ -453,8 +453,8 @@ decodeNoteEventSource : Json.Decode.Decoder NoteEventSource
 decodeNoteEventSource =
     Proto.Json.Decode.members "source"
         NoteEventSourceNotSet
-        [ Proto.Json.Decode.member "user" (Json.Decode.map NoteEventSourceUser Proto.Json.Decode.string)
-        , Proto.Json.Decode.member "automated" (Json.Decode.map NoteEventSourceAutomated Json.Decode.bool)
+        [ Proto.Json.Decode.memberDirect "user" (Json.Decode.map NoteEventSourceUser Proto.Json.Decode.string)
+        , Proto.Json.Decode.memberDirect "automated" (Json.Decode.map NoteEventSourceAutomated Json.Decode.bool)
         ]
 
 
@@ -472,9 +472,9 @@ decodeChoiceValue : Json.Decode.Decoder ChoiceValue
 decodeChoiceValue =
     Proto.Json.Decode.members "value"
         ChoiceValueNotSet
-        [ Proto.Json.Decode.member "number" (Json.Decode.map ChoiceValueNumber Proto.Json.Decode.double)
-        , Proto.Json.Decode.memberEither "label" "text" (Json.Decode.map ChoiceValueText Proto.Json.Decode.string)
-        , Proto.Json.Decode.member "unset" (Json.Decode.map ChoiceValueUnset Json.Decode.bool)
+        [ Proto.Json.Decode.memberDirect "number" (Json.Decode.map ChoiceValueNumber Proto.Json.Decode.double)
+        , Proto.Json.Decode.memberEitherDirect "label" "text" (Json.Decode.map ChoiceValueText Proto.Json.Decode.string)
+        , Proto.Json.Decode.memberDirect "unset" (Json.Decode.map ChoiceValueUnset Json.Decode.bool)
         ]
 
 

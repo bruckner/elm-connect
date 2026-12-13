@@ -129,7 +129,7 @@ registry =
 -}
 encodeNote : Note -> Proto.Json.Encode.Encoder x
 encodeNote value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         ([ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
          , ( "author", Proto.Json.Encode.totalOptional Users.V1.encodeUser value.author )
          , ( "requiredRole", Proto.Json.Encode.implicit Users.V1.RoleUnspecified Users.V1.encodeRole value.requiredRole )
@@ -167,11 +167,11 @@ decodeNote : Json.Decode.Decoder Note
 decodeNote =
     Proto.Json.Decode.message
         (Json.Decode.succeed Note
-            |> Proto.Json.Decode.field "title" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "author" Nothing (Json.Decode.map Just Users.V1.decodeUser)
-            |> Proto.Json.Decode.fieldEither "requiredRole" "required_role" Users.V1.RoleUnspecified Users.V1.decodeRole
-            |> Proto.Json.Decode.field "readers" [] (Json.Decode.list Users.V1.decodeUser)
-            |> Proto.Json.Decode.field "roles" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict Users.V1.decodeMaybeRole))
+            |> Proto.Json.Decode.fieldDirect "title" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "author" Nothing (Json.Decode.map Just Users.V1.decodeUser)
+            |> Proto.Json.Decode.fieldEitherDirect "requiredRole" "required_role" Users.V1.RoleUnspecified Users.V1.decodeRole
+            |> Proto.Json.Decode.fieldDirect "readers" [] (Json.Decode.list Users.V1.decodeUser)
+            |> Proto.Json.Decode.fieldDirect "roles" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict Users.V1.decodeMaybeRole))
             |> Proto.Json.Decode.oneof decodeNoteOwner
         )
 
@@ -182,8 +182,8 @@ decodeNoteOwner : Json.Decode.Decoder NoteOwner
 decodeNoteOwner =
     Proto.Json.Decode.members "owner"
         NoteOwnerNotSet
-        [ Proto.Json.Decode.member "user" (Json.Decode.map NoteOwnerUser Users.V1.decodeUser)
-        , Proto.Json.Decode.member "team" (Json.Decode.map NoteOwnerTeam Proto.Json.Decode.string)
+        [ Proto.Json.Decode.memberDirect "user" (Json.Decode.map NoteOwnerUser Users.V1.decodeUser)
+        , Proto.Json.Decode.memberDirect "team" (Json.Decode.map NoteOwnerTeam Proto.Json.Decode.string)
         ]
 
 

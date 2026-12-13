@@ -94,7 +94,7 @@ registry =
 -}
 encodePing : Ping -> Proto.Json.Encode.Encoder x
 encodePing _ =
-    Proto.Json.Encode.object []
+    Proto.Json.Encode.objectDirect []
 
 
 

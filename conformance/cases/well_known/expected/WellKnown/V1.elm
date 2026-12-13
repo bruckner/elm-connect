@@ -227,7 +227,7 @@ registry =
 -}
 encodeEvent : Event -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeEvent value =
-    Proto.Json.Encode.checkedObject
+    Proto.Json.Encode.checkedObjectDirect
         [ Proto.Json.Encode.checkedFields
             [ ( "createdAt", Proto.Json.Encode.optional Proto.Json.Encode.timestamp value.createdAt )
             , ( "timeout", Proto.Json.Encode.optional Proto.Json.Encode.duration value.timeout )
@@ -329,37 +329,37 @@ decodeNestedEvent : Int -> Json.Decode.Decoder Event
 decodeNestedEvent depth =
     Proto.Json.Decode.message
         (Json.Decode.succeed Event
-            |> Proto.Json.Decode.fieldEither "createdAt" "created_at" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
-            |> Proto.Json.Decode.field "timeout" Nothing (Json.Decode.map Just Proto.Json.Decode.duration)
-            |> Proto.Json.Decode.fieldEither "updateMask" "update_mask" Nothing (Json.Decode.map Just Proto.Json.Decode.fieldMask)
-            |> Proto.Json.Decode.field "marker" Nothing (Json.Decode.map Just Proto.Json.Decode.empty)
-            |> Proto.Json.Decode.field "metadata" Nothing (Json.Decode.map Just (Proto.Json.Decode.nestedStruct depth))
-            |> Proto.Json.Decode.nullField "payload" (Proto.Json.Decode.nestedValue depth)
-            |> Proto.Json.Decode.field "items" Nothing (Json.Decode.map Just (Proto.Json.Decode.nestedListValue depth))
-            |> Proto.Json.Decode.field "ratio" Nothing (Json.Decode.map Just Proto.Json.Decode.double)
-            |> Proto.Json.Decode.field "weight" Nothing (Json.Decode.map Just Proto.Json.Decode.float)
-            |> Proto.Json.Decode.fieldEither "bigCount" "big_count" Nothing (Json.Decode.map Just Proto.Json.Decode.int64)
-            |> Proto.Json.Decode.fieldEither "bigTotal" "big_total" Nothing (Json.Decode.map Just Proto.Json.Decode.uint64)
-            |> Proto.Json.Decode.field "count" Nothing (Json.Decode.map Just Proto.Json.Decode.int32)
-            |> Proto.Json.Decode.field "total" Nothing (Json.Decode.map Just Proto.Json.Decode.uint32)
-            |> Proto.Json.Decode.field "enabled" Nothing (Json.Decode.map Just Json.Decode.bool)
-            |> Proto.Json.Decode.field "nickname" Nothing (Json.Decode.map Just Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "avatar" Nothing (Json.Decode.map Just Proto.Json.Decode.bytes)
-            |> Proto.Json.Decode.field "history" [] (Json.Decode.list Proto.Json.Decode.timestamp)
-            |> Proto.Json.Decode.field "limits" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.duration)
-            |> Proto.Json.Decode.field "values" [] (Json.Decode.list (Proto.Json.Decode.nestedValue depth))
-            |> Proto.Json.Decode.field "counts" [] (Json.Decode.list Proto.Json.Decode.int32)
-            |> Proto.Json.Decode.field "acked" Nothing (Json.Decode.map Just Proto.Json.Decode.empty)
-            |> Proto.Json.Decode.field "pings" [] (Json.Decode.list Proto.Json.Decode.empty)
-            |> Proto.Json.Decode.field "seen" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.empty)
-            |> Proto.Json.Decode.field "records" [] (Json.Decode.list (Proto.Json.Decode.nestedStruct depth))
-            |> Proto.Json.Decode.field "columns" Dict.empty (Proto.Json.Decode.stringDict (Proto.Json.Decode.nestedListValue depth))
-            |> Proto.Json.Decode.nullFieldEither "lastValue" "last_value" (Proto.Json.Decode.nestedValue depth)
-            |> Proto.Json.Decode.field "settings" Dict.empty (Proto.Json.Decode.stringDict (Proto.Json.Decode.nestedValue depth))
-            |> Proto.Json.Decode.field "nothing" () Proto.Json.Decode.nullValue
-            |> Proto.Json.Decode.fieldEither "maybeNothing" "maybe_nothing" () Proto.Json.Decode.nullValue
-            |> Proto.Json.Decode.field "nulls" [] (Json.Decode.list Proto.Json.Decode.nullValue)
-            |> Proto.Json.Decode.fieldEither "nullMap" "null_map" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.nullValue)
+            |> Proto.Json.Decode.fieldEitherDirect "createdAt" "created_at" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
+            |> Proto.Json.Decode.fieldDirect "timeout" Nothing (Json.Decode.map Just Proto.Json.Decode.duration)
+            |> Proto.Json.Decode.fieldEitherDirect "updateMask" "update_mask" Nothing (Json.Decode.map Just Proto.Json.Decode.fieldMask)
+            |> Proto.Json.Decode.fieldDirect "marker" Nothing (Json.Decode.map Just Proto.Json.Decode.empty)
+            |> Proto.Json.Decode.fieldDirect "metadata" Nothing (Json.Decode.map Just (Proto.Json.Decode.nestedStruct depth))
+            |> Proto.Json.Decode.nullFieldDirect "payload" (Proto.Json.Decode.nestedValue depth)
+            |> Proto.Json.Decode.fieldDirect "items" Nothing (Json.Decode.map Just (Proto.Json.Decode.nestedListValue depth))
+            |> Proto.Json.Decode.fieldDirect "ratio" Nothing (Json.Decode.map Just Proto.Json.Decode.double)
+            |> Proto.Json.Decode.fieldDirect "weight" Nothing (Json.Decode.map Just Proto.Json.Decode.float)
+            |> Proto.Json.Decode.fieldEitherDirect "bigCount" "big_count" Nothing (Json.Decode.map Just Proto.Json.Decode.int64)
+            |> Proto.Json.Decode.fieldEitherDirect "bigTotal" "big_total" Nothing (Json.Decode.map Just Proto.Json.Decode.uint64)
+            |> Proto.Json.Decode.fieldDirect "count" Nothing (Json.Decode.map Just Proto.Json.Decode.int32)
+            |> Proto.Json.Decode.fieldDirect "total" Nothing (Json.Decode.map Just Proto.Json.Decode.uint32)
+            |> Proto.Json.Decode.fieldDirect "enabled" Nothing (Json.Decode.map Just Json.Decode.bool)
+            |> Proto.Json.Decode.fieldDirect "nickname" Nothing (Json.Decode.map Just Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "avatar" Nothing (Json.Decode.map Just Proto.Json.Decode.bytes)
+            |> Proto.Json.Decode.fieldDirect "history" [] (Json.Decode.list Proto.Json.Decode.timestamp)
+            |> Proto.Json.Decode.fieldDirect "limits" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.duration)
+            |> Proto.Json.Decode.fieldDirect "values" [] (Json.Decode.list (Proto.Json.Decode.nestedValue depth))
+            |> Proto.Json.Decode.fieldDirect "counts" [] (Json.Decode.list Proto.Json.Decode.int32)
+            |> Proto.Json.Decode.fieldDirect "acked" Nothing (Json.Decode.map Just Proto.Json.Decode.empty)
+            |> Proto.Json.Decode.fieldDirect "pings" [] (Json.Decode.list Proto.Json.Decode.empty)
+            |> Proto.Json.Decode.fieldDirect "seen" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.empty)
+            |> Proto.Json.Decode.fieldDirect "records" [] (Json.Decode.list (Proto.Json.Decode.nestedStruct depth))
+            |> Proto.Json.Decode.fieldDirect "columns" Dict.empty (Proto.Json.Decode.stringDict (Proto.Json.Decode.nestedListValue depth))
+            |> Proto.Json.Decode.nullFieldEitherDirect "lastValue" "last_value" (Proto.Json.Decode.nestedValue depth)
+            |> Proto.Json.Decode.fieldDirect "settings" Dict.empty (Proto.Json.Decode.stringDict (Proto.Json.Decode.nestedValue depth))
+            |> Proto.Json.Decode.fieldDirect "nothing" () Proto.Json.Decode.nullValue
+            |> Proto.Json.Decode.fieldEitherDirect "maybeNothing" "maybe_nothing" () Proto.Json.Decode.nullValue
+            |> Proto.Json.Decode.fieldDirect "nulls" [] (Json.Decode.list Proto.Json.Decode.nullValue)
+            |> Proto.Json.Decode.fieldEitherDirect "nullMap" "null_map" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.nullValue)
             |> Proto.Json.Decode.oneof (decodeNestedEventWhen depth)
         )
 
@@ -377,12 +377,12 @@ decodeNestedEventWhen : Int -> Json.Decode.Decoder EventWhen
 decodeNestedEventWhen depth =
     Proto.Json.Decode.members "when"
         EventWhenNotSet
-        [ Proto.Json.Decode.member "at" (Json.Decode.map EventWhenAt Proto.Json.Decode.timestamp)
-        , Proto.Json.Decode.member "after" (Json.Decode.map EventWhenAfter Proto.Json.Decode.duration)
-        , Proto.Json.Decode.nullMember "whenever" (Json.Decode.map EventWhenWhenever (Proto.Json.Decode.nestedValue depth))
-        , Proto.Json.Decode.member "schedule" (Json.Decode.map EventWhenSchedule (Proto.Json.Decode.nestedStruct depth))
-        , Proto.Json.Decode.member "dates" (Json.Decode.map EventWhenDates (Proto.Json.Decode.nestedListValue depth))
-        , Proto.Json.Decode.nullMember "never" (Json.Decode.map (\() -> EventWhenNever) Proto.Json.Decode.nullValue)
+        [ Proto.Json.Decode.memberDirect "at" (Json.Decode.map EventWhenAt Proto.Json.Decode.timestamp)
+        , Proto.Json.Decode.memberDirect "after" (Json.Decode.map EventWhenAfter Proto.Json.Decode.duration)
+        , Proto.Json.Decode.nullMemberDirect "whenever" (Json.Decode.map EventWhenWhenever (Proto.Json.Decode.nestedValue depth))
+        , Proto.Json.Decode.memberDirect "schedule" (Json.Decode.map EventWhenSchedule (Proto.Json.Decode.nestedStruct depth))
+        , Proto.Json.Decode.memberDirect "dates" (Json.Decode.map EventWhenDates (Proto.Json.Decode.nestedListValue depth))
+        , Proto.Json.Decode.nullMemberDirect "never" (Json.Decode.map (\() -> EventWhenNever) Proto.Json.Decode.nullValue)
         ]
 
 

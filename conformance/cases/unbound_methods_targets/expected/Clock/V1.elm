@@ -123,14 +123,14 @@ registry =
 -}
 encodeNowRequest : NowRequest -> Proto.Json.Encode.Encoder x
 encodeNowRequest _ =
-    Proto.Json.Encode.object []
+    Proto.Json.Encode.objectDirect []
 
 
 {-| Encodes a [`Time`](#Time) as proto3 JSON.
 -}
 encodeTime : Time -> Proto.Json.Encode.Encoder x
 encodeTime value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "iso", Proto.Json.Encode.implicit "" Json.Encode.string value.iso )
         ]
 
@@ -152,7 +152,7 @@ decodeTime : Json.Decode.Decoder Time
 decodeTime =
     Proto.Json.Decode.message
         (Json.Decode.succeed Time
-            |> Proto.Json.Decode.field "iso" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "iso" "" Proto.Json.Decode.string
         )
 
 

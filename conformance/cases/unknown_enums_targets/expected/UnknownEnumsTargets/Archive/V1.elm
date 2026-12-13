@@ -246,7 +246,7 @@ encodeBox value =
 -}
 encodeFolder : Folder -> Proto.Json.Encode.Encoder x
 encodeFolder value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "shelf", Proto.Json.Encode.implicit ShelfUnspecified encodeShelf value.shelf )
         , ( "box", Proto.Json.Encode.implicit BoxUnspecified encodeBox value.box )
         , ( "visibility", Proto.Json.Encode.implicit UnknownEnumsTargets.V1.VisibilityUnspecified UnknownEnumsTargets.V1.encodeVisibility value.visibility )
@@ -310,10 +310,10 @@ decodeFolder : Json.Decode.Decoder Folder
 decodeFolder =
     Proto.Json.Decode.message
         (Json.Decode.succeed Folder
-            |> Proto.Json.Decode.field "shelf" ShelfUnspecified decodeShelf
-            |> Proto.Json.Decode.field "box" BoxUnspecified decodeBox
-            |> Proto.Json.Decode.field "visibility" UnknownEnumsTargets.V1.VisibilityUnspecified UnknownEnumsTargets.V1.decodeVisibility
-            |> Proto.Json.Decode.field "color" UnknownEnumsLoose.V1.ColorUnspecified UnknownEnumsLoose.V1.decodeColor
+            |> Proto.Json.Decode.fieldDirect "shelf" ShelfUnspecified decodeShelf
+            |> Proto.Json.Decode.fieldDirect "box" BoxUnspecified decodeBox
+            |> Proto.Json.Decode.fieldDirect "visibility" UnknownEnumsTargets.V1.VisibilityUnspecified UnknownEnumsTargets.V1.decodeVisibility
+            |> Proto.Json.Decode.fieldDirect "color" UnknownEnumsLoose.V1.ColorUnspecified UnknownEnumsLoose.V1.decodeColor
         )
 
 

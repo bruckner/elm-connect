@@ -164,7 +164,7 @@ registry =
 -}
 encodeMoment : Moment -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeMoment value =
-    Proto.Json.Encode.checkedObject
+    Proto.Json.Encode.checkedObjectDirect
         [ Proto.Json.Encode.checkedFields
             [ ( "at", Proto.Json.Encode.optional Proto.Json.Encode.timestamp value.at )
             , ( "mask", Proto.Json.Encode.optional Proto.Json.Encode.fieldMask value.mask )
@@ -186,7 +186,7 @@ encodeMoment value =
 -}
 encodePauses : Pauses -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodePauses value =
-    Proto.Json.Encode.checkedObject
+    Proto.Json.Encode.checkedObjectDirect
         [ Proto.Json.Encode.checkedFields
             [ ( "wait", Proto.Json.Encode.optional Proto.Json.Encode.duration value.wait )
             , ( "waits", Proto.Json.Encode.checkedRepeated Proto.Json.Encode.duration value.waits )
@@ -207,12 +207,12 @@ decodeMoment : Json.Decode.Decoder Moment
 decodeMoment =
     Proto.Json.Decode.message
         (Json.Decode.succeed Moment
-            |> Proto.Json.Decode.field "at" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
-            |> Proto.Json.Decode.field "mask" Nothing (Json.Decode.map Just Proto.Json.Decode.fieldMask)
-            |> Proto.Json.Decode.field "count" Nothing (Json.Decode.map Just Proto.Json.Decode.int32)
-            |> Proto.Json.Decode.field "seen" Nothing (Json.Decode.map Just Json.Decode.bool)
-            |> Proto.Json.Decode.field "wait" Nothing (Json.Decode.map Just Proto.Json.Decode.duration)
-            |> Proto.Json.Decode.field "note" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "at" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
+            |> Proto.Json.Decode.fieldDirect "mask" Nothing (Json.Decode.map Just Proto.Json.Decode.fieldMask)
+            |> Proto.Json.Decode.fieldDirect "count" Nothing (Json.Decode.map Just Proto.Json.Decode.int32)
+            |> Proto.Json.Decode.fieldDirect "seen" Nothing (Json.Decode.map Just Json.Decode.bool)
+            |> Proto.Json.Decode.fieldDirect "wait" Nothing (Json.Decode.map Just Proto.Json.Decode.duration)
+            |> Proto.Json.Decode.fieldDirect "note" "" Proto.Json.Decode.string
         )
 
 
@@ -222,11 +222,11 @@ decodePauses : Json.Decode.Decoder Pauses
 decodePauses =
     Proto.Json.Decode.message
         (Json.Decode.succeed Pauses
-            |> Proto.Json.Decode.field "wait" Nothing (Json.Decode.map Just Proto.Json.Decode.duration)
-            |> Proto.Json.Decode.field "waits" [] (Json.Decode.list Proto.Json.Decode.duration)
-            |> Proto.Json.Decode.field "after" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
-            |> Proto.Json.Decode.field "marks" [] (Json.Decode.list Proto.Json.Decode.timestamp)
-            |> Proto.Json.Decode.field "masks" [] (Json.Decode.list Proto.Json.Decode.fieldMask)
+            |> Proto.Json.Decode.fieldDirect "wait" Nothing (Json.Decode.map Just Proto.Json.Decode.duration)
+            |> Proto.Json.Decode.fieldDirect "waits" [] (Json.Decode.list Proto.Json.Decode.duration)
+            |> Proto.Json.Decode.fieldDirect "after" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
+            |> Proto.Json.Decode.fieldDirect "marks" [] (Json.Decode.list Proto.Json.Decode.timestamp)
+            |> Proto.Json.Decode.fieldDirect "masks" [] (Json.Decode.list Proto.Json.Decode.fieldMask)
         )
 
 

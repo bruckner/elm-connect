@@ -266,7 +266,7 @@ encodePriority value =
 -}
 encodeTask : Task -> Proto.Json.Encode.Encoder x
 encodeTask value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "status", Proto.Json.Encode.implicit StatusUnspecified encodeStatus value.status )
         , ( "priority", Maybe.map encodePriority value.priority )
         , ( "history", Proto.Json.Encode.repeated encodeStatus value.history )
@@ -342,10 +342,10 @@ decodeTask : Json.Decode.Decoder Task
 decodeTask =
     Proto.Json.Decode.message
         (Json.Decode.succeed Task
-            |> Proto.Json.Decode.field "status" StatusUnspecified decodeStatus
-            |> Proto.Json.Decode.field "priority" Nothing decodeMaybePriority
-            |> Proto.Json.Decode.field "history" [] (Proto.Json.Decode.filteredList decodeMaybeStatus)
-            |> Proto.Json.Decode.fieldEither "previousStatus" "previous_status" StatusUnspecified decodeStatus
+            |> Proto.Json.Decode.fieldDirect "status" StatusUnspecified decodeStatus
+            |> Proto.Json.Decode.fieldDirect "priority" Nothing decodeMaybePriority
+            |> Proto.Json.Decode.fieldDirect "history" [] (Proto.Json.Decode.filteredList decodeMaybeStatus)
+            |> Proto.Json.Decode.fieldEitherDirect "previousStatus" "previous_status" StatusUnspecified decodeStatus
         )
 
 

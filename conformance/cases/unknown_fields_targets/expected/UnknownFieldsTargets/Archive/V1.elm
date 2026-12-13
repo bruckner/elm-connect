@@ -136,7 +136,7 @@ registry =
 -}
 encodeAttachment : Attachment -> Proto.Json.Encode.Encoder x
 encodeAttachment value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         , ( "data", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.data )
         ]
@@ -146,7 +146,7 @@ encodeAttachment value =
 -}
 encodeFolder : Folder -> Proto.Json.Encode.Encoder x
 encodeFolder value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "attachments", Proto.Json.Encode.totalRepeated encodeAttachment value.attachments )
         , ( "label", Proto.Json.Encode.totalOptional UnknownFieldsPlain.V1.encodeCard value.label )
         ]
@@ -162,8 +162,8 @@ decodeAttachment : Json.Decode.Decoder Attachment
 decodeAttachment =
     Proto.Json.Decode.message
         (Json.Decode.succeed Attachment
-            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "data" "" Proto.Json.Decode.bytes
+            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "data" "" Proto.Json.Decode.bytes
         )
 
 
@@ -173,8 +173,8 @@ decodeFolder : Json.Decode.Decoder Folder
 decodeFolder =
     Proto.Json.Decode.message
         (Json.Decode.succeed Folder
-            |> Proto.Json.Decode.field "attachments" [] (Json.Decode.list decodeAttachment)
-            |> Proto.Json.Decode.field "label" Nothing (Json.Decode.map Just UnknownFieldsPlain.V1.decodeCard)
+            |> Proto.Json.Decode.fieldDirect "attachments" [] (Json.Decode.list decodeAttachment)
+            |> Proto.Json.Decode.fieldDirect "label" Nothing (Json.Decode.map Just UnknownFieldsPlain.V1.decodeCard)
         )
 
 

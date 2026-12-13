@@ -106,7 +106,7 @@ registry =
 -}
 encodeBounds : Bounds -> Proto.Json.Encode.Encoder x
 encodeBounds value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "max", Proto.Json.Encode.implicit 0 Json.Encode.int value.max )
         , ( "min", Proto.Json.Encode.implicit 0 Json.Encode.int value.min )
         , ( "always", Proto.Json.Encode.implicit False Json.Encode.bool value.always )
@@ -123,9 +123,9 @@ decodeBounds : Json.Decode.Decoder Bounds
 decodeBounds =
     Proto.Json.Decode.message
         (Json.Decode.succeed Bounds
-            |> Proto.Json.Decode.field "max" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.field "min" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.field "always" False Json.Decode.bool
+            |> Proto.Json.Decode.fieldDirect "max" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.fieldDirect "min" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.fieldDirect "always" False Json.Decode.bool
         )
 
 

@@ -223,7 +223,7 @@ encodeMood value =
 -}
 encodeDraft : Draft -> Proto.Json.Encode.Encoder x
 encodeDraft value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         ([ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
          , ( "mood", Proto.Json.Encode.implicit MoodUnspecified encodeMood value.mood )
          , ( "margin", Proto.Json.Encode.totalOptional encodeDraftMargin value.margin )
@@ -254,7 +254,7 @@ encodeDraftBody value =
 -}
 encodeDraftMargin : DraftMargin -> Proto.Json.Encode.Encoder x
 encodeDraftMargin value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "left", Proto.Json.Encode.implicit 0 Json.Encode.int value.left )
         , ( "right", Proto.Json.Encode.implicit 0 Json.Encode.int value.right )
         ]
@@ -293,11 +293,11 @@ decodeDraft : Json.Decode.Decoder Draft
 decodeDraft =
     Proto.Json.Decode.message
         (Json.Decode.succeed Draft
-            |> Proto.Json.Decode.field "title" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "title" "" Proto.Json.Decode.string
             |> Proto.Json.Decode.oneof decodeDraftBody
-            |> Proto.Json.Decode.field "mood" MoodUnspecified decodeMood
-            |> Proto.Json.Decode.field "margin" Nothing (Json.Decode.map Just decodeDraftMargin)
-            |> Proto.Json.Decode.field "tags" [] (Json.Decode.list Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "mood" MoodUnspecified decodeMood
+            |> Proto.Json.Decode.fieldDirect "margin" Nothing (Json.Decode.map Just decodeDraftMargin)
+            |> Proto.Json.Decode.fieldDirect "tags" [] (Json.Decode.list Proto.Json.Decode.string)
         )
 
 
@@ -307,8 +307,8 @@ decodeDraftBody : Json.Decode.Decoder DraftBody
 decodeDraftBody =
     Proto.Json.Decode.members "body"
         DraftBodyNotSet
-        [ Proto.Json.Decode.member "text" (Json.Decode.map DraftBodyText Proto.Json.Decode.string)
-        , Proto.Json.Decode.member "blob" (Json.Decode.map DraftBodyBlob Proto.Json.Decode.bytes)
+        [ Proto.Json.Decode.memberDirect "text" (Json.Decode.map DraftBodyText Proto.Json.Decode.string)
+        , Proto.Json.Decode.memberDirect "blob" (Json.Decode.map DraftBodyBlob Proto.Json.Decode.bytes)
         ]
 
 
@@ -318,8 +318,8 @@ decodeDraftMargin : Json.Decode.Decoder DraftMargin
 decodeDraftMargin =
     Proto.Json.Decode.message
         (Json.Decode.succeed DraftMargin
-            |> Proto.Json.Decode.field "left" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.field "right" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.fieldDirect "left" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.fieldDirect "right" 0 Proto.Json.Decode.int32
         )
 
 

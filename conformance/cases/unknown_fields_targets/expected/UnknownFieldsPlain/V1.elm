@@ -137,7 +137,7 @@ registry =
 -}
 encodeCard : Card -> Proto.Json.Encode.Encoder x
 encodeCard value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
         ]
 
@@ -146,7 +146,7 @@ encodeCard value =
 -}
 encodeScratch : Scratch -> Proto.Json.Encode.Encoder x
 encodeScratch value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "text", Proto.Json.Encode.implicit "" Json.Encode.string value.text )
         , ( "card", Proto.Json.Encode.totalOptional encodeCard value.card )
         ]
@@ -162,7 +162,7 @@ decodeCard : Json.Decode.Decoder Card
 decodeCard =
     Proto.Json.Decode.message
         (Json.Decode.succeed Card
-            |> Proto.Json.Decode.field "title" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "title" "" Proto.Json.Decode.string
             |> Json.Decode.map (\value -> value Proto.Unknown.empty)
         )
 
@@ -173,8 +173,8 @@ decodeScratch : Json.Decode.Decoder Scratch
 decodeScratch =
     Proto.Json.Decode.message
         (Json.Decode.succeed Scratch
-            |> Proto.Json.Decode.field "text" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "card" Nothing (Json.Decode.map Just decodeCard)
+            |> Proto.Json.Decode.fieldDirect "text" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "card" Nothing (Json.Decode.map Just decodeCard)
         )
 
 

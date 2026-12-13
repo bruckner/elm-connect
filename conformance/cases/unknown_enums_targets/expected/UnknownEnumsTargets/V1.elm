@@ -515,7 +515,7 @@ encodeNoteMode value =
 -}
 encodeNote : Note -> Proto.Json.Encode.Encoder x
 encodeNote value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         ([ ( "visibility", Proto.Json.Encode.implicit VisibilityUnspecified encodeVisibility value.visibility )
          , ( "priority", Proto.Json.Encode.implicit PriorityUnspecified encodePriority value.priority )
          , ( "lastVisibility", Maybe.map encodeVisibility value.lastVisibility )
@@ -553,7 +553,7 @@ encodeNotePick value =
 -}
 encodeListNotesRequest : ListNotesRequest -> Proto.Json.Encode.Encoder x
 encodeListNotesRequest value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "visibility", Proto.Json.Encode.implicit VisibilityUnspecified encodeVisibility value.visibility )
         , ( "priority", Proto.Json.Encode.implicit PriorityUnspecified encodePriority value.priority )
         , ( "visibilityFilter", Proto.Json.Encode.repeated encodeVisibility value.visibilityFilter )
@@ -565,7 +565,7 @@ encodeListNotesRequest value =
 -}
 encodeListNotesResponse : ListNotesResponse -> Proto.Json.Encode.Encoder x
 encodeListNotesResponse value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "notes", Proto.Json.Encode.totalRepeated encodeNote value.notes )
         ]
 
@@ -676,18 +676,18 @@ decodeNote : Json.Decode.Decoder Note
 decodeNote =
     Proto.Json.Decode.message
         (Json.Decode.succeed Note
-            |> Proto.Json.Decode.field "visibility" VisibilityUnspecified decodeVisibility
-            |> Proto.Json.Decode.field "priority" PriorityUnspecified decodePriority
-            |> Proto.Json.Decode.fieldEither "lastVisibility" "last_visibility" Nothing decodeMaybeVisibility
-            |> Proto.Json.Decode.fieldEither "lastPriority" "last_priority" Nothing decodeMaybePriority
-            |> Proto.Json.Decode.field "visibilities" [] (Proto.Json.Decode.filteredList decodeMaybeVisibility)
-            |> Proto.Json.Decode.field "priorities" [] (Proto.Json.Decode.filteredList decodeMaybePriority)
-            |> Proto.Json.Decode.fieldEither "visibilityByOwner" "visibility_by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybeVisibility))
-            |> Proto.Json.Decode.fieldEither "priorityByOwner" "priority_by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybePriority))
+            |> Proto.Json.Decode.fieldDirect "visibility" VisibilityUnspecified decodeVisibility
+            |> Proto.Json.Decode.fieldDirect "priority" PriorityUnspecified decodePriority
+            |> Proto.Json.Decode.fieldEitherDirect "lastVisibility" "last_visibility" Nothing decodeMaybeVisibility
+            |> Proto.Json.Decode.fieldEitherDirect "lastPriority" "last_priority" Nothing decodeMaybePriority
+            |> Proto.Json.Decode.fieldDirect "visibilities" [] (Proto.Json.Decode.filteredList decodeMaybeVisibility)
+            |> Proto.Json.Decode.fieldDirect "priorities" [] (Proto.Json.Decode.filteredList decodeMaybePriority)
+            |> Proto.Json.Decode.fieldEitherDirect "visibilityByOwner" "visibility_by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybeVisibility))
+            |> Proto.Json.Decode.fieldEitherDirect "priorityByOwner" "priority_by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybePriority))
             |> Proto.Json.Decode.oneof decodeNotePick
-            |> Proto.Json.Decode.field "kind" NoteKindUnspecified decodeNoteKind
-            |> Proto.Json.Decode.field "mode" NoteModeUnspecified decodeNoteMode
-            |> Proto.Json.Decode.field "tone" UnknownEnumsPlain.V1.ToneUnspecified UnknownEnumsPlain.V1.decodeTone
+            |> Proto.Json.Decode.fieldDirect "kind" NoteKindUnspecified decodeNoteKind
+            |> Proto.Json.Decode.fieldDirect "mode" NoteModeUnspecified decodeNoteMode
+            |> Proto.Json.Decode.fieldDirect "tone" UnknownEnumsPlain.V1.ToneUnspecified UnknownEnumsPlain.V1.decodeTone
         )
 
 
@@ -697,8 +697,8 @@ decodeNotePick : Json.Decode.Decoder NotePick
 decodeNotePick =
     Proto.Json.Decode.filteredMembers "pick"
         NotePickNotSet
-        [ Proto.Json.Decode.memberEither "pickedVisibility" "picked_visibility" (Json.Decode.map (Maybe.map NotePickPickedVisibility) decodeMaybeVisibility)
-        , Proto.Json.Decode.memberEither "pickedPriority" "picked_priority" (Json.Decode.map (Maybe.map NotePickPickedPriority) decodeMaybePriority)
+        [ Proto.Json.Decode.memberEitherDirect "pickedVisibility" "picked_visibility" (Json.Decode.map (Maybe.map NotePickPickedVisibility) decodeMaybeVisibility)
+        , Proto.Json.Decode.memberEitherDirect "pickedPriority" "picked_priority" (Json.Decode.map (Maybe.map NotePickPickedPriority) decodeMaybePriority)
         ]
 
 
@@ -708,10 +708,10 @@ decodeListNotesRequest : Json.Decode.Decoder ListNotesRequest
 decodeListNotesRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed ListNotesRequest
-            |> Proto.Json.Decode.field "visibility" VisibilityUnspecified decodeVisibility
-            |> Proto.Json.Decode.field "priority" PriorityUnspecified decodePriority
-            |> Proto.Json.Decode.fieldEither "visibilityFilter" "visibility_filter" [] (Proto.Json.Decode.filteredList decodeMaybeVisibility)
-            |> Proto.Json.Decode.fieldEither "priorityFilter" "priority_filter" Nothing decodeMaybePriority
+            |> Proto.Json.Decode.fieldDirect "visibility" VisibilityUnspecified decodeVisibility
+            |> Proto.Json.Decode.fieldDirect "priority" PriorityUnspecified decodePriority
+            |> Proto.Json.Decode.fieldEitherDirect "visibilityFilter" "visibility_filter" [] (Proto.Json.Decode.filteredList decodeMaybeVisibility)
+            |> Proto.Json.Decode.fieldEitherDirect "priorityFilter" "priority_filter" Nothing decodeMaybePriority
         )
 
 
@@ -721,7 +721,7 @@ decodeListNotesResponse : Json.Decode.Decoder ListNotesResponse
 decodeListNotesResponse =
     Proto.Json.Decode.message
         (Json.Decode.succeed ListNotesResponse
-            |> Proto.Json.Decode.field "notes" [] (Json.Decode.list decodeNote)
+            |> Proto.Json.Decode.fieldDirect "notes" [] (Json.Decode.list decodeNote)
         )
 
 

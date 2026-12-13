@@ -98,7 +98,7 @@ registry =
 -}
 encodeDuration : Duration -> Proto.Json.Encode.Encoder x
 encodeDuration value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "seconds", Proto.Json.Encode.implicit 0 Json.Encode.int value.seconds )
         ]
 
@@ -113,7 +113,7 @@ decodeDuration : Json.Decode.Decoder Duration
 decodeDuration =
     Proto.Json.Decode.message
         (Json.Decode.succeed Duration
-            |> Proto.Json.Decode.field "seconds" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.fieldDirect "seconds" 0 Proto.Json.Decode.int32
         )
 
 

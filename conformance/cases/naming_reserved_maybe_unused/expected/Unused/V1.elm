@@ -102,7 +102,7 @@ registry =
 -}
 encodeMaybe : Maybe -> Proto.Json.Encode.Encoder x
 encodeMaybe value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "text", Proto.Json.Encode.implicit "" Json.Encode.string value.text )
         , ( "counts", Proto.Json.Encode.repeated Json.Encode.int value.counts )
         ]
@@ -118,8 +118,8 @@ decodeMaybe : Json.Decode.Decoder Maybe
 decodeMaybe =
     Proto.Json.Decode.message
         (Json.Decode.succeed Maybe
-            |> Proto.Json.Decode.field "text" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "counts" [] (Json.Decode.list Proto.Json.Decode.int32)
+            |> Proto.Json.Decode.fieldDirect "text" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "counts" [] (Json.Decode.list Proto.Json.Decode.int32)
         )
 
 

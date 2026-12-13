@@ -309,7 +309,7 @@ encodeGenre value =
 -}
 encodeBook : Book -> Proto.Json.Encode.Encoder x
 encodeBook value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
         ]
 
@@ -318,7 +318,7 @@ encodeBook value =
 -}
 encodeBookBytes : BookBytes -> Proto.Json.Encode.Encoder x
 encodeBookBytes value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "content", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.content )
         ]
 
@@ -327,7 +327,7 @@ encodeBookBytes value =
 -}
 encodeShelf : Shelf -> Proto.Json.Encode.Encoder x
 encodeShelf value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "books", Proto.Json.Encode.totalRepeated encodeBook value.books )
         , ( "kind", Proto.Json.Encode.implicit ShelfBytesUnspecified encodeShelfBytes value.kind )
         ]
@@ -337,7 +337,7 @@ encodeShelf value =
 -}
 encodeGenreBinary : GenreBinary -> Proto.Json.Encode.Encoder x
 encodeGenreBinary value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "content", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.content )
         ]
 
@@ -398,7 +398,7 @@ decodeBook : Json.Decode.Decoder Book
 decodeBook =
     Proto.Json.Decode.message
         (Json.Decode.succeed Book
-            |> Proto.Json.Decode.field "title" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "title" "" Proto.Json.Decode.string
         )
 
 
@@ -408,7 +408,7 @@ decodeBookBytes : Json.Decode.Decoder BookBytes
 decodeBookBytes =
     Proto.Json.Decode.message
         (Json.Decode.succeed BookBytes
-            |> Proto.Json.Decode.field "content" "" Proto.Json.Decode.bytes
+            |> Proto.Json.Decode.fieldDirect "content" "" Proto.Json.Decode.bytes
         )
 
 
@@ -418,8 +418,8 @@ decodeShelf : Json.Decode.Decoder Shelf
 decodeShelf =
     Proto.Json.Decode.message
         (Json.Decode.succeed Shelf
-            |> Proto.Json.Decode.field "books" [] (Json.Decode.list decodeBook)
-            |> Proto.Json.Decode.field "kind" ShelfBytesUnspecified decodeShelfBytes
+            |> Proto.Json.Decode.fieldDirect "books" [] (Json.Decode.list decodeBook)
+            |> Proto.Json.Decode.fieldDirect "kind" ShelfBytesUnspecified decodeShelfBytes
         )
 
 
@@ -429,7 +429,7 @@ decodeGenreBinary : Json.Decode.Decoder GenreBinary
 decodeGenreBinary =
     Proto.Json.Decode.message
         (Json.Decode.succeed GenreBinary
-            |> Proto.Json.Decode.field "content" "" Proto.Json.Decode.bytes
+            |> Proto.Json.Decode.fieldDirect "content" "" Proto.Json.Decode.bytes
         )
 
 

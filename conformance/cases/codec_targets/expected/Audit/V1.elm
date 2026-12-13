@@ -98,7 +98,7 @@ registry =
 -}
 encodeEvent : Event -> Proto.Json.Encode.Encoder x
 encodeEvent value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "what", Proto.Json.Encode.implicit "" Json.Encode.string value.what )
         ]
 
@@ -113,7 +113,7 @@ decodeEvent : Json.Decode.Decoder Event
 decodeEvent =
     Proto.Json.Decode.message
         (Json.Decode.succeed Event
-            |> Proto.Json.Decode.field "what" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "what" "" Proto.Json.Decode.string
         )
 
 

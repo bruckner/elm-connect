@@ -310,7 +310,7 @@ encodePriority value =
 -}
 encodeNote : Note -> Proto.Json.Encode.Encoder x
 encodeNote value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         ([ ( "visibility", Proto.Json.Encode.implicit VisibilityUnspecified encodeVisibility value.visibility )
          , ( "priority", Proto.Json.Encode.implicit PriorityUnspecified encodePriority value.priority )
          , ( "lastVisibility", Maybe.map encodeVisibility value.lastVisibility )
@@ -345,7 +345,7 @@ encodeNotePick value =
 -}
 encodePriorityUnrecognized : PriorityUnrecognized -> Proto.Json.Encode.Encoder x
 encodePriorityUnrecognized value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "note", Proto.Json.Encode.implicit "" Json.Encode.string value.note )
         ]
 
@@ -406,14 +406,14 @@ decodeNote : Json.Decode.Decoder Note
 decodeNote =
     Proto.Json.Decode.message
         (Json.Decode.succeed Note
-            |> Proto.Json.Decode.field "visibility" VisibilityUnspecified decodeVisibility
-            |> Proto.Json.Decode.field "priority" PriorityUnspecified decodePriority
-            |> Proto.Json.Decode.fieldEither "lastVisibility" "last_visibility" Nothing decodeMaybeVisibility
-            |> Proto.Json.Decode.fieldEither "lastPriority" "last_priority" Nothing decodeMaybePriority
-            |> Proto.Json.Decode.field "visibilities" [] (Proto.Json.Decode.filteredList decodeMaybeVisibility)
-            |> Proto.Json.Decode.field "priorities" [] (Proto.Json.Decode.filteredList decodeMaybePriority)
-            |> Proto.Json.Decode.fieldEither "visibilityByOwner" "visibility_by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybeVisibility))
-            |> Proto.Json.Decode.fieldEither "priorityByOwner" "priority_by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybePriority))
+            |> Proto.Json.Decode.fieldDirect "visibility" VisibilityUnspecified decodeVisibility
+            |> Proto.Json.Decode.fieldDirect "priority" PriorityUnspecified decodePriority
+            |> Proto.Json.Decode.fieldEitherDirect "lastVisibility" "last_visibility" Nothing decodeMaybeVisibility
+            |> Proto.Json.Decode.fieldEitherDirect "lastPriority" "last_priority" Nothing decodeMaybePriority
+            |> Proto.Json.Decode.fieldDirect "visibilities" [] (Proto.Json.Decode.filteredList decodeMaybeVisibility)
+            |> Proto.Json.Decode.fieldDirect "priorities" [] (Proto.Json.Decode.filteredList decodeMaybePriority)
+            |> Proto.Json.Decode.fieldEitherDirect "visibilityByOwner" "visibility_by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybeVisibility))
+            |> Proto.Json.Decode.fieldEitherDirect "priorityByOwner" "priority_by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybePriority))
             |> Proto.Json.Decode.oneof decodeNotePick
         )
 
@@ -424,8 +424,8 @@ decodeNotePick : Json.Decode.Decoder NotePick
 decodeNotePick =
     Proto.Json.Decode.filteredMembers "pick"
         NotePickNotSet
-        [ Proto.Json.Decode.memberEither "pickedVisibility" "picked_visibility" (Json.Decode.map (Maybe.map NotePickPickedVisibility) decodeMaybeVisibility)
-        , Proto.Json.Decode.memberEither "pickedPriority" "picked_priority" (Json.Decode.map (Maybe.map NotePickPickedPriority) decodeMaybePriority)
+        [ Proto.Json.Decode.memberEitherDirect "pickedVisibility" "picked_visibility" (Json.Decode.map (Maybe.map NotePickPickedVisibility) decodeMaybeVisibility)
+        , Proto.Json.Decode.memberEitherDirect "pickedPriority" "picked_priority" (Json.Decode.map (Maybe.map NotePickPickedPriority) decodeMaybePriority)
         ]
 
 
@@ -435,7 +435,7 @@ decodePriorityUnrecognized : Json.Decode.Decoder PriorityUnrecognized
 decodePriorityUnrecognized =
     Proto.Json.Decode.message
         (Json.Decode.succeed PriorityUnrecognized
-            |> Proto.Json.Decode.field "note" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "note" "" Proto.Json.Decode.string
         )
 
 

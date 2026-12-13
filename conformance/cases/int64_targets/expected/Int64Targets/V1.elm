@@ -292,7 +292,7 @@ registry =
 -}
 encodeAccount : Account -> Proto.Json.Encode.Encoder x
 encodeAccount value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "id", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.id )
         , ( "opened", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.opened )
         , ( "owner", Proto.Json.Encode.implicit "" Json.Encode.string value.owner )
@@ -303,7 +303,7 @@ encodeAccount value =
 -}
 encodeLedger : Ledger -> Proto.Json.Encode.Encoder x
 encodeLedger value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         ([ ( "number", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.number )
          , ( "balance", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.balance )
          , ( "serial", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.serial )
@@ -343,7 +343,7 @@ encodeLedgerChange value =
 -}
 encodeLedgerEntry : LedgerEntry -> Proto.Json.Encode.Encoder x
 encodeLedgerEntry value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "amount", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.amount )
         , ( "sequence", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.sequence )
         ]
@@ -353,7 +353,7 @@ encodeLedgerEntry value =
 -}
 encodeLedgerTotals : LedgerTotals -> Proto.Json.Encode.Encoder x
 encodeLedgerTotals value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "debit", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.debit )
         , ( "credit", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.credit )
         ]
@@ -363,7 +363,7 @@ encodeLedgerTotals value =
 -}
 encodeGetAccountRequest : GetAccountRequest -> Proto.Json.Encode.Encoder x
 encodeGetAccountRequest value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "id", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.id )
         , ( "revision", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.revision )
         , ( "page", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.page )
@@ -380,9 +380,9 @@ decodeAccount : Json.Decode.Decoder Account
 decodeAccount =
     Proto.Json.Decode.message
         (Json.Decode.succeed Account
-            |> Proto.Json.Decode.field "id" "0" Proto.Json.Decode.int64
-            |> Proto.Json.Decode.field "opened" 0 Proto.Json.Decode.int64AsInt
-            |> Proto.Json.Decode.field "owner" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "id" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.fieldDirect "opened" 0 Proto.Json.Decode.int64AsInt
+            |> Proto.Json.Decode.fieldDirect "owner" "" Proto.Json.Decode.string
         )
 
 
@@ -392,16 +392,16 @@ decodeLedger : Json.Decode.Decoder Ledger
 decodeLedger =
     Proto.Json.Decode.message
         (Json.Decode.succeed Ledger
-            |> Proto.Json.Decode.field "number" "0" Proto.Json.Decode.uint64
-            |> Proto.Json.Decode.field "balance" 0 Proto.Json.Decode.int64AsInt
-            |> Proto.Json.Decode.field "serial" "0" Proto.Json.Decode.int64
-            |> Proto.Json.Decode.field "amounts" [] (Json.Decode.list Proto.Json.Decode.int64)
-            |> Proto.Json.Decode.fieldEither "byDay" "by_day" Dict.empty (Proto.Json.Decode.int64Dict Proto.Json.Decode.int64)
-            |> Proto.Json.Decode.field "limit" Nothing (Json.Decode.map Just Proto.Json.Decode.int64)
+            |> Proto.Json.Decode.fieldDirect "number" "0" Proto.Json.Decode.uint64
+            |> Proto.Json.Decode.fieldDirect "balance" 0 Proto.Json.Decode.int64AsInt
+            |> Proto.Json.Decode.fieldDirect "serial" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.fieldDirect "amounts" [] (Json.Decode.list Proto.Json.Decode.int64)
+            |> Proto.Json.Decode.fieldEitherDirect "byDay" "by_day" Dict.empty (Proto.Json.Decode.int64Dict Proto.Json.Decode.int64)
+            |> Proto.Json.Decode.fieldDirect "limit" Nothing (Json.Decode.map Just Proto.Json.Decode.int64)
             |> Proto.Json.Decode.oneof decodeLedgerChange
-            |> Proto.Json.Decode.field "first" Nothing (Json.Decode.map Just decodeLedgerEntry)
-            |> Proto.Json.Decode.field "totals" Nothing (Json.Decode.map Just decodeLedgerTotals)
-            |> Proto.Json.Decode.field "tallies" [] (Json.Decode.list Proto.Json.Decode.uint64AsInt)
+            |> Proto.Json.Decode.fieldDirect "first" Nothing (Json.Decode.map Just decodeLedgerEntry)
+            |> Proto.Json.Decode.fieldDirect "totals" Nothing (Json.Decode.map Just decodeLedgerTotals)
+            |> Proto.Json.Decode.fieldDirect "tallies" [] (Json.Decode.list Proto.Json.Decode.uint64AsInt)
         )
 
 
@@ -411,9 +411,9 @@ decodeLedgerChange : Json.Decode.Decoder LedgerChange
 decodeLedgerChange =
     Proto.Json.Decode.members "change"
         LedgerChangeNotSet
-        [ Proto.Json.Decode.member "credit" (Json.Decode.map LedgerChangeCredit Proto.Json.Decode.int64)
-        , Proto.Json.Decode.member "debit" (Json.Decode.map LedgerChangeDebit Proto.Json.Decode.int64AsInt)
-        , Proto.Json.Decode.member "memo" (Json.Decode.map LedgerChangeMemo Proto.Json.Decode.string)
+        [ Proto.Json.Decode.memberDirect "credit" (Json.Decode.map LedgerChangeCredit Proto.Json.Decode.int64)
+        , Proto.Json.Decode.memberDirect "debit" (Json.Decode.map LedgerChangeDebit Proto.Json.Decode.int64AsInt)
+        , Proto.Json.Decode.memberDirect "memo" (Json.Decode.map LedgerChangeMemo Proto.Json.Decode.string)
         ]
 
 
@@ -423,8 +423,8 @@ decodeLedgerEntry : Json.Decode.Decoder LedgerEntry
 decodeLedgerEntry =
     Proto.Json.Decode.message
         (Json.Decode.succeed LedgerEntry
-            |> Proto.Json.Decode.field "amount" "0" Proto.Json.Decode.int64
-            |> Proto.Json.Decode.field "sequence" "0" Proto.Json.Decode.uint64
+            |> Proto.Json.Decode.fieldDirect "amount" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.fieldDirect "sequence" "0" Proto.Json.Decode.uint64
         )
 
 
@@ -434,8 +434,8 @@ decodeLedgerTotals : Json.Decode.Decoder LedgerTotals
 decodeLedgerTotals =
     Proto.Json.Decode.message
         (Json.Decode.succeed LedgerTotals
-            |> Proto.Json.Decode.field "debit" 0 Proto.Json.Decode.int64AsInt
-            |> Proto.Json.Decode.field "credit" 0 Proto.Json.Decode.int64AsInt
+            |> Proto.Json.Decode.fieldDirect "debit" 0 Proto.Json.Decode.int64AsInt
+            |> Proto.Json.Decode.fieldDirect "credit" 0 Proto.Json.Decode.int64AsInt
         )
 
 
@@ -445,9 +445,9 @@ decodeGetAccountRequest : Json.Decode.Decoder GetAccountRequest
 decodeGetAccountRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed GetAccountRequest
-            |> Proto.Json.Decode.field "id" "0" Proto.Json.Decode.int64
-            |> Proto.Json.Decode.field "revision" "0" Proto.Json.Decode.int64
-            |> Proto.Json.Decode.field "page" 0 Proto.Json.Decode.int64AsInt
+            |> Proto.Json.Decode.fieldDirect "id" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.fieldDirect "revision" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.fieldDirect "page" 0 Proto.Json.Decode.int64AsInt
         )
 
 

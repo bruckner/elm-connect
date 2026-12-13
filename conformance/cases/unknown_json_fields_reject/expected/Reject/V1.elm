@@ -423,7 +423,7 @@ encodeKind value =
 -}
 encodeNote : Note -> Proto.Json.Encode.Encoder x
 encodeNote value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         ([ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
          , ( "displayName", Proto.Json.Encode.implicit "" Json.Encode.string value.displayName )
          , ( "pages", Proto.Json.Encode.implicit 0 Json.Encode.int value.pageCount )
@@ -461,7 +461,7 @@ encodeNoteOrigin value =
 -}
 encodeKinds : Kinds -> Proto.Json.Encode.Encoder x
 encodeKinds value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         ([ ( "kind", Proto.Json.Encode.implicit KindUnspecified encodeKind value.kind )
          , ( "previous", Maybe.map encodeKind value.previous )
          , ( "history", Proto.Json.Encode.repeated encodeKind value.history )
@@ -497,7 +497,7 @@ encodeKindsState value =
 -}
 encodeTag : Tag -> Proto.Json.Encode.Encoder x
 encodeTag value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "label", Proto.Json.Encode.implicit "" Json.Encode.string value.label )
         ]
 
@@ -506,14 +506,14 @@ encodeTag value =
 -}
 encodeBlank : Blank -> Proto.Json.Encode.Encoder x
 encodeBlank _ =
-    Proto.Json.Encode.object []
+    Proto.Json.Encode.objectDirect []
 
 
 {-| Encodes a [`Choice`](#Choice) as proto3 JSON.
 -}
 encodeChoice : Choice -> Proto.Json.Encode.Encoder x
 encodeChoice value =
-    Proto.Json.Encode.object (encodeChoicePick value.pick)
+    Proto.Json.Encode.objectDirect (encodeChoicePick value.pick)
 
 
 {-| Encodes a [`ChoicePick`](#ChoicePick) as the members of its message's JSON object.
@@ -537,7 +537,7 @@ encodeChoicePick value =
 -}
 encodeNode : Node -> Proto.Json.Encode.Encoder x
 encodeNode value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         , ( "children", Proto.Json.Encode.totalRepeated encodeNode_ value.children )
         ]
@@ -554,7 +554,7 @@ encodeNode_ (Node_ value) =
 -}
 encodeEnvelope : Envelope -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeEnvelope value =
-    Proto.Json.Encode.checkedObject
+    Proto.Json.Encode.checkedObjectDirect
         [ Proto.Json.Encode.checkedFields
             [ ( "payload", Proto.Json.Encode.optional Proto.Json.Encode.any value.payload )
             ]
@@ -610,14 +610,14 @@ decodeNote =
         , "kind"
         ]
         (Json.Decode.succeed Note
-            |> Proto.Json.Decode.field "title" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEither "displayName" "display_name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEither "pages" "page_count" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.field "tags" [] (Json.Decode.list decodeTag)
-            |> Proto.Json.Decode.fieldEither "byName" "by_name" Dict.empty (Proto.Json.Decode.stringDict decodeTag)
+            |> Proto.Json.Decode.fieldDirect "title" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEitherDirect "displayName" "display_name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEitherDirect "pages" "page_count" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.fieldDirect "tags" [] (Json.Decode.list decodeTag)
+            |> Proto.Json.Decode.fieldEitherDirect "byName" "by_name" Dict.empty (Proto.Json.Decode.stringDict decodeTag)
             |> Proto.Json.Decode.oneof decodeNoteOrigin
-            |> Proto.Json.Decode.field "marker" Nothing (Json.Decode.map Just Proto.Json.Decode.emptyRejecting)
-            |> Proto.Json.Decode.field "kind" KindUnspecified decodeKind
+            |> Proto.Json.Decode.fieldDirect "marker" Nothing (Json.Decode.map Just Proto.Json.Decode.emptyRejecting)
+            |> Proto.Json.Decode.fieldDirect "kind" KindUnspecified decodeKind
         )
 
 
@@ -627,9 +627,9 @@ decodeNoteOrigin : Json.Decode.Decoder NoteOrigin
 decodeNoteOrigin =
     Proto.Json.Decode.members "origin"
         NoteOriginNotSet
-        [ Proto.Json.Decode.member "author" (Json.Decode.map NoteOriginAuthor Proto.Json.Decode.string)
-        , Proto.Json.Decode.memberEither "copiedFrom" "copied_from" (Json.Decode.map NoteOriginCopiedFrom decodeTag)
-        , Proto.Json.Decode.member "anonymous" (Json.Decode.map (\() -> NoteOriginAnonymous) Proto.Json.Decode.emptyRejecting)
+        [ Proto.Json.Decode.memberDirect "author" (Json.Decode.map NoteOriginAuthor Proto.Json.Decode.string)
+        , Proto.Json.Decode.memberEitherDirect "copiedFrom" "copied_from" (Json.Decode.map NoteOriginCopiedFrom decodeTag)
+        , Proto.Json.Decode.memberDirect "anonymous" (Json.Decode.map (\() -> NoteOriginAnonymous) Proto.Json.Decode.emptyRejecting)
         ]
 
 
@@ -651,11 +651,11 @@ decodeKinds =
         , "tag"
         ]
         (Json.Decode.succeed Kinds
-            |> Proto.Json.Decode.field "kind" KindUnspecified decodeKind
-            |> Proto.Json.Decode.field "previous" Nothing decodeMaybeKind
-            |> Proto.Json.Decode.field "history" [] (Proto.Json.Decode.filteredList decodeMaybeKind)
-            |> Proto.Json.Decode.fieldEither "byOwner" "by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybeKind))
-            |> Proto.Json.Decode.fieldEither "byFlag" "by_flag" [] (Proto.Json.Decode.filteredBoolMap (Proto.Json.Decode.boolMap decodeMaybeKind))
+            |> Proto.Json.Decode.fieldDirect "kind" KindUnspecified decodeKind
+            |> Proto.Json.Decode.fieldDirect "previous" Nothing decodeMaybeKind
+            |> Proto.Json.Decode.fieldDirect "history" [] (Proto.Json.Decode.filteredList decodeMaybeKind)
+            |> Proto.Json.Decode.fieldEitherDirect "byOwner" "by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybeKind))
+            |> Proto.Json.Decode.fieldEitherDirect "byFlag" "by_flag" [] (Proto.Json.Decode.filteredBoolMap (Proto.Json.Decode.boolMap decodeMaybeKind))
             |> Proto.Json.Decode.oneof decodeKindsState
         )
 
@@ -666,9 +666,9 @@ decodeKindsState : Json.Decode.Decoder KindsState
 decodeKindsState =
     Proto.Json.Decode.filteredMembers "state"
         KindsStateNotSet
-        [ Proto.Json.Decode.member "settled" (Json.Decode.map (Maybe.map KindsStateSettled) decodeMaybeKind)
-        , Proto.Json.Decode.member "memo" (Json.Decode.map (KindsStateMemo >> Just) Proto.Json.Decode.string)
-        , Proto.Json.Decode.member "tag" (Json.Decode.map (KindsStateTag >> Just) decodeTag)
+        [ Proto.Json.Decode.memberDirect "settled" (Json.Decode.map (Maybe.map KindsStateSettled) decodeMaybeKind)
+        , Proto.Json.Decode.memberDirect "memo" (Json.Decode.map (KindsStateMemo >> Just) Proto.Json.Decode.string)
+        , Proto.Json.Decode.memberDirect "tag" (Json.Decode.map (KindsStateTag >> Just) decodeTag)
         ]
 
 
@@ -681,7 +681,7 @@ decodeTag =
         [ "label"
         ]
         (Json.Decode.succeed Tag
-            |> Proto.Json.Decode.field "label" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "label" "" Proto.Json.Decode.string
         )
 
 
@@ -712,8 +712,8 @@ decodeChoicePick : Json.Decode.Decoder ChoicePick
 decodeChoicePick =
     Proto.Json.Decode.members "pick"
         ChoicePickNotSet
-        [ Proto.Json.Decode.member "text" (Json.Decode.map ChoicePickText Proto.Json.Decode.string)
-        , Proto.Json.Decode.member "number" (Json.Decode.map ChoicePickNumber Proto.Json.Decode.int32)
+        [ Proto.Json.Decode.memberDirect "text" (Json.Decode.map ChoicePickText Proto.Json.Decode.string)
+        , Proto.Json.Decode.memberDirect "number" (Json.Decode.map ChoicePickNumber Proto.Json.Decode.int32)
         ]
 
 
@@ -736,8 +736,8 @@ decodeNestedNode =
                 , "children"
                 ]
                 (Json.Decode.succeed Node
-                    |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
-                    |> Proto.Json.Decode.field "children" [] (Json.Decode.list (Json.Decode.map Node_ (Json.Decode.lazy (\_ -> decodeNestedNode (depth + 1)))))
+                    |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+                    |> Proto.Json.Decode.fieldDirect "children" [] (Json.Decode.list (Json.Decode.map Node_ (Json.Decode.lazy (\_ -> decodeNestedNode (depth + 1)))))
                 )
         )
 
@@ -765,7 +765,7 @@ decodeNestedEnvelopeWith types depth =
         [ "payload"
         ]
         (Json.Decode.succeed Envelope
-            |> Proto.Json.Decode.field "payload" Nothing (Json.Decode.map Just (Proto.Json.Decode.anyRejecting (Proto.Json.Decode.nestedAny depth types)))
+            |> Proto.Json.Decode.fieldDirect "payload" Nothing (Json.Decode.map Just (Proto.Json.Decode.anyRejecting (Proto.Json.Decode.nestedAny depth types)))
         )
 
 

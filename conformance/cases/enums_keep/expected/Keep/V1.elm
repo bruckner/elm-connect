@@ -487,7 +487,7 @@ encodeTaskMode value =
 -}
 encodeOwner : Owner -> Proto.Json.Encode.Encoder x
 encodeOwner value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -496,7 +496,7 @@ encodeOwner value =
 -}
 encodeTask : Task -> Proto.Json.Encode.Encoder x
 encodeTask value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         ([ ( "status", Proto.Json.Encode.implicit StatusUnspecified encodeStatus value.status )
          , ( "previous", Maybe.map encodeStatus value.previous )
          , ( "history", Proto.Json.Encode.repeated encodeStatus value.history )
@@ -536,7 +536,7 @@ encodeTaskState value =
 -}
 encodeListTasksRequest : ListTasksRequest -> Proto.Json.Encode.Encoder x
 encodeListTasksRequest value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "status", Proto.Json.Encode.implicit StatusUnspecified encodeStatus value.status )
         , ( "priority", Proto.Json.Encode.implicit PriorityUnspecified encodePriority value.priority )
         , ( "anyOf", Proto.Json.Encode.repeated encodeStatus value.anyOf )
@@ -548,7 +548,7 @@ encodeListTasksRequest value =
 -}
 encodeListTasksResponse : ListTasksResponse -> Proto.Json.Encode.Encoder x
 encodeListTasksResponse value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "tasks", Proto.Json.Encode.totalRepeated encodeTask value.tasks )
         ]
 
@@ -638,7 +638,7 @@ decodeOwner : Json.Decode.Decoder Owner
 decodeOwner =
     Proto.Json.Decode.message
         (Json.Decode.succeed Owner
-            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
         )
 
 
@@ -648,16 +648,16 @@ decodeTask : Json.Decode.Decoder Task
 decodeTask =
     Proto.Json.Decode.message
         (Json.Decode.succeed Task
-            |> Proto.Json.Decode.field "status" StatusUnspecified decodeStatus
-            |> Proto.Json.Decode.field "previous" Nothing decodeMaybeStatus
-            |> Proto.Json.Decode.field "history" [] (Proto.Json.Decode.filteredList decodeMaybeStatus)
-            |> Proto.Json.Decode.fieldEither "byOwner" "by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybeStatus))
-            |> Proto.Json.Decode.fieldEither "byFlag" "by_flag" [] (Proto.Json.Decode.filteredBoolMap (Proto.Json.Decode.boolMap decodeMaybeStatus))
+            |> Proto.Json.Decode.fieldDirect "status" StatusUnspecified decodeStatus
+            |> Proto.Json.Decode.fieldDirect "previous" Nothing decodeMaybeStatus
+            |> Proto.Json.Decode.fieldDirect "history" [] (Proto.Json.Decode.filteredList decodeMaybeStatus)
+            |> Proto.Json.Decode.fieldEitherDirect "byOwner" "by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybeStatus))
+            |> Proto.Json.Decode.fieldEitherDirect "byFlag" "by_flag" [] (Proto.Json.Decode.filteredBoolMap (Proto.Json.Decode.boolMap decodeMaybeStatus))
             |> Proto.Json.Decode.oneof decodeTaskState
-            |> Proto.Json.Decode.field "priority" PriorityUnspecified decodePriority
-            |> Proto.Json.Decode.field "mode" TaskModeUnspecified decodeTaskMode
-            |> Proto.Json.Decode.field "level" Shared.V1.LevelUnspecified Shared.V1.decodeLevel
-            |> Proto.Json.Decode.field "levels" [] (Proto.Json.Decode.filteredList Shared.V1.decodeMaybeLevel)
+            |> Proto.Json.Decode.fieldDirect "priority" PriorityUnspecified decodePriority
+            |> Proto.Json.Decode.fieldDirect "mode" TaskModeUnspecified decodeTaskMode
+            |> Proto.Json.Decode.fieldDirect "level" Shared.V1.LevelUnspecified Shared.V1.decodeLevel
+            |> Proto.Json.Decode.fieldDirect "levels" [] (Proto.Json.Decode.filteredList Shared.V1.decodeMaybeLevel)
         )
 
 
@@ -667,9 +667,9 @@ decodeTaskState : Json.Decode.Decoder TaskState
 decodeTaskState =
     Proto.Json.Decode.filteredMembers "state"
         TaskStateNotSet
-        [ Proto.Json.Decode.member "settled" (Json.Decode.map (Maybe.map TaskStateSettled) decodeMaybeStatus)
-        , Proto.Json.Decode.member "note" (Json.Decode.map (TaskStateNote >> Just) Proto.Json.Decode.string)
-        , Proto.Json.Decode.member "owner" (Json.Decode.map (TaskStateOwner >> Just) decodeOwner)
+        [ Proto.Json.Decode.memberDirect "settled" (Json.Decode.map (Maybe.map TaskStateSettled) decodeMaybeStatus)
+        , Proto.Json.Decode.memberDirect "note" (Json.Decode.map (TaskStateNote >> Just) Proto.Json.Decode.string)
+        , Proto.Json.Decode.memberDirect "owner" (Json.Decode.map (TaskStateOwner >> Just) decodeOwner)
         ]
 
 
@@ -679,10 +679,10 @@ decodeListTasksRequest : Json.Decode.Decoder ListTasksRequest
 decodeListTasksRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed ListTasksRequest
-            |> Proto.Json.Decode.field "status" StatusUnspecified decodeStatus
-            |> Proto.Json.Decode.field "priority" PriorityUnspecified decodePriority
-            |> Proto.Json.Decode.fieldEither "anyOf" "any_of" [] (Proto.Json.Decode.filteredList decodeMaybeStatus)
-            |> Proto.Json.Decode.field "previous" Nothing decodeMaybeStatus
+            |> Proto.Json.Decode.fieldDirect "status" StatusUnspecified decodeStatus
+            |> Proto.Json.Decode.fieldDirect "priority" PriorityUnspecified decodePriority
+            |> Proto.Json.Decode.fieldEitherDirect "anyOf" "any_of" [] (Proto.Json.Decode.filteredList decodeMaybeStatus)
+            |> Proto.Json.Decode.fieldDirect "previous" Nothing decodeMaybeStatus
         )
 
 
@@ -692,7 +692,7 @@ decodeListTasksResponse : Json.Decode.Decoder ListTasksResponse
 decodeListTasksResponse =
     Proto.Json.Decode.message
         (Json.Decode.succeed ListTasksResponse
-            |> Proto.Json.Decode.field "tasks" [] (Json.Decode.list decodeTask)
+            |> Proto.Json.Decode.fieldDirect "tasks" [] (Json.Decode.list decodeTask)
         )
 
 

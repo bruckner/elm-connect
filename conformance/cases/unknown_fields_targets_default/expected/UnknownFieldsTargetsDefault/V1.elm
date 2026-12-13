@@ -138,7 +138,7 @@ registry =
 -}
 encodeEnvelope : Envelope -> Proto.Json.Encode.Encoder x
 encodeEnvelope value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "id", Proto.Json.Encode.implicit "" Json.Encode.string value.id )
         , ( "payload", Proto.Json.Encode.totalOptional encodePayload value.payload )
         ]
@@ -148,7 +148,7 @@ encodeEnvelope value =
 -}
 encodePayload : Payload -> Proto.Json.Encode.Encoder x
 encodePayload value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "data", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.data )
         ]
 
@@ -163,8 +163,8 @@ decodeEnvelope : Json.Decode.Decoder Envelope
 decodeEnvelope =
     Proto.Json.Decode.message
         (Json.Decode.succeed Envelope
-            |> Proto.Json.Decode.field "id" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "payload" Nothing (Json.Decode.map Just decodePayload)
+            |> Proto.Json.Decode.fieldDirect "id" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "payload" Nothing (Json.Decode.map Just decodePayload)
             |> Json.Decode.map (\value -> value Proto.Unknown.empty)
         )
 
@@ -175,7 +175,7 @@ decodePayload : Json.Decode.Decoder Payload
 decodePayload =
     Proto.Json.Decode.message
         (Json.Decode.succeed Payload
-            |> Proto.Json.Decode.field "data" "" Proto.Json.Decode.bytes
+            |> Proto.Json.Decode.fieldDirect "data" "" Proto.Json.Decode.bytes
         )
 
 

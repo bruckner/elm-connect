@@ -177,7 +177,7 @@ encodeShade value =
 -}
 encodeRemote : Remote -> Proto.Json.Encode.Encoder x
 encodeRemote value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "id", Proto.Json.Encode.implicit "" Json.Encode.string value.id )
         , ( "shade", Proto.Json.Encode.implicit ShadeUnspecified encodeShade value.shade )
         , ( "version", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.version )
@@ -219,9 +219,9 @@ decodeRemote : Json.Decode.Decoder Remote
 decodeRemote =
     Proto.Json.Decode.message
         (Json.Decode.succeed Remote
-            |> Proto.Json.Decode.field "id" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "shade" ShadeUnspecified decodeShade
-            |> Proto.Json.Decode.field "version" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.fieldDirect "id" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "shade" ShadeUnspecified decodeShade
+            |> Proto.Json.Decode.fieldDirect "version" "0" Proto.Json.Decode.int64
         )
 
 

@@ -400,7 +400,7 @@ registry =
 -}
 encodeNote : Note -> Proto.Json.Encode.Encoder x
 encodeNote value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         ([ ( "id", Proto.Json.Encode.implicit "" Json.Encode.string value.id )
          , ( "body", Proto.Json.Encode.totalOptional encodeNoteBody value.body )
          , ( "meta", Proto.Json.Encode.totalOptional encodeNoteMeta value.meta )
@@ -432,7 +432,7 @@ encodeNoteOrigin value =
 -}
 encodeNoteBody : NoteBody -> Proto.Json.Encode.Encoder x
 encodeNoteBody value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "text", Proto.Json.Encode.implicit "" Json.Encode.string value.text )
         , ( "spans", Proto.Json.Encode.totalRepeated encodeNoteBodySpan value.spans )
         ]
@@ -442,7 +442,7 @@ encodeNoteBody value =
 -}
 encodeNoteBodySpan : NoteBodySpan -> Proto.Json.Encode.Encoder x
 encodeNoteBodySpan value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "start", Proto.Json.Encode.implicit 0 Json.Encode.int value.start )
         , ( "end", Proto.Json.Encode.implicit 0 Json.Encode.int value.end )
         ]
@@ -452,7 +452,7 @@ encodeNoteBodySpan value =
 -}
 encodeNoteMeta : NoteMeta -> Proto.Json.Encode.Encoder x
 encodeNoteMeta value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "author", Proto.Json.Encode.implicit "" Json.Encode.string value.author )
         ]
 
@@ -461,7 +461,7 @@ encodeNoteMeta value =
 -}
 encodeDraft : Draft -> Proto.Json.Encode.Encoder x
 encodeDraft value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
         , ( "revisions", Proto.Json.Encode.totalRepeated encodeDraftRevision_ value.revisions )
         , ( "outline", Proto.Json.Encode.totalOptional encodeDraftOutline value.outline )
@@ -479,7 +479,7 @@ encodeDraft_ (Draft_ value) =
 -}
 encodeDraftRevision : DraftRevision -> Proto.Json.Encode.Encoder x
 encodeDraftRevision value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "number", Proto.Json.Encode.implicit 0 Json.Encode.int value.number )
         , ( "basedOn", Proto.Json.Encode.totalOptional encodeDraft_ value.basedOn )
         ]
@@ -496,7 +496,7 @@ encodeDraftRevision_ (DraftRevision_ value) =
 -}
 encodeDraftOutline : DraftOutline -> Proto.Json.Encode.Encoder x
 encodeDraftOutline value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "heading", Proto.Json.Encode.implicit "" Json.Encode.string value.heading )
         , ( "children", Proto.Json.Encode.totalRepeated encodeDraftOutline_ value.children )
         ]
@@ -513,7 +513,7 @@ encodeDraftOutline_ (DraftOutline_ value) =
 -}
 encodeGetNoteRequest : GetNoteRequest -> Proto.Json.Encode.Encoder x
 encodeGetNoteRequest value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "id", Proto.Json.Encode.implicit "" Json.Encode.string value.id )
         ]
 
@@ -528,11 +528,11 @@ decodeNote : Json.Decode.Decoder Note
 decodeNote =
     Proto.Json.Decode.message
         (Json.Decode.succeed Note
-            |> Proto.Json.Decode.field "id" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "body" Nothing (Json.Decode.map Just decodeNoteBody)
-            |> Proto.Json.Decode.field "meta" Nothing (Json.Decode.map Just decodeNoteMeta)
-            |> Proto.Json.Decode.field "attachments" Dict.empty (Proto.Json.Decode.stringDict UnknownFieldsTargets.Archive.V1.decodeAttachment)
-            |> Proto.Json.Decode.field "card" Nothing (Json.Decode.map Just UnknownFieldsPlain.V1.decodeCard)
+            |> Proto.Json.Decode.fieldDirect "id" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "body" Nothing (Json.Decode.map Just decodeNoteBody)
+            |> Proto.Json.Decode.fieldDirect "meta" Nothing (Json.Decode.map Just decodeNoteMeta)
+            |> Proto.Json.Decode.fieldDirect "attachments" Dict.empty (Proto.Json.Decode.stringDict UnknownFieldsTargets.Archive.V1.decodeAttachment)
+            |> Proto.Json.Decode.fieldDirect "card" Nothing (Json.Decode.map Just UnknownFieldsPlain.V1.decodeCard)
             |> Proto.Json.Decode.oneof decodeNoteOrigin
             |> Json.Decode.map (\value -> value Proto.Unknown.empty)
         )
@@ -544,8 +544,8 @@ decodeNoteOrigin : Json.Decode.Decoder NoteOrigin
 decodeNoteOrigin =
     Proto.Json.Decode.members "origin"
         NoteOriginNotSet
-        [ Proto.Json.Decode.member "quoted" (Json.Decode.map NoteOriginQuoted decodeNoteBody)
-        , Proto.Json.Decode.member "source" (Json.Decode.map NoteOriginSource Proto.Json.Decode.string)
+        [ Proto.Json.Decode.memberDirect "quoted" (Json.Decode.map NoteOriginQuoted decodeNoteBody)
+        , Proto.Json.Decode.memberDirect "source" (Json.Decode.map NoteOriginSource Proto.Json.Decode.string)
         ]
 
 
@@ -555,8 +555,8 @@ decodeNoteBody : Json.Decode.Decoder NoteBody
 decodeNoteBody =
     Proto.Json.Decode.message
         (Json.Decode.succeed NoteBody
-            |> Proto.Json.Decode.field "text" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "spans" [] (Json.Decode.list decodeNoteBodySpan)
+            |> Proto.Json.Decode.fieldDirect "text" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "spans" [] (Json.Decode.list decodeNoteBodySpan)
         )
 
 
@@ -566,8 +566,8 @@ decodeNoteBodySpan : Json.Decode.Decoder NoteBodySpan
 decodeNoteBodySpan =
     Proto.Json.Decode.message
         (Json.Decode.succeed NoteBodySpan
-            |> Proto.Json.Decode.field "start" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.field "end" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.fieldDirect "start" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.fieldDirect "end" 0 Proto.Json.Decode.int32
         )
 
 
@@ -577,7 +577,7 @@ decodeNoteMeta : Json.Decode.Decoder NoteMeta
 decodeNoteMeta =
     Proto.Json.Decode.message
         (Json.Decode.succeed NoteMeta
-            |> Proto.Json.Decode.field "author" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "author" "" Proto.Json.Decode.string
             |> Json.Decode.map (\value -> value Proto.Unknown.empty)
         )
 
@@ -597,9 +597,9 @@ decodeNestedDraft =
         (\depth ->
             Proto.Json.Decode.message
                 (Json.Decode.succeed Draft
-                    |> Proto.Json.Decode.field "title" "" Proto.Json.Decode.string
-                    |> Proto.Json.Decode.field "revisions" [] (Json.Decode.list (Json.Decode.map DraftRevision_ (Json.Decode.lazy (\_ -> decodeNestedDraftRevision (depth + 1)))))
-                    |> Proto.Json.Decode.field "outline" Nothing (Json.Decode.map Just (decodeNestedDraftOutline (depth + 1)))
+                    |> Proto.Json.Decode.fieldDirect "title" "" Proto.Json.Decode.string
+                    |> Proto.Json.Decode.fieldDirect "revisions" [] (Json.Decode.list (Json.Decode.map DraftRevision_ (Json.Decode.lazy (\_ -> decodeNestedDraftRevision (depth + 1)))))
+                    |> Proto.Json.Decode.fieldDirect "outline" Nothing (Json.Decode.map Just (decodeNestedDraftOutline (depth + 1)))
                 )
         )
 
@@ -626,8 +626,8 @@ decodeNestedDraftRevision =
         (\depth ->
             Proto.Json.Decode.message
                 (Json.Decode.succeed DraftRevision
-                    |> Proto.Json.Decode.field "number" 0 Proto.Json.Decode.int32
-                    |> Proto.Json.Decode.fieldEither "basedOn" "based_on" Nothing (Json.Decode.map Just (Json.Decode.map Draft_ (Json.Decode.lazy (\_ -> decodeNestedDraft (depth + 1)))))
+                    |> Proto.Json.Decode.fieldDirect "number" 0 Proto.Json.Decode.int32
+                    |> Proto.Json.Decode.fieldEitherDirect "basedOn" "based_on" Nothing (Json.Decode.map Just (Json.Decode.map Draft_ (Json.Decode.lazy (\_ -> decodeNestedDraft (depth + 1)))))
                     |> Json.Decode.map (\value -> value Proto.Unknown.empty)
                 )
         )
@@ -655,8 +655,8 @@ decodeNestedDraftOutline =
         (\depth ->
             Proto.Json.Decode.message
                 (Json.Decode.succeed DraftOutline
-                    |> Proto.Json.Decode.field "heading" "" Proto.Json.Decode.string
-                    |> Proto.Json.Decode.field "children" [] (Json.Decode.list (Json.Decode.map DraftOutline_ (Json.Decode.lazy (\_ -> decodeNestedDraftOutline (depth + 1)))))
+                    |> Proto.Json.Decode.fieldDirect "heading" "" Proto.Json.Decode.string
+                    |> Proto.Json.Decode.fieldDirect "children" [] (Json.Decode.list (Json.Decode.map DraftOutline_ (Json.Decode.lazy (\_ -> decodeNestedDraftOutline (depth + 1)))))
                 )
         )
 
@@ -674,7 +674,7 @@ decodeGetNoteRequest : Json.Decode.Decoder GetNoteRequest
 decodeGetNoteRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed GetNoteRequest
-            |> Proto.Json.Decode.field "id" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "id" "" Proto.Json.Decode.string
             |> Json.Decode.map (\value -> value Proto.Unknown.empty)
         )
 

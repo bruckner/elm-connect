@@ -97,7 +97,7 @@ registry =
 -}
 encodeChunk : Chunk -> Proto.Json.Encode.Encoder x
 encodeChunk value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "data", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.data )
         ]
 
@@ -112,7 +112,7 @@ decodeChunk : Json.Decode.Decoder Chunk
 decodeChunk =
     Proto.Json.Decode.message
         (Json.Decode.succeed Chunk
-            |> Proto.Json.Decode.field "data" "" Proto.Json.Decode.bytes
+            |> Proto.Json.Decode.fieldDirect "data" "" Proto.Json.Decode.bytes
         )
 
 

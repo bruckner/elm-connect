@@ -230,7 +230,7 @@ encodeRole value =
 -}
 encodeMember : Member -> Proto.Json.Encode.Encoder x
 encodeMember value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -239,7 +239,7 @@ encodeMember value =
 -}
 encodeTeam : Team -> Proto.Json.Encode.Encoder x
 encodeTeam value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "labels", Proto.Json.Encode.dict identity Json.Encode.string value.labels )
         , ( "bySeat", Proto.Json.Encode.dict String.fromInt Json.Encode.string value.bySeat )
         , ( "scores", Proto.Json.Encode.dict String.fromInt Proto.Json.Encode.double value.scores )
@@ -290,7 +290,7 @@ decodeMember : Json.Decode.Decoder Member
 decodeMember =
     Proto.Json.Decode.message
         (Json.Decode.succeed Member
-            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
         )
 
 
@@ -300,20 +300,20 @@ decodeTeam : Json.Decode.Decoder Team
 decodeTeam =
     Proto.Json.Decode.message
         (Json.Decode.succeed Team
-            |> Proto.Json.Decode.field "labels" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.string)
-            |> Proto.Json.Decode.fieldEither "bySeat" "by_seat" Dict.empty (Proto.Json.Decode.int32Dict Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "scores" Dict.empty (Proto.Json.Decode.uint32Dict Proto.Json.Decode.double)
-            |> Proto.Json.Decode.field "flags" Dict.empty (Proto.Json.Decode.int32Dict Json.Decode.bool)
-            |> Proto.Json.Decode.field "totals" Dict.empty (Proto.Json.Decode.uint32Dict Proto.Json.Decode.int64)
-            |> Proto.Json.Decode.fieldEither "byId" "by_id" Dict.empty (Proto.Json.Decode.int64Dict Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "counts" Dict.empty (Proto.Json.Decode.uint64Dict Proto.Json.Decode.int32)
-            |> Proto.Json.Decode.field "members" Dict.empty (Proto.Json.Decode.stringDict decodeMember)
-            |> Proto.Json.Decode.field "roles" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.int32Dict decodeMaybeRole))
-            |> Proto.Json.Decode.fieldEither "byFlag" "by_flag" [] (Proto.Json.Decode.boolMap Proto.Json.Decode.string)
-            |> Proto.Json.Decode.fieldEither "byOffset" "by_offset" Dict.empty (Proto.Json.Decode.int32Dict Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "deltas" Dict.empty (Proto.Json.Decode.int64Dict Proto.Json.Decode.string)
-            |> Proto.Json.Decode.fieldEither "byHash" "by_hash" Dict.empty (Proto.Json.Decode.uint64Dict Proto.Json.Decode.string)
-            |> Proto.Json.Decode.fieldEither "byStamp" "by_stamp" Dict.empty (Proto.Json.Decode.int64Dict Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "labels" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldEitherDirect "bySeat" "by_seat" Dict.empty (Proto.Json.Decode.int32Dict Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "scores" Dict.empty (Proto.Json.Decode.uint32Dict Proto.Json.Decode.double)
+            |> Proto.Json.Decode.fieldDirect "flags" Dict.empty (Proto.Json.Decode.int32Dict Json.Decode.bool)
+            |> Proto.Json.Decode.fieldDirect "totals" Dict.empty (Proto.Json.Decode.uint32Dict Proto.Json.Decode.int64)
+            |> Proto.Json.Decode.fieldEitherDirect "byId" "by_id" Dict.empty (Proto.Json.Decode.int64Dict Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "counts" Dict.empty (Proto.Json.Decode.uint64Dict Proto.Json.Decode.int32)
+            |> Proto.Json.Decode.fieldDirect "members" Dict.empty (Proto.Json.Decode.stringDict decodeMember)
+            |> Proto.Json.Decode.fieldDirect "roles" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.int32Dict decodeMaybeRole))
+            |> Proto.Json.Decode.fieldEitherDirect "byFlag" "by_flag" [] (Proto.Json.Decode.boolMap Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldEitherDirect "byOffset" "by_offset" Dict.empty (Proto.Json.Decode.int32Dict Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "deltas" Dict.empty (Proto.Json.Decode.int64Dict Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldEitherDirect "byHash" "by_hash" Dict.empty (Proto.Json.Decode.uint64Dict Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldEitherDirect "byStamp" "by_stamp" Dict.empty (Proto.Json.Decode.int64Dict Proto.Json.Decode.string)
         )
 
 

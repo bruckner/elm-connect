@@ -158,7 +158,7 @@ registry =
 -}
 encodeChain : Chain -> Proto.Json.Encode.Encoder x
 encodeChain value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "label", Proto.Json.Encode.implicit "" Json.Encode.string value.label )
         , ( "next", Proto.Json.Encode.totalOptional encodeChain_ value.next )
         ]
@@ -175,7 +175,7 @@ encodeChain_ (Chain_ value) =
 -}
 encodeTree : Tree -> Proto.Json.Encode.Encoder x
 encodeTree value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "label", Proto.Json.Encode.implicit "" Json.Encode.string value.label )
         , ( "children", Proto.Json.Encode.totalRepeated encodeTree_ value.children )
         ]
@@ -207,8 +207,8 @@ decodeNestedChain =
         (\depth ->
             Proto.Json.Decode.message
                 (Json.Decode.succeed Chain
-                    |> Proto.Json.Decode.field "label" "" Proto.Json.Decode.string
-                    |> Proto.Json.Decode.field "next" Nothing (Json.Decode.map Just (Json.Decode.map Chain_ (Json.Decode.lazy (\_ -> decodeNestedChain (depth + 1)))))
+                    |> Proto.Json.Decode.fieldDirect "label" "" Proto.Json.Decode.string
+                    |> Proto.Json.Decode.fieldDirect "next" Nothing (Json.Decode.map Just (Json.Decode.map Chain_ (Json.Decode.lazy (\_ -> decodeNestedChain (depth + 1)))))
                     |> Json.Decode.map (\value -> value Proto.Unknown.empty)
                 )
         )
@@ -236,8 +236,8 @@ decodeNestedTree =
         (\depth ->
             Proto.Json.Decode.message
                 (Json.Decode.succeed Tree
-                    |> Proto.Json.Decode.field "label" "" Proto.Json.Decode.string
-                    |> Proto.Json.Decode.field "children" [] (Json.Decode.list (Json.Decode.map Tree_ (Json.Decode.lazy (\_ -> decodeNestedTree (depth + 1)))))
+                    |> Proto.Json.Decode.fieldDirect "label" "" Proto.Json.Decode.string
+                    |> Proto.Json.Decode.fieldDirect "children" [] (Json.Decode.list (Json.Decode.map Tree_ (Json.Decode.lazy (\_ -> decodeNestedTree (depth + 1)))))
                     |> Json.Decode.map (\value -> value Proto.Unknown.empty)
                 )
         )

@@ -551,7 +551,7 @@ encodeKind value =
 -}
 encodeGetMessageRequest : GetMessageRequest -> Proto.Json.Encode.Encoder x
 encodeGetMessageRequest value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "messageId", Proto.Json.Encode.implicit "" Json.Encode.string value.messageId )
         , ( "revision", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.revision )
         , ( "sub", Proto.Json.Encode.totalOptional encodeGetMessageRequestSubMessage value.sub )
@@ -564,7 +564,7 @@ encodeGetMessageRequest value =
 -}
 encodeGetMessageRequestSubMessage : GetMessageRequestSubMessage -> Proto.Json.Encode.Encoder x
 encodeGetMessageRequestSubMessage value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "subfield", Proto.Json.Encode.implicit "" Json.Encode.string value.subfield )
         ]
 
@@ -573,7 +573,7 @@ encodeGetMessageRequestSubMessage value =
 -}
 encodeMessage : Message -> Proto.Json.Encode.Encoder x
 encodeMessage value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "messageId", Proto.Json.Encode.implicit "" Json.Encode.string value.messageId )
         , ( "text", Proto.Json.Encode.implicit "" Json.Encode.string value.text )
         ]
@@ -583,7 +583,7 @@ encodeMessage value =
 -}
 encodeUpdateMessageRequest : UpdateMessageRequest -> Proto.Json.Encode.Encoder x
 encodeUpdateMessageRequest value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "messageId", Proto.Json.Encode.implicit "" Json.Encode.string value.messageId )
         , ( "message", Proto.Json.Encode.totalOptional encodeMessage value.message )
         ]
@@ -593,7 +593,7 @@ encodeUpdateMessageRequest value =
 -}
 encodeEverything : Everything -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeEverything value =
-    Proto.Json.Encode.checkedObject
+    Proto.Json.Encode.checkedObjectDirect
         [ Proto.Json.Encode.fields
             [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
             , ( "count", Proto.Json.Encode.implicit 0 Json.Encode.int value.count )
@@ -645,7 +645,7 @@ encodeEverythingChoice value =
 -}
 encodeInner : Inner -> Proto.Json.Encode.Encoder x
 encodeInner value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "a", Proto.Json.Encode.implicit "" Json.Encode.string value.a )
         , ( "deep", Proto.Json.Encode.totalOptional encodeDeep value.deep )
         ]
@@ -655,7 +655,7 @@ encodeInner value =
 -}
 encodeDeep : Deep -> Proto.Json.Encode.Encoder x
 encodeDeep value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "b", Proto.Json.Encode.implicit 0 Json.Encode.int value.b )
         , ( "c", Proto.Json.Encode.repeated Json.Encode.string value.c )
         ]
@@ -665,7 +665,7 @@ encodeDeep value =
 -}
 encodeFileRequest : FileRequest -> Proto.Json.Encode.Encoder x
 encodeFileRequest value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "path", Proto.Json.Encode.implicit "" Json.Encode.string value.path )
         ]
 
@@ -674,7 +674,7 @@ encodeFileRequest value =
 -}
 encodeResource : Resource -> Proto.Json.Encode.Encoder x
 encodeResource value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         , ( "displayName", Proto.Json.Encode.implicit "" Json.Encode.string value.displayName )
         , ( "labels", Proto.Json.Encode.dict identity Json.Encode.string value.labels )
@@ -687,7 +687,7 @@ encodeResource value =
 -}
 encodeUpdateResourceRequest : UpdateResourceRequest -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeUpdateResourceRequest value =
-    Proto.Json.Encode.checkedObject
+    Proto.Json.Encode.checkedObjectDirect
         [ Proto.Json.Encode.fields
             [ ( "resource", Proto.Json.Encode.totalOptional encodeResource value.resource )
             ]
@@ -732,11 +732,11 @@ decodeGetMessageRequest : Json.Decode.Decoder GetMessageRequest
 decodeGetMessageRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed GetMessageRequest
-            |> Proto.Json.Decode.fieldEither "messageId" "message_id" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "revision" "0" Proto.Json.Decode.int64
-            |> Proto.Json.Decode.field "sub" Nothing (Json.Decode.map Just decodeGetMessageRequestSubMessage)
-            |> Proto.Json.Decode.fieldEither "userId" "user_id" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEitherDirect "messageId" "message_id" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "revision" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.fieldDirect "sub" Nothing (Json.Decode.map Just decodeGetMessageRequestSubMessage)
+            |> Proto.Json.Decode.fieldEitherDirect "userId" "user_id" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
         )
 
 
@@ -746,7 +746,7 @@ decodeGetMessageRequestSubMessage : Json.Decode.Decoder GetMessageRequestSubMess
 decodeGetMessageRequestSubMessage =
     Proto.Json.Decode.message
         (Json.Decode.succeed GetMessageRequestSubMessage
-            |> Proto.Json.Decode.field "subfield" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "subfield" "" Proto.Json.Decode.string
         )
 
 
@@ -756,8 +756,8 @@ decodeMessage : Json.Decode.Decoder Message
 decodeMessage =
     Proto.Json.Decode.message
         (Json.Decode.succeed Message
-            |> Proto.Json.Decode.fieldEither "messageId" "message_id" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "text" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEitherDirect "messageId" "message_id" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "text" "" Proto.Json.Decode.string
         )
 
 
@@ -767,8 +767,8 @@ decodeUpdateMessageRequest : Json.Decode.Decoder UpdateMessageRequest
 decodeUpdateMessageRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed UpdateMessageRequest
-            |> Proto.Json.Decode.fieldEither "messageId" "message_id" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "message" Nothing (Json.Decode.map Just decodeMessage)
+            |> Proto.Json.Decode.fieldEitherDirect "messageId" "message_id" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "message" Nothing (Json.Decode.map Just decodeMessage)
         )
 
 
@@ -778,26 +778,26 @@ decodeEverything : Json.Decode.Decoder Everything
 decodeEverything =
     Proto.Json.Decode.message
         (Json.Decode.succeed Everything
-            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "count" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.field "big" "0" Proto.Json.Decode.int64
-            |> Proto.Json.Decode.field "ubig" "0" Proto.Json.Decode.uint64
-            |> Proto.Json.Decode.field "flag" False Json.Decode.bool
-            |> Proto.Json.Decode.field "ratio" 0.0 Proto.Json.Decode.double
-            |> Proto.Json.Decode.field "scale" 0.0 Proto.Json.Decode.float
-            |> Proto.Json.Decode.field "data" "" Proto.Json.Decode.bytes
-            |> Proto.Json.Decode.field "kind" KindUnspecified decodeKind
-            |> Proto.Json.Decode.field "tags" [] (Json.Decode.list Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "kinds" [] (Proto.Json.Decode.filteredList decodeMaybeKind)
-            |> Proto.Json.Decode.field "numbers" [] (Json.Decode.list Proto.Json.Decode.int32)
-            |> Proto.Json.Decode.fieldEither "maybeCount" "maybe_count" Nothing (Json.Decode.map Just Proto.Json.Decode.int32)
-            |> Proto.Json.Decode.fieldEither "maybeName" "maybe_name" Nothing (Json.Decode.map Just Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "at" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
-            |> Proto.Json.Decode.field "wait" Nothing (Json.Decode.map Just Proto.Json.Decode.duration)
-            |> Proto.Json.Decode.field "mask" Nothing (Json.Decode.map Just Proto.Json.Decode.fieldMask)
-            |> Proto.Json.Decode.field "limit" Nothing (Json.Decode.map Just Proto.Json.Decode.int32)
-            |> Proto.Json.Decode.field "label" Nothing (Json.Decode.map Just Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "inner" Nothing (Json.Decode.map Just decodeInner)
+            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "count" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.fieldDirect "big" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.fieldDirect "ubig" "0" Proto.Json.Decode.uint64
+            |> Proto.Json.Decode.fieldDirect "flag" False Json.Decode.bool
+            |> Proto.Json.Decode.fieldDirect "ratio" 0.0 Proto.Json.Decode.double
+            |> Proto.Json.Decode.fieldDirect "scale" 0.0 Proto.Json.Decode.float
+            |> Proto.Json.Decode.fieldDirect "data" "" Proto.Json.Decode.bytes
+            |> Proto.Json.Decode.fieldDirect "kind" KindUnspecified decodeKind
+            |> Proto.Json.Decode.fieldDirect "tags" [] (Json.Decode.list Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "kinds" [] (Proto.Json.Decode.filteredList decodeMaybeKind)
+            |> Proto.Json.Decode.fieldDirect "numbers" [] (Json.Decode.list Proto.Json.Decode.int32)
+            |> Proto.Json.Decode.fieldEitherDirect "maybeCount" "maybe_count" Nothing (Json.Decode.map Just Proto.Json.Decode.int32)
+            |> Proto.Json.Decode.fieldEitherDirect "maybeName" "maybe_name" Nothing (Json.Decode.map Just Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "at" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
+            |> Proto.Json.Decode.fieldDirect "wait" Nothing (Json.Decode.map Just Proto.Json.Decode.duration)
+            |> Proto.Json.Decode.fieldDirect "mask" Nothing (Json.Decode.map Just Proto.Json.Decode.fieldMask)
+            |> Proto.Json.Decode.fieldDirect "limit" Nothing (Json.Decode.map Just Proto.Json.Decode.int32)
+            |> Proto.Json.Decode.fieldDirect "label" Nothing (Json.Decode.map Just Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "inner" Nothing (Json.Decode.map Just decodeInner)
             |> Proto.Json.Decode.oneof decodeEverythingChoice
         )
 
@@ -808,8 +808,8 @@ decodeEverythingChoice : Json.Decode.Decoder EverythingChoice
 decodeEverythingChoice =
     Proto.Json.Decode.members "choice"
         EverythingChoiceNotSet
-        [ Proto.Json.Decode.member "text" (Json.Decode.map EverythingChoiceText Proto.Json.Decode.string)
-        , Proto.Json.Decode.member "number" (Json.Decode.map EverythingChoiceNumber Proto.Json.Decode.int32)
+        [ Proto.Json.Decode.memberDirect "text" (Json.Decode.map EverythingChoiceText Proto.Json.Decode.string)
+        , Proto.Json.Decode.memberDirect "number" (Json.Decode.map EverythingChoiceNumber Proto.Json.Decode.int32)
         ]
 
 
@@ -819,8 +819,8 @@ decodeInner : Json.Decode.Decoder Inner
 decodeInner =
     Proto.Json.Decode.message
         (Json.Decode.succeed Inner
-            |> Proto.Json.Decode.field "a" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "deep" Nothing (Json.Decode.map Just decodeDeep)
+            |> Proto.Json.Decode.fieldDirect "a" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "deep" Nothing (Json.Decode.map Just decodeDeep)
         )
 
 
@@ -830,8 +830,8 @@ decodeDeep : Json.Decode.Decoder Deep
 decodeDeep =
     Proto.Json.Decode.message
         (Json.Decode.succeed Deep
-            |> Proto.Json.Decode.field "b" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.field "c" [] (Json.Decode.list Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "b" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.fieldDirect "c" [] (Json.Decode.list Proto.Json.Decode.string)
         )
 
 
@@ -841,7 +841,7 @@ decodeFileRequest : Json.Decode.Decoder FileRequest
 decodeFileRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed FileRequest
-            |> Proto.Json.Decode.field "path" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "path" "" Proto.Json.Decode.string
         )
 
 
@@ -851,11 +851,11 @@ decodeResource : Json.Decode.Decoder Resource
 decodeResource =
     Proto.Json.Decode.message
         (Json.Decode.succeed Resource
-            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEither "displayName" "display_name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "labels" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "kinds" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.int64Dict decodeMaybeKind))
-            |> Proto.Json.Decode.field "weights" [] (Proto.Json.Decode.boolMap Proto.Json.Decode.double)
+            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEitherDirect "displayName" "display_name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "labels" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "kinds" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.int64Dict decodeMaybeKind))
+            |> Proto.Json.Decode.fieldDirect "weights" [] (Proto.Json.Decode.boolMap Proto.Json.Decode.double)
         )
 
 
@@ -865,8 +865,8 @@ decodeUpdateResourceRequest : Json.Decode.Decoder UpdateResourceRequest
 decodeUpdateResourceRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed UpdateResourceRequest
-            |> Proto.Json.Decode.field "resource" Nothing (Json.Decode.map Just decodeResource)
-            |> Proto.Json.Decode.fieldEither "updateMask" "update_mask" Nothing (Json.Decode.map Just Proto.Json.Decode.fieldMask)
+            |> Proto.Json.Decode.fieldDirect "resource" Nothing (Json.Decode.map Just decodeResource)
+            |> Proto.Json.Decode.fieldEitherDirect "updateMask" "update_mask" Nothing (Json.Decode.map Just Proto.Json.Decode.fieldMask)
         )
 
 

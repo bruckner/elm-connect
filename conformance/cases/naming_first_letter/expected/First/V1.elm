@@ -189,7 +189,7 @@ registry =
 -}
 encodeURLPath : URLPath -> Proto.Json.Encode.Encoder x
 encodeURLPath value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         [ ( "Label", Proto.Json.Encode.implicit "" Json.Encode.string value.label )
         , ( "ID", Proto.Json.Encode.implicit "" Json.Encode.string value.id )
         , ( "URL", Proto.Json.Encode.implicit "" Json.Encode.string value.url )
@@ -211,7 +211,7 @@ encodeURLPath value =
 -}
 encodeLink : Link -> Proto.Json.Encode.Encoder x
 encodeLink value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectDirect
         ([ ( "Label", Proto.Json.Encode.implicit "" Json.Encode.string value.label )
          ]
             ++ encodeLinkTarget value.target
@@ -245,20 +245,20 @@ decodeURLPath : Json.Decode.Decoder URLPath
 decodeURLPath =
     Proto.Json.Decode.message
         (Json.Decode.succeed URLPath
-            |> Proto.Json.Decode.field "Label" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "ID" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "URL" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "URLPath" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "HTTPRequest" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "XCoord" 0.0 Proto.Json.Decode.double
-            |> Proto.Json.Decode.field "ABCDef" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEither "Internal" "_internal" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEither "displayName" "display_name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "Type" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "IDs" [] (Json.Decode.list Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "URLs" [] (Json.Decode.list Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "APIs" [] (Json.Decode.list Proto.Json.Decode.string)
-            |> Proto.Json.Decode.field "UUIDs" [] (Json.Decode.list Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "Label" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "ID" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "URL" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "URLPath" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "HTTPRequest" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "XCoord" 0.0 Proto.Json.Decode.double
+            |> Proto.Json.Decode.fieldDirect "ABCDef" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEitherDirect "Internal" "_internal" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEitherDirect "displayName" "display_name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "Type" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldDirect "IDs" [] (Json.Decode.list Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "URLs" [] (Json.Decode.list Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "APIs" [] (Json.Decode.list Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldDirect "UUIDs" [] (Json.Decode.list Proto.Json.Decode.string)
         )
 
 
@@ -268,7 +268,7 @@ decodeLink : Json.Decode.Decoder Link
 decodeLink =
     Proto.Json.Decode.message
         (Json.Decode.succeed Link
-            |> Proto.Json.Decode.fieldEither "Label" "__Label" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEitherDirect "Label" "__Label" "" Proto.Json.Decode.string
             |> Proto.Json.Decode.oneof decodeLinkTarget
         )
 
@@ -279,8 +279,8 @@ decodeLinkTarget : Json.Decode.Decoder LinkTarget
 decodeLinkTarget =
     Proto.Json.Decode.members "Target"
         LinkTargetNotSet
-        [ Proto.Json.Decode.member "URL" (Json.Decode.map LinkTargetURL Proto.Json.Decode.string)
-        , Proto.Json.Decode.member "Count" (Json.Decode.map LinkTargetCount Proto.Json.Decode.int32)
+        [ Proto.Json.Decode.memberDirect "URL" (Json.Decode.map LinkTargetURL Proto.Json.Decode.string)
+        , Proto.Json.Decode.memberDirect "Count" (Json.Decode.map LinkTargetCount Proto.Json.Decode.int32)
         ]
 
 
