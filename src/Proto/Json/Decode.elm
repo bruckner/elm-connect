@@ -625,7 +625,8 @@ probe name json =
 
 {-| Whether `name` is a property every object inherits from `Object.prototype`.
 The generator keeps the same list (`INHERITED` in its `emit.rs`), to choose
-the `…Own` steps.
+the `…Own` steps; its test `the_inherited_names_are_the_runtimes` fails when
+the two differ.
 -}
 isInherited : String -> Bool
 isInherited name =

@@ -1043,7 +1043,8 @@ impl Emitter {
 /// `Object.prototype`, which `Json.Decode.field` would find with `in` in
 /// any object: a field read under such a name takes the `Own` form of its
 /// runtime step, which looks it up among the object's own keys. The list
-/// is `Proto.Json.Decode.isInherited`'s.
+/// is `Proto.Json.Decode.isInherited`'s, and the test
+/// `the_inherited_names_are_the_runtimes` fails when the two differ.
 const INHERITED: [&str; 12] = [
     "__proto__",
     "__defineGetter__",
@@ -1134,6 +1135,41 @@ mod tests {
         );
         // Only the exact property names are inherited.
         assert!(!inherited("Constructor") && !inherited("proto") && !inherited("to_string"));
+    }
+
+    /// The names `Proto.Json.Decode.isInherited` matches: each `"name" ->`
+    /// branch of its `case` that gives `True`.
+    fn runtime_inherited_names() -> Vec<String> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../src/Proto/Json/Decode.elm");
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+        let start = text
+            .find("\nisInherited name =")
+            .expect("Proto.Json.Decode defines isInherited");
+        let body = &text[start..];
+        let end = body.find("\n\n\n").unwrap_or(body.len());
+        body[..end]
+            .lines()
+            .filter_map(|line| {
+                line.trim()
+                    .strip_prefix('"')?
+                    .strip_suffix("\" ->")
+                    .map(str::to_owned)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_inherited_names_are_the_runtimes() {
+        let mut runtime = runtime_inherited_names();
+        let mut generator: Vec<String> = INHERITED.iter().map(|name| (*name).to_owned()).collect();
+        runtime.sort();
+        generator.sort();
+        assert_eq!(
+            generator, runtime,
+            "the generator's INHERITED and Proto.Json.Decode.isInherited list different names"
+        );
     }
 
     #[test]
