@@ -202,9 +202,11 @@ json-only-check:
 # one links code a feature it does not use installs: a generated call over a
 # protocol with no size limit, from a client with no retry policy, must hold
 # neither the limits' error texts nor the clock the retry loop reads
-# (`_Time_now`, which brings elm/time's kernel); a message with a field a JSON
-# write can refuse and no `Any`, written as JSON, must hold none of the JSON
-# writer's slow path, which only an `Any` reaches. The bare `elm make`
+# (`_Time_now`, which brings elm/time's kernel), and, its messages having no
+# field named after a property every JavaScript object inherits, neither the
+# test for those names nor the `__proto__`-safe object writer; a message with
+# a field a JSON write can refuse and no `Any`, written as JSON, must hold none
+# of the JSON writer's slow path, which only an `Any` reaches. The bare `elm make`
 # resolves dependencies first, as in elm-check.
 pay-for-use-check:
     #!/usr/bin/env bash
@@ -222,9 +224,11 @@ pay-for-use-check:
     elm make src/Plain.elm --optimize --output=elm-stuff/Plain.js >/dev/null
     found Plain 'is larger than configured [a-zA-Z]+' "the size limits' error texts"
     found Plain '_Time_now' "the retry loop's clock"
+    found Plain 'Proto\$Json\$Decode\$(isInherited|spelledAmongOwnKeys)\b' "the test for inherited key names"
+    found Plain 'Proto\$Json\$Encode\$(objectOf|objectOfKeys)\b' "the __proto__-safe object writer"
     elm make src/Checked.elm --optimize --output=elm-stuff/Checked.js >/dev/null
     found Checked 'Proto\$Json\$Encode\$(slow[A-Za-z]+|repeatedSlow)' "the JSON writer's slow path"
-    [ $status = 0 ] && echo "pay-for-use-check: no limit texts, clock or JSON slow path where unused"
+    [ $status = 0 ] && echo "pay-for-use-check: no limit texts, clock, inherited-name test or JSON slow path where unused"
     exit $status
 
 snippets:
