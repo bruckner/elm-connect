@@ -256,7 +256,7 @@ registry =
 -}
 encodeItem : Item -> Proto.Json.Encode.Encoder x
 encodeItem value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         , ( "price", Proto.Json.Encode.implicit 0 Json.Encode.int value.price )
         ]
@@ -266,7 +266,7 @@ encodeItem value =
 -}
 encodeListItemsRequest : ListItemsRequest -> Proto.Json.Encode.Encoder x
 encodeListItemsRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "pageSize", Proto.Json.Encode.implicit 0 Json.Encode.int value.pageSize )
         , ( "filter", Proto.Json.Encode.implicit "" Json.Encode.string value.filter )
         ]
@@ -276,7 +276,7 @@ encodeListItemsRequest value =
 -}
 encodeListItemsResponse : ListItemsResponse -> Proto.Json.Encode.Encoder x
 encodeListItemsResponse value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "items", Proto.Json.Encode.totalRepeated encodeItem value.items )
         ]
 
@@ -285,7 +285,7 @@ encodeListItemsResponse value =
 -}
 encodeTallyRequest : TallyRequest -> Proto.Json.Encode.Encoder x
 encodeTallyRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "day", Proto.Json.Encode.implicit "" Json.Encode.string value.day )
         , ( "closed", Proto.Json.Encode.implicit False Json.Encode.bool value.closed )
         ]
@@ -295,7 +295,7 @@ encodeTallyRequest value =
 -}
 encodeTally : Tally -> Proto.Json.Encode.Encoder x
 encodeTally value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "total", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.total )
         ]
 
@@ -304,7 +304,7 @@ encodeTally value =
 -}
 encodeFindRequest : FindRequest -> Proto.Json.Encode.Encoder x
 encodeFindRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "query", Proto.Json.Encode.implicit "" Json.Encode.string value.query )
         , ( "limit", Proto.Json.Encode.implicit 0 Json.Encode.int value.limit )
         ]
@@ -320,8 +320,8 @@ decodeItem : Json.Decode.Decoder Item
 decodeItem =
     Proto.Json.Decode.message
         (Json.Decode.succeed Item
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "price" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "price" 0 Proto.Json.Decode.int32
         )
 
 
@@ -331,8 +331,8 @@ decodeListItemsRequest : Json.Decode.Decoder ListItemsRequest
 decodeListItemsRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed ListItemsRequest
-            |> Proto.Json.Decode.fieldEitherDirect "pageSize" "page_size" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "filter" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "pageSize" "page_size" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "filter" "" Proto.Json.Decode.string
         )
 
 
@@ -342,7 +342,7 @@ decodeListItemsResponse : Json.Decode.Decoder ListItemsResponse
 decodeListItemsResponse =
     Proto.Json.Decode.message
         (Json.Decode.succeed ListItemsResponse
-            |> Proto.Json.Decode.fieldDirect "items" [] (Json.Decode.list decodeItem)
+            |> Proto.Json.Decode.field "items" [] (Json.Decode.list decodeItem)
         )
 
 
@@ -352,8 +352,8 @@ decodeTallyRequest : Json.Decode.Decoder TallyRequest
 decodeTallyRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed TallyRequest
-            |> Proto.Json.Decode.fieldDirect "day" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "closed" False Json.Decode.bool
+            |> Proto.Json.Decode.field "day" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "closed" False Json.Decode.bool
         )
 
 
@@ -363,7 +363,7 @@ decodeTally : Json.Decode.Decoder Tally
 decodeTally =
     Proto.Json.Decode.message
         (Json.Decode.succeed Tally
-            |> Proto.Json.Decode.fieldDirect "total" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.field "total" "0" Proto.Json.Decode.int64
         )
 
 
@@ -373,8 +373,8 @@ decodeFindRequest : Json.Decode.Decoder FindRequest
 decodeFindRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed FindRequest
-            |> Proto.Json.Decode.fieldDirect "query" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "limit" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "query" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "limit" 0 Proto.Json.Decode.int32
         )
 
 

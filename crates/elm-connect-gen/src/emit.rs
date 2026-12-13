@@ -112,12 +112,12 @@
 //!   that the JSON is an object, and the steps trust it. A missing or `null`
 //!   field reads as its proto3 zero value. A field whose JSON name differs
 //!   from its proto name uses `Proto.Json.Decode.fieldEither`, which accepts
-//!   both keys (design §3.4). A field none of whose names is a property
-//!   every JavaScript object inherits ([`inherited`]) reads through the
-//!   `Direct` form of its step (`fieldDirect`), which skips the runtime's
-//!   test for those names, and a message none of whose keys is `__proto__`
-//!   is written with `objectDirect` or `checkedObjectDirect`; a program
-//!   whose messages have no such name carries none of the test.
+//!   both keys (design §3.4). These steps read a key as given; a field
+//!   either of whose names is a property every JavaScript object inherits
+//!   ([`inherited`]) reads through the `Own` form of its step (`fieldOwn`),
+//!   which looks the key up among the object's own keys, and a message
+//!   with a `__proto__` key is written with `objectWithProto` or
+//!   `checkedObjectWithProto`, which keep it.
 //! - A field with presence (proto3 `optional`, or message-typed) is a
 //!   `Maybe`: `Nothing` is left out, and an absent or `null` field
 //!   decodes as `Nothing`. A repeated field is a `List`, encoded as an
@@ -697,8 +697,8 @@ struct Emitter {
     /// depth.
     counted: Counted,
     /// The messages whose JSON write can be refused, whose encoders are
-    /// built with `Proto.Json.Encode.checkedObject` (or its `Direct` form); the
-    /// others are written by plain code and wrapped once.
+    /// built with `Proto.Json.Encode.checkedObject`; the others are written by plain
+    /// code and wrapped once.
     write_reach: AnyReach,
     /// The options as the header's second line records them.
     recorded: String,
@@ -1041,48 +1041,50 @@ impl Emitter {
 
 /// Whether `name` is a property every JavaScript object inherits from
 /// `Object.prototype`, which `Json.Decode.field` would find with `in` in
-/// any object: a field read under such a name takes the runtime's step
-/// that looks it up among the object's own keys, and the others its
-/// `Direct` form. The list is `Proto.Json.Decode.isInherited`'s.
+/// any object: a field read under such a name takes the `Own` form of its
+/// runtime step, which looks it up among the object's own keys. The list
+/// is `Proto.Json.Decode.isInherited`'s.
+const INHERITED: [&str; 12] = [
+    "__proto__",
+    "__defineGetter__",
+    "__defineSetter__",
+    "__lookupGetter__",
+    "__lookupSetter__",
+    "constructor",
+    "hasOwnProperty",
+    "isPrototypeOf",
+    "propertyIsEnumerable",
+    "toLocaleString",
+    "toString",
+    "valueOf",
+];
+
+/// Whether `name` is one of [`INHERITED`].
 fn inherited(name: &str) -> bool {
-    matches!(
-        name,
-        "__proto__"
-            | "__defineGetter__"
-            | "__defineSetter__"
-            | "__lookupGetter__"
-            | "__lookupSetter__"
-            | "constructor"
-            | "hasOwnProperty"
-            | "isPrototypeOf"
-            | "propertyIsEnumerable"
-            | "toLocaleString"
-            | "toString"
-            | "valueOf"
-    )
+    INHERITED.contains(&name)
 }
 
 /// The runtime step for a field or member read under `json_name` and
 /// `proto_name`: `one` or `either` (when the names differ), with the suffix
-/// `Direct` when neither name is [`inherited`].
+/// `Own` when either name is [`inherited`].
 fn json_step(one: &str, either: &str, json_name: &str, proto_name: &str) -> String {
     let step = if json_name == proto_name { one } else { either };
     if inherited(json_name) || inherited(proto_name) {
-        step.to_owned()
+        format!("{step}Own")
     } else {
-        format!("{step}Direct")
+        step.to_owned()
     }
 }
 
-/// The runtime's object writer for a message with these keys:
-/// `objectDirect` (or `checkedObjectDirect`) unless one of them is
-/// `__proto__`, which only the forms without the suffix keep.
+/// The runtime's object writer for a message with these keys: `object`
+/// (or `checkedObject`), or its `WithProto` form when one of them is
+/// `__proto__`, which only that form keeps.
 fn object_writer<'k>(checked: bool, mut keys: impl Iterator<Item = &'k str>) -> &'static str {
     match (checked, keys.any(|key| key == "__proto__")) {
-        (false, false) => "objectDirect",
-        (false, true) => "object",
-        (true, false) => "checkedObjectDirect",
-        (true, true) => "checkedObject",
+        (false, false) => "object",
+        (false, true) => "objectWithProto",
+        (true, false) => "checkedObject",
+        (true, true) => "checkedObjectWithProto",
     }
 }
 
@@ -1107,53 +1109,50 @@ mod tests {
     use crate::options::Int64;
 
     #[test]
-    fn a_field_is_read_directly_unless_a_name_is_inherited() {
-        assert_eq!(
-            json_step("field", "fieldEither", "title", "title"),
-            "fieldDirect"
-        );
+    fn a_field_is_read_among_own_keys_when_a_name_is_inherited() {
+        assert_eq!(json_step("field", "fieldEither", "title", "title"), "field");
         assert_eq!(
             json_step("field", "fieldEither", "displayName", "display_name"),
-            "fieldEitherDirect"
-        );
-        assert_eq!(
-            json_step("field", "fieldEither", "constructor", "constructor"),
-            "field"
-        );
-        // Either name inherited keeps the checking step.
-        assert_eq!(
-            json_step("field", "fieldEither", "toString", "to_string"),
             "fieldEither"
         );
         assert_eq!(
+            json_step("field", "fieldEither", "constructor", "constructor"),
+            "fieldOwn"
+        );
+        // Either name inherited takes the own-keys step.
+        assert_eq!(
+            json_step("field", "fieldEither", "toString", "to_string"),
+            "fieldEitherOwn"
+        );
+        assert_eq!(
             json_step("member", "memberEither", "__proto__", "key"),
-            "memberEither"
+            "memberEitherOwn"
         );
         assert_eq!(
             json_step("nullMember", "nullMemberEither", "note", "note"),
-            "nullMemberDirect"
+            "nullMember"
         );
         // Only the exact property names are inherited.
         assert!(!inherited("Constructor") && !inherited("proto") && !inherited("to_string"));
     }
 
     #[test]
-    fn a_message_is_written_directly_unless_a_key_is_proto() {
+    fn a_message_with_a_proto_key_is_written_keeping_it() {
         assert_eq!(
             object_writer(false, ["a", "constructor"].into_iter()),
-            "objectDirect"
-        );
-        assert_eq!(
-            object_writer(true, ["toString"].into_iter()),
-            "checkedObjectDirect"
-        );
-        assert_eq!(
-            object_writer(false, ["a", "__proto__"].into_iter()),
             "object"
         );
         assert_eq!(
-            object_writer(true, ["__proto__"].into_iter()),
+            object_writer(true, ["toString"].into_iter()),
             "checkedObject"
+        );
+        assert_eq!(
+            object_writer(false, ["a", "__proto__"].into_iter()),
+            "objectWithProto"
+        );
+        assert_eq!(
+            object_writer(true, ["__proto__"].into_iter()),
+            "checkedObjectWithProto"
         );
     }
 
@@ -1367,9 +1366,8 @@ mod tests {
                 "{printed}"
             );
             assert!(
-                printed.contains(
-                    r#"Proto.Json.Decode.fieldDirect "status" StatusUnspecified decodeStatus"#
-                ),
+                printed
+                    .contains(r#"Proto.Json.Decode.field "status" StatusUnspecified decodeStatus"#),
                 "{printed}"
             );
             assert!(
@@ -1402,9 +1400,7 @@ mod tests {
                 "{printed}"
             );
             assert!(
-                printed.contains(
-                    r#"Proto.Json.Decode.fieldDirect "previous" Nothing decodeMaybeStatus"#
-                ),
+                printed.contains(r#"Proto.Json.Decode.field "previous" Nothing decodeMaybeStatus"#),
                 "{printed}"
             );
             assert!(
@@ -1422,7 +1418,7 @@ mod tests {
         let printed = printed(&one, "");
         assert!(
             printed.contains(
-                r#"Proto.Json.Decode.fieldDirect "history" [] (Proto.Json.Decode.filteredList decodeMaybeStatus)"#
+                r#"Proto.Json.Decode.field "history" [] (Proto.Json.Decode.filteredList decodeMaybeStatus)"#
             ),
             "{printed}"
         );
@@ -1479,13 +1475,13 @@ mod tests {
         );
         assert!(
             printed.contains(
-                r#"Proto.Json.Decode.memberDirect "settled" (Json.Decode.map (Maybe.map TaskStateSettled) decodeMaybeStatus)"#
+                r#"Proto.Json.Decode.member "settled" (Json.Decode.map (Maybe.map TaskStateSettled) decodeMaybeStatus)"#
             ),
             "{printed}"
         );
         assert!(
             printed.contains(
-                r#"Proto.Json.Decode.memberDirect "note" (Json.Decode.map (TaskStateNote >> Just) Proto.Json.Decode.string)"#
+                r#"Proto.Json.Decode.member "note" (Json.Decode.map (TaskStateNote >> Just) Proto.Json.Decode.string)"#
             ),
             "{printed}"
         );
@@ -1588,9 +1584,7 @@ mod tests {
                 "{printed}"
             );
             assert!(
-                printed.contains(
-                    r#"Proto.Json.Decode.fieldDirect "previous" Nothing decodeMaybeStatus"#
-                ),
+                printed.contains(r#"Proto.Json.Decode.field "previous" Nothing decodeMaybeStatus"#),
                 "{printed}"
             );
             assert!(
@@ -1688,7 +1682,7 @@ mod tests {
         assert_eq!(imports, ["Proto.Field", "Proto.Message", "Proto.Version"]);
 
         // An empty message's decoder is `Proto.Json.Decode.emptyMessage` and
-        // its encoder `Proto.Json.Encode.objectDirect []`; it has no fields to
+        // its encoder `Proto.Json.Encode.object []`; it has no fields to
         // describe, so no `Proto.Field`, and writes no elm/json value, so no
         // `Json.Encode`.
         let empty = package(vec![message("E", Vec::new())]);
@@ -1913,7 +1907,7 @@ mod tests {
         assert!(printed.contains("level : Other.V1.Level"), "{printed}");
         assert!(
             printed.contains(
-                r#"Proto.Json.Decode.fieldDirect "level" Other.V1.LevelNone Other.V1.decodeLevel"#
+                r#"Proto.Json.Decode.field "level" Other.V1.LevelNone Other.V1.decodeLevel"#
             ),
             "{printed}"
         );

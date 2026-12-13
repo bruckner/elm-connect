@@ -1,4 +1,4 @@
-module Proto.JsonDirectTest exposing (suite)
+module Proto.JsonOwnTest exposing (suite)
 
 import Expect
 import Json.Decode
@@ -10,8 +10,8 @@ import Test exposing (Test, describe, test)
 import Time
 
 
-{-| Objects the direct steps and the checking steps must read alike, for
-names no object inherits: each name present, absent, `null` or of the wrong
+{-| Objects the steps and their `…Own` forms must read alike, for names no
+object inherits: each name present, absent, `null` or of the wrong
 type, both spellings at once, own keys named like inherited properties beside
 them, and `__proto__` as a key of the input.
 -}
@@ -50,8 +50,33 @@ note =
     Json.Decode.map (\n -> "note " ++ Maybe.withDefault "null" (Maybe.map String.fromInt n)) (Json.Decode.nullable Json.Decode.int)
 
 
-safe : Json.Decode.Decoder Read
-safe =
+own : Json.Decode.Decoder Read
+own =
+    Proto.Json.Decode.message
+        (Json.Decode.succeed Read
+            |> Proto.Json.Decode.fieldOwn "title" "" Json.Decode.string
+            |> Proto.Json.Decode.fieldEitherOwn "displayName" "display_name" "" Json.Decode.string
+            |> Proto.Json.Decode.nullFieldOwn "count" (Json.Decode.nullable Json.Decode.int)
+            |> Proto.Json.Decode.nullFieldEitherOwn "label" "the_label" (Json.Decode.nullable Json.Decode.int)
+            |> Proto.Json.Decode.oneof
+                (Proto.Json.Decode.members "kind"
+                    "unset"
+                    [ Proto.Json.Decode.memberOwn "text" (Json.Decode.map ((++) "text ") Json.Decode.string)
+                    , Proto.Json.Decode.memberEitherOwn "pageCount" "page_count" (Json.Decode.map (\n -> "pageCount " ++ String.fromInt n) Json.Decode.int)
+                    ]
+                )
+            |> Proto.Json.Decode.oneof
+                (Proto.Json.Decode.members "other"
+                    "unset"
+                    [ Proto.Json.Decode.nullMemberOwn "note" note
+                    , Proto.Json.Decode.nullMemberEitherOwn "noteToo" "note_too" note
+                    ]
+                )
+        )
+
+
+plain : Json.Decode.Decoder Read
+plain =
     Proto.Json.Decode.message
         (Json.Decode.succeed Read
             |> Proto.Json.Decode.field "title" "" Json.Decode.string
@@ -70,31 +95,6 @@ safe =
                     "unset"
                     [ Proto.Json.Decode.nullMember "note" note
                     , Proto.Json.Decode.nullMemberEither "noteToo" "note_too" note
-                    ]
-                )
-        )
-
-
-direct : Json.Decode.Decoder Read
-direct =
-    Proto.Json.Decode.message
-        (Json.Decode.succeed Read
-            |> Proto.Json.Decode.fieldDirect "title" "" Json.Decode.string
-            |> Proto.Json.Decode.fieldEitherDirect "displayName" "display_name" "" Json.Decode.string
-            |> Proto.Json.Decode.nullFieldDirect "count" (Json.Decode.nullable Json.Decode.int)
-            |> Proto.Json.Decode.nullFieldEitherDirect "label" "the_label" (Json.Decode.nullable Json.Decode.int)
-            |> Proto.Json.Decode.oneof
-                (Proto.Json.Decode.members "kind"
-                    "unset"
-                    [ Proto.Json.Decode.memberDirect "text" (Json.Decode.map ((++) "text ") Json.Decode.string)
-                    , Proto.Json.Decode.memberEitherDirect "pageCount" "page_count" (Json.Decode.map (\n -> "pageCount " ++ String.fromInt n) Json.Decode.int)
-                    ]
-                )
-            |> Proto.Json.Decode.oneof
-                (Proto.Json.Decode.members "other"
-                    "unset"
-                    [ Proto.Json.Decode.nullMemberDirect "note" note
-                    , Proto.Json.Decode.nullMemberEitherDirect "noteToo" "note_too" note
                     ]
                 )
         )
@@ -126,21 +126,21 @@ written encoder =
 
 suite : Test
 suite =
-    describe "steps for names no object inherits"
-        [ test "the direct reads give what the checking reads give, on every object" <|
+    describe "the steps and their Own forms, for names no object inherits"
+        [ test "the steps read what their Own forms read, on every object" <|
             \_ ->
-                List.map (outcome direct) objects
-                    |> Expect.equalLists (List.map (outcome safe) objects)
-        , test "the direct reads do not find a key inherited through a __proto__ key" <|
+                List.map (outcome plain) objects
+                    |> Expect.equalLists (List.map (outcome own) objects)
+        , test "the steps do not find a key inherited through a __proto__ key" <|
             \_ ->
-                outcome direct """{"__proto__":{"title":"x"}}"""
+                outcome plain """{"__proto__":{"title":"x"}}"""
                     |> Result.map .title
                     |> Expect.equal (Ok "")
-        , test "objectDirect writes what object writes, for keys that are not __proto__" <|
+        , test "object writes what objectWithProto writes, for keys that are not __proto__" <|
             \_ ->
-                written (Proto.Json.Encode.objectDirect pairs)
-                    |> Expect.equal (written (Proto.Json.Encode.object pairs))
-        , test "checkedObjectDirect writes and refuses as checkedObject does" <|
+                written (Proto.Json.Encode.object pairs)
+                    |> Expect.equal (written (Proto.Json.Encode.objectWithProto pairs))
+        , test "checkedObject writes and refuses as checkedObjectWithProto does" <|
             \_ ->
                 let
                     runs at =
@@ -155,6 +155,6 @@ suite =
                     times =
                         [ Nothing, Just stamp, Just (Proto.Timestamp.fromPosix (Time.millisToPosix -999999999999999)) ]
                 in
-                List.map (runs >> Proto.Json.Encode.checkedObjectDirect >> run) times
-                    |> Expect.equalLists (List.map (runs >> Proto.Json.Encode.checkedObject >> run) times)
+                List.map (runs >> Proto.Json.Encode.checkedObject >> run) times
+                    |> Expect.equalLists (List.map (runs >> Proto.Json.Encode.checkedObjectWithProto >> run) times)
         ]

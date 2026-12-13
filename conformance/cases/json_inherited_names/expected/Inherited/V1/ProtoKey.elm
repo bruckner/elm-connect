@@ -20,7 +20,7 @@ elmConnectVersion_ =
 
 
 {-| A key that is `__proto__`, by `json_name`: the message is written with
-the `__proto__`-safe writer, and the field read with the checking step.
+`objectWithProto`, and the field read with `fieldEitherOwn`.
 
 `message inherited.v1.ProtoKey`
 

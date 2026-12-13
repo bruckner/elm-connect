@@ -437,7 +437,7 @@ defaultLocalizedMessage =
 
 encodeErrorInfo : ErrorInfo -> Proto.Json.Encode.Encoder x
 encodeErrorInfo value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "reason", Proto.Json.Encode.implicit "" Json.Encode.string value.reason )
         , ( "domain", Proto.Json.Encode.implicit "" Json.Encode.string value.domain )
         , ( "metadata", Proto.Json.Encode.dict identity Json.Encode.string value.metadata )
@@ -446,7 +446,7 @@ encodeErrorInfo value =
 
 encodeRetryInfo : RetryInfo -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeRetryInfo value =
-    Proto.Json.Encode.checkedObjectDirect
+    Proto.Json.Encode.checkedObject
         [ Proto.Json.Encode.checkedFields
             [ ( "retryDelay", Proto.Json.Encode.optional Proto.Json.Encode.duration value.retryDelay )
             ]
@@ -455,7 +455,7 @@ encodeRetryInfo value =
 
 encodeDebugInfo : DebugInfo -> Proto.Json.Encode.Encoder x
 encodeDebugInfo value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "stackEntries", Proto.Json.Encode.repeated Json.Encode.string value.stackEntries )
         , ( "detail", Proto.Json.Encode.implicit "" Json.Encode.string value.detail )
         ]
@@ -463,14 +463,14 @@ encodeDebugInfo value =
 
 encodeQuotaFailure : QuotaFailure -> Proto.Json.Encode.Encoder x
 encodeQuotaFailure value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "violations", Proto.Json.Encode.totalRepeated encodeQuotaFailureViolation value.violations )
         ]
 
 
 encodeQuotaFailureViolation : QuotaFailureViolation -> Proto.Json.Encode.Encoder x
 encodeQuotaFailureViolation value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "subject", Proto.Json.Encode.implicit "" Json.Encode.string value.subject )
         , ( "description", Proto.Json.Encode.implicit "" Json.Encode.string value.description )
         , ( "apiService", Proto.Json.Encode.implicit "" Json.Encode.string value.apiService )
@@ -484,14 +484,14 @@ encodeQuotaFailureViolation value =
 
 encodePreconditionFailure : PreconditionFailure -> Proto.Json.Encode.Encoder x
 encodePreconditionFailure value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "violations", Proto.Json.Encode.totalRepeated encodePreconditionFailureViolation value.violations )
         ]
 
 
 encodePreconditionFailureViolation : PreconditionFailureViolation -> Proto.Json.Encode.Encoder x
 encodePreconditionFailureViolation value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "type", Proto.Json.Encode.implicit "" Json.Encode.string value.type_ )
         , ( "subject", Proto.Json.Encode.implicit "" Json.Encode.string value.subject )
         , ( "description", Proto.Json.Encode.implicit "" Json.Encode.string value.description )
@@ -500,14 +500,14 @@ encodePreconditionFailureViolation value =
 
 encodeBadRequest : BadRequest -> Proto.Json.Encode.Encoder x
 encodeBadRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "fieldViolations", Proto.Json.Encode.totalRepeated encodeBadRequestFieldViolation value.fieldViolations )
         ]
 
 
 encodeBadRequestFieldViolation : BadRequestFieldViolation -> Proto.Json.Encode.Encoder x
 encodeBadRequestFieldViolation value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "field", Proto.Json.Encode.implicit "" Json.Encode.string value.field )
         , ( "description", Proto.Json.Encode.implicit "" Json.Encode.string value.description )
         , ( "reason", Proto.Json.Encode.implicit "" Json.Encode.string value.reason )
@@ -517,7 +517,7 @@ encodeBadRequestFieldViolation value =
 
 encodeRequestInfo : RequestInfo -> Proto.Json.Encode.Encoder x
 encodeRequestInfo value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "requestId", Proto.Json.Encode.implicit "" Json.Encode.string value.requestId )
         , ( "servingData", Proto.Json.Encode.implicit "" Json.Encode.string value.servingData )
         ]
@@ -525,7 +525,7 @@ encodeRequestInfo value =
 
 encodeResourceInfo : ResourceInfo -> Proto.Json.Encode.Encoder x
 encodeResourceInfo value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "resourceType", Proto.Json.Encode.implicit "" Json.Encode.string value.resourceType )
         , ( "resourceName", Proto.Json.Encode.implicit "" Json.Encode.string value.resourceName )
         , ( "owner", Proto.Json.Encode.implicit "" Json.Encode.string value.owner )
@@ -535,14 +535,14 @@ encodeResourceInfo value =
 
 encodeHelp : Help -> Proto.Json.Encode.Encoder x
 encodeHelp value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "links", Proto.Json.Encode.totalRepeated encodeHelpLink value.links )
         ]
 
 
 encodeHelpLink : HelpLink -> Proto.Json.Encode.Encoder x
 encodeHelpLink value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "description", Proto.Json.Encode.implicit "" Json.Encode.string value.description )
         , ( "url", Proto.Json.Encode.implicit "" Json.Encode.string value.url )
         ]
@@ -550,7 +550,7 @@ encodeHelpLink value =
 
 encodeLocalizedMessage : LocalizedMessage -> Proto.Json.Encode.Encoder x
 encodeLocalizedMessage value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "locale", Proto.Json.Encode.implicit "" Json.Encode.string value.locale )
         , ( "message", Proto.Json.Encode.implicit "" Json.Encode.string value.message )
         ]
@@ -560,9 +560,9 @@ decodeErrorInfo : Json.Decode.Decoder ErrorInfo
 decodeErrorInfo =
     Proto.Json.Decode.message
         (Json.Decode.succeed ErrorInfo
-            |> Proto.Json.Decode.fieldDirect "reason" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "domain" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "metadata" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.string)
+            |> Proto.Json.Decode.field "reason" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "domain" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "metadata" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.string)
         )
 
 
@@ -570,7 +570,7 @@ decodeRetryInfo : Json.Decode.Decoder RetryInfo
 decodeRetryInfo =
     Proto.Json.Decode.message
         (Json.Decode.succeed RetryInfo
-            |> Proto.Json.Decode.fieldEitherDirect "retryDelay" "retry_delay" Nothing (Json.Decode.map Just Proto.Json.Decode.duration)
+            |> Proto.Json.Decode.fieldEither "retryDelay" "retry_delay" Nothing (Json.Decode.map Just Proto.Json.Decode.duration)
         )
 
 
@@ -578,8 +578,8 @@ decodeDebugInfo : Json.Decode.Decoder DebugInfo
 decodeDebugInfo =
     Proto.Json.Decode.message
         (Json.Decode.succeed DebugInfo
-            |> Proto.Json.Decode.fieldEitherDirect "stackEntries" "stack_entries" [] (Json.Decode.list Proto.Json.Decode.string)
-            |> Proto.Json.Decode.fieldDirect "detail" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "stackEntries" "stack_entries" [] (Json.Decode.list Proto.Json.Decode.string)
+            |> Proto.Json.Decode.field "detail" "" Proto.Json.Decode.string
         )
 
 
@@ -587,7 +587,7 @@ decodeQuotaFailure : Json.Decode.Decoder QuotaFailure
 decodeQuotaFailure =
     Proto.Json.Decode.message
         (Json.Decode.succeed QuotaFailure
-            |> Proto.Json.Decode.fieldDirect "violations" [] (Json.Decode.list decodeQuotaFailureViolation)
+            |> Proto.Json.Decode.field "violations" [] (Json.Decode.list decodeQuotaFailureViolation)
         )
 
 
@@ -595,14 +595,14 @@ decodeQuotaFailureViolation : Json.Decode.Decoder QuotaFailureViolation
 decodeQuotaFailureViolation =
     Proto.Json.Decode.message
         (Json.Decode.succeed QuotaFailureViolation
-            |> Proto.Json.Decode.fieldDirect "subject" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "description" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEitherDirect "apiService" "api_service" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEitherDirect "quotaMetric" "quota_metric" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEitherDirect "quotaId" "quota_id" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEitherDirect "quotaDimensions" "quota_dimensions" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.string)
-            |> Proto.Json.Decode.fieldEitherDirect "quotaValue" "quota_value" "0" Proto.Json.Decode.int64
-            |> Proto.Json.Decode.fieldEitherDirect "futureQuotaValue" "future_quota_value" Nothing (Json.Decode.map Just Proto.Json.Decode.int64)
+            |> Proto.Json.Decode.field "subject" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "description" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "apiService" "api_service" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "quotaMetric" "quota_metric" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "quotaId" "quota_id" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "quotaDimensions" "quota_dimensions" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.string)
+            |> Proto.Json.Decode.fieldEither "quotaValue" "quota_value" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.fieldEither "futureQuotaValue" "future_quota_value" Nothing (Json.Decode.map Just Proto.Json.Decode.int64)
         )
 
 
@@ -610,7 +610,7 @@ decodePreconditionFailure : Json.Decode.Decoder PreconditionFailure
 decodePreconditionFailure =
     Proto.Json.Decode.message
         (Json.Decode.succeed PreconditionFailure
-            |> Proto.Json.Decode.fieldDirect "violations" [] (Json.Decode.list decodePreconditionFailureViolation)
+            |> Proto.Json.Decode.field "violations" [] (Json.Decode.list decodePreconditionFailureViolation)
         )
 
 
@@ -618,9 +618,9 @@ decodePreconditionFailureViolation : Json.Decode.Decoder PreconditionFailureViol
 decodePreconditionFailureViolation =
     Proto.Json.Decode.message
         (Json.Decode.succeed PreconditionFailureViolation
-            |> Proto.Json.Decode.fieldDirect "type" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "subject" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "description" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "type" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "subject" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "description" "" Proto.Json.Decode.string
         )
 
 
@@ -628,7 +628,7 @@ decodeBadRequest : Json.Decode.Decoder BadRequest
 decodeBadRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed BadRequest
-            |> Proto.Json.Decode.fieldEitherDirect "fieldViolations" "field_violations" [] (Json.Decode.list decodeBadRequestFieldViolation)
+            |> Proto.Json.Decode.fieldEither "fieldViolations" "field_violations" [] (Json.Decode.list decodeBadRequestFieldViolation)
         )
 
 
@@ -636,10 +636,10 @@ decodeBadRequestFieldViolation : Json.Decode.Decoder BadRequestFieldViolation
 decodeBadRequestFieldViolation =
     Proto.Json.Decode.message
         (Json.Decode.succeed BadRequestFieldViolation
-            |> Proto.Json.Decode.fieldDirect "field" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "description" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "reason" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEitherDirect "localizedMessage" "localized_message" Nothing (Json.Decode.map Just decodeLocalizedMessage)
+            |> Proto.Json.Decode.field "field" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "description" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "reason" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "localizedMessage" "localized_message" Nothing (Json.Decode.map Just decodeLocalizedMessage)
         )
 
 
@@ -647,8 +647,8 @@ decodeRequestInfo : Json.Decode.Decoder RequestInfo
 decodeRequestInfo =
     Proto.Json.Decode.message
         (Json.Decode.succeed RequestInfo
-            |> Proto.Json.Decode.fieldEitherDirect "requestId" "request_id" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEitherDirect "servingData" "serving_data" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "requestId" "request_id" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "servingData" "serving_data" "" Proto.Json.Decode.string
         )
 
 
@@ -656,10 +656,10 @@ decodeResourceInfo : Json.Decode.Decoder ResourceInfo
 decodeResourceInfo =
     Proto.Json.Decode.message
         (Json.Decode.succeed ResourceInfo
-            |> Proto.Json.Decode.fieldEitherDirect "resourceType" "resource_type" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEitherDirect "resourceName" "resource_name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "owner" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "description" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "resourceType" "resource_type" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "resourceName" "resource_name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "owner" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "description" "" Proto.Json.Decode.string
         )
 
 
@@ -667,7 +667,7 @@ decodeHelp : Json.Decode.Decoder Help
 decodeHelp =
     Proto.Json.Decode.message
         (Json.Decode.succeed Help
-            |> Proto.Json.Decode.fieldDirect "links" [] (Json.Decode.list decodeHelpLink)
+            |> Proto.Json.Decode.field "links" [] (Json.Decode.list decodeHelpLink)
         )
 
 
@@ -675,8 +675,8 @@ decodeHelpLink : Json.Decode.Decoder HelpLink
 decodeHelpLink =
     Proto.Json.Decode.message
         (Json.Decode.succeed HelpLink
-            |> Proto.Json.Decode.fieldDirect "description" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "url" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "description" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "url" "" Proto.Json.Decode.string
         )
 
 
@@ -684,8 +684,8 @@ decodeLocalizedMessage : Json.Decode.Decoder LocalizedMessage
 decodeLocalizedMessage =
     Proto.Json.Decode.message
         (Json.Decode.succeed LocalizedMessage
-            |> Proto.Json.Decode.fieldDirect "locale" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "message" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "locale" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "message" "" Proto.Json.Decode.string
         )
 
 

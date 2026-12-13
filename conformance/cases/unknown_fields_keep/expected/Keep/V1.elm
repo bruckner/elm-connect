@@ -422,7 +422,7 @@ registry =
 -}
 encodeNote : Note -> Proto.Json.Encode.Encoder x
 encodeNote value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         ([ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
          , ( "tags", Proto.Json.Encode.repeated Json.Encode.string value.tags )
          , ( "counts", Proto.Json.Encode.dict identity Proto.Json.Encode.int64 value.counts )
@@ -455,7 +455,7 @@ encodeNoteOrigin value =
 -}
 encodeDetail : Detail -> Proto.Json.Encode.Encoder x
 encodeDetail value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "body", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.body )
         , ( "crc", Proto.Json.Encode.implicit 0 Json.Encode.int value.crc )
         ]
@@ -465,14 +465,14 @@ encodeDetail value =
 -}
 encodeEmpty : Empty -> Proto.Json.Encode.Encoder x
 encodeEmpty _ =
-    Proto.Json.Encode.objectDirect []
+    Proto.Json.Encode.object []
 
 
 {-| Encodes a [`Wide`](#Wide) as proto3 JSON.
 -}
 encodeWide : Wide -> Proto.Json.Encode.Encoder x
 encodeWide value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "f1", Proto.Json.Encode.implicit 0 Json.Encode.int value.f1 )
         , ( "f2", Proto.Json.Encode.implicit 0 Json.Encode.int value.f2 )
         , ( "f3", Proto.Json.Encode.implicit 0 Json.Encode.int value.f3 )
@@ -550,13 +550,13 @@ decodeNote : Json.Decode.Decoder Note
 decodeNote =
     Proto.Json.Decode.message
         (Json.Decode.succeed Note
-            |> Proto.Json.Decode.fieldDirect "title" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "tags" [] (Json.Decode.list Proto.Json.Decode.string)
-            |> Proto.Json.Decode.fieldDirect "counts" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.int64)
-            |> Proto.Json.Decode.fieldDirect "detail" Nothing (Json.Decode.map Just decodeDetail)
+            |> Proto.Json.Decode.field "title" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "tags" [] (Json.Decode.list Proto.Json.Decode.string)
+            |> Proto.Json.Decode.field "counts" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.int64)
+            |> Proto.Json.Decode.field "detail" Nothing (Json.Decode.map Just decodeDetail)
             |> Proto.Json.Decode.oneof decodeNoteOrigin
-            |> Proto.Json.Decode.fieldDirect "marks" [] (Json.Decode.list Proto.Json.Decode.int32)
-            |> Proto.Json.Decode.fieldDirect "weight" 0.0 Proto.Json.Decode.double
+            |> Proto.Json.Decode.field "marks" [] (Json.Decode.list Proto.Json.Decode.int32)
+            |> Proto.Json.Decode.field "weight" 0.0 Proto.Json.Decode.double
             |> Json.Decode.map (\value -> value Proto.Unknown.empty)
         )
 
@@ -567,8 +567,8 @@ decodeNoteOrigin : Json.Decode.Decoder NoteOrigin
 decodeNoteOrigin =
     Proto.Json.Decode.members "origin"
         NoteOriginNotSet
-        [ Proto.Json.Decode.memberDirect "author" (Json.Decode.map NoteOriginAuthor Proto.Json.Decode.string)
-        , Proto.Json.Decode.memberEitherDirect "copiedFrom" "copied_from" (Json.Decode.map NoteOriginCopiedFrom decodeDetail)
+        [ Proto.Json.Decode.member "author" (Json.Decode.map NoteOriginAuthor Proto.Json.Decode.string)
+        , Proto.Json.Decode.memberEither "copiedFrom" "copied_from" (Json.Decode.map NoteOriginCopiedFrom decodeDetail)
         ]
 
 
@@ -578,8 +578,8 @@ decodeDetail : Json.Decode.Decoder Detail
 decodeDetail =
     Proto.Json.Decode.message
         (Json.Decode.succeed Detail
-            |> Proto.Json.Decode.fieldDirect "body" "" Proto.Json.Decode.bytes
-            |> Proto.Json.Decode.fieldDirect "crc" 0 Proto.Json.Decode.uint32
+            |> Proto.Json.Decode.field "body" "" Proto.Json.Decode.bytes
+            |> Proto.Json.Decode.field "crc" 0 Proto.Json.Decode.uint32
             |> Json.Decode.map (\value -> value Proto.Unknown.empty)
         )
 
@@ -597,70 +597,70 @@ decodeWide : Json.Decode.Decoder Wide
 decodeWide =
     Proto.Json.Decode.message
         (Json.Decode.succeed Wide
-            |> Proto.Json.Decode.fieldDirect "f1" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f2" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f3" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f4" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f5" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f6" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f7" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f8" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f9" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f10" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f11" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f12" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f13" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f14" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f15" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f16" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f17" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f18" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f19" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f20" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f21" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f22" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f23" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f24" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f25" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f26" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f27" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f28" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f29" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f30" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f31" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f32" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f33" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f34" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f35" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f36" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f37" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f38" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f39" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f40" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f41" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f42" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f43" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f44" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f45" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f46" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f47" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f48" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f49" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f50" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f51" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f52" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f53" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f54" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f55" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f56" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f57" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f58" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f59" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f60" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f61" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f62" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f63" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "f64" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f1" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f2" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f3" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f4" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f5" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f6" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f7" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f8" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f9" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f10" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f11" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f12" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f13" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f14" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f15" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f16" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f17" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f18" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f19" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f20" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f21" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f22" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f23" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f24" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f25" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f26" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f27" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f28" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f29" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f30" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f31" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f32" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f33" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f34" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f35" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f36" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f37" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f38" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f39" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f40" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f41" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f42" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f43" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f44" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f45" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f46" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f47" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f48" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f49" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f50" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f51" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f52" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f53" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f54" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f55" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f56" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f57" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f58" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f59" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f60" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f61" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f62" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f63" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "f64" 0 Proto.Json.Decode.int32
             |> Json.Decode.map (\value -> value Proto.Unknown.empty)
         )
 

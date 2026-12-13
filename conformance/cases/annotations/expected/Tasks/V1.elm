@@ -235,7 +235,7 @@ encodeState value =
 -}
 encodeTask : Task -> Proto.Json.Encode.Encoder x
 encodeTask value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         ([ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
          , ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
          , ( "state", Proto.Json.Encode.implicit StateUnspecified encodeState value.state )
@@ -269,7 +269,7 @@ encodeTaskDue value =
 -}
 encodeGetTaskRequest : GetTaskRequest -> Proto.Json.Encode.Encoder x
 encodeGetTaskRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -309,13 +309,13 @@ decodeTask : Json.Decode.Decoder Task
 decodeTask =
     Proto.Json.Decode.message
         (Json.Decode.succeed Task
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "title" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "state" StateUnspecified decodeState
-            |> Proto.Json.Decode.fieldDirect "labels" [] (Json.Decode.list Proto.Json.Decode.string)
-            |> Proto.Json.Decode.fieldDirect "owner" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "notes" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "made" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "title" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "state" StateUnspecified decodeState
+            |> Proto.Json.Decode.field "labels" [] (Json.Decode.list Proto.Json.Decode.string)
+            |> Proto.Json.Decode.field "owner" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "notes" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "made" "" Proto.Json.Decode.string
             |> Proto.Json.Decode.oneof decodeTaskDue
         )
 
@@ -326,8 +326,8 @@ decodeTaskDue : Json.Decode.Decoder TaskDue
 decodeTaskDue =
     Proto.Json.Decode.members "due"
         TaskDueNotSet
-        [ Proto.Json.Decode.memberDirect "date" (Json.Decode.map TaskDueDate Proto.Json.Decode.string)
-        , Proto.Json.Decode.memberDirect "never" (Json.Decode.map TaskDueNever Proto.Json.Decode.string)
+        [ Proto.Json.Decode.member "date" (Json.Decode.map TaskDueDate Proto.Json.Decode.string)
+        , Proto.Json.Decode.member "never" (Json.Decode.map TaskDueNever Proto.Json.Decode.string)
         ]
 
 
@@ -337,7 +337,7 @@ decodeGetTaskRequest : Json.Decode.Decoder GetTaskRequest
 decodeGetTaskRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed GetTaskRequest
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
         )
 
 

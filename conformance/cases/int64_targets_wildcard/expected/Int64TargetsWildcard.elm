@@ -104,7 +104,7 @@ registry =
 -}
 encodeRoot : Root -> Proto.Json.Encode.Encoder x
 encodeRoot value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "id", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.id )
         ]
 
@@ -119,7 +119,7 @@ decodeRoot : Json.Decode.Decoder Root
 decodeRoot =
     Proto.Json.Decode.message
         (Json.Decode.succeed Root
-            |> Proto.Json.Decode.fieldDirect "id" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.field "id" "0" Proto.Json.Decode.int64
         )
 
 

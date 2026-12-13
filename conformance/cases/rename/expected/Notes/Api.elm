@@ -243,7 +243,7 @@ encodeAudience value =
 -}
 encodeMemo : Memo -> Proto.Json.Encode.Encoder x
 encodeMemo value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         ([ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.heading )
          , ( "visibility", Proto.Json.Encode.implicit AudienceUnspecified encodeAudience value.visibility )
          , ( "revisions", Proto.Json.Encode.totalRepeated encodeEdit value.revisions )
@@ -273,7 +273,7 @@ encodeMemoBody value =
 -}
 encodeEdit : Edit -> Proto.Json.Encode.Encoder x
 encodeEdit value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "number", Proto.Json.Encode.implicit 0 Json.Encode.int value.number )
         ]
 
@@ -282,7 +282,7 @@ encodeEdit value =
 -}
 encodeGetNoteRequest : GetNoteRequest -> Proto.Json.Encode.Encoder x
 encodeGetNoteRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -320,9 +320,9 @@ decodeMemo : Json.Decode.Decoder Memo
 decodeMemo =
     Proto.Json.Decode.message
         (Json.Decode.succeed Memo
-            |> Proto.Json.Decode.fieldDirect "title" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "visibility" AudienceUnspecified decodeAudience
-            |> Proto.Json.Decode.fieldDirect "revisions" [] (Json.Decode.list decodeEdit)
+            |> Proto.Json.Decode.field "title" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "visibility" AudienceUnspecified decodeAudience
+            |> Proto.Json.Decode.field "revisions" [] (Json.Decode.list decodeEdit)
             |> Proto.Json.Decode.oneof decodeMemoBody
         )
 
@@ -333,8 +333,8 @@ decodeMemoBody : Json.Decode.Decoder MemoBody
 decodeMemoBody =
     Proto.Json.Decode.members "kind"
         MemoBodyNotSet
-        [ Proto.Json.Decode.memberDirect "text" (Json.Decode.map MemoBodyText Proto.Json.Decode.string)
-        , Proto.Json.Decode.memberDirect "link" (Json.Decode.map BodyUrl Proto.Json.Decode.string)
+        [ Proto.Json.Decode.member "text" (Json.Decode.map MemoBodyText Proto.Json.Decode.string)
+        , Proto.Json.Decode.member "link" (Json.Decode.map BodyUrl Proto.Json.Decode.string)
         ]
 
 
@@ -344,7 +344,7 @@ decodeEdit : Json.Decode.Decoder Edit
 decodeEdit =
     Proto.Json.Decode.message
         (Json.Decode.succeed Edit
-            |> Proto.Json.Decode.fieldDirect "number" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "number" 0 Proto.Json.Decode.int32
         )
 
 
@@ -354,7 +354,7 @@ decodeGetNoteRequest : Json.Decode.Decoder GetNoteRequest
 decodeGetNoteRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed GetNoteRequest
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
         )
 
 

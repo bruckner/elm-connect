@@ -101,7 +101,7 @@ registry =
 -}
 encodePosting : Posting -> Proto.Json.Encode.Encoder x
 encodePosting value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "amount", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.amount )
         , ( "cents", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.cents )
         ]
@@ -117,8 +117,8 @@ decodePosting : Json.Decode.Decoder Posting
 decodePosting =
     Proto.Json.Decode.message
         (Json.Decode.succeed Posting
-            |> Proto.Json.Decode.fieldDirect "amount" "0" Proto.Json.Decode.int64
-            |> Proto.Json.Decode.fieldDirect "cents" 0 Proto.Json.Decode.uint64AsInt
+            |> Proto.Json.Decode.field "amount" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.field "cents" 0 Proto.Json.Decode.uint64AsInt
         )
 
 

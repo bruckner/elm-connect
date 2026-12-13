@@ -249,7 +249,7 @@ registry =
 -}
 encodeSayRequest : SayRequest -> Proto.Json.Encode.Encoder x
 encodeSayRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "sentence", Proto.Json.Encode.implicit "" Json.Encode.string value.sentence )
         ]
 
@@ -258,7 +258,7 @@ encodeSayRequest value =
 -}
 encodeSayResponse : SayResponse -> Proto.Json.Encode.Encoder x
 encodeSayResponse value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "sentence", Proto.Json.Encode.implicit "" Json.Encode.string value.sentence )
         ]
 
@@ -267,7 +267,7 @@ encodeSayResponse value =
 -}
 encodeConverseRequest : ConverseRequest -> Proto.Json.Encode.Encoder x
 encodeConverseRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "sentence", Proto.Json.Encode.implicit "" Json.Encode.string value.sentence )
         ]
 
@@ -276,7 +276,7 @@ encodeConverseRequest value =
 -}
 encodeConverseResponse : ConverseResponse -> Proto.Json.Encode.Encoder x
 encodeConverseResponse value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "sentence", Proto.Json.Encode.implicit "" Json.Encode.string value.sentence )
         ]
 
@@ -285,7 +285,7 @@ encodeConverseResponse value =
 -}
 encodeIntroduceRequest : IntroduceRequest -> Proto.Json.Encode.Encoder x
 encodeIntroduceRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -294,7 +294,7 @@ encodeIntroduceRequest value =
 -}
 encodeIntroduceResponse : IntroduceResponse -> Proto.Json.Encode.Encoder x
 encodeIntroduceResponse value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "sentence", Proto.Json.Encode.implicit "" Json.Encode.string value.sentence )
         ]
 
@@ -309,7 +309,7 @@ decodeSayRequest : Json.Decode.Decoder SayRequest
 decodeSayRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed SayRequest
-            |> Proto.Json.Decode.fieldDirect "sentence" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "sentence" "" Proto.Json.Decode.string
         )
 
 
@@ -319,7 +319,7 @@ decodeSayResponse : Json.Decode.Decoder SayResponse
 decodeSayResponse =
     Proto.Json.Decode.message
         (Json.Decode.succeed SayResponse
-            |> Proto.Json.Decode.fieldDirect "sentence" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "sentence" "" Proto.Json.Decode.string
         )
 
 
@@ -329,7 +329,7 @@ decodeConverseRequest : Json.Decode.Decoder ConverseRequest
 decodeConverseRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed ConverseRequest
-            |> Proto.Json.Decode.fieldDirect "sentence" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "sentence" "" Proto.Json.Decode.string
         )
 
 
@@ -339,7 +339,7 @@ decodeConverseResponse : Json.Decode.Decoder ConverseResponse
 decodeConverseResponse =
     Proto.Json.Decode.message
         (Json.Decode.succeed ConverseResponse
-            |> Proto.Json.Decode.fieldDirect "sentence" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "sentence" "" Proto.Json.Decode.string
         )
 
 
@@ -349,7 +349,7 @@ decodeIntroduceRequest : Json.Decode.Decoder IntroduceRequest
 decodeIntroduceRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed IntroduceRequest
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
         )
 
 
@@ -359,7 +359,7 @@ decodeIntroduceResponse : Json.Decode.Decoder IntroduceResponse
 decodeIntroduceResponse =
     Proto.Json.Decode.message
         (Json.Decode.succeed IntroduceResponse
-            |> Proto.Json.Decode.fieldDirect "sentence" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "sentence" "" Proto.Json.Decode.string
         )
 
 

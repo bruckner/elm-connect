@@ -102,7 +102,7 @@ registry =
 -}
 encodeHolder : Holder -> Proto.Json.Encode.Encoder x
 encodeHolder value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "tree", Proto.Json.Encode.totalOptional Cycles.V1.encodeTree value.tree )
         , ( "person", Proto.Json.Encode.totalOptional Cycles.V1.encodePerson value.person )
         ]
@@ -125,8 +125,8 @@ decodeNestedHolder : Int -> Json.Decode.Decoder Holder
 decodeNestedHolder depth =
     Proto.Json.Decode.message
         (Json.Decode.succeed Holder
-            |> Proto.Json.Decode.fieldDirect "tree" Nothing (Json.Decode.map Just (Cycles.V1.decodeNestedTree (depth + 1)))
-            |> Proto.Json.Decode.fieldDirect "person" Nothing (Json.Decode.map Just (Cycles.V1.decodeNestedPerson (depth + 1)))
+            |> Proto.Json.Decode.field "tree" Nothing (Json.Decode.map Just (Cycles.V1.decodeNestedTree (depth + 1)))
+            |> Proto.Json.Decode.field "person" Nothing (Json.Decode.map Just (Cycles.V1.decodeNestedPerson (depth + 1)))
         )
 
 

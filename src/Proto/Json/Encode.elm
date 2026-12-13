@@ -1,7 +1,7 @@
 module Proto.Json.Encode exposing
     ( Encoder, encode, encodeWith, encodeTotal, succeed
     , Field, Fields, object, checkedObject, fields, checkedFields
-    , objectDirect, checkedObjectDirect
+    , objectWithProto, checkedObjectWithProto
     , repeated, checkedRepeated, dict, checkedDict, boolMap, checkedBoolMap
     , implicit, implicitDouble, implicitBytes, optional, member, deeper
     , totalOptional, totalRepeated
@@ -97,19 +97,16 @@ in declaration order, in runs: those that cannot refuse in a
 @docs Field, Fields, object, checkedObject, fields, checkedFields
 
 
-## Keys that are not `__proto__`
+## A `__proto__` key
 
-`Json.Encode.object` assigns each pair to a JavaScript object, and assigning
-`__proto__` sets the object's prototype instead of a property, so
-[`object`](#object) and [`checkedObject`](#checkedObject) test every key and
-write an object holding that one another way. Generated code knows its keys,
-so for a message none of whose keys is `__proto__` it calls the forms below,
-which skip the test: a program whose messages have no such key carries none
-of it. The caller guarantees that no key given is `__proto__`; for one that
-is, the key is lost from the output. Use the forms above in code written by
-hand.
+[`object`](#object) and [`checkedObject`](#checkedObject) set each key on a
+JavaScript object, and setting `__proto__` changes the object's prototype
+instead of adding a key, so that key would be missing from the JSON. A
+message with a field whose JSON name is `__proto__` is written with the form
+below of the same shape, which keeps it. Generated code does this for you;
+code written by hand must choose.
 
-@docs objectDirect, checkedObjectDirect
+@docs objectWithProto, checkedObjectWithProto
 
 
 ## Repeated and map fields
@@ -310,18 +307,23 @@ succeed =
 {-| A message's JSON object, from its runs of fields in declaration order,
 for a message holding a field that can be refused. One whose fields cannot
 is written with [`object`](#object).
+
+The keys are set as given: a message with a `__proto__` key needs
+[`checkedObjectWithProto`](#checkedObjectWithProto); generated code calls the
+right one.
+
 -}
 checkedObject : List (Fields x) -> Encoder x
 checkedObject runs =
-    fastRuns objectOfKeys runs []
-
-
-{-| [`checkedObject`](#checkedObject) for a message none of whose keys is
-`__proto__` ([Keys that are not `__proto__`](#keys-that-are-not-__proto__)).
--}
-checkedObjectDirect : List (Fields x) -> Encoder x
-checkedObjectDirect runs =
     fastRuns objectReversed runs []
+
+
+{-| [`checkedObject`](#checkedObject) for a message with a `__proto__` key,
+which it keeps ([A `__proto__` key](#a-__proto__-key)).
+-}
+checkedObjectWithProto : List (Fields x) -> Encoder x
+checkedObjectWithProto runs =
+    fastRuns objectOfKeys runs []
 
 
 {-| A run of a message's fields, plain or ones that can be refused.
@@ -812,18 +814,21 @@ with [`checkedObject`](#checkedObject).
         )
     -- {"title":"Hi"}
 
+The keys are set as given: a message with a `__proto__` key needs
+[`objectWithProto`](#objectWithProto); generated code calls the right one.
+
 -}
 object : List ( String, Maybe Json.Encode.Value ) -> Encoder x
 object pairs =
-    Ready (presentPairs pairs [] False)
-
-
-{-| [`object`](#object) for a message none of whose keys is `__proto__`
-([Keys that are not `__proto__`](#keys-that-are-not-__proto__)).
--}
-objectDirect : List ( String, Maybe Json.Encode.Value ) -> Encoder x
-objectDirect pairs =
     Ready (Json.Encode.object (List.filterMap (\( key, json ) -> Maybe.map (Tuple.pair key) json) pairs))
+
+
+{-| [`object`](#object) for a message with a `__proto__` key, which it keeps
+([A `__proto__` key](#a-__proto__-key)).
+-}
+objectWithProto : List ( String, Maybe Json.Encode.Value ) -> Encoder x
+objectWithProto pairs =
+    Ready (presentPairs pairs [] False)
 
 
 {-| The pairs of the fields that have a value, gathered in reverse in one

@@ -296,7 +296,7 @@ encodeHttpMethod value =
 -}
 encodeTag : Tag -> Proto.Json.Encode.Encoder x
 encodeTag value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         ([ ( "type", Proto.Json.Encode.implicit "" Json.Encode.string value.type_ )
          , ( "if", Proto.Json.Encode.implicit False Json.Encode.bool value.if_ )
          , ( "port", Proto.Json.Encode.implicit 0 Json.Encode.int value.port_ )
@@ -390,15 +390,15 @@ decodeTag : Json.Decode.Decoder Tag
 decodeTag =
     Proto.Json.Decode.message
         (Json.Decode.succeed Tag
-            |> Proto.Json.Decode.fieldDirect "type" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "if" False Json.Decode.bool
-            |> Proto.Json.Decode.fieldDirect "port" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "alias" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEitherDirect "screenName" "display_name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEitherDirect "httpUrl" "http_url" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEitherDirect "v2Count" "v2_count" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "shape" ShapeUnspecified decodeShape
-            |> Proto.Json.Decode.fieldDirect "method" HttpMethodUnspecified decodeHttpMethod
+            |> Proto.Json.Decode.field "type" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "if" False Json.Decode.bool
+            |> Proto.Json.Decode.field "port" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "alias" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "screenName" "display_name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "httpUrl" "http_url" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "v2Count" "v2_count" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "shape" ShapeUnspecified decodeShape
+            |> Proto.Json.Decode.field "method" HttpMethodUnspecified decodeHttpMethod
             |> Proto.Json.Decode.oneof decodeTagCase
         )
 
@@ -409,8 +409,8 @@ decodeTagCase : Json.Decode.Decoder TagCase
 decodeTagCase =
     Proto.Json.Decode.members "case"
         TagCaseNotSet
-        [ Proto.Json.Decode.memberDirect "then" (Json.Decode.map TagCaseThen Proto.Json.Decode.string)
-        , Proto.Json.Decode.memberDirect "of" (Json.Decode.map TagCaseOf Proto.Json.Decode.int32)
+        [ Proto.Json.Decode.member "then" (Json.Decode.map TagCaseThen Proto.Json.Decode.string)
+        , Proto.Json.Decode.member "of" (Json.Decode.map TagCaseOf Proto.Json.Decode.int32)
         ]
 
 

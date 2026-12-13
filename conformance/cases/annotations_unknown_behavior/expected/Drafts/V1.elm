@@ -106,7 +106,7 @@ registry =
 -}
 encodeDraft : Draft -> Proto.Json.Encode.Encoder x
 encodeDraft value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         , ( "body", Proto.Json.Encode.implicit "" Json.Encode.string value.body )
         , ( "owner", Proto.Json.Encode.implicit "" Json.Encode.string value.owner )
@@ -123,9 +123,9 @@ decodeDraft : Json.Decode.Decoder Draft
 decodeDraft =
     Proto.Json.Decode.message
         (Json.Decode.succeed Draft
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "body" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "owner" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "body" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "owner" "" Proto.Json.Decode.string
         )
 
 

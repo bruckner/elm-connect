@@ -138,7 +138,7 @@ registry =
 -}
 encodeMessageRequest : MessageRequest -> Proto.Json.Encode.Encoder x
 encodeMessageRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         , ( "id", Proto.Json.Encode.implicit "" Json.Encode.string value.id )
         , ( "sub", Proto.Json.Encode.implicit "" Json.Encode.string value.sub )
@@ -149,7 +149,7 @@ encodeMessageRequest value =
 -}
 encodeMessage : Message -> Proto.Json.Encode.Encoder x
 encodeMessage value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -164,9 +164,9 @@ decodeMessageRequest : Json.Decode.Decoder MessageRequest
 decodeMessageRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed MessageRequest
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "id" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "sub" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "id" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "sub" "" Proto.Json.Decode.string
         )
 
 
@@ -176,7 +176,7 @@ decodeMessage : Json.Decode.Decoder Message
 decodeMessage =
     Proto.Json.Decode.message
         (Json.Decode.succeed Message
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
         )
 
 

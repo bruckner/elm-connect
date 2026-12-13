@@ -136,7 +136,7 @@ registry =
 -}
 encodeNote : Note -> Proto.Json.Encode.Encoder x
 encodeNote value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         , ( "author", Proto.Json.Encode.totalOptional Api.Example.People.encodeUser value.author )
         , ( "requiredRole", Proto.Json.Encode.implicit Api.Example.People.RoleUnspecified Api.Example.People.encodeRole value.requiredRole )
@@ -147,7 +147,7 @@ encodeNote value =
 -}
 encodeGetNoteRequest : GetNoteRequest -> Proto.Json.Encode.Encoder x
 encodeGetNoteRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -162,9 +162,9 @@ decodeNote : Json.Decode.Decoder Note
 decodeNote =
     Proto.Json.Decode.message
         (Json.Decode.succeed Note
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "author" Nothing (Json.Decode.map Just Api.Example.People.decodeUser)
-            |> Proto.Json.Decode.fieldEitherDirect "requiredRole" "required_role" Api.Example.People.RoleUnspecified Api.Example.People.decodeRole
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "author" Nothing (Json.Decode.map Just Api.Example.People.decodeUser)
+            |> Proto.Json.Decode.fieldEither "requiredRole" "required_role" Api.Example.People.RoleUnspecified Api.Example.People.decodeRole
         )
 
 
@@ -174,7 +174,7 @@ decodeGetNoteRequest : Json.Decode.Decoder GetNoteRequest
 decodeGetNoteRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed GetNoteRequest
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
         )
 
 

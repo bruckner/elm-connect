@@ -98,7 +98,7 @@ registry =
 -}
 encodeFrame : Frame -> Proto.Json.Encode.Encoder x
 encodeFrame value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "data", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.data )
         ]
 
@@ -113,7 +113,7 @@ decodeFrame : Json.Decode.Decoder Frame
 decodeFrame =
     Proto.Json.Decode.message
         (Json.Decode.succeed Frame
-            |> Proto.Json.Decode.fieldDirect "data" "" Proto.Json.Decode.bytes
+            |> Proto.Json.Decode.field "data" "" Proto.Json.Decode.bytes
         )
 
 

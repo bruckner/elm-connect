@@ -184,7 +184,7 @@ registry =
 -}
 encodeEntry : Entry -> Proto.Json.Encode.Encoder x
 encodeEntry value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         , ( "descriptor", Proto.Json.Encode.implicit "" Json.Encode.string value.descriptor )
         , ( "descriptors", Proto.Json.Encode.implicit "" Json.Encode.string value.descriptors )
@@ -195,7 +195,7 @@ encodeEntry value =
 -}
 encodePart : Part -> Proto.Json.Encode.Encoder x
 encodePart value =
-    Proto.Json.Encode.objectDirect (encodePartKind value.kind)
+    Proto.Json.Encode.object (encodePartKind value.kind)
 
 
 {-| Encodes a [`PartKind`](#PartKind) as the members of its message's JSON object.
@@ -219,7 +219,7 @@ encodePartKind value =
 -}
 encodeGetEntryRequest : GetEntryRequest -> Proto.Json.Encode.Encoder x
 encodeGetEntryRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         , ( "descriptor", Proto.Json.Encode.implicit "" Json.Encode.string value.descriptor )
         , ( "part", Proto.Json.Encode.totalOptional encodePart value.part )
@@ -236,9 +236,9 @@ decodeEntry : Json.Decode.Decoder Entry
 decodeEntry =
     Proto.Json.Decode.message
         (Json.Decode.succeed Entry
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "descriptor" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "descriptors" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "descriptor" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "descriptors" "" Proto.Json.Decode.string
         )
 
 
@@ -256,8 +256,8 @@ decodePartKind : Json.Decode.Decoder PartKind
 decodePartKind =
     Proto.Json.Decode.members "kind"
         PartKindNotSet
-        [ Proto.Json.Decode.memberDirect "descriptor" (Json.Decode.map PartKindDescriptor Proto.Json.Decode.string)
-        , Proto.Json.Decode.memberDirect "count" (Json.Decode.map PartKindCount Proto.Json.Decode.int32)
+        [ Proto.Json.Decode.member "descriptor" (Json.Decode.map PartKindDescriptor Proto.Json.Decode.string)
+        , Proto.Json.Decode.member "count" (Json.Decode.map PartKindCount Proto.Json.Decode.int32)
         ]
 
 
@@ -267,9 +267,9 @@ decodeGetEntryRequest : Json.Decode.Decoder GetEntryRequest
 decodeGetEntryRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed GetEntryRequest
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "descriptor" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "part" Nothing (Json.Decode.map Just decodePart)
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "descriptor" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "part" Nothing (Json.Decode.map Just decodePart)
         )
 
 

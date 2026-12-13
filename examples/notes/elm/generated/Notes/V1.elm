@@ -450,7 +450,7 @@ encodeVisibility value =
 -}
 encodeNote : Note -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeNote value =
-    Proto.Json.Encode.checkedObjectDirect
+    Proto.Json.Encode.checkedObject
         [ Proto.Json.Encode.fields
             [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
             , ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
@@ -498,7 +498,7 @@ encodeNoteKind value =
 -}
 encodeGetNoteRequest : GetNoteRequest -> Proto.Json.Encode.Encoder x
 encodeGetNoteRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -507,7 +507,7 @@ encodeGetNoteRequest value =
 -}
 encodeListNotesRequest : ListNotesRequest -> Proto.Json.Encode.Encoder x
 encodeListNotesRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "pageSize", Proto.Json.Encode.implicit 0 Json.Encode.int value.pageSize )
         , ( "pageToken", Proto.Json.Encode.implicit "" Json.Encode.string value.pageToken )
         , ( "filter", Proto.Json.Encode.implicit "" Json.Encode.string value.filter )
@@ -519,7 +519,7 @@ encodeListNotesRequest value =
 -}
 encodeListNotesResponse : ListNotesResponse -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeListNotesResponse value =
-    Proto.Json.Encode.checkedObjectDirect
+    Proto.Json.Encode.checkedObject
         [ Proto.Json.Encode.checkedFields
             [ ( "notes", Proto.Json.Encode.deeper (Proto.Json.Encode.checkedRepeated encodeNote value.notes) )
             ]
@@ -533,7 +533,7 @@ encodeListNotesResponse value =
 -}
 encodeCreateNoteRequest : CreateNoteRequest -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeCreateNoteRequest value =
-    Proto.Json.Encode.checkedObjectDirect
+    Proto.Json.Encode.checkedObject
         [ Proto.Json.Encode.checkedFields
             [ ( "note", Proto.Json.Encode.deeper (Proto.Json.Encode.optional encodeNote value.note) )
             ]
@@ -544,7 +544,7 @@ encodeCreateNoteRequest value =
 -}
 encodeUpdateNoteRequest : UpdateNoteRequest -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeUpdateNoteRequest value =
-    Proto.Json.Encode.checkedObjectDirect
+    Proto.Json.Encode.checkedObject
         [ Proto.Json.Encode.checkedFields
             [ ( "note", Proto.Json.Encode.deeper (Proto.Json.Encode.optional encodeNote value.note) )
             , ( "updateMask", Proto.Json.Encode.optional Proto.Json.Encode.fieldMask value.updateMask )
@@ -556,7 +556,7 @@ encodeUpdateNoteRequest value =
 -}
 encodeDeleteNoteRequest : DeleteNoteRequest -> Proto.Json.Encode.Encoder x
 encodeDeleteNoteRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -565,7 +565,7 @@ encodeDeleteNoteRequest value =
 -}
 encodeArchiveNoteRequest : ArchiveNoteRequest -> Proto.Json.Encode.Encoder x
 encodeArchiveNoteRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -612,19 +612,19 @@ decodeNestedNoteWith : Proto.Registry.Registry -> Int -> Json.Decode.Decoder Not
 decodeNestedNoteWith types depth =
     Proto.Json.Decode.message
         (Json.Decode.succeed Note
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "title" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "body" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "tags" [] (Json.Decode.list Proto.Json.Decode.string)
-            |> Proto.Json.Decode.fieldDirect "visibility" VisibilityUnspecified decodeVisibility
-            |> Proto.Json.Decode.fieldEitherDirect "createTime" "create_time" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
-            |> Proto.Json.Decode.fieldEitherDirect "updateTime" "update_time" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
-            |> Proto.Json.Decode.fieldDirect "ttl" Nothing (Json.Decode.map Just Proto.Json.Decode.duration)
-            |> Proto.Json.Decode.fieldDirect "metadata" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.string)
-            |> Proto.Json.Decode.fieldDirect "extra" Nothing (Json.Decode.map Just (Proto.Json.Decode.nestedStruct depth))
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "title" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "body" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "tags" [] (Json.Decode.list Proto.Json.Decode.string)
+            |> Proto.Json.Decode.field "visibility" VisibilityUnspecified decodeVisibility
+            |> Proto.Json.Decode.fieldEither "createTime" "create_time" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
+            |> Proto.Json.Decode.fieldEither "updateTime" "update_time" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
+            |> Proto.Json.Decode.field "ttl" Nothing (Json.Decode.map Just Proto.Json.Decode.duration)
+            |> Proto.Json.Decode.field "metadata" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.string)
+            |> Proto.Json.Decode.field "extra" Nothing (Json.Decode.map Just (Proto.Json.Decode.nestedStruct depth))
             |> Proto.Json.Decode.oneof decodeNoteKind
-            |> Proto.Json.Decode.fieldDirect "attachment" Nothing (Json.Decode.map Just (Proto.Json.Decode.nestedAny depth types))
-            |> Proto.Json.Decode.fieldDirect "revision" Nothing (Json.Decode.map Just Proto.Json.Decode.int64)
+            |> Proto.Json.Decode.field "attachment" Nothing (Json.Decode.map Just (Proto.Json.Decode.nestedAny depth types))
+            |> Proto.Json.Decode.field "revision" Nothing (Json.Decode.map Just Proto.Json.Decode.int64)
         )
 
 
@@ -634,8 +634,8 @@ decodeNoteKind : Json.Decode.Decoder NoteKind
 decodeNoteKind =
     Proto.Json.Decode.members "kind"
         NoteKindNotSet
-        [ Proto.Json.Decode.memberDirect "text" (Json.Decode.map NoteKindText Proto.Json.Decode.string)
-        , Proto.Json.Decode.memberDirect "link" (Json.Decode.map NoteKindLink Proto.Json.Decode.string)
+        [ Proto.Json.Decode.member "text" (Json.Decode.map NoteKindText Proto.Json.Decode.string)
+        , Proto.Json.Decode.member "link" (Json.Decode.map NoteKindLink Proto.Json.Decode.string)
         ]
 
 
@@ -645,7 +645,7 @@ decodeGetNoteRequest : Json.Decode.Decoder GetNoteRequest
 decodeGetNoteRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed GetNoteRequest
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
         )
 
 
@@ -655,10 +655,10 @@ decodeListNotesRequest : Json.Decode.Decoder ListNotesRequest
 decodeListNotesRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed ListNotesRequest
-            |> Proto.Json.Decode.fieldEitherDirect "pageSize" "page_size" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldEitherDirect "pageToken" "page_token" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "filter" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "visibility" VisibilityUnspecified decodeVisibility
+            |> Proto.Json.Decode.fieldEither "pageSize" "page_size" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.fieldEither "pageToken" "page_token" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "filter" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "visibility" VisibilityUnspecified decodeVisibility
         )
 
 
@@ -675,8 +675,8 @@ decodeNestedListNotesResponseWith : Proto.Registry.Registry -> Int -> Json.Decod
 decodeNestedListNotesResponseWith types depth =
     Proto.Json.Decode.message
         (Json.Decode.succeed ListNotesResponse
-            |> Proto.Json.Decode.fieldDirect "notes" [] (Json.Decode.list (Proto.Json.Decode.deeper depth (decodeNestedNoteWith types)))
-            |> Proto.Json.Decode.fieldEitherDirect "nextPageToken" "next_page_token" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "notes" [] (Json.Decode.list (Proto.Json.Decode.deeper depth (decodeNestedNoteWith types)))
+            |> Proto.Json.Decode.fieldEither "nextPageToken" "next_page_token" "" Proto.Json.Decode.string
         )
 
 
@@ -693,7 +693,7 @@ decodeNestedCreateNoteRequestWith : Proto.Registry.Registry -> Int -> Json.Decod
 decodeNestedCreateNoteRequestWith types depth =
     Proto.Json.Decode.message
         (Json.Decode.succeed CreateNoteRequest
-            |> Proto.Json.Decode.fieldDirect "note" Nothing (Json.Decode.map Just (Proto.Json.Decode.deeper depth (decodeNestedNoteWith types)))
+            |> Proto.Json.Decode.field "note" Nothing (Json.Decode.map Just (Proto.Json.Decode.deeper depth (decodeNestedNoteWith types)))
         )
 
 
@@ -710,8 +710,8 @@ decodeNestedUpdateNoteRequestWith : Proto.Registry.Registry -> Int -> Json.Decod
 decodeNestedUpdateNoteRequestWith types depth =
     Proto.Json.Decode.message
         (Json.Decode.succeed UpdateNoteRequest
-            |> Proto.Json.Decode.fieldDirect "note" Nothing (Json.Decode.map Just (Proto.Json.Decode.deeper depth (decodeNestedNoteWith types)))
-            |> Proto.Json.Decode.fieldEitherDirect "updateMask" "update_mask" Nothing (Json.Decode.map Just Proto.Json.Decode.fieldMask)
+            |> Proto.Json.Decode.field "note" Nothing (Json.Decode.map Just (Proto.Json.Decode.deeper depth (decodeNestedNoteWith types)))
+            |> Proto.Json.Decode.fieldEither "updateMask" "update_mask" Nothing (Json.Decode.map Just Proto.Json.Decode.fieldMask)
         )
 
 
@@ -721,7 +721,7 @@ decodeDeleteNoteRequest : Json.Decode.Decoder DeleteNoteRequest
 decodeDeleteNoteRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed DeleteNoteRequest
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
         )
 
 
@@ -731,7 +731,7 @@ decodeArchiveNoteRequest : Json.Decode.Decoder ArchiveNoteRequest
 decodeArchiveNoteRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed ArchiveNoteRequest
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
         )
 
 

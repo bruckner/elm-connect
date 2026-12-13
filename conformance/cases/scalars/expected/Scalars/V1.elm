@@ -171,7 +171,7 @@ registry =
 -}
 encodeScalars : Scalars -> Proto.Json.Encode.Encoder x
 encodeScalars value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "doubleValue", Proto.Json.Encode.implicitDouble value.doubleValue )
         , ( "floatValue", Proto.Json.Encode.implicitDouble value.floatValue )
         , ( "int32Value", Proto.Json.Encode.implicit 0 Json.Encode.int value.int32Value )
@@ -196,7 +196,7 @@ encodeScalars value =
 -}
 encodeEmpty : Empty -> Proto.Json.Encode.Encoder x
 encodeEmpty _ =
-    Proto.Json.Encode.objectDirect []
+    Proto.Json.Encode.object []
 
 
 
@@ -209,23 +209,23 @@ decodeScalars : Json.Decode.Decoder Scalars
 decodeScalars =
     Proto.Json.Decode.message
         (Json.Decode.succeed Scalars
-            |> Proto.Json.Decode.fieldEitherDirect "doubleValue" "double_value" 0.0 Proto.Json.Decode.double
-            |> Proto.Json.Decode.fieldEitherDirect "floatValue" "float_value" 0.0 Proto.Json.Decode.float
-            |> Proto.Json.Decode.fieldEitherDirect "int32Value" "int32_value" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldEitherDirect "int64Value" "int64_value" "0" Proto.Json.Decode.int64
-            |> Proto.Json.Decode.fieldEitherDirect "uint32Value" "uint32_value" 0 Proto.Json.Decode.uint32
-            |> Proto.Json.Decode.fieldEitherDirect "uint64Value" "uint64_value" "0" Proto.Json.Decode.uint64
-            |> Proto.Json.Decode.fieldEitherDirect "sint32Value" "sint32_value" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldEitherDirect "sint64Value" "sint64_value" "0" Proto.Json.Decode.int64
-            |> Proto.Json.Decode.fieldEitherDirect "fixed32Value" "fixed32_value" 0 Proto.Json.Decode.uint32
-            |> Proto.Json.Decode.fieldEitherDirect "fixed64Value" "fixed64_value" "0" Proto.Json.Decode.uint64
-            |> Proto.Json.Decode.fieldEitherDirect "sfixed32Value" "sfixed32_value" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldEitherDirect "sfixed64Value" "sfixed64_value" "0" Proto.Json.Decode.int64
-            |> Proto.Json.Decode.fieldEitherDirect "boolValue" "bool_value" False Json.Decode.bool
-            |> Proto.Json.Decode.fieldEitherDirect "text" "string_value" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEitherDirect "bytesValue" "bytes_value" "" Proto.Json.Decode.bytes
-            |> Proto.Json.Decode.fieldEitherDirect "smallCount" "small_count" 0 Proto.Json.Decode.int64AsInt
-            |> Proto.Json.Decode.fieldEitherDirect "exactTotal" "exact_total" "0" Proto.Json.Decode.uint64
+            |> Proto.Json.Decode.fieldEither "doubleValue" "double_value" 0.0 Proto.Json.Decode.double
+            |> Proto.Json.Decode.fieldEither "floatValue" "float_value" 0.0 Proto.Json.Decode.float
+            |> Proto.Json.Decode.fieldEither "int32Value" "int32_value" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.fieldEither "int64Value" "int64_value" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.fieldEither "uint32Value" "uint32_value" 0 Proto.Json.Decode.uint32
+            |> Proto.Json.Decode.fieldEither "uint64Value" "uint64_value" "0" Proto.Json.Decode.uint64
+            |> Proto.Json.Decode.fieldEither "sint32Value" "sint32_value" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.fieldEither "sint64Value" "sint64_value" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.fieldEither "fixed32Value" "fixed32_value" 0 Proto.Json.Decode.uint32
+            |> Proto.Json.Decode.fieldEither "fixed64Value" "fixed64_value" "0" Proto.Json.Decode.uint64
+            |> Proto.Json.Decode.fieldEither "sfixed32Value" "sfixed32_value" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.fieldEither "sfixed64Value" "sfixed64_value" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.fieldEither "boolValue" "bool_value" False Json.Decode.bool
+            |> Proto.Json.Decode.fieldEither "text" "string_value" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "bytesValue" "bytes_value" "" Proto.Json.Decode.bytes
+            |> Proto.Json.Decode.fieldEither "smallCount" "small_count" 0 Proto.Json.Decode.int64AsInt
+            |> Proto.Json.Decode.fieldEither "exactTotal" "exact_total" "0" Proto.Json.Decode.uint64
         )
 
 

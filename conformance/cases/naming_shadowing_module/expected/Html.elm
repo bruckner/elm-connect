@@ -101,7 +101,7 @@ registry =
 -}
 encodeAttributes : Attributes -> Proto.Json.Encode.Encoder x
 encodeAttributes value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "class", Proto.Json.Encode.implicit "" Json.Encode.string value.class )
         ]
 
@@ -116,7 +116,7 @@ decodeAttributes : Json.Decode.Decoder Attributes
 decodeAttributes =
     Proto.Json.Decode.message
         (Json.Decode.succeed Attributes
-            |> Proto.Json.Decode.fieldDirect "class" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "class" "" Proto.Json.Decode.string
         )
 
 

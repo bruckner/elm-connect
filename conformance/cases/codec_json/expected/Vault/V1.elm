@@ -128,7 +128,7 @@ registry =
 -}
 encodeItem : Item -> Proto.Json.Encode.Encoder x
 encodeItem value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -137,7 +137,7 @@ encodeItem value =
 -}
 encodeGetItemRequest : GetItemRequest -> Proto.Json.Encode.Encoder x
 encodeGetItemRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -152,7 +152,7 @@ decodeItem : Json.Decode.Decoder Item
 decodeItem =
     Proto.Json.Decode.message
         (Json.Decode.succeed Item
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
         )
 
 
@@ -162,7 +162,7 @@ decodeGetItemRequest : Json.Decode.Decoder GetItemRequest
 decodeGetItemRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed GetItemRequest
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
         )
 
 

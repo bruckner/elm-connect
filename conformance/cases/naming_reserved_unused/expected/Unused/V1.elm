@@ -319,7 +319,7 @@ encodeChar value =
 -}
 encodeDict : Dict -> Proto.Json.Encode.Encoder x
 encodeDict value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -328,7 +328,7 @@ encodeDict value =
 -}
 encodeResult : Result -> Proto.Json.Encode.Encoder x
 encodeResult value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "ok", Proto.Json.Encode.implicit False Json.Encode.bool value.ok )
         , ( "dict", Proto.Json.Encode.totalOptional encodeDict value.dict )
         , ( "chars", Proto.Json.Encode.repeated encodeChar value.chars )
@@ -339,7 +339,7 @@ encodeResult value =
 -}
 encodeDuration : Duration -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeDuration value =
-    Proto.Json.Encode.checkedObjectDirect
+    Proto.Json.Encode.checkedObject
         [ Proto.Json.Encode.checkedFields
             [ ( "length", Proto.Json.Encode.optional Proto.Json.Encode.duration value.length )
             ]
@@ -350,28 +350,28 @@ encodeDuration value =
 -}
 encodeOrder : Order -> Proto.Json.Encode.Encoder x
 encodeOrder _ =
-    Proto.Json.Encode.objectDirect []
+    Proto.Json.Encode.object []
 
 
 {-| Encodes a [`Never`](#Never) as proto3 JSON.
 -}
 encodeNever : Never -> Proto.Json.Encode.Encoder x
 encodeNever _ =
-    Proto.Json.Encode.objectDirect []
+    Proto.Json.Encode.object []
 
 
 {-| Encodes a [`Cmd`](#Cmd) as proto3 JSON.
 -}
 encodeCmd : Cmd -> Proto.Json.Encode.Encoder x
 encodeCmd _ =
-    Proto.Json.Encode.objectDirect []
+    Proto.Json.Encode.object []
 
 
 {-| Encodes a [`True`](#True) as proto3 JSON.
 -}
 encodeTrue : True -> Proto.Json.Encode.Encoder x
 encodeTrue _ =
-    Proto.Json.Encode.objectDirect []
+    Proto.Json.Encode.object []
 
 
 
@@ -407,7 +407,7 @@ decodeDict : Json.Decode.Decoder Dict
 decodeDict =
     Proto.Json.Decode.message
         (Json.Decode.succeed Dict
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
         )
 
 
@@ -417,9 +417,9 @@ decodeResult : Json.Decode.Decoder Result
 decodeResult =
     Proto.Json.Decode.message
         (Json.Decode.succeed Result
-            |> Proto.Json.Decode.fieldDirect "ok" False Json.Decode.bool
-            |> Proto.Json.Decode.fieldDirect "dict" Nothing (Json.Decode.map Just decodeDict)
-            |> Proto.Json.Decode.fieldDirect "chars" [] (Proto.Json.Decode.filteredList decodeMaybeChar)
+            |> Proto.Json.Decode.field "ok" False Json.Decode.bool
+            |> Proto.Json.Decode.field "dict" Nothing (Json.Decode.map Just decodeDict)
+            |> Proto.Json.Decode.field "chars" [] (Proto.Json.Decode.filteredList decodeMaybeChar)
         )
 
 
@@ -429,7 +429,7 @@ decodeDuration : Json.Decode.Decoder Duration
 decodeDuration =
     Proto.Json.Decode.message
         (Json.Decode.succeed Duration
-            |> Proto.Json.Decode.fieldDirect "length" Nothing (Json.Decode.map Just Proto.Json.Decode.duration)
+            |> Proto.Json.Decode.field "length" Nothing (Json.Decode.map Just Proto.Json.Decode.duration)
         )
 
 

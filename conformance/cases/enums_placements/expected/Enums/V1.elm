@@ -295,7 +295,7 @@ encodePriority value =
 -}
 encodeOwner : Owner -> Proto.Json.Encode.Encoder x
 encodeOwner value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -304,7 +304,7 @@ encodeOwner value =
 -}
 encodeTask : Task -> Proto.Json.Encode.Encoder x
 encodeTask value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         ([ ( "status", Proto.Json.Encode.implicit StatusUnspecified encodeStatus value.status )
          , ( "previous", Maybe.map encodeStatus value.previous )
          , ( "history", Proto.Json.Encode.repeated encodeStatus value.history )
@@ -395,7 +395,7 @@ decodeOwner : Json.Decode.Decoder Owner
 decodeOwner =
     Proto.Json.Decode.message
         (Json.Decode.succeed Owner
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
         )
 
 
@@ -405,13 +405,13 @@ decodeTask : Json.Decode.Decoder Task
 decodeTask =
     Proto.Json.Decode.message
         (Json.Decode.succeed Task
-            |> Proto.Json.Decode.fieldDirect "status" StatusUnspecified decodeStatus
-            |> Proto.Json.Decode.fieldDirect "previous" Nothing decodeMaybeStatus
-            |> Proto.Json.Decode.fieldDirect "history" [] (Proto.Json.Decode.filteredList decodeMaybeStatus)
-            |> Proto.Json.Decode.fieldEitherDirect "byOwner" "by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybeStatus))
-            |> Proto.Json.Decode.fieldEitherDirect "byFlag" "by_flag" [] (Proto.Json.Decode.filteredBoolMap (Proto.Json.Decode.boolMap decodeMaybeStatus))
+            |> Proto.Json.Decode.field "status" StatusUnspecified decodeStatus
+            |> Proto.Json.Decode.field "previous" Nothing decodeMaybeStatus
+            |> Proto.Json.Decode.field "history" [] (Proto.Json.Decode.filteredList decodeMaybeStatus)
+            |> Proto.Json.Decode.fieldEither "byOwner" "by_owner" Dict.empty (Proto.Json.Decode.filteredDict (Proto.Json.Decode.stringDict decodeMaybeStatus))
+            |> Proto.Json.Decode.fieldEither "byFlag" "by_flag" [] (Proto.Json.Decode.filteredBoolMap (Proto.Json.Decode.boolMap decodeMaybeStatus))
             |> Proto.Json.Decode.oneof decodeTaskState
-            |> Proto.Json.Decode.fieldDirect "priority" PriorityUnspecified decodePriority
+            |> Proto.Json.Decode.field "priority" PriorityUnspecified decodePriority
         )
 
 
@@ -421,9 +421,9 @@ decodeTaskState : Json.Decode.Decoder TaskState
 decodeTaskState =
     Proto.Json.Decode.filteredMembers "state"
         TaskStateNotSet
-        [ Proto.Json.Decode.memberDirect "settled" (Json.Decode.map (Maybe.map TaskStateSettled) decodeMaybeStatus)
-        , Proto.Json.Decode.memberDirect "note" (Json.Decode.map (TaskStateNote >> Just) Proto.Json.Decode.string)
-        , Proto.Json.Decode.memberDirect "owner" (Json.Decode.map (TaskStateOwner >> Just) decodeOwner)
+        [ Proto.Json.Decode.member "settled" (Json.Decode.map (Maybe.map TaskStateSettled) decodeMaybeStatus)
+        , Proto.Json.Decode.member "note" (Json.Decode.map (TaskStateNote >> Just) Proto.Json.Decode.string)
+        , Proto.Json.Decode.member "owner" (Json.Decode.map (TaskStateOwner >> Just) decodeOwner)
         ]
 
 

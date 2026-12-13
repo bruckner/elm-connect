@@ -99,7 +99,7 @@ registry =
 -}
 encodeGrant : Grant -> Proto.Json.Encode.Encoder x
 encodeGrant value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "id", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.id )
         ]
 
@@ -114,7 +114,7 @@ decodeGrant : Json.Decode.Decoder Grant
 decodeGrant =
     Proto.Json.Decode.message
         (Json.Decode.succeed Grant
-            |> Proto.Json.Decode.fieldDirect "id" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.field "id" "0" Proto.Json.Decode.int64
         )
 
 

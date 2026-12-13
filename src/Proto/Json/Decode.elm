@@ -1,7 +1,7 @@
 module Proto.Json.Decode exposing
     ( message, field, fieldEither, nullField, nullFieldEither, emptyMessage
-    , fieldDirect, fieldEitherDirect, nullFieldDirect, nullFieldEitherDirect
-    , memberDirect, memberEitherDirect, nullMemberDirect, nullMemberEitherDirect
+    , fieldOwn, fieldEitherOwn, nullFieldOwn, nullFieldEitherOwn
+    , memberOwn, memberEitherOwn, nullMemberOwn, nullMemberEitherOwn
     , messageRejecting, emptyRejecting, anyRejecting
     , memo, deeper, deeperLazy
     , oneof, members, Member, member, memberEither, nullMember, nullMemberEither
@@ -44,21 +44,21 @@ an object, and then reads each field with a step that does not check it again.
 @docs message, field, fieldEither, nullField, nullFieldEither, emptyMessage
 
 
-# Fields no object inherits
+# Fields named like inherited properties
 
-`Json.Decode.field` finds a key with JavaScript's `in`, which also finds what
-every object inherits from `Object.prototype` (`constructor`, `toString`,
-`__proto__` and nine more). The steps above test each name and look such a
-one up among the object's own keys. Generated code knows its fields' names,
-so for a field none of whose names is inherited it calls the steps below,
-which read the key directly and skip the test: a program whose messages
-have no such field carries none of it. The caller guarantees that no name
-given is one of `Object.prototype`'s properties; for one that is, they may
-read an inherited property as the field. Use the steps above in code written
-by hand.
+Every JavaScript object has twelve properties it inherits from
+`Object.prototype`: `__proto__`, `__defineGetter__`, `__defineSetter__`,
+`__lookupGetter__`, `__lookupSetter__`, `constructor`, `hasOwnProperty`,
+`isPrototypeOf`, `propertyIsEnumerable`, `toLocaleString`, `toString` and
+`valueOf`. The steps above find a key the way `Json.Decode.field` does, so
+for one of these names they find the inherited property in every object,
+whether the JSON holds the key or not. A field with one of these names, as
+its JSON name or as its proto name, is read with the step below of the same
+shape, which looks the key up among the object's own keys. Generated code
+does this for you; code written by hand must choose.
 
-@docs fieldDirect, fieldEitherDirect, nullFieldDirect, nullFieldEitherDirect
-@docs memberDirect, memberEitherDirect, nullMemberDirect, nullMemberEitherDirect
+@docs fieldOwn, fieldEitherOwn, nullFieldOwn, nullFieldEitherOwn
+@docs memberOwn, memberEitherOwn, nullMemberOwn, nullMemberEitherOwn
 
 
 # Rejecting unknown keys
@@ -397,18 +397,28 @@ and decodes with `Json.Decode.list`.
     |> field "author" Nothing (Json.Decode.map Just decodeAuthor)
     |> field "tags" [] (Json.Decode.list string)
 
+The key is read as given. A field named after a property every JavaScript
+object has, such as `constructor`, `toString` or `__proto__`, needs
+[`fieldOwn`](#fieldOwn) instead ([Fields named like inherited
+properties](#fields-named-like-inherited-properties) lists them); generated
+code calls the right one.
+
 -}
 field : String -> a -> Json.Decode.Decoder a -> Json.Decode.Decoder (a -> b) -> Json.Decode.Decoder b
 field name =
-    stepIn spelledInObject [ name ]
+    stepIn spelledAsGiven [ name ]
 
 
-{-| [`field`](#field) for a name no object inherits: the key is read directly
-([Fields no object inherits](#fields-no-object-inherits)).
+{-| [`field`](#field) for a field named like an inherited property
+(`constructor`, `toString`, …): the key is looked up among the object's own
+keys.
+
+    |> fieldOwn "constructor" "" string
+
 -}
-fieldDirect : String -> a -> Json.Decode.Decoder a -> Json.Decode.Decoder (a -> b) -> Json.Decode.Decoder b
-fieldDirect name =
-    stepIn spelledDirect [ name ]
+fieldOwn : String -> a -> Json.Decode.Decoder a -> Json.Decode.Decoder (a -> b) -> Json.Decode.Decoder b
+fieldOwn name =
+    stepIn spelledInObject [ name ]
 
 
 {-| [`field`](#field) for a field whose JSON name differs from
@@ -418,18 +428,22 @@ of them is `null`, as protobuf's own parsers reject a duplicate field.
 
     |> fieldEither "displayName" "display_name" "" string
 
+The keys are read as given: when either name is one every object inherits,
+use [`fieldEitherOwn`](#fieldEitherOwn) instead.
+
 -}
 fieldEither : String -> String -> a -> Json.Decode.Decoder a -> Json.Decode.Decoder (a -> b) -> Json.Decode.Decoder b
 fieldEither jsonName protoName =
-    stepIn spelledInObject (spellings jsonName protoName)
+    stepIn spelledAsGiven (spellings jsonName protoName)
 
 
-{-| [`fieldEither`](#fieldEither) for names no object inherits, neither the
-JSON name nor the proto name ([Fields no object inherits](#fields-no-object-inherits)).
+{-| [`fieldEither`](#fieldEither) for a field either of whose names is one
+every object inherits (`toString` and `to_string`, …): the keys are looked
+up among the object's own keys.
 -}
-fieldEitherDirect : String -> String -> a -> Json.Decode.Decoder a -> Json.Decode.Decoder (a -> b) -> Json.Decode.Decoder b
-fieldEitherDirect jsonName protoName =
-    stepIn spelledDirect (spellings jsonName protoName)
+fieldEitherOwn : String -> String -> a -> Json.Decode.Decoder a -> Json.Decode.Decoder (a -> b) -> Json.Decode.Decoder b
+fieldEitherOwn jsonName protoName =
+    stepIn spelledInObject (spellings jsonName protoName)
 
 
 {-| The step of a field read under `names`, found with `spelled`.
@@ -463,6 +477,9 @@ To encode one, `Nothing` leaves the field out and `Just` writes its JSON:
 
     Proto.Json.Encode.checkedObject [ Proto.Json.Encode.checkedFields [ ( "value", Proto.Json.Encode.optional Proto.Json.Encode.value setting.value ) ] ]
 
+The key is read as given: for a name every object inherits, use
+[`nullFieldOwn`](#nullFieldOwn).
+
 -}
 nullField : String -> Json.Decode.Decoder a -> Json.Decode.Decoder (Maybe a -> b) -> Json.Decode.Decoder b
 nullField name =
@@ -471,27 +488,29 @@ nullField name =
 
 {-| [`nullField`](#nullField) for a field whose JSON name differs
 from its proto name: the JSON name first, then the proto name, as in
-[`fieldEither`](#fieldEither).
+[`fieldEither`](#fieldEither). The keys are read as given: when either is a
+name every object inherits, use [`nullFieldEitherOwn`](#nullFieldEitherOwn).
 -}
 nullFieldEither : String -> String -> Json.Decode.Decoder a -> Json.Decode.Decoder (Maybe a -> b) -> Json.Decode.Decoder b
 nullFieldEither jsonName protoName =
+    nullValueIn spelledAsGiven (spellings jsonName protoName)
+
+
+{-| [`nullField`](#nullField) for a field named like an inherited property:
+the key is looked up among the object's own keys.
+-}
+nullFieldOwn : String -> Json.Decode.Decoder a -> Json.Decode.Decoder (Maybe a -> b) -> Json.Decode.Decoder b
+nullFieldOwn name =
+    nullFieldEitherOwn name name
+
+
+{-| [`nullFieldEither`](#nullFieldEither) for a field either of whose names
+is one every object inherits: the keys are looked up among the object's own
+keys.
+-}
+nullFieldEitherOwn : String -> String -> Json.Decode.Decoder a -> Json.Decode.Decoder (Maybe a -> b) -> Json.Decode.Decoder b
+nullFieldEitherOwn jsonName protoName =
     nullValueIn spelledInObject (spellings jsonName protoName)
-
-
-{-| [`nullField`](#nullField) for a name no object inherits
-([Fields no object inherits](#fields-no-object-inherits)).
--}
-nullFieldDirect : String -> Json.Decode.Decoder a -> Json.Decode.Decoder (Maybe a -> b) -> Json.Decode.Decoder b
-nullFieldDirect name =
-    nullFieldEitherDirect name name
-
-
-{-| [`nullFieldEither`](#nullFieldEither) for names no object inherits
-([Fields no object inherits](#fields-no-object-inherits)).
--}
-nullFieldEitherDirect : String -> String -> Json.Decode.Decoder a -> Json.Decode.Decoder (Maybe a -> b) -> Json.Decode.Decoder b
-nullFieldEitherDirect jsonName protoName =
-    nullValueIn spelledDirect (spellings jsonName protoName)
 
 
 {-| The step of a field for which `null` is a value, finding which of `names`
@@ -605,6 +624,8 @@ probe name json =
 
 
 {-| Whether `name` is a property every object inherits from `Object.prototype`.
+The generator keeps the same list (`INHERITED` in its `emit.rs`), to choose
+the `…Own` steps.
 -}
 isInherited : String -> Bool
 isInherited name =
@@ -833,15 +854,15 @@ spelledInObject names json =
         spelledAmongOwnKeys names json
 
     else
-        spelledDirect names json
+        spelledAsGiven names json
 
 
-{-| [`spelledInObject`](#spelledInObject) for names no object inherits, each
-found with `in` alone. It names no inherited property, so a program whose
-fields all read through it carries none of that test.
+{-| Which of `names` an object holds, each found with `in` alone, as given.
+It names no inherited property, so a program whose fields all read through it
+carries none of the test [`spelledInObject`](#spelledInObject) makes.
 -}
-spelledDirect : List String -> Json.Encode.Value -> Result String (Maybe ( String, Json.Encode.Value ))
-spelledDirect names json =
+spelledAsGiven : List String -> Json.Encode.Value -> Result String (Maybe ( String, Json.Encode.Value ))
+spelledAsGiven names json =
     case names of
         [ name ] ->
             Ok (probe name json)
@@ -895,6 +916,9 @@ maps [`empty`](#empty) onto it: it is present when its key holds an object
 
     member "clear" (Json.Decode.map (\() -> ActionKindClear) empty)
 
+The key is read as given: a member named like an inherited property
+(`constructor`, `toString`, …) needs [`memberOwn`](#memberOwn).
+
 -}
 member : String -> Json.Decode.Decoder a -> Member a
 member name =
@@ -903,27 +927,29 @@ member name =
 
 {-| [`member`](#member) for a member whose JSON name differs from its proto
 name: the JSON name first, then the proto name, as in
-[`fieldEither`](#fieldEither).
+[`fieldEither`](#fieldEither). The keys are read as given: when either is a
+name every object inherits, use [`memberEitherOwn`](#memberEitherOwn).
 -}
 memberEither : String -> String -> Json.Decode.Decoder a -> Member a
 memberEither jsonName protoName =
+    memberIn spelledAsGiven False (spellings jsonName protoName)
+
+
+{-| [`member`](#member) for a member named like an inherited property: the
+key is looked up among the object's own keys.
+-}
+memberOwn : String -> Json.Decode.Decoder a -> Member a
+memberOwn name =
+    memberEitherOwn name name
+
+
+{-| [`memberEither`](#memberEither) for a member either of whose names is
+one every object inherits: the keys are looked up among the object's own
+keys.
+-}
+memberEitherOwn : String -> String -> Json.Decode.Decoder a -> Member a
+memberEitherOwn jsonName protoName =
     memberIn spelledInObject False (spellings jsonName protoName)
-
-
-{-| [`member`](#member) for a name no object inherits
-([Fields no object inherits](#fields-no-object-inherits)).
--}
-memberDirect : String -> Json.Decode.Decoder a -> Member a
-memberDirect name =
-    memberEitherDirect name name
-
-
-{-| [`memberEither`](#memberEither) for names no object inherits
-([Fields no object inherits](#fields-no-object-inherits)).
--}
-memberEitherDirect : String -> String -> Json.Decode.Decoder a -> Member a
-memberEitherDirect jsonName protoName =
-    memberIn spelledDirect False (spellings jsonName protoName)
 
 
 {-| A member written under `names`, found with `spelled`, present as `null`
@@ -957,6 +983,9 @@ A member of type `google.protobuf.Value` is read so, with
             , nullMember "nothing" (Json.Decode.map (\() -> ActionKindNothing) nullValue)
             ]
 
+The key is read as given: for a name every object inherits, use
+[`nullMemberOwn`](#nullMemberOwn).
+
 -}
 nullMember : String -> Json.Decode.Decoder a -> Member a
 nullMember name =
@@ -965,27 +994,29 @@ nullMember name =
 
 {-| [`nullMember`](#nullMember) for a member whose JSON name differs from its
 proto name: the JSON name first, then the proto name, as in
-[`fieldEither`](#fieldEither).
+[`fieldEither`](#fieldEither). The keys are read as given: when either is a
+name every object inherits, use [`nullMemberEitherOwn`](#nullMemberEitherOwn).
 -}
 nullMemberEither : String -> String -> Json.Decode.Decoder a -> Member a
 nullMemberEither jsonName protoName =
+    memberIn spelledAsGiven True (spellings jsonName protoName)
+
+
+{-| [`nullMember`](#nullMember) for a member named like an inherited
+property: the key is looked up among the object's own keys.
+-}
+nullMemberOwn : String -> Json.Decode.Decoder a -> Member a
+nullMemberOwn name =
+    nullMemberEitherOwn name name
+
+
+{-| [`nullMemberEither`](#nullMemberEither) for a member either of whose
+names is one every object inherits: the keys are looked up among the object's
+own keys.
+-}
+nullMemberEitherOwn : String -> String -> Json.Decode.Decoder a -> Member a
+nullMemberEitherOwn jsonName protoName =
     memberIn spelledInObject True (spellings jsonName protoName)
-
-
-{-| [`nullMember`](#nullMember) for a name no object inherits
-([Fields no object inherits](#fields-no-object-inherits)).
--}
-nullMemberDirect : String -> Json.Decode.Decoder a -> Member a
-nullMemberDirect name =
-    nullMemberEitherDirect name name
-
-
-{-| [`nullMemberEither`](#nullMemberEither) for names no object inherits
-([Fields no object inherits](#fields-no-object-inherits)).
--}
-nullMemberEitherDirect : String -> String -> Json.Decode.Decoder a -> Member a
-nullMemberEitherDirect jsonName protoName =
-    memberIn spelledDirect True (spellings jsonName protoName)
 
 
 {-| Decode an enum, given its proto name, its conversion from a number and a

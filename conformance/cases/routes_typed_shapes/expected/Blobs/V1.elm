@@ -344,7 +344,7 @@ registry =
 -}
 encodeBlob : Blob -> Proto.Json.Encode.Encoder x
 encodeBlob value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "digest", Proto.Json.Encode.implicitBytes value.digest )
         , ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         , ( "salt", Proto.Json.Encode.implicitBytes value.salt )
@@ -355,7 +355,7 @@ encodeBlob value =
 -}
 encodeLabeled : Labeled -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeLabeled value =
-    Proto.Json.Encode.checkedObjectDirect
+    Proto.Json.Encode.checkedObject
         [ Proto.Json.Encode.fields
             [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
             ]
@@ -369,7 +369,7 @@ encodeLabeled value =
 -}
 encodeLabelBlobRequest : LabelBlobRequest -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeLabelBlobRequest value =
-    Proto.Json.Encode.checkedObjectDirect
+    Proto.Json.Encode.checkedObject
         [ Proto.Json.Encode.checkedFields
             [ ( "labeled", Proto.Json.Encode.deeper (Proto.Json.Encode.optional encodeLabeled value.labeled) )
             ]
@@ -383,7 +383,7 @@ encodeLabelBlobRequest value =
 -}
 encodeFolder : Folder -> Proto.Json.Encode.Encoder x
 encodeFolder value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         , ( "parent", Proto.Json.Encode.totalOptional encodeFolder_ value.parent )
         ]
@@ -400,7 +400,7 @@ encodeFolder_ (Folder_ value) =
 -}
 encodeSlots : Slots -> Proto.Json.Encode.Encoder x
 encodeSlots value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         , ( "nothing", Maybe.map Proto.Json.Encode.empty value.nothing )
         ]
@@ -410,7 +410,7 @@ encodeSlots value =
 -}
 encodeFree : Free -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeFree value =
-    Proto.Json.Encode.checkedObjectDirect
+    Proto.Json.Encode.checkedObject
         [ Proto.Json.Encode.fields
             [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
             ]
@@ -424,7 +424,7 @@ encodeFree value =
 -}
 encodeMoment : Moment -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeMoment value =
-    Proto.Json.Encode.checkedObjectDirect
+    Proto.Json.Encode.checkedObject
         [ Proto.Json.Encode.fields
             [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
             ]
@@ -438,7 +438,7 @@ encodeMoment value =
 -}
 encodeStampRequest : StampRequest -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeStampRequest value =
-    Proto.Json.Encode.checkedObjectDirect
+    Proto.Json.Encode.checkedObject
         [ Proto.Json.Encode.fields
             [ ( "shelf", Proto.Json.Encode.implicit "" Json.Encode.string value.shelf )
             ]
@@ -458,9 +458,9 @@ decodeBlob : Json.Decode.Decoder Blob
 decodeBlob =
     Proto.Json.Decode.message
         (Json.Decode.succeed Blob
-            |> Proto.Json.Decode.fieldDirect "digest" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "salt" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
+            |> Proto.Json.Decode.field "digest" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "salt" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
         )
 
 
@@ -477,8 +477,8 @@ decodeNestedLabeledWith : Proto.Registry.Registry -> Int -> Json.Decode.Decoder 
 decodeNestedLabeledWith types depth =
     Proto.Json.Decode.message
         (Json.Decode.succeed Labeled
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "label" Nothing (Json.Decode.map Just (Proto.Json.Decode.nestedAny depth types))
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "label" Nothing (Json.Decode.map Just (Proto.Json.Decode.nestedAny depth types))
         )
 
 
@@ -495,8 +495,8 @@ decodeNestedLabelBlobRequestWith : Proto.Registry.Registry -> Int -> Json.Decode
 decodeNestedLabelBlobRequestWith types depth =
     Proto.Json.Decode.message
         (Json.Decode.succeed LabelBlobRequest
-            |> Proto.Json.Decode.fieldDirect "labeled" Nothing (Json.Decode.map Just (Proto.Json.Decode.deeper depth (decodeNestedLabeledWith types)))
-            |> Proto.Json.Decode.fieldDirect "shelf" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "labeled" Nothing (Json.Decode.map Just (Proto.Json.Decode.deeper depth (decodeNestedLabeledWith types)))
+            |> Proto.Json.Decode.field "shelf" "" Proto.Json.Decode.string
         )
 
 
@@ -515,8 +515,8 @@ decodeNestedFolder =
         (\depth ->
             Proto.Json.Decode.message
                 (Json.Decode.succeed Folder
-                    |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-                    |> Proto.Json.Decode.fieldDirect "parent" Nothing (Json.Decode.map Just (Json.Decode.map Folder_ (Json.Decode.lazy (\_ -> decodeNestedFolder (depth + 1)))))
+                    |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+                    |> Proto.Json.Decode.field "parent" Nothing (Json.Decode.map Just (Json.Decode.map Folder_ (Json.Decode.lazy (\_ -> decodeNestedFolder (depth + 1)))))
                 )
         )
 
@@ -534,8 +534,8 @@ decodeSlots : Json.Decode.Decoder Slots
 decodeSlots =
     Proto.Json.Decode.message
         (Json.Decode.succeed Slots
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "nothing" Nothing (Json.Decode.map Just Proto.Json.Decode.empty)
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "nothing" Nothing (Json.Decode.map Just Proto.Json.Decode.empty)
         )
 
 
@@ -552,8 +552,8 @@ decodeNestedFree : Int -> Json.Decode.Decoder Free
 decodeNestedFree depth =
     Proto.Json.Decode.message
         (Json.Decode.succeed Free
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.nullFieldDirect "value" (Proto.Json.Decode.nestedValue depth)
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.nullField "value" (Proto.Json.Decode.nestedValue depth)
         )
 
 
@@ -563,8 +563,8 @@ decodeMoment : Json.Decode.Decoder Moment
 decodeMoment =
     Proto.Json.Decode.message
         (Json.Decode.succeed Moment
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "at" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "at" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
         )
 
 
@@ -574,8 +574,8 @@ decodeStampRequest : Json.Decode.Decoder StampRequest
 decodeStampRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed StampRequest
-            |> Proto.Json.Decode.fieldDirect "shelf" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "moment" Nothing (Json.Decode.map Just decodeMoment)
+            |> Proto.Json.Decode.field "shelf" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "moment" Nothing (Json.Decode.map Just decodeMoment)
         )
 
 

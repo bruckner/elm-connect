@@ -104,7 +104,7 @@ registry =
 -}
 encodeObject : Object -> Proto.Json.Encode.Encoder x
 encodeObject value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "etag", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.etag )
         , ( "content", Proto.Json.Encode.implicitBytes value.content )
         ]
@@ -120,8 +120,8 @@ decodeObject : Json.Decode.Decoder Object
 decodeObject =
     Proto.Json.Decode.message
         (Json.Decode.succeed Object
-            |> Proto.Json.Decode.fieldDirect "etag" "" Proto.Json.Decode.bytes
-            |> Proto.Json.Decode.fieldDirect "content" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
+            |> Proto.Json.Decode.field "etag" "" Proto.Json.Decode.bytes
+            |> Proto.Json.Decode.field "content" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
         )
 
 

@@ -6,10 +6,11 @@ module Inherited.V1 exposing (..)
 
 {-| Fields read and written under names every JavaScript object inherits
 from Object.prototype, beside fields that are not: a field whose JSON or
-proto name is one of them takes the runtime's checking step (`field`,
-`fieldEither`, `member`, ...), every other field the `Direct` one; a
-message with a `__proto__` key is written with `object` or
-`checkedObject`, every other message with their `Direct` forms.
+proto name is one of them takes the `Own` form of its step (`fieldOwn`,
+`fieldEitherOwn`, `memberOwn`, ...), every other field the plain one; a
+message with a `__proto__` key is written with `objectWithProto` or
+`checkedObjectWithProto`, every other message with `object` or
+`checkedObject`.
 -}
 
 import Bytes.Encode
@@ -81,7 +82,7 @@ type NamesKind
 
 
 {-| A key that is `__proto__`, by `json_name`: the message is written with
-the `__proto__`-safe writer, and the field read with the checking step.
+`objectWithProto`, and the field read with `fieldEitherOwn`.
 
 [`message inherited.v1.ProtoKey`](Inherited-V1-ProtoKey#descriptor)
 
@@ -240,7 +241,7 @@ registry =
 -}
 encodeNames : Names -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeNames value =
-    Proto.Json.Encode.checkedObjectDirect
+    Proto.Json.Encode.checkedObject
         [ Proto.Json.Encode.fields
             [ ( "title", Proto.Json.Encode.implicit "" Json.Encode.string value.title )
             , ( "constructor", Proto.Json.Encode.implicit "" Json.Encode.string value.constructor )
@@ -279,7 +280,7 @@ encodeNamesKind value =
 -}
 encodeProtoKey : ProtoKey -> Proto.Json.Encode.Encoder x
 encodeProtoKey value =
-    Proto.Json.Encode.object
+    Proto.Json.Encode.objectWithProto
         [ ( "__proto__", Proto.Json.Encode.implicit "" Json.Encode.string value.key )
         , ( "other", Proto.Json.Encode.implicit "" Json.Encode.string value.other )
         ]
@@ -289,7 +290,7 @@ encodeProtoKey value =
 -}
 encodeCheckedProtoKey : CheckedProtoKey -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeCheckedProtoKey value =
-    Proto.Json.Encode.checkedObject
+    Proto.Json.Encode.checkedObjectWithProto
         [ Proto.Json.Encode.fields
             [ ( "__proto__", Proto.Json.Encode.implicit "" Json.Encode.string value.key )
             ]
@@ -303,7 +304,7 @@ encodeCheckedProtoKey value =
 -}
 encodeChecked : Checked -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeChecked value =
-    Proto.Json.Encode.checkedObjectDirect
+    Proto.Json.Encode.checkedObject
         [ Proto.Json.Encode.fields
             [ ( "constructor", Proto.Json.Encode.implicit "" Json.Encode.string value.constructor )
             ]
@@ -330,13 +331,13 @@ decodeNestedNames : Int -> Json.Decode.Decoder Names
 decodeNestedNames depth =
     Proto.Json.Decode.message
         (Json.Decode.succeed Names
-            |> Proto.Json.Decode.fieldDirect "title" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "constructor" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEither "toString" "to_string" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.field "valueOf" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.nullFieldEither "toLocaleString" "to_locale_string" (Proto.Json.Decode.nestedValue depth)
-            |> Proto.Json.Decode.nullFieldDirect "payload" (Proto.Json.Decode.nestedValue depth)
-            |> Proto.Json.Decode.fieldEitherDirect "displayName" "display_name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "title" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldOwn "constructor" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEitherOwn "toString" "to_string" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldOwn "valueOf" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.nullFieldEitherOwn "toLocaleString" "to_locale_string" (Proto.Json.Decode.nestedValue depth)
+            |> Proto.Json.Decode.nullField "payload" (Proto.Json.Decode.nestedValue depth)
+            |> Proto.Json.Decode.fieldEither "displayName" "display_name" "" Proto.Json.Decode.string
             |> Proto.Json.Decode.oneof decodeNamesKind
         )
 
@@ -347,8 +348,8 @@ decodeNamesKind : Json.Decode.Decoder NamesKind
 decodeNamesKind =
     Proto.Json.Decode.members "kind"
         NamesKindNotSet
-        [ Proto.Json.Decode.memberEither "hasOwnProperty" "has_own_property" (Json.Decode.map NamesKindHasOwnProperty Proto.Json.Decode.string)
-        , Proto.Json.Decode.memberDirect "note" (Json.Decode.map NamesKindNote Proto.Json.Decode.string)
+        [ Proto.Json.Decode.memberEitherOwn "hasOwnProperty" "has_own_property" (Json.Decode.map NamesKindHasOwnProperty Proto.Json.Decode.string)
+        , Proto.Json.Decode.member "note" (Json.Decode.map NamesKindNote Proto.Json.Decode.string)
         ]
 
 
@@ -358,8 +359,8 @@ decodeProtoKey : Json.Decode.Decoder ProtoKey
 decodeProtoKey =
     Proto.Json.Decode.message
         (Json.Decode.succeed ProtoKey
-            |> Proto.Json.Decode.fieldEither "__proto__" "key" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "other" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEitherOwn "__proto__" "key" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "other" "" Proto.Json.Decode.string
         )
 
 
@@ -369,8 +370,8 @@ decodeCheckedProtoKey : Json.Decode.Decoder CheckedProtoKey
 decodeCheckedProtoKey =
     Proto.Json.Decode.message
         (Json.Decode.succeed CheckedProtoKey
-            |> Proto.Json.Decode.fieldEither "__proto__" "key" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "at" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
+            |> Proto.Json.Decode.fieldEitherOwn "__proto__" "key" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "at" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
         )
 
 
@@ -380,8 +381,8 @@ decodeChecked : Json.Decode.Decoder Checked
 decodeChecked =
     Proto.Json.Decode.message
         (Json.Decode.succeed Checked
-            |> Proto.Json.Decode.field "constructor" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "at" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
+            |> Proto.Json.Decode.fieldOwn "constructor" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "at" Nothing (Json.Decode.map Just Proto.Json.Decode.timestamp)
         )
 
 

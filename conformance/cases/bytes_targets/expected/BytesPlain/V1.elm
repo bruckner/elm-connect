@@ -100,7 +100,7 @@ registry =
 -}
 encodePacket : Packet -> Proto.Json.Encode.Encoder x
 encodePacket value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "payload", Proto.Json.Encode.implicitBytes value.payload )
         ]
 
@@ -115,7 +115,7 @@ decodePacket : Json.Decode.Decoder Packet
 decodePacket =
     Proto.Json.Decode.message
         (Json.Decode.succeed Packet
-            |> Proto.Json.Decode.fieldDirect "payload" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
+            |> Proto.Json.Decode.field "payload" Proto.Bytes.empty Proto.Json.Decode.bytesAsBytes
         )
 
 

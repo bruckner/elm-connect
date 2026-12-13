@@ -1,9 +1,10 @@
 // Fields read and written under names every JavaScript object inherits
 // from Object.prototype, beside fields that are not: a field whose JSON or
-// proto name is one of them takes the runtime's checking step (`field`,
-// `fieldEither`, `member`, ...), every other field the `Direct` one; a
-// message with a `__proto__` key is written with `object` or
-// `checkedObject`, every other message with their `Direct` forms.
+// proto name is one of them takes the `Own` form of its step (`fieldOwn`,
+// `fieldEitherOwn`, `memberOwn`, ...), every other field the plain one; a
+// message with a `__proto__` key is written with `objectWithProto` or
+// `checkedObjectWithProto`, every other message with `object` or
+// `checkedObject`.
 syntax = "proto3";
 
 package inherited.v1;
@@ -35,7 +36,7 @@ message Names {
 }
 
 // A key that is `__proto__`, by `json_name`: the message is written with
-// the `__proto__`-safe writer, and the field read with the checking step.
+// `objectWithProto`, and the field read with `fieldEitherOwn`.
 message ProtoKey {
   string key = 1 [json_name = "__proto__"];
   string other = 2;

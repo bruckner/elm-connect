@@ -223,10 +223,10 @@ decodeInherited : Decoder Inherited
 decodeInherited =
     Proto.Json.Decode.message
         (Json.Decode.succeed Inherited
-            |> Proto.Json.Decode.field "constructor" "" Json.Decode.string
-            |> Proto.Json.Decode.fieldEither "toString" "to_string" "" Json.Decode.string
-            |> Proto.Json.Decode.field "__proto__" 0 Json.Decode.int
-            |> Proto.Json.Decode.field "hasOwnProperty" 0 Json.Decode.int
+            |> Proto.Json.Decode.fieldOwn "constructor" "" Json.Decode.string
+            |> Proto.Json.Decode.fieldEitherOwn "toString" "to_string" "" Json.Decode.string
+            |> Proto.Json.Decode.fieldOwn "__proto__" 0 Json.Decode.int
+            |> Proto.Json.Decode.fieldOwn "hasOwnProperty" 0 Json.Decode.int
         )
 
 
@@ -285,7 +285,7 @@ checkedOnce =
         (Json.Decode.succeed (\title displayName constructor length value -> Checked title displayName constructor length (Maybe.map (Proto.Value.toJson >> Maybe.map (Json.Encode.encode 0) >> Maybe.withDefault "not valid") value))
             |> Proto.Json.Decode.field "title" "" Json.Decode.string
             |> Proto.Json.Decode.fieldEither "displayName" "display_name" "" Json.Decode.string
-            |> Proto.Json.Decode.field "constructor" "" Json.Decode.string
+            |> Proto.Json.Decode.fieldOwn "constructor" "" Json.Decode.string
             |> Proto.Json.Decode.field "length" "" Json.Decode.string
             |> Proto.Json.Decode.nullField "value" (Proto.Json.Decode.nestedValue 0)
         )
@@ -1694,7 +1694,7 @@ protoKeyTests =
                     |> Expect.equal "{\"__proto__\":\"x\",\"a\":\"b\"}"
         , test "is written by object" <|
             \_ ->
-                Proto.Json.Encode.object [ ( "__proto__", Just (Json.Encode.string "x") ), ( "a", Nothing ) ]
+                Proto.Json.Encode.objectWithProto [ ( "__proto__", Just (Json.Encode.string "x") ), ( "a", Nothing ) ]
                     |> Proto.Json.Encode.encodeTotal
                     |> Json.Encode.encode 0
                     |> Expect.equal "{\"__proto__\":\"x\"}"

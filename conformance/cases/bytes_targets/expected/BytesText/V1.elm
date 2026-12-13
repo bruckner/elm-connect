@@ -102,7 +102,7 @@ registry =
 -}
 encodeNote : Note -> Proto.Json.Encode.Encoder x
 encodeNote value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "body", Proto.Json.Encode.implicit "" Proto.Json.Encode.bytes value.body )
         , ( "attachments", Proto.Json.Encode.repeated Proto.Json.Encode.bytes value.attachments )
         ]
@@ -118,8 +118,8 @@ decodeNote : Json.Decode.Decoder Note
 decodeNote =
     Proto.Json.Decode.message
         (Json.Decode.succeed Note
-            |> Proto.Json.Decode.fieldDirect "body" "" Proto.Json.Decode.bytes
-            |> Proto.Json.Decode.fieldDirect "attachments" [] (Json.Decode.list Proto.Json.Decode.bytes)
+            |> Proto.Json.Decode.field "body" "" Proto.Json.Decode.bytes
+            |> Proto.Json.Decode.field "attachments" [] (Json.Decode.list Proto.Json.Decode.bytes)
         )
 
 

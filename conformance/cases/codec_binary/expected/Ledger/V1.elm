@@ -230,7 +230,7 @@ encodeKind value =
 -}
 encodeEntry : Entry -> Proto.Json.Encode.Encoder x
 encodeEntry value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         ([ ( "memo", Proto.Json.Encode.implicit "" Json.Encode.string value.memo )
          , ( "amount", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.amount )
          , ( "kind", Proto.Json.Encode.implicit KindUnspecified encodeKind value.kind )
@@ -262,7 +262,7 @@ encodeEntrySource value =
 -}
 encodeGetEntryRequest : GetEntryRequest -> Proto.Json.Encode.Encoder x
 encodeGetEntryRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "memo", Proto.Json.Encode.implicit "" Json.Encode.string value.memo )
         ]
 
@@ -311,12 +311,12 @@ decodeNestedEntry =
         (\depth ->
             Proto.Json.Decode.message
                 (Json.Decode.succeed Entry
-                    |> Proto.Json.Decode.fieldDirect "memo" "" Proto.Json.Decode.string
-                    |> Proto.Json.Decode.fieldDirect "amount" "0" Proto.Json.Decode.int64
-                    |> Proto.Json.Decode.fieldDirect "kind" KindUnspecified decodeKind
-                    |> Proto.Json.Decode.fieldDirect "tags" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.int32)
+                    |> Proto.Json.Decode.field "memo" "" Proto.Json.Decode.string
+                    |> Proto.Json.Decode.field "amount" "0" Proto.Json.Decode.int64
+                    |> Proto.Json.Decode.field "kind" KindUnspecified decodeKind
+                    |> Proto.Json.Decode.field "tags" Dict.empty (Proto.Json.Decode.stringDict Proto.Json.Decode.int32)
                     |> Proto.Json.Decode.oneof (decodeNestedEntrySource depth)
-                    |> Proto.Json.Decode.fieldDirect "marks" [] (Json.Decode.list Proto.Json.Decode.int32)
+                    |> Proto.Json.Decode.field "marks" [] (Json.Decode.list Proto.Json.Decode.int32)
                 )
         )
 
@@ -334,8 +334,8 @@ decodeNestedEntrySource : Int -> Json.Decode.Decoder EntrySource
 decodeNestedEntrySource depth =
     Proto.Json.Decode.members "source"
         EntrySourceNotSet
-        [ Proto.Json.Decode.memberDirect "account" (Json.Decode.map EntrySourceAccount Proto.Json.Decode.string)
-        , Proto.Json.Decode.memberDirect "reversal" (Json.Decode.map EntrySourceReversal (Json.Decode.lazy (\_ -> decodeNestedEntry (depth + 1))))
+        [ Proto.Json.Decode.member "account" (Json.Decode.map EntrySourceAccount Proto.Json.Decode.string)
+        , Proto.Json.Decode.member "reversal" (Json.Decode.map EntrySourceReversal (Json.Decode.lazy (\_ -> decodeNestedEntry (depth + 1))))
         ]
 
 
@@ -345,7 +345,7 @@ decodeGetEntryRequest : Json.Decode.Decoder GetEntryRequest
 decodeGetEntryRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed GetEntryRequest
-            |> Proto.Json.Decode.fieldDirect "memo" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "memo" "" Proto.Json.Decode.string
         )
 
 

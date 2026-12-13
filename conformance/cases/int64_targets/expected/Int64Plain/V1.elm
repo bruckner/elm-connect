@@ -98,7 +98,7 @@ registry =
 -}
 encodeCounter : Counter -> Proto.Json.Encode.Encoder x
 encodeCounter value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "count", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.count )
         ]
 
@@ -113,7 +113,7 @@ decodeCounter : Json.Decode.Decoder Counter
 decodeCounter =
     Proto.Json.Decode.message
         (Json.Decode.succeed Counter
-            |> Proto.Json.Decode.fieldDirect "count" 0 Proto.Json.Decode.int64AsInt
+            |> Proto.Json.Decode.field "count" 0 Proto.Json.Decode.int64AsInt
         )
 
 

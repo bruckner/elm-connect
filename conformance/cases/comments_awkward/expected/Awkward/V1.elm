@@ -300,7 +300,7 @@ encodeMarks value =
 -}
 encodeDelimiters : Delimiters -> Proto.Json.Encode.Encoder x
 encodeDelimiters value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "lists", Proto.Json.Encode.implicit "" Json.Encode.string value.lists )
         , ( "blocks", Proto.Json.Encode.implicit "" Json.Encode.string value.blocks )
         , ( "code", Proto.Json.Encode.implicit "" Json.Encode.string value.code )
@@ -315,7 +315,7 @@ encodeDelimiters value =
 -}
 encodeDocs : Docs -> Proto.Json.Encode.Encoder x
 encodeDocs value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "field", Proto.Json.Encode.implicit "" Json.Encode.string value.field )
         ]
 
@@ -355,13 +355,13 @@ decodeDelimiters : Json.Decode.Decoder Delimiters
 decodeDelimiters =
     Proto.Json.Decode.message
         (Json.Decode.succeed Delimiters
-            |> Proto.Json.Decode.fieldDirect "lists" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "blocks" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "code" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "inline" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "text" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEitherDirect "whitespaceOnly" "whitespace_only" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "unclosed" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "lists" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "blocks" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "code" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "inline" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "text" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "whitespaceOnly" "whitespace_only" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "unclosed" "" Proto.Json.Decode.string
         )
 
 
@@ -371,7 +371,7 @@ decodeDocs : Json.Decode.Decoder Docs
 decodeDocs =
     Proto.Json.Decode.message
         (Json.Decode.succeed Docs
-            |> Proto.Json.Decode.fieldDirect "field" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "field" "" Proto.Json.Decode.string
         )
 
 

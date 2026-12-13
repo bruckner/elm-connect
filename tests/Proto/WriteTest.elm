@@ -277,7 +277,7 @@ suite =
                 [ checked [ ( "m", Proto.Json.Encode.checkedDict String.fromInt positive (Dict.fromList [ ( 2, 20 ), ( 1, 10 ) ]) ) ]
                 , checked [ ( "m", Proto.Json.Encode.checkedBoolMap positive [ ( False, 0 ), ( True, 1 ) ] ) ]
                 , checked [ ( "m", Proto.Json.Encode.checkedDict identity positive (Dict.fromList [ ( "__proto__", 1 ) ]) ) ]
-                , checked [ ( "__proto__", holding (positive 2) ) ]
+                , Proto.Json.Encode.checkedObjectWithProto [ Proto.Json.Encode.checkedFields [ ( "__proto__", holding (positive 2) ) ] ]
                 ]
                     |> List.map written
                     |> Expect.equal [ Ok """{"m":{"1":10,"2":20}}""", Ok """{"m":{"false":0,"true":1}}""", Ok """{"m":{"__proto__":1}}""", Ok """{"__proto__":2}""" ]

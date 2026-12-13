@@ -162,7 +162,7 @@ encodeRole value =
 -}
 encodeUser : User -> Proto.Json.Encode.Encoder x
 encodeUser value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         , ( "role", Proto.Json.Encode.implicit RoleUnspecified encodeRole value.role )
         ]
@@ -201,8 +201,8 @@ decodeUser : Json.Decode.Decoder User
 decodeUser =
     Proto.Json.Decode.message
         (Json.Decode.succeed User
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "role" RoleUnspecified decodeRole
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "role" RoleUnspecified decodeRole
         )
 
 

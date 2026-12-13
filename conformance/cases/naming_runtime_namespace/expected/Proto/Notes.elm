@@ -92,7 +92,7 @@ registry =
 -}
 encodeNote : Note -> Proto.Json.Encode.Encoder x
 encodeNote _ =
-    Proto.Json.Encode.objectDirect []
+    Proto.Json.Encode.object []
 
 
 

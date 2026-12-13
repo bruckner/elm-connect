@@ -185,7 +185,7 @@ registry =
 -}
 encodeEvent : Event -> Proto.Json.Encode.Encoder x
 encodeEvent value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         ([ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
          ]
             ++ encodeEventKind value.kind
@@ -213,7 +213,7 @@ encodeEventKind value =
 -}
 encodeListEventsRequest : ListEventsRequest -> Proto.Json.Encode.Encoder x
 encodeListEventsRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         ([ ( "parent", Proto.Json.Encode.implicit "" Json.Encode.string value.parent )
          ]
             ++ encodeListEventsRequestFilter value.filter
@@ -237,7 +237,7 @@ encodeListEventsRequestFilter value =
 -}
 encodeListEventsResponse : ListEventsResponse -> Proto.Json.Encode.Encoder x
 encodeListEventsResponse value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "events", Proto.Json.Encode.totalRepeated encodeEvent value.events )
         ]
 
@@ -252,7 +252,7 @@ decodeEvent : Json.Decode.Decoder Event
 decodeEvent =
     Proto.Json.Decode.message
         (Json.Decode.succeed Event
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
             |> Proto.Json.Decode.oneof decodeEventKind
         )
 
@@ -263,8 +263,8 @@ decodeEventKind : Json.Decode.Decoder EventKind
 decodeEventKind =
     Proto.Json.Decode.members "kind"
         EventKindNotSet
-        [ Proto.Json.Decode.memberEitherDirect "Legacy" "_legacy" (Json.Decode.map EventKindLegacy Proto.Json.Decode.string)
-        , Proto.Json.Decode.memberDirect "count" (Json.Decode.map EventKindCount Proto.Json.Decode.int32)
+        [ Proto.Json.Decode.memberEither "Legacy" "_legacy" (Json.Decode.map EventKindLegacy Proto.Json.Decode.string)
+        , Proto.Json.Decode.member "count" (Json.Decode.map EventKindCount Proto.Json.Decode.int32)
         ]
 
 
@@ -274,7 +274,7 @@ decodeListEventsRequest : Json.Decode.Decoder ListEventsRequest
 decodeListEventsRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed ListEventsRequest
-            |> Proto.Json.Decode.fieldDirect "parent" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "parent" "" Proto.Json.Decode.string
             |> Proto.Json.Decode.oneof decodeListEventsRequestFilter
         )
 
@@ -285,7 +285,7 @@ decodeListEventsRequestFilter : Json.Decode.Decoder ListEventsRequestFilter
 decodeListEventsRequestFilter =
     Proto.Json.Decode.members "filter"
         ListEventsRequestFilterNotSet
-        [ Proto.Json.Decode.memberEitherDirect "Legacy" "_legacy" (Json.Decode.map ListEventsRequestFilterLegacy Proto.Json.Decode.string)
+        [ Proto.Json.Decode.memberEither "Legacy" "_legacy" (Json.Decode.map ListEventsRequestFilterLegacy Proto.Json.Decode.string)
         ]
 
 
@@ -295,7 +295,7 @@ decodeListEventsResponse : Json.Decode.Decoder ListEventsResponse
 decodeListEventsResponse =
     Proto.Json.Decode.message
         (Json.Decode.succeed ListEventsResponse
-            |> Proto.Json.Decode.fieldDirect "events" [] (Json.Decode.list decodeEvent)
+            |> Proto.Json.Decode.field "events" [] (Json.Decode.list decodeEvent)
         )
 
 

@@ -118,7 +118,7 @@ registry =
 -}
 encodeReading : Reading -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeReading value =
-    Proto.Json.Encode.checkedObjectDirect
+    Proto.Json.Encode.checkedObject
         [ Proto.Json.Encode.checkedFields
             [ ( "rawValue", Proto.Json.Encode.optional Proto.Json.Encode.value value.rawValue )
             ]
@@ -160,7 +160,7 @@ decodeNestedReading : Int -> Json.Decode.Decoder Reading
 decodeNestedReading depth =
     Proto.Json.Decode.message
         (Json.Decode.succeed Reading
-            |> Proto.Json.Decode.nullFieldEitherDirect "rawValue" "raw_value" (Proto.Json.Decode.nestedValue depth)
+            |> Proto.Json.Decode.nullFieldEither "rawValue" "raw_value" (Proto.Json.Decode.nestedValue depth)
             |> Proto.Json.Decode.oneof (decodeNestedReadingChoice depth)
         )
 
@@ -178,8 +178,8 @@ decodeNestedReadingChoice : Int -> Json.Decode.Decoder ReadingChoice
 decodeNestedReadingChoice depth =
     Proto.Json.Decode.members "choice"
         ReadingChoiceNotSet
-        [ Proto.Json.Decode.nullMemberEitherDirect "jsonValue" "json_value" (Json.Decode.map ReadingChoiceJsonValue (Proto.Json.Decode.nestedValue depth))
-        , Proto.Json.Decode.nullMemberEitherDirect "nullValue" "null_value" (Json.Decode.map (\() -> ReadingChoiceNullValue) Proto.Json.Decode.nullValue)
+        [ Proto.Json.Decode.nullMemberEither "jsonValue" "json_value" (Json.Decode.map ReadingChoiceJsonValue (Proto.Json.Decode.nestedValue depth))
+        , Proto.Json.Decode.nullMemberEither "nullValue" "null_value" (Json.Decode.map (\() -> ReadingChoiceNullValue) Proto.Json.Decode.nullValue)
         ]
 
 

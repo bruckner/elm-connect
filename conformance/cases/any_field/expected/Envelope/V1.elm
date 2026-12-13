@@ -128,7 +128,7 @@ registry =
 -}
 encodeEnvelope : Envelope -> Proto.Json.Encode.Encoder Proto.Error.Error
 encodeEnvelope value =
-    Proto.Json.Encode.checkedObjectDirect
+    Proto.Json.Encode.checkedObject
         [ Proto.Json.Encode.fields
             [ ( "id", Proto.Json.Encode.implicit "" Json.Encode.string value.id )
             ]
@@ -175,10 +175,10 @@ decodeNestedEnvelopeWith : Proto.Registry.Registry -> Int -> Json.Decode.Decoder
 decodeNestedEnvelopeWith types depth =
     Proto.Json.Decode.message
         (Json.Decode.succeed Envelope
-            |> Proto.Json.Decode.fieldDirect "id" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldDirect "payload" Nothing (Json.Decode.map Just (Proto.Json.Decode.nestedAny depth types))
-            |> Proto.Json.Decode.fieldDirect "attachments" [] (Json.Decode.list (Proto.Json.Decode.nestedAny depth types))
-            |> Proto.Json.Decode.fieldDirect "headers" Dict.empty (Proto.Json.Decode.stringDict (Proto.Json.Decode.nestedAny depth types))
+            |> Proto.Json.Decode.field "id" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "payload" Nothing (Json.Decode.map Just (Proto.Json.Decode.nestedAny depth types))
+            |> Proto.Json.Decode.field "attachments" [] (Json.Decode.list (Proto.Json.Decode.nestedAny depth types))
+            |> Proto.Json.Decode.field "headers" Dict.empty (Proto.Json.Decode.stringDict (Proto.Json.Decode.nestedAny depth types))
             |> Proto.Json.Decode.oneof (decodeNestedEnvelopeBodyWith types depth)
         )
 
@@ -196,8 +196,8 @@ decodeNestedEnvelopeBodyWith : Proto.Registry.Registry -> Int -> Json.Decode.Dec
 decodeNestedEnvelopeBodyWith types depth =
     Proto.Json.Decode.members "body"
         EnvelopeBodyNotSet
-        [ Proto.Json.Decode.memberDirect "packed" (Json.Decode.map EnvelopeBodyPacked (Proto.Json.Decode.nestedAny depth types))
-        , Proto.Json.Decode.memberDirect "text" (Json.Decode.map EnvelopeBodyText Proto.Json.Decode.string)
+        [ Proto.Json.Decode.member "packed" (Json.Decode.map EnvelopeBodyPacked (Proto.Json.Decode.nestedAny depth types))
+        , Proto.Json.Decode.member "text" (Json.Decode.map EnvelopeBodyText Proto.Json.Decode.string)
         ]
 
 

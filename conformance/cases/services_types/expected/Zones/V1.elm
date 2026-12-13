@@ -126,7 +126,7 @@ registry =
 -}
 encodeZoneRequest : ZoneRequest -> Proto.Json.Encode.Encoder x
 encodeZoneRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -135,7 +135,7 @@ encodeZoneRequest value =
 -}
 encodeZone : Zone -> Proto.Json.Encode.Encoder x
 encodeZone value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         , ( "offsetSeconds", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.offsetSeconds )
         ]
@@ -151,7 +151,7 @@ decodeZoneRequest : Json.Decode.Decoder ZoneRequest
 decodeZoneRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed ZoneRequest
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
         )
 
 
@@ -161,8 +161,8 @@ decodeZone : Json.Decode.Decoder Zone
 decodeZone =
     Proto.Json.Decode.message
         (Json.Decode.succeed Zone
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEitherDirect "offsetSeconds" "offset_seconds" 0 Proto.Json.Decode.int64AsInt
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "offsetSeconds" "offset_seconds" 0 Proto.Json.Decode.int64AsInt
         )
 
 

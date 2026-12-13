@@ -138,7 +138,7 @@ registry =
 -}
 encodeMeter : Meter -> Proto.Json.Encode.Encoder x
 encodeMeter value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "reading", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.reading )
         , ( "serial", Proto.Json.Encode.implicit "0" Proto.Json.Encode.int64 value.serial )
         , ( "last", Proto.Json.Encode.totalOptional encodeSample value.last )
@@ -149,7 +149,7 @@ encodeMeter value =
 -}
 encodeSample : Sample -> Proto.Json.Encode.Encoder x
 encodeSample value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "at", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.at )
         , ( "value", Proto.Json.Encode.implicit 0 Proto.Json.Encode.int64AsInt value.value )
         ]
@@ -165,9 +165,9 @@ decodeMeter : Json.Decode.Decoder Meter
 decodeMeter =
     Proto.Json.Decode.message
         (Json.Decode.succeed Meter
-            |> Proto.Json.Decode.fieldDirect "reading" 0 Proto.Json.Decode.int64AsInt
-            |> Proto.Json.Decode.fieldDirect "serial" "0" Proto.Json.Decode.int64
-            |> Proto.Json.Decode.fieldDirect "last" Nothing (Json.Decode.map Just decodeSample)
+            |> Proto.Json.Decode.field "reading" 0 Proto.Json.Decode.int64AsInt
+            |> Proto.Json.Decode.field "serial" "0" Proto.Json.Decode.int64
+            |> Proto.Json.Decode.field "last" Nothing (Json.Decode.map Just decodeSample)
         )
 
 
@@ -177,8 +177,8 @@ decodeSample : Json.Decode.Decoder Sample
 decodeSample =
     Proto.Json.Decode.message
         (Json.Decode.succeed Sample
-            |> Proto.Json.Decode.fieldDirect "at" 0 Proto.Json.Decode.uint64AsInt
-            |> Proto.Json.Decode.fieldDirect "value" 0 Proto.Json.Decode.int64AsInt
+            |> Proto.Json.Decode.field "at" 0 Proto.Json.Decode.uint64AsInt
+            |> Proto.Json.Decode.field "value" 0 Proto.Json.Decode.int64AsInt
         )
 
 

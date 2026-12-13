@@ -164,7 +164,7 @@ registry =
 -}
 encodeThing : Thing -> Proto.Json.Encode.Encoder x
 encodeThing value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.name )
         ]
 
@@ -173,7 +173,7 @@ encodeThing value =
 -}
 encodeCriteria : Criteria -> Proto.Json.Encode.Encoder x
 encodeCriteria value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "state", Proto.Json.Encode.implicit "" Json.Encode.string value.status )
         ]
 
@@ -182,7 +182,7 @@ encodeCriteria value =
 -}
 encodeGetThingRequest : GetThingRequest -> Proto.Json.Encode.Encoder x
 encodeGetThingRequest value =
-    Proto.Json.Encode.objectDirect
+    Proto.Json.Encode.object
         [ ( "name", Proto.Json.Encode.implicit "" Json.Encode.string value.resource )
         , ( "pageSize", Proto.Json.Encode.implicit 0 Json.Encode.int value.limit )
         , ( "filter", Proto.Json.Encode.totalOptional encodeCriteria value.filter )
@@ -199,7 +199,7 @@ decodeThing : Json.Decode.Decoder Thing
 decodeThing =
     Proto.Json.Decode.message
         (Json.Decode.succeed Thing
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
         )
 
 
@@ -209,7 +209,7 @@ decodeCriteria : Json.Decode.Decoder Criteria
 decodeCriteria =
     Proto.Json.Decode.message
         (Json.Decode.succeed Criteria
-            |> Proto.Json.Decode.fieldDirect "state" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.field "state" "" Proto.Json.Decode.string
         )
 
 
@@ -219,9 +219,9 @@ decodeGetThingRequest : Json.Decode.Decoder GetThingRequest
 decodeGetThingRequest =
     Proto.Json.Decode.message
         (Json.Decode.succeed GetThingRequest
-            |> Proto.Json.Decode.fieldDirect "name" "" Proto.Json.Decode.string
-            |> Proto.Json.Decode.fieldEitherDirect "pageSize" "page_size" 0 Proto.Json.Decode.int32
-            |> Proto.Json.Decode.fieldDirect "filter" Nothing (Json.Decode.map Just decodeCriteria)
+            |> Proto.Json.Decode.field "name" "" Proto.Json.Decode.string
+            |> Proto.Json.Decode.fieldEither "pageSize" "page_size" 0 Proto.Json.Decode.int32
+            |> Proto.Json.Decode.field "filter" Nothing (Json.Decode.map Just decodeCriteria)
         )
 
 
