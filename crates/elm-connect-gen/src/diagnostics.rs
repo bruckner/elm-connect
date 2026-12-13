@@ -1404,7 +1404,7 @@ impl Problem {
 
     /// The `rename` of `proto` gives `elm`, which `proto`, being `what`
     /// (such as "a message"), cannot take: it becomes `becomes` (such as
-    /// "an Elm type"), whose names follow `rule`.
+    /// "an Elm type"), whose names must `rule`.
     pub fn invalid_rename(
         proto: &str,
         elm: &str,
@@ -1415,10 +1415,12 @@ impl Problem {
     ) -> Self {
         Problem::new(
             Code::InvalidRename,
-            format!("The rename of `{proto}` gives `{elm}`, which {what} cannot be named."),
             format!(
-                "`{proto}` is {what}, which becomes {becomes}, and a rename's name is used \
-                 as it is, so it must be {rule}."
+                "The rename of `{proto}` gives `{elm}`, which is not a valid Elm name for {what}."
+            ),
+            format!(
+                "{} becomes {becomes}, so the name must {rule}.",
+                capitalized(what)
             ),
             vec![site],
         )
@@ -1430,8 +1432,8 @@ impl Problem {
         Problem::new(
             Code::InvalidRename,
             format!("The rename of `{proto}` names an enum value alias."),
-            "An alias shares the constructor of the first value declared with its number, and \
-             has no Elm name of its own. Rename that first value instead.",
+            "Rename the first value declared with its number instead. An alias shares that \
+             value's Elm constructor.",
             vec![site],
         )
     }
@@ -1440,16 +1442,13 @@ impl Problem {
     /// element: `packages` are the generated packages, and `suggestion` the
     /// name it most likely meant, if any is close.
     pub fn unknown_rename(proto: &str, packages: &[String], suggestion: Option<&str>) -> Self {
-        let quoted: Vec<String> = packages.iter().map(|p| format!("`{p}`")).collect();
-        let generated = match quoted.as_slice() {
-            [] => "no package is generated".to_owned(),
-            [only] => format!("the generated package is {only}"),
-            _ => format!("the generated packages are {}", join_words(&quoted)),
-        };
         Problem::new(
             Code::UnknownRename,
-            format!("`{proto}` names nothing elm-connect generates; {generated}."),
-            format!("{}{RENAME_PATH_HELP}", did_you_mean(suggestion)),
+            format!(
+                "The rename of `{proto}` names nothing{}.",
+                among_generated(packages)
+            ),
+            suggest(suggestion, || RENAME_PATH_HELP.to_owned()),
             Vec::new(),
         )
     }
@@ -1470,10 +1469,11 @@ impl Problem {
         Problem::new(
             Code::UnknownRename,
             format!(
-                "`{element}` is {what}, and has no {members} `{missing}`{}.",
-                renaming(proto, &format!("{element}.{missing}"))
+                "The rename of `{proto}` names nothing: the {} `{element}` has no {members} \
+                 `{missing}`.",
+                without_article(what)
             ),
-            format!("{}{RENAME_PATH_HELP}", did_you_mean(suggestion)),
+            suggest(suggestion, || RENAME_PATH_HELP.to_owned()),
             vec![site],
         )
     }
@@ -1485,10 +1485,11 @@ impl Problem {
         Problem::new(
             Code::UnknownRename,
             format!(
-                "`{element}` is {what}, and nothing under {what} can be renamed{}.",
-                renaming(proto, element)
+                "The rename of `{proto}` names nothing: the {} `{element}` has nothing inside \
+                 it to rename.",
+                without_article(what)
             ),
-            RENAME_PATH_HELP,
+            format!("Name `{element}` itself instead."),
             vec![site],
         )
     }
@@ -1503,36 +1504,34 @@ impl Problem {
         package: &str,
         file: &str,
     ) -> Self {
-        let of = if element == package {
-            String::new()
+        let not_generated = if element == package {
+            format!("{what} that is not generated")
         } else {
-            format!(" of `{package}`")
+            format!("{what} of `{package}`, which is not generated")
+        };
+        let message = if element == proto {
+            format!("The rename of `{proto}` names {not_generated}.")
+        } else {
+            format!("The rename of `{proto}` names nothing: `{element}` is {not_generated}.")
         };
         let help = if package == "google.protobuf" {
-            "A rename reaches only the generated packages, and elm-connect never generates \
-             `google.protobuf`: its well-known types map to the runtime's Elm types, whose \
-             names are fixed."
+            "The well-known types of `google.protobuf` have fixed Elm types in the runtime, \
+             which cannot be renamed."
                 .to_owned()
         } else {
-            not_generated_help("A rename", package, file)
+            generate_package(package, file)
         };
-        Problem::new(
-            Code::UnknownRename,
-            format!(
-                "`{element}` is {what}{of}, which is not generated{}.",
-                renaming(proto, element)
-            ),
-            help,
-            Vec::new(),
-        )
+        Problem::new(Code::UnknownRename, message, help, Vec::new())
     }
 
     /// The plugin parameter holds `pair`, which has no `=`.
     pub fn option_without_value(pair: &str) -> Self {
         Problem::new(
             Code::UnknownOption,
-            format!("The plugin parameter holds `{pair}`, which is not a `key=value` pair."),
-            OPTION_KEYS_HELP,
+            format!("`{pair}` in the plugin parameter is not a `key=value` pair."),
+            format!(
+                "Write each option as `key=value`, with commas between them. {OPTION_KEYS_HELP}"
+            ),
             Vec::new(),
         )
     }
@@ -1544,7 +1543,7 @@ impl Problem {
         Problem::new(
             Code::UnknownOption,
             format!("There is no option `{key}`."),
-            format!("{}{OPTION_KEYS_HELP}", did_you_mean(suggestion.as_deref())),
+            suggest(suggestion.as_deref(), || OPTION_KEYS_HELP.to_owned()),
             Vec::new(),
         )
     }
@@ -1552,15 +1551,15 @@ impl Problem {
     /// The option `key` is given `value`, which is not among `values`, the
     /// values it takes, its default first.
     pub fn unknown_option_value(key: &str, value: &str, values: &[&str]) -> Self {
-        let quoted: Vec<String> = values.iter().map(|value| format!("`{value}`")).collect();
-        let default = quoted.first().cloned().unwrap_or_default();
+        let message = if value.is_empty() {
+            format!("`{key}` is given no value.")
+        } else {
+            format!("`{value}` is not a value of `{key}`.")
+        };
         Problem::new(
             Code::UnknownOption,
-            format!("The option `{key}` is `{value}`, which is not one of its values."),
-            format!(
-                "`{key}` is {}; left out, it is {default}.",
-                join_alternatives(&quoted)
-            ),
+            message,
+            format!("`{key}` takes {}.", values_with_default(values)),
             Vec::new(),
         )
     }
@@ -1568,18 +1567,20 @@ impl Problem {
     /// The option `key`, which takes no targets and `values`, its default
     /// first, is given `text`, a target.
     pub fn untargeted_option(key: &str, text: &str, values: &[&str]) -> Self {
-        let quoted = |words: &[&str]| -> Vec<String> {
-            words.iter().map(|word| format!("`{word}`")).collect()
-        };
-        let default = quoted(values).first().cloned().unwrap_or_default();
+        let targeted: Vec<String> = crate::options::TAKE_TARGETS
+            .iter()
+            .map(|key| format!("`{key}`"))
+            .collect();
         Problem::new(
             Code::UnknownOption,
-            format!("The option `{key}` is `{text}`, a target, but `{key}` takes none."),
             format!(
-                "`{key}` is {} for everything; left out, it is {default}. A target, \
-                 `<proto full name>:<value>`, is for an option that takes them: {}.",
-                join_alternatives(&quoted(values)),
-                join_alternatives(&quoted(&crate::options::TAKE_TARGETS))
+                "`{key}` is `{text}`, but it takes a value alone, not \
+                 `<proto full name>:<value>`."
+            ),
+            format!(
+                "`{key}` takes {}. The options that can be set for one proto element are {}.",
+                values_with_default(values),
+                join_words(&targeted)
             ),
             Vec::new(),
         )
@@ -1589,10 +1590,9 @@ impl Problem {
     pub fn duplicate_option(key: &str) -> Self {
         Problem::new(
             Code::DuplicateOption,
-            format!("The option `{key}` is given more than once."),
-            "An option's value for everything is given once: a second would silently replace \
-             the first, so keep the one you mean. `rename`, and an option that takes targets, \
-             may also be given once for each proto element they name.",
+            format!("`{key}` is given more than once."),
+            "Keep the one you mean. Only a rename, or a setting for one proto element \
+             (`<proto full name>:<value>`), may repeat.",
             Vec::new(),
         )
     }
@@ -1601,8 +1601,8 @@ impl Problem {
     pub fn duplicate_rename(proto: &str) -> Self {
         Problem::new(
             Code::DuplicateOption,
-            format!("The options rename `{proto}` more than once."),
-            "A proto element has one Elm name, so it takes one rename. Keep the one you mean.",
+            format!("`{proto}` is renamed more than once."),
+            "Keep the one you mean.",
             Vec::new(),
         )
     }
@@ -1613,8 +1613,7 @@ impl Problem {
         Problem::new(
             Code::InvalidRename,
             format!("The rename `{entry}` is not `<proto full name>:<Elm name>`."),
-            "A rename names a proto element by its full name and gives its Elm name, the two \
-             separated by `:`, such as `notes.v1.Note:Memo`; neither may be empty.",
+            "For example, `notes.v1.Note:Memo`. Neither side may be empty.",
             Vec::new(),
         )
     }
@@ -1635,14 +1634,8 @@ impl Problem {
         );
         Problem::new(
             Code::InvalidTarget,
-            format!(
-                "The option `{key}` is `{text}`, which is neither one of its values nor \
-                 `<proto full name>:<value>`."
-            ),
-            format!(
-                "A target names a proto element by its full name and gives the option's value \
-                 for it, the two separated by `:`, such as {example}; neither may be empty."
-            ),
+            format!("`{key}` is `{text}`, which is not `<proto full name>:<value>`."),
+            format!("For example, {example}. Neither side may be empty."),
             Vec::new(),
         )
     }
@@ -1656,16 +1649,13 @@ impl Problem {
         values: &[&str],
         spelling: Spelling,
     ) -> Self {
-        let quoted: Vec<String> = values.iter().map(|value| format!("`{value}`")).collect();
         let example = spelling.option(key, &format!("{name}:{}", example_value(values)));
         Problem::new(
             Code::UnknownOption,
+            format!("`{value}` is not a value of `{key}` (given for `{name}`)."),
             format!(
-                "The option `{key}` is `{value}` for `{name}`, which is not one of its values."
-            ),
-            format!(
-                "`{key}` is {}, for everything or for one element: {example}.",
-                join_alternatives(&quoted)
+                "`{key}` takes {}, as in {example}.",
+                values_with_default(values)
             ),
             Vec::new(),
         )
@@ -1675,10 +1665,9 @@ impl Problem {
     pub fn duplicate_target(key: &str, name: &str, spelling: Spelling) -> Self {
         Problem::new(
             Code::DuplicateOption,
-            format!("The option `{key}` is given more than once for `{name}`."),
+            format!("`{key}` is given more than once for `{name}`."),
             format!(
-                "Give {} once, with the value you mean: a second would silently replace the \
-                 first.",
+                "Give {} once.",
                 spelling.option(key, &format!("{name}:<value>"))
             ),
             Vec::new(),
@@ -1707,27 +1696,23 @@ impl Problem {
     ) -> Self {
         let wildcard = spelling.option(key, &format!("{name}.*:{value}"));
         let help = match below {
-            [] => format!(
-                "{}A target of {} names {} by its proto full name, as declared ({}), nested \
-                 names dotted.",
-                did_you_mean(suggestion),
-                spelling.key(key),
-                with_article(kinds),
-                full_name_example(element)
-            ),
+            [] => suggest(suggestion, || {
+                format!(
+                    "Name {} by its proto full name, as declared: {}.",
+                    with_article(kinds),
+                    full_name_example(element)
+                )
+            }),
             [only] => format!(
-                "No file declares the package `{name}`, and a package target covers only the \
-                 package it names, not the packages below it. For `{only}`, give {}, or give \
-                 {wildcard} for every package below `{name}`.",
+                "Use {} for the package `{only}`, or {wildcard} for every package below \
+                 `{name}`. No file declares a package `{name}`.",
                 spelling.option(key, &format!("{only}:{value}"))
             ),
             [first, ..] => {
                 let quoted: Vec<String> = below.iter().map(|p| format!("`{p}`")).collect();
                 format!(
-                    "No file declares the package `{name}`, and a package target covers only \
-                     the package it names, not the packages below it ({}). Give each the \
-                     target you mean, such as {}, or give {wildcard} for every package below \
-                     `{name}`.",
+                    "Use {wildcard} for every package below `{name}` ({}), or name one of \
+                     them, as in {}. No file declares a package `{name}`.",
                     join_words(&quoted),
                     spelling.option(key, &format!("{first}:{value}"))
                 )
@@ -1735,7 +1720,10 @@ impl Problem {
         };
         Problem::new(
             Code::UnknownTarget,
-            names_nothing(key, name, packages),
+            format!(
+                "`{key}` is set for `{name}`, which names nothing{}.",
+                among_generated(packages)
+            ),
             help,
             Vec::new(),
         )
@@ -1756,7 +1744,7 @@ impl Problem {
     ) -> Self {
         let instead = match instead {
             Some((instead, noun)) => format!(
-                " For the {noun}, give {}.",
+                "Set it for the {noun} instead: {}. ",
                 spelling.option(key, &format!("{instead}:{value}"))
             ),
             None => String::new(),
@@ -1764,33 +1752,29 @@ impl Problem {
         Problem::new(
             Code::UnknownTarget,
             format!(
-                "The target `{name}` of `{key}` names the entry of the map field `{map}`, which \
-                 elm-connect does not generate as a message."
+                "`{key}` is set for `{name}`, the entry type of the map field `{map}`, which \
+                 elm-connect does not generate."
             ),
-            format!(
-                "A map is a `Dict` in its message's record, with no record of its own.{instead}"
-            ),
+            format!("{instead}A map field becomes a `Dict`, with no type for its entries."),
             Vec::new(),
         )
     }
 
     /// The option `key`'s wildcard target `name`, giving `value`, covers
-    /// no package, and its `prefix` is itself one of `packages`, the
-    /// generated packages, with none below it.
+    /// no package, and its `prefix` is itself a generated package, with
+    /// none below it.
     pub fn empty_wildcard(
         key: &str,
         name: &str,
         prefix: &str,
         value: &str,
-        packages: &[String],
         spelling: Spelling,
     ) -> Self {
         Problem::new(
             Code::UnknownTarget,
-            names_nothing(key, name, packages),
+            format!("`{key}` is set for `{name}`, which covers no generated package."),
             format!(
-                "`{name}` covers the packages below `{prefix}`, not `{prefix}` itself, and none \
-                 is generated. For `{prefix}`, give {}.",
+                "Use {} for `{prefix}` itself. `{name}` covers only the packages below it.",
                 spelling.option(key, &format!("{prefix}:{value}"))
             ),
             Vec::new(),
@@ -1799,42 +1783,50 @@ impl Problem {
 
     /// The option `key`'s target `name`, giving `value`, holds a `*` that
     /// is not a whole last part of its name or, when `after` is
-    /// `(prefix, what)`, puts the wildcard after `prefix`, which is `what`
-    /// ("a message") rather than a package.
+    /// `(prefix, what, takes)`, puts the wildcard after `prefix`, which is
+    /// `what` ("a message") rather than a package; `takes` says whether
+    /// the option takes a target of that kind, and so whether `prefix`
+    /// itself is one to give.
     pub fn wildcard_form(
         key: &str,
         name: &str,
         value: &str,
-        after: Option<(&str, &str)>,
+        after: Option<(&str, &str, bool)>,
         spelling: Spelling,
     ) -> Self {
-        let wildcard = "A wildcard is the last part of a package name and covers the packages \
-                        below it";
+        let example = format!(
+            "{} covers `notes.v1` and `notes.admin.v1`",
+            spelling.option(key, &format!("notes.*:{value}"))
+        );
         let (message, help) = match after {
             None if name.trim_start_matches('.') == "*" => (
-                format!("The target `{name}` of `{key}` is a wildcard with no package name."),
+                format!("`{key}` is set for `{name}`, a wildcard with no package name."),
                 format!(
-                    "{wildcard}: {} covers `notes.v1` and `notes.admin.v1`. To set `{key}` for \
-                     everything, give the value alone: {}.",
-                    spelling.option(key, &format!("notes.*:{value}")),
+                    "To set `{key}` for everything, give the value alone: {}. A wildcard \
+                     follows a package name: {example}.",
                     spelling.option(key, value)
                 ),
             ),
             None => (
                 format!(
-                    "The target `{name}` of `{key}` holds a `*` that is not its whole last part."
+                    "`{key}` is set for `{name}`, where `*` is not the whole last part of the \
+                     name."
                 ),
+                format!("Put the `*` last, after a `.`: {example}."),
+            ),
+            Some((prefix, what, true)) => (
+                format!("`{key}` is set for `{name}`, but a wildcard cannot follow {what}."),
                 format!(
-                    "{wildcard}: {} covers `notes.v1` and `notes.admin.v1`. Name anything else \
-                     by its proto full name.",
-                    spelling.option(key, &format!("notes.*:{value}"))
+                    "To cover everything in `{prefix}`, name it: {}. A wildcard covers the \
+                     packages below a name.",
+                    spelling.option(key, &format!("{prefix}:{value}"))
                 ),
             ),
-            Some((prefix, what)) => (
-                format!("The target `{name}` of `{key}` puts a wildcard after {what}."),
+            Some((_, what, false)) => (
+                format!("`{key}` is set for `{name}`, but a wildcard cannot follow {what}."),
                 format!(
-                    "{wildcard}, so it cannot follow {what}. To cover `{prefix}`, name it: {}.",
-                    spelling.option(key, &format!("{prefix}:{value}"))
+                    "A wildcard covers the packages below a name, and `{key}` cannot be set \
+                     for {what}."
                 ),
             ),
         };
@@ -1845,6 +1837,8 @@ impl Problem {
     /// ("a message"), of `package`, declared in `file`, and `package` is
     /// not generated. For a package or wildcard target, `element` is the
     /// target and `package` the first package it names or covers.
+    /// `fields` says whether the option takes a field as a target, which
+    /// is then what to name in place of a `google.protobuf` type.
     pub fn target_not_generated(
         key: &str,
         name: &str,
@@ -1852,28 +1846,33 @@ impl Problem {
         what: &str,
         package: &str,
         file: &str,
+        fields: bool,
     ) -> Self {
-        let of = match package.strip_prefix(element) {
-            Some("") => String::new(),
-            _ if element.ends_with(".*") => format!(" covering `{package}`"),
-            _ => format!(" of `{package}`"),
+        let not_generated = match package.strip_prefix(element) {
+            Some("") => format!("{what} that is not generated"),
+            _ if element.ends_with(".*") => {
+                format!("{what} covering `{package}`, which is not generated")
+            }
+            _ => format!("{what} of `{package}`, which is not generated"),
         };
-        let target = if element == name {
-            String::new()
+        let message = if element == name {
+            format!("`{key}` is set for `{name}`, {not_generated}.")
         } else {
-            format!(" (in the target `{name}` of `{key}`)")
+            format!("`{key}` is set for `{name}`, but `{element}` is {not_generated}.")
         };
-        let subject = if element == name {
-            format!("The target `{name}` of `{key}` is")
+        let help = if package != "google.protobuf" {
+            generate_package(package, file)
+        } else if fields {
+            format!(
+                "Set `{key}` for the field that uses one instead. elm-connect never generates \
+                 `google.protobuf`: its well-known types have fixed Elm types in the runtime."
+            )
         } else {
-            format!("`{element}` is")
+            "elm-connect never generates `google.protobuf`: its well-known types have fixed \
+             Elm types in the runtime."
+                .to_owned()
         };
-        Problem::new(
-            Code::UnknownTarget,
-            format!("{subject} {what}{of}, which is not generated{target}."),
-            not_generated_help("A target", package, file),
-            Vec::new(),
-        )
+        Problem::new(Code::UnknownTarget, message, help, Vec::new())
     }
 
     /// The option `key`'s target `name` names `what` ("an enum"), which is
@@ -1894,7 +1893,7 @@ impl Problem {
                 noun,
                 value,
             }) => format!(
-                " For the {noun} that holds it, give {}.",
+                "Set it for its {noun} instead: {}. ",
                 spelling.option(key, &format!("{element}:{value}"))
             ),
             Some(Instead::Held {
@@ -1902,37 +1901,35 @@ impl Problem {
                 noun,
                 value,
             }) => format!(
-                " For the {noun} it holds, give {}.",
+                "Set it for the {noun} the field uses instead: {}. ",
                 spelling.option(key, &format!("{element}:{value}"))
             ),
             Some(Instead::Nested {
                 first,
                 count: 1,
                 noun,
-            }) => format!(" The {noun} nested in it, `{first}`, is a target of its own."),
+            }) => format!("Set it for the {noun} nested in it instead: `{first}`. "),
             Some(Instead::Nested { first, count, noun }) => format!(
-                " The {noun}s nested in it are targets of their own: `{first}` and {} more.",
+                "Set it for each {noun} nested in it instead: `{first}` and {} more. ",
                 count - 1
             ),
             Some(Instead::Using {
                 first,
                 count: 1,
                 noun,
-            }) => {
-                format!(" The {noun} that takes or returns it, `{first}`, is a target of its own.")
-            }
+            }) => format!("Set it for the {noun} that takes or returns it instead: `{first}`. "),
             Some(Instead::Using { first, count, noun }) => format!(
-                " The {noun}s that take or return it are targets of their own: `{first}` and {} \
-                 more.",
+                "Set it for each {noun} that takes or returns it instead: `{first}` and {} \
+                 more. ",
                 count - 1
             ),
             None => String::new(),
         };
         Problem::new(
             Code::InvalidTarget,
-            format!("The target `{name}` of `{key}` is {what}, which `{key}` does not take."),
+            format!("`{key}` cannot be set for `{name}`, which is {what}."),
             format!(
-                "A target of {} names {}, and covers what is inside it.{instead}",
+                "{instead}{} can be set for {}.",
                 spelling.key(key),
                 with_article(kinds)
             ),
@@ -1941,29 +1938,22 @@ impl Problem {
     }
 
     /// The option `key`'s target `name`, giving `value`, names a field
-    /// whose generated code is the same whichever of `values` the option
-    /// takes. `kinds` are the kinds of element the option takes ("field,
-    /// message or package"); `site` is the field's declaration.
+    /// whose generated code is the same whatever value the option takes.
+    /// `kinds` are the kinds of element the option takes ("field, message
+    /// or package"); `site` is the field's declaration.
     pub fn inapplicable_target(
         key: &str,
         name: &str,
         value: &str,
-        values: &[&str],
         kinds: &str,
         site: Site,
         spelling: Spelling,
     ) -> Self {
-        let quoted: Vec<String> = values.iter().map(|value| format!("`{value}`")).collect();
         Problem::new(
             Code::InvalidTarget,
+            format!("`{key}` has no effect on the field `{name}`."),
             format!(
-                "The target `{name}` of `{key}` is a field whose generated code `{key}` does not \
-                 change."
-            ),
-            format!(
-                "The field's Elm type and codecs are the same whether `{key}` is {}, so {} does \
-                 nothing. Remove it, or name the {kinds} you meant.",
-                join_alternatives(&quoted),
+                "Remove {}, or name the {kinds} you meant.",
                 spelling.option(key, &format!("{name}:{value}"))
             ),
             vec![site],
@@ -1971,31 +1961,24 @@ impl Problem {
     }
 
     /// The option `key`'s target `name`, giving `value`, names a method
-    /// the option says nothing about: `is` says what the method is ("a
-    /// method that does not stream"), `decides` what the option decides
-    /// ("what a streaming method gets"), `because` why that is not this
-    /// method ("this method is unary") and `meant` what the reader may
-    /// have meant ("streaming method, service or package"). `site` is the
+    /// the option says nothing about: `is` says what the method is
+    /// ("which does not stream") and `meant` what the reader may have
+    /// meant ("streaming method, service or package"). `site` is the
     /// method's declaration.
-    #[allow(clippy::too_many_arguments)]
     pub fn inapplicable_method_target(
         key: &str,
         name: &str,
         value: &str,
         is: &str,
-        decides: &str,
-        because: &str,
         meant: &str,
         site: Site,
         spelling: Spelling,
     ) -> Self {
         Problem::new(
             Code::InvalidTarget,
-            format!("The target `{name}` of `{key}` is {is}."),
+            format!("`{key}` has no effect on the method `{name}`, {is}."),
             format!(
-                "{} decides {decides}, and {because}, so {} does nothing. Remove it, or name \
-                 the {meant} you meant.",
-                spelling.key(key),
+                "Remove {}, or name the {meant} you meant.",
                 spelling.option(key, &format!("{name}:{value}"))
             ),
             vec![site],
@@ -2007,8 +1990,8 @@ impl Problem {
         Problem::new(
             Code::InvalidModulePrefix,
             format!("The module prefix `{value}` is not an Elm module name."),
-            "A module prefix is dot-separated Elm module segments, such as `Api.Notes`, each \
-             an uppercase letter followed by letters, digits or underscores.",
+            "Use a name like `Api.Notes`: each part starts with an uppercase letter, followed \
+             by letters, digits or underscores.",
             Vec::new(),
         )
     }
@@ -2228,9 +2211,9 @@ fn rename_escape(renamed: Option<&str>, default: String) -> String {
 
 /// The options of the plugin parameter, as an option problem's help
 /// lists them.
-const OPTION_KEYS_HELP: &str = "The plugin parameter is comma-separated `key=value` pairs, and \
-     its options are `int64`, `bytes`, `unbound_methods`, `streaming_methods`, `codec`, \
-     `unknown_fields`, `unknown_json_fields`, `unknown_enums`, `rename` and `module_prefix`.";
+const OPTION_KEYS_HELP: &str = "The options are `int64`, `bytes`, `unbound_methods`, \
+     `streaming_methods`, `codec`, `unknown_fields`, `unknown_json_fields`, `unknown_enums`, \
+     `rename` and `module_prefix`.";
 
 /// A proto full name of the kind `kind` beside the Elm name it is not, as
 /// an option problem's help shows how to name an element.
@@ -2258,28 +2241,18 @@ fn target_example(kind: TargetKind) -> &'static str {
     }
 }
 
-/// How a rename writes the element it names, as a rename problem's help
-/// ends.
-const RENAME_PATH_HELP: &str = "A rename names an element by its proto full name, as declared \
-     (`notes.v1.Note.page_count`, not `pageCount`), nested names dotted, an enum value under \
-     its enum (`notes.v1.Visibility.VISIBILITY_PUBLIC`).";
+/// How a rename writes the element it names: a rename problem's help
+/// when it has no nearer name to suggest.
+const RENAME_PATH_HELP: &str = "Name the element by its proto full name, as declared: \
+     `notes.v1.Note.page_count`, not `pageCount`. An enum value goes under its enum: \
+     `notes.v1.Visibility.VISIBILITY_PUBLIC`.";
 
-/// Why an option naming an element of `package`, declared in `file`,
-/// reaches nothing, and how to generate `package`; `who` begins it ("A
-/// rename").
-fn not_generated_help(who: &str, package: &str, file: &str) -> String {
-    if package == "google.protobuf" {
-        return format!(
-            "{who} reaches only the generated packages, and elm-connect never generates \
-             `google.protobuf`, whose well-known types map to the runtime's Elm types. Name \
-             the field that holds one instead."
-        );
-    }
+/// How to generate `package`, declared in `file`: the help of a problem
+/// about something in a package that is not generated.
+fn generate_package(package: &str, file: &str) -> String {
     format!(
-        "{who} reaches only the generated packages, and only packages with a file to generate \
-         are generated. To generate `{package}`, add `{file}` to the files to generate: with \
-         buf, run `buf generate --include-imports`; with protoc, name `{file}` on the command \
-         line; with the elm-connect CLI, pass `--include-imports`."
+        "To generate `{package}`, pass `--include-imports` to `elm-connect gen` or `buf \
+         generate`, or name `{file}` on the protoc command line."
     )
 }
 
@@ -2293,15 +2266,23 @@ fn example_value<'a>(values: &[&'a str]) -> &'a str {
         .unwrap_or("<value>")
 }
 
-/// " (in the rename of `proto`)", naming the rename a problem is about when its
-/// message names only `named`, a part of it; empty when `named` is all of
-/// it.
-fn renaming(proto: &str, named: &str) -> String {
-    if proto == named {
-        String::new()
-    } else {
-        format!(" (in the rename of `{proto}`)")
-    }
+/// `what` without its indefinite article: "message" for "a message".
+fn without_article(what: &str) -> &str {
+    what.split_once(' ').map_or(what, |(_, noun)| noun)
+}
+
+/// The values an option takes, as alternatives, the first of them, its
+/// default, marked: "`string` (the default) or `int`".
+fn values_with_default(values: &[&str]) -> String {
+    let quoted: Vec<String> = values
+        .iter()
+        .enumerate()
+        .map(|(index, value)| match index {
+            0 => format!("`{value}` (the default)"),
+            _ => format!("`{value}`"),
+        })
+        .collect();
+    join_alternatives(&quoted)
 }
 
 /// `a`, `a or b`, `a, b or c`.
@@ -2707,22 +2688,28 @@ fn edit_distance(a: &str, b: &str) -> usize {
     previous[b.len()]
 }
 
-/// The message of a target `name` of the option `key` that names nothing
-/// generated, naming `packages`, the generated packages.
-fn names_nothing(key: &str, name: &str, packages: &[String]) -> String {
+/// Where a name that names nothing was looked for, as the end of a
+/// message: " in the generated package `notes.v1`", naming `packages`,
+/// the generated packages.
+fn among_generated(packages: &[String]) -> String {
     let quoted: Vec<String> = packages.iter().map(|p| format!("`{p}`")).collect();
-    let generated = match quoted.as_slice() {
-        [] => "no package is generated".to_owned(),
-        [only] => format!("the generated package is {only}"),
-        _ => format!("the generated packages are {}", join_words(&quoted)),
-    };
-    format!("The target `{name}` of `{key}` names nothing elm-connect generates; {generated}.")
+    match quoted.as_slice() {
+        [] => ": no package is generated".to_owned(),
+        [only] => format!(" in the generated package {only}"),
+        _ => format!(" in the generated packages {}", join_words(&quoted)),
+    }
 }
 
 /// "Did you mean `x`? ", the start of a help, for a suggestion; empty for
 /// none.
 fn did_you_mean(suggestion: Option<&str>) -> String {
     suggestion.map_or_else(String::new, |s| format!("Did you mean `{s}`? "))
+}
+
+/// A help that is "Did you mean `x`?" for a suggestion, and `otherwise`
+/// for none: a name to try is all a reader with one needs.
+fn suggest(suggestion: Option<&str>, otherwise: impl FnOnce() -> String) -> String {
+    suggestion.map_or_else(otherwise, |s| format!("Did you mean `{s}`?"))
 }
 
 /// The width [`render_narrow`] wraps at.

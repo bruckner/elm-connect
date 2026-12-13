@@ -103,7 +103,7 @@ impl Builder {
                 Some(target)
                     if target.role != Role::Package && by_package.contains_key(&target.package) =>
                 {
-                    let label = format!("the {} here", target.role.noun());
+                    let label = format!("this {}", target.role.noun());
                     let site = self.site(&target.file, &target.path, label);
                     (target.role, Some(site))
                 }
@@ -147,7 +147,8 @@ impl Builder {
         if let Some(target) = rename::resolve(pool, prefix)
             && target.role != Role::Package
         {
-            let after = Some((prefix, target.role.what()));
+            let takes = kind_of(target.role).is_some_and(|kind| T::KINDS.contains(&kind));
+            let after = Some((prefix, target.role.what(), takes));
             let problem =
                 Problem::wildcard_form(T::KEY, name, value.written(), after, self.spelling);
             return Some(problem);
@@ -165,16 +166,15 @@ impl Builder {
                 "a wildcard",
                 file.package_name(),
                 file.name(),
+                T::KINDS.contains(&TargetKind::Field),
             ));
         }
         if by_package.contains_key(prefix) {
-            let packages: Vec<String> = by_package.keys().cloned().collect();
             return Some(Problem::empty_wildcard(
                 T::KEY,
                 name,
                 prefix,
                 value.written(),
-                &packages,
                 self.spelling,
             ));
         }
@@ -203,6 +203,7 @@ impl Builder {
                 target.role.what(),
                 &target.package,
                 target.file.name(),
+                T::KINDS.contains(&TargetKind::Field),
             );
         }
         // A map field's entry message is protobuf's, not one elm-connect
@@ -217,7 +218,7 @@ impl Builder {
             let instead = if T::KINDS.contains(&TargetKind::Field) {
                 Some((map.full_name().to_owned(), "map field"))
             } else if T::KINDS.contains(&TargetKind::Message) {
-                Some((holder.full_name().to_owned(), "message that holds it"))
+                Some((holder.full_name().to_owned(), "field's message"))
             } else if T::KINDS.contains(&TargetKind::Enum) {
                 held_enum(&map).map(|held| (held, "enum of its values"))
             } else {
@@ -289,12 +290,11 @@ impl Builder {
             && !changes::<T>(ty)
         {
             let path = [field.path(), &[tag::FIELD_NAME]].concat();
-            let site = self.site(&field.parent_file(), &path, "the field here".into());
+            let site = self.site(&field.parent_file(), &path, "this field".into());
             self.diagnostics.push(Problem::inapplicable_target(
                 T::KEY,
                 field.full_name(),
                 given.written(),
-                T::VALUES,
                 &kinds::<T>(),
                 site,
                 self.spelling,
@@ -316,14 +316,12 @@ impl Builder {
             && !T::applies(method)
         {
             let path = [method.path(), &[tag::METHOD_NAME]].concat();
-            let site = self.site(file, &path, "the method here".into());
+            let site = self.site(file, &path, "this method".into());
             self.diagnostics.push(Problem::inapplicable_method_target(
                 T::KEY,
                 method.full_name(),
                 given.written(),
                 T::IS,
-                T::DECIDES,
-                T::BECAUSE,
                 T::MEANT,
                 site,
                 self.spelling,
@@ -521,13 +519,9 @@ impl ElementOption for Codec {
 /// that a target naming a method of another shape is refused: it would
 /// change nothing.
 pub(super) trait MethodOption: ElementOption {
-    /// What a method the option says nothing about is: "a method that
-    /// does not stream".
+    /// What a method the option says nothing about is, as a clause after
+    /// its name: "which does not stream".
     const IS: &'static str;
-    /// What the option decides: "what a streaming method gets".
-    const DECIDES: &'static str;
-    /// Why that is not such a method: "this method is unary".
-    const BECAUSE: &'static str;
     /// What a reader naming such a method may have meant.
     const MEANT: &'static str;
 
@@ -536,9 +530,7 @@ pub(super) trait MethodOption: ElementOption {
 }
 
 impl MethodOption for StreamingMethods {
-    const IS: &'static str = "a method that does not stream";
-    const DECIDES: &'static str = "what a client, server or bidirectional streaming method gets";
-    const BECAUSE: &'static str = "this method is unary";
+    const IS: &'static str = "which does not stream";
     const MEANT: &'static str = "streaming method, service or package";
 
     fn applies(method: &MethodDescriptor) -> bool {
@@ -547,9 +539,7 @@ impl MethodOption for StreamingMethods {
 }
 
 impl MethodOption for UnboundMethods {
-    const IS: &'static str = "a method with a `google.api.http` rule";
-    const DECIDES: &'static str = "what a method without a `google.api.http` rule gets";
-    const BECAUSE: &'static str = "this method has one";
+    const IS: &'static str = "which has a `google.api.http` rule";
     const MEANT: &'static str = "method without a rule, service or package";
 
     fn applies(method: &MethodDescriptor) -> bool {

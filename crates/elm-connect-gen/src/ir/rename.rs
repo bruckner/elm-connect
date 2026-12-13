@@ -74,24 +74,25 @@ impl Role {
         }
     }
 
-    /// What the given name becomes, and the rule it must follow; `None`
-    /// for an alias, which takes no name.
+    /// What the given name becomes, and what it must do to be one, as the
+    /// words after "the name must"; `None` for an alias, which takes no
+    /// name.
     pub(super) fn rule(self) -> Option<(&'static str, &'static str)> {
-        const PASCAL: &str = "an ASCII uppercase letter followed by letters and digits \
-                              (PascalCase)";
-        const VALUE: &str = "an ASCII lowercase letter followed by letters, digits or \
-                             underscores, not ending in an underscore, and not an Elm \
-                             reserved word";
+        const PASCAL: &str = "start with an uppercase letter and contain only ASCII letters \
+                              and digits";
+        const VALUE: &str = "start with a lowercase letter, contain only ASCII letters, \
+                             digits and underscores, not end in an underscore, and not be an \
+                             Elm reserved word";
         Some(match self {
             Role::Package => (
                 "an Elm module name",
-                "dot-separated segments, each an ASCII uppercase letter followed by letters, \
-                 digits or underscores (`Notes.Api`)",
+                "be dot-separated parts such as `Notes.Api`, each starting with an uppercase \
+                 letter and containing only ASCII letters, digits and underscores",
             ),
             Role::Service => (
-                "the last segment of an Elm module name",
-                "a single segment, without dots: an ASCII uppercase letter followed by \
-                 letters, digits or underscores",
+                "the last part of an Elm module name",
+                "be one part, without dots, that starts with an uppercase letter and contains \
+                 only ASCII letters, digits and underscores",
             ),
             Role::Method => ("an Elm value", VALUE),
             Role::Message | Role::Enum => ("an Elm type", PASCAL),

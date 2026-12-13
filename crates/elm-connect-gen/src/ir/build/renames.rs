@@ -37,8 +37,9 @@ impl Builder {
                 }
             };
             let what = target.role.what();
+            let label = format!("this {}", target.role.noun());
             let Some((becomes, rule)) = target.role.rule() else {
-                let site = self.site(&target.file, &target.path, format!("{what} here"));
+                let site = self.site(&target.file, &target.path, label);
                 self.diagnostics.push(Problem::rename_alias(proto, site));
                 continue;
             };
@@ -48,7 +49,7 @@ impl Builder {
                 if matches!(target.role, rename::Role::Package | rename::Role::Service) {
                     self.refused_renames.insert(proto.clone());
                 }
-                let site = self.site(&target.file, &target.path, format!("{what} here"));
+                let site = self.site(&target.file, &target.path, label);
                 self.diagnostics.push(Problem::invalid_rename(
                     proto, elm, what, becomes, rule, site,
                 ));
@@ -97,7 +98,7 @@ impl Builder {
         let site = self.site(
             &target.file,
             &target.path,
-            format!("the {} here", target.role.noun()),
+            format!("this {}", target.role.noun()),
         );
         let Some(members) = target.role.members() else {
             return Problem::unknown_rename_leaf(proto, &element, what, site);

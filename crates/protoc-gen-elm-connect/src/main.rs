@@ -404,7 +404,7 @@ mod tests {
             ),
             "{error}"
         );
-        assert!(error.contains("`string` or `int`"), "{error}");
+        assert!(error.contains("`string` (the default) or `int`"), "{error}");
     }
 
     #[test]

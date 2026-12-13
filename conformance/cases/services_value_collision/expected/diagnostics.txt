@@ -1,18 +1,17 @@
 options::invalid_rename
 
   × The rename of `settings.v1.SettingsService.Version` gives
-  │ `elmConnectVersion_`, which a method cannot be named.
+  │ `elmConnectVersion_`, which is not a valid Elm name for a method.
     ╭─[settings.proto:21:7]
  20 │   // rename cannot end in `_`.
  21 │   rpc Version(Settings) returns (Settings);
     ·       ───┬───
-    ·          ╰── a method here
+    ·          ╰── this method
  22 │   // `descriptorDefaultSettings` is the descriptor of `DefaultSettings`.
     ╰────
-  help: `settings.v1.SettingsService.Version` is a method, which becomes an
-        Elm value, and a rename's name is used as it is, so it must be an
-        ASCII lowercase letter followed by letters, digits or underscores, not
-        ending in an underscore, and not an Elm reserved word.
+  help: A method becomes an Elm value, so the name must start with a lowercase
+        letter, contain only ASCII letters, digits and underscores, not end in
+        an underscore, and not be an Elm reserved word.
 
 naming::value_collision
 

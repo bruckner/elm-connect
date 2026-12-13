@@ -100,10 +100,10 @@ fn a_map_entry_is_refused_with_the_target_to_give_instead() {
         texts("unknown_fields=a.v1.Note.LabelsEntry:keep"),
         [(
             Code::UnknownTarget,
-            "The target `a.v1.Note.LabelsEntry` of `unknown_fields` names the entry of the map \
-             field `a.v1.Note.labels`, which elm-connect does not generate as a message. A map \
-             is a `Dict` in its message's record, with no record of its own. For the message \
-             that holds it, give `unknown_fields=a.v1.Note:keep`."
+            "`unknown_fields` is set for `a.v1.Note.LabelsEntry`, the entry type of the map \
+             field `a.v1.Note.labels`, which elm-connect does not generate. Set it for the \
+             field's message instead: `unknown_fields=a.v1.Note:keep`. A map field becomes a \
+             `Dict`, with no type for its entries."
                 .to_owned()
         )]
     );
@@ -111,9 +111,10 @@ fn a_map_entry_is_refused_with_the_target_to_give_instead() {
     let int64 = texts("int64=a.v1.Note.LabelsEntry:int");
     assert_eq!(int64[0].0, Code::UnknownTarget);
     assert!(
-        int64[0]
-            .1
-            .ends_with("For the map field, give `int64=a.v1.Note.labels:int`."),
+        int64[0].1.ends_with(
+            "Set it for the map field instead: `int64=a.v1.Note.labels:int`. A map field \
+                 becomes a `Dict`, with no type for its entries."
+        ),
         "{}",
         int64[0].1
     );
@@ -124,9 +125,10 @@ fn a_member_of_a_message_points_at_the_message_for_an_option_of_messages() {
     let field = texts("unknown_fields=a.v1.Note.Meta.author:drop");
     assert_eq!(field[0].0, Code::InvalidTarget);
     assert!(
-        field[0]
-            .1
-            .ends_with("For the message that holds it, give `unknown_fields=a.v1.Note.Meta:drop`."),
+        field[0].1.ends_with(
+            "Set it for its message instead: `unknown_fields=a.v1.Note.Meta:drop`. \
+                 `unknown_fields` can be set for a message or package."
+        ),
         "{}",
         field[0].1
     );
@@ -257,32 +259,48 @@ fn a_target_naming_what_holds_or_nests_an_enum_points_at_the_enum() {
     let (code, text) = help("unknown_enums=e.v1.Note.status:keep");
     assert_eq!(code, Code::InvalidTarget);
     assert!(
-        text.ends_with("For the enum it holds, give `unknown_enums=e.v1.Status:keep`."),
+        text.ends_with(
+            "Set it for the enum the field uses instead: `unknown_enums=e.v1.Status:keep`. \
+             `unknown_enums` can be set for an enum or package."
+        ),
         "{text}"
     );
     let (_, text) = help("unknown_enums=e.v1.Note.shades:drop");
     assert!(
-        text.ends_with("For the enum it holds, give `unknown_enums=f.v1.Shade:drop`."),
+        text.ends_with(
+            "Set it for the enum the field uses instead: `unknown_enums=f.v1.Shade:drop`. \
+             `unknown_enums` can be set for an enum or package."
+        ),
         "{text}"
     );
     let (_, text) = help("unknown_enums=e.v1.Status.STATUS_ACTIVE:keep");
     assert!(
-        text.ends_with("For the enum that holds it, give `unknown_enums=e.v1.Status:keep`."),
+        text.ends_with(
+            "Set it for its enum instead: `unknown_enums=e.v1.Status:keep`. `unknown_enums` \
+             can be set for an enum or package."
+        ),
         "{text}"
     );
     let (_, text) = help("unknown_enums=e.v1.Note:keep");
     assert!(
         text.ends_with(
-            "The enums nested in it are targets of their own: `e.v1.Note.Kind` and 1 more."
+            "Set it for each enum nested in it instead: `e.v1.Note.Kind` and 1 more. \
+             `unknown_enums` can be set for an enum or package."
         ),
         "{text}"
     );
     let (_, text) = help("unknown_enums=e.v1.Note.title:keep");
-    assert!(text.ends_with("and covers what is inside it."), "{text}");
+    assert!(
+        text.ends_with("which is a field. `unknown_enums` can be set for an enum or package."),
+        "{text}"
+    );
     let (code, text) = help("unknown_enums=e.v1.Note.ShadesEntry:keep");
     assert_eq!(code, Code::UnknownTarget);
     assert!(
-        text.ends_with("For the enum of its values, give `unknown_enums=f.v1.Shade:keep`."),
+        text.ends_with(
+            "Set it for the enum of its values instead: `unknown_enums=f.v1.Shade:keep`. A map \
+             field becomes a `Dict`, with no type for its entries."
+        ),
         "{text}"
     );
 }
@@ -422,20 +440,16 @@ fn a_method_target_that_changes_nothing_is_refused() {
         [
             (
                 Code::InvalidTarget,
-                "The target `s.v1.A.Get` of `unbound_methods` is a method with a \
-                 `google.api.http` rule. `unbound_methods` decides what a method without a \
-                 `google.api.http` rule gets, and this method has one, so \
-                 `unbound_methods=s.v1.A.Get:implicit` does nothing. Remove it, or name the \
-                 method without a rule, service or package you meant."
+                "`unbound_methods` has no effect on the method `s.v1.A.Get`, which has a \
+                 `google.api.http` rule. Remove `unbound_methods=s.v1.A.Get:implicit`, or name \
+                 the method without a rule, service or package you meant."
                     .to_owned()
             ),
             (
                 Code::InvalidTarget,
-                "The target `s.v1.A.Tick` of `streaming_methods` is a method that does not \
-                 stream. `streaming_methods` decides what a client, server or bidirectional \
-                 streaming method gets, and this method is unary, so \
-                 `streaming_methods=s.v1.A.Tick:error` does nothing. Remove it, or name the \
-                 streaming method, service or package you meant."
+                "`streaming_methods` has no effect on the method `s.v1.A.Tick`, which does not \
+                 stream. Remove `streaming_methods=s.v1.A.Tick:error`, or name the streaming \
+                 method, service or package you meant."
                     .to_owned()
             ),
             (
@@ -467,16 +481,14 @@ fn a_target_naming_a_message_points_at_the_methods_using_it() {
     assert_eq!(problems.len(), 2, "{problems:?}");
     assert!(
         problems[0].1.ends_with(
-            "A target of `streaming_methods` names a method, service or package, and covers \
-             what is inside it. The methods that take or return it are targets of their own: \
-             `t.v1.C.Tick` and 1 more."
+            "Set it for each method that takes or returns it instead: `t.v1.C.Tick` and 1 \
+             more. `streaming_methods` can be set for a method, service or package."
         ),
         "{problems:?}"
     );
     assert!(
         problems[1].1.ends_with(
-            "A target of `unbound_methods` names a method, service or package, and covers what \
-             is inside it."
+            "which is a field. `unbound_methods` can be set for a method, service or package."
         ),
         "{problems:?}"
     );
@@ -533,21 +545,23 @@ fn a_codec_target_names_a_service_or_package() {
     );
     assert!(
         texts[0].ends_with(
-            "A target of `codec` names a service or package, and covers what is inside it. \
-             For the service that holds it, give `codec=s.v1.A:json`."
+            "Set it for its service instead: `codec=s.v1.A:json`. `codec` can be set for a \
+             service or package."
         ),
         "{texts:#?}"
     );
-    for text in &texts[1..3] {
-        assert!(
-            text.ends_with(
-                "A target of `codec` names a service or package, and covers what is inside it."
-            ),
-            "{texts:#?}"
-        );
-    }
+    assert_eq!(
+        texts[1..3],
+        [
+            "`codec` cannot be set for `s.v1.M`, which is a message. `codec` can be set for a \
+             service or package.",
+            "`codec` cannot be set for `s.v1.M.id`, which is a field. `codec` can be set for a \
+             service or package.",
+        ],
+        "{texts:#?}"
+    );
     assert!(
-        texts[3].contains("names a service or package by its proto full name"),
+        texts[3].contains("Name a service or package by its proto full name"),
         "{texts:#?}"
     );
 }

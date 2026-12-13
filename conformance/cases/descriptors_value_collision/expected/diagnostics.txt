@@ -1,18 +1,17 @@
 options::invalid_rename
 
   × The rename of `profile.v1.Profile.version` gives `elmConnectVersion_`,
-  │ which a field cannot be named.
+  │ which is not a valid Elm name for a field.
     ╭─[profile.proto:14:10]
  13 │   // which a field's rename cannot take, ending in `_`.
  14 │   string version = 3;
     ·          ───┬───
-    ·             ╰── a field here
+    ·             ╰── this field
  15 │ }
     ╰────
-  help: `profile.v1.Profile.version` is a field, which becomes an Elm record
-        field, and a rename's name is used as it is, so it must be an ASCII
-        lowercase letter followed by letters, digits or underscores, not
-        ending in an underscore, and not an Elm reserved word.
+  help: A field becomes an Elm record field, so the name must start with a
+        lowercase letter, contain only ASCII letters, digits and underscores,
+        not end in an underscore, and not be an Elm reserved word.
 
 naming::value_collision
 

@@ -1,62 +1,51 @@
 options::unknown_option
 
   × There is no option `colour`.
-  help: The plugin parameter is comma-separated `key=value` pairs, and its
-        options are `int64`, `bytes`, `unbound_methods`, `streaming_methods`,
-        `codec`, `unknown_fields`, `unknown_json_fields`, `unknown_enums`,
-        `rename` and `module_prefix`.
+  help: The options are `int64`, `bytes`, `unbound_methods`,
+        `streaming_methods`, `codec`, `unknown_fields`, `unknown_json_fields`,
+        `unknown_enums`, `rename` and `module_prefix`.
 
 options::unknown_option
 
-  × The option `unknown_enums` is `fail`, which is not one of its values.
-  help: `unknown_enums` is `drop` or `keep`; left out, it is `drop`.
+  × `fail` is not a value of `unknown_enums`.
+  help: `unknown_enums` takes `drop` (the default) or `keep`.
 
 options::unknown_option
 
   × There is no option `int_64`.
-  help: Did you mean `int64`? The plugin parameter is comma-separated
-        `key=value` pairs, and its options are `int64`, `bytes`,
-        `unbound_methods`, `streaming_methods`, `codec`, `unknown_fields`,
-        `unknown_json_fields`, `unknown_enums`, `rename` and `module_prefix`.
+  help: Did you mean `int64`?
 
 options::unknown_option
 
-  × The option `int64` is `long`, which is not one of its values.
-  help: `int64` is `string` or `int`; left out, it is `string`.
+  × `long` is not a value of `int64`.
+  help: `int64` takes `string` (the default) or `int`.
 
 options::unknown_option
 
-  × The plugin parameter holds `streaming_methods`, which is not a `key=value`
-  │ pair.
-  help: The plugin parameter is comma-separated `key=value` pairs, and its
+  × `streaming_methods` in the plugin parameter is not a `key=value` pair.
+  help: Write each option as `key=value`, with commas between them. The
         options are `int64`, `bytes`, `unbound_methods`, `streaming_methods`,
         `codec`, `unknown_fields`, `unknown_json_fields`, `unknown_enums`,
         `rename` and `module_prefix`.
 
 options::duplicate_option
 
-  × The option `bytes` is given more than once.
-  help: An option's value for everything is given once: a second would
-        silently replace the first, so keep the one you mean. `rename`, and an
-        option that takes targets, may also be given once for each proto
-        element they name.
+  × `bytes` is given more than once.
+  help: Keep the one you mean. Only a rename, or a setting for one proto
+        element (`<proto full name>:<value>`), may repeat.
 
 options::duplicate_option
 
-  × The options rename `notes.v1.Note` more than once.
-  help: A proto element has one Elm name, so it takes one rename. Keep the one
-        you mean.
+  × `notes.v1.Note` is renamed more than once.
+  help: Keep the one you mean.
 
 options::invalid_rename
 
   × The rename `notes.v1.Note.title` is not `<proto full name>:<Elm name>`.
-  help: A rename names a proto element by its full name and gives its Elm
-        name, the two separated by `:`, such as `notes.v1.Note:Memo`; neither
-        may be empty.
+  help: For example, `notes.v1.Note:Memo`. Neither side may be empty.
 
 options::invalid_module_prefix
 
   × The module prefix `api` is not an Elm module name.
-  help: A module prefix is dot-separated Elm module segments, such as
-        `Api.Notes`, each an uppercase letter followed by letters, digits or
-        underscores.
+  help: Use a name like `Api.Notes`: each part starts with an uppercase
+        letter, followed by letters, digits or underscores.
