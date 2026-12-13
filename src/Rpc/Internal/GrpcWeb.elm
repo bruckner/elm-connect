@@ -31,7 +31,7 @@ import Rpc.Code as Code
 import Rpc.Error as Error exposing (Error)
 import Rpc.Internal.Envelope as Envelope
 import Rpc.Internal.Limit as Limit
-import Rpc.Internal.Protocol exposing (BytesMessage, GoodBytes, Options, Settings, Size)
+import Rpc.Internal.Protocol exposing (BytesMessage, GoodBytes, Options, Settings)
 import Rpc.Internal.Status as Status
 import Rpc.Request exposing (Request)
 
@@ -73,7 +73,7 @@ grpcWebTimeout =
 
 {-| gRPC-Web's message: its framing and trailers (`read`).
 -}
-grpcWebMessage : (Options -> Bytes -> Maybe Size) -> Options -> String -> Http.Response Bytes -> ( Maybe Http.Metadata, Result Error BytesMessage )
+grpcWebMessage : (Options -> Bytes -> Maybe (Http.Metadata -> Error)) -> Options -> String -> Http.Response Bytes -> ( Maybe Http.Metadata, Result Error BytesMessage )
 grpcWebMessage overRead options _ answer =
     Limit.bytesMessage overRead options (read Status.otherFailure answer)
 

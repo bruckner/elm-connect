@@ -2972,6 +2972,13 @@ Measured on a minimal `wire=json` client (Elm 0.19.2, terser, gzip):
 binary program pays about 20 B gzipped for the two wire fields, and a
 proto client's modifiers cost what they did.
 
+2026-12-13: the limits' error texts went behind the modifiers too. The
+read check builds its error itself, and `withWriteMaxBytes` installs
+the write message (`tooLargeText`) beside its check, so the readers and
+the plan name no wording. A program that sets no limit is 94 to 118 B
+smaller gzipped (Elm 0.19.3, terser, gzip -9); one that sets a limit
+pays about 20 B minified for the new field.
+
 Where: design §5.1.
 
 ### `codec=proto`

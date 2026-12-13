@@ -94,6 +94,7 @@ connect =
             { build = Connect.connectPost
             , message = Connect.connectMessage
             , tooLarge = Limit.textUnlimited
+            , tooLargeText = Limit.unlimitedText
             , overRead = Limit.textUnlimited
             , timeoutHeader = Connect.connectTimeout
             }
@@ -112,6 +113,7 @@ connectBinary =
             { build = Connect.connectPostBinary
             , message = Connect.connectBinaryMessage
             , tooLarge = Limit.bytesUnlimited
+            , tooLargeText = Limit.unlimitedText
             , overRead = Limit.bytesUnlimited
             , timeoutHeader = Connect.connectTimeout False
             , base64 = Envelope.base64
@@ -135,6 +137,7 @@ transcode =
             { build = Transcode.transcode
             , message = Transcode.transcodeMessage
             , tooLarge = Limit.textUnlimited
+            , tooLargeText = Limit.unlimitedText
             , overRead = Limit.textUnlimited
             , timeoutHeader = Transcode.transcodeTimeout
             }
@@ -165,6 +168,7 @@ grpcWeb =
             { build = GrpcWeb.grpcWeb
             , message = GrpcWeb.grpcWebMessage
             , tooLarge = Limit.bytesUnlimited
+            , tooLargeText = Limit.unlimitedText
             , overRead = Limit.bytesUnlimited
             , timeoutHeader = GrpcWeb.grpcWebTimeout
             , base64 = Envelope.base64
@@ -318,6 +322,12 @@ withWriteMaxBytes limit (Internal.Protocol p functions) =
 
                             else
                                 Limit.textUnlimited
+                        , tooLargeText =
+                            if on then
+                                Limit.writeTooLargeText
+
+                            else
+                                Limit.unlimitedText
                     }
 
             Bytes bytes ->
@@ -329,6 +339,12 @@ withWriteMaxBytes limit (Internal.Protocol p functions) =
 
                             else
                                 Limit.bytesUnlimited
+                        , tooLargeText =
+                            if on then
+                                Limit.writeTooLargeText
+
+                            else
+                                Limit.unlimitedText
                     }
         )
 

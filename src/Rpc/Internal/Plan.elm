@@ -29,7 +29,6 @@ import Rpc.Error as Error exposing (Error)
 import Rpc.Internal.Call exposing (Call(..))
 import Rpc.Internal.Client exposing (Client(..))
 import Rpc.Internal.Http as Internal
-import Rpc.Internal.Limit as Limit
 import Rpc.Internal.Protocol exposing (Functions(..), GoodText, Protocol(..), Size)
 import Rpc.Internal.Retry as Retry
 import Rpc.Internal.Status as Status
@@ -51,6 +50,8 @@ import Rpc.Request exposing (Request)
     since a path and a query print values in their JSON forms.
   - `tooLarge`: whether its message is over the protocol's write limit,
     measured when asked for.
+  - `tooLargeText`: the protocol's message for a request over its write
+    limit.
   - `reader`: how its answer is read, as text or as bytes.
   - `binding`: the binding it takes, when the protocol took one of its
     method's routes, for a trace.
@@ -66,6 +67,7 @@ type alias Plan res =
     , invalid : () -> Maybe PathError
     , unencodable : () -> Maybe Proto.Error.Error
     , tooLarge : () -> Maybe Size
+    , tooLargeText : Size -> String
     , reader : Reader res
     , binding : Maybe Int
     , responseBody : Maybe String
@@ -215,6 +217,7 @@ make forSend (Client cl over _ registry) (Call c) =
 
                         Err _ ->
                             Nothing
+            , tooLargeText = textFunctions.tooLargeText
             , reader =
                 TextReader
                     (\answer ->
@@ -245,6 +248,7 @@ make forSend (Client cl over _ registry) (Call c) =
             , invalid = \() -> Nothing
             , unencodable = \() -> Nothing
             , tooLarge = \() -> bytesFunctions.tooLarge bytesFunctions.encodedWidth p.options encoder
+            , tooLargeText = bytesFunctions.tooLargeText
             , reader =
                 BytesReader
                     (\answer ->
@@ -368,7 +372,7 @@ afterBuilding p sent =
             Just (Error.badCall Code.Internal ("invalid header " ++ Json.Encode.encode 0 (Json.Encode.string name)))
 
         Nothing ->
-            p.tooLarge () |> Maybe.map (Limit.writeTooLargeText >> Error.badCall Code.ResourceExhausted)
+            p.tooLarge () |> Maybe.map (p.tooLargeText >> Error.badCall Code.ResourceExhausted)
 
 
 {-| The error of a request with no proto3 JSON: a value it holds has no JSON

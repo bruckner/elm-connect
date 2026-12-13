@@ -16,7 +16,7 @@ import Rpc.Error exposing (Error)
 import Rpc.Internal.Connect as Connect
 import Rpc.Internal.Envelope as Envelope
 import Rpc.Internal.Limit as Limit
-import Rpc.Internal.Protocol exposing (GoodText, Options, Settings, Size)
+import Rpc.Internal.Protocol exposing (GoodText, Options, Settings)
 import Rpc.Internal.Status as Status
 import Rpc.Request exposing (Request)
 
@@ -86,7 +86,7 @@ transcodeTimeout routed =
 
 {-| Transcoding's message.
 -}
-transcodeMessage : (Options -> String -> Maybe Size) -> Options -> Maybe String -> Http.Response String -> Result Error GoodText
+transcodeMessage : (Options -> String -> Maybe (Http.Metadata -> Error)) -> Options -> Maybe String -> Http.Response String -> Result Error GoodText
 transcodeMessage overRead options responseBody answer =
     transcodeRead responseBody answer |> Result.andThen (Limit.withinText overRead options)
 

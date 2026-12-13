@@ -3241,7 +3241,8 @@ function half, by the kind of body its messages travel in, as
 `Rpc.Body` names them: `Text` (proto3 JSON) or `Bytes` (protobuf
 binary), each a record of top-level
 functions that build a request and read an answer (`build`, `message`,
-the limit checks `tooLarge` and `overRead`, `timeoutHeader`, and for
+the limit checks `tooLarge` and `overRead`, `tooLargeText`, the write
+limit's message, `timeoutHeader`, and for
 bytes `base64` and `width`). A constructor chooses them, so a program
 carries only the code of the protocols it names: a Connect program no
 route code and no gRPC-Web framing, a JSON program no protobuf binary
@@ -3250,8 +3251,8 @@ closing over them, so two protocols built alike hold the same functions
 and equal data.
 
 **Modifiers install behaviour.** `withConnectGet` installs the GET
-builder, `withReadMaxBytes` and `withWriteMaxBytes` the limit checks,
-and `Rpc.Retry.on` puts the policy's math (`wait`, `budget`) on the
+builder, `withReadMaxBytes` and `withWriteMaxBytes` the limit checks
+and the wording of their errors, and `Rpc.Retry.on` puts the policy's math (`wait`, `budget`) on the
 policy (`Retry Policy Math`); a protocol or a policy that names none of
 them carries none of their code. Two rules keep this safe
 (decisions.md: Modifiers install behaviour):
