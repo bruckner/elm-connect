@@ -161,21 +161,12 @@ a message that closes a cycle.
 -}
 map : (a -> b) -> Decoder a -> Decoder b
 map f (Internal.Decoder d) =
-    Internal.Decoder
-        { name = d.name
-        , fast = \width -> D.map f (d.fast width)
-        , located = \width -> D.map (Result.map f) (d.located width)
-        }
+    Internal.make d.name (\width -> D.map (Result.map f) (d.located width))
 
 
 run : Decoder a -> Int -> D.Decoder (Result Failure a)
 run (Internal.Decoder d) =
     d.located
-
-
-fastRun : Decoder a -> Int -> D.Decoder a
-fastRun (Internal.Decoder d) =
-    d.fast
 
 
 {-| Encode a message with its generated encoder (`encodeNoteBinary`).
@@ -196,14 +187,10 @@ has one by [`embedded`](#embedded).
 -}
 type Codec a
     = Codec
-        -- Each value has two readers. The fast one (`fast`, `fastBody`,
-        -- `fastInto`) fails without saying why. The locating one (`read`,
-        -- `readBody`, `readInto`) is given the bytes left in the region it
-        -- reads in, never reads past them, and says why it failed.
+        -- Its readers (`read`, `readBody`, `readInto`) are given the bytes
+        -- left in the region they read in, never read past them, and say why
+        -- they failed.
         { wire : Int
-        , fast : D.Decoder ( Int, a )
-        , fastBody : Int -> D.Decoder a
-        , fastInto : a -> D.Decoder ( Int, a )
         , read : Int -> Read a
         , write : a -> Encoder
         , isDefault : a -> Bool
@@ -226,19 +213,17 @@ type alias Read a =
     D.Decoder (Result Failure ( Int, a ))
 
 
-{-| A scalar's codec from its fast reader and its raw reader given the
-bytes left, which gives a negative width for a failure (see
-[`leaf`](#leaf)). `widest` is the most bytes it reads: with that many left
-it reads from one decoder built once.
+{-| A scalar's codec from its raw reader given the bytes left, which gives
+a negative width for a failure (see [`leaf`](#leaf)). `widest` is the most
+bytes it reads: with that many left it reads from one decoder built once.
 -}
-scalar : Int -> Int -> D.Decoder ( Int, a ) -> (Int -> D.Decoder ( Int, a )) -> (a -> Encoder) -> (a -> Bool) -> a -> Codec a
-scalar wire widest fast raw write isDefault zero =
+scalar : Int -> Int -> (Int -> D.Decoder ( Int, a )) -> (a -> Encoder) -> (a -> Bool) -> a -> Codec a
+scalar wire widest raw write isDefault zero =
     let
         free =
             D.map checked (raw widest)
     in
     rawCodec wire
-        fast
         (\bound ->
             if bound >= widest then
                 free
@@ -254,18 +239,15 @@ scalar wire widest fast raw write isDefault zero =
 {-| A length-delimited scalar's codec, whose raw reader checks its length
 against the bytes left.
 -}
-delimitedScalar : D.Decoder ( Int, a ) -> (Int -> D.Decoder ( Int, a )) -> (a -> Encoder) -> (a -> Bool) -> a -> Codec a
-delimitedScalar fast raw write isDefault zero =
-    rawCodec 2 fast (\bound -> D.map checked (raw bound)) write isDefault zero
+delimitedScalar : (Int -> D.Decoder ( Int, a )) -> (a -> Encoder) -> (a -> Bool) -> a -> Codec a
+delimitedScalar raw write isDefault zero =
+    rawCodec 2 (\bound -> D.map checked (raw bound)) write isDefault zero
 
 
-rawCodec : Int -> D.Decoder ( Int, a ) -> (Int -> Read a) -> (a -> Encoder) -> (a -> Bool) -> a -> Codec a
-rawCodec wire fast read write isDefault zero =
+rawCodec : Int -> (Int -> Read a) -> (a -> Encoder) -> (a -> Bool) -> a -> Codec a
+rawCodec wire read write isDefault zero =
     Codec
         { wire = wire
-        , fast = fast
-        , fastBody = \_ -> D.map Tuple.second fast
-        , fastInto = \_ -> fast
         , read = read
         , write = write
         , isDefault = isDefault
@@ -324,12 +306,8 @@ to [`merge`](#merge): built by [`field`](#field), [`fieldInto`](#fieldInto),
 [`repeated`](#repeated), [`mapEntry`](#mapEntry) or [`skip`](#skip).
 -}
 type Field a
-    = Field
-        -- The fast reader, and the locating one given the bytes left in the
-        -- region it reads in.
-        { fast : D.Decoder ( Int, a )
-        , located : Int -> Read a
-        }
+    = -- Its reader, given the bytes left in the region it reads in.
+      Field (Int -> Read a)
 
 
 {-| A message decoder reading into `start`: from the message's full name, a
@@ -363,43 +341,7 @@ merge name step finish start =
         first =
             finish start
     in
-    Internal.Decoder
-        { name = name
-        , fast = fastMessage first step finish
-        , located = message name first step finish
-        }
-
-
-fastMessage : a -> (Int -> Int -> a -> Field a) -> (a -> a) -> Int -> D.Decoder a
-fastMessage start step finish width =
-    D.loop ( width, start ) (fastMessageStep step finish)
-
-
-fastMessageStep : (Int -> Int -> a -> Field a) -> (a -> a) -> ( Int, a ) -> D.Decoder (Step ( Int, a ) a)
-fastMessageStep step finish ( remaining, acc ) =
-    if remaining == 0 then
-        D.succeed (Done (finish acc))
-
-    else if remaining < 0 then
-        D.fail
-
-    else
-        Wire.fastVarint32
-            |> D.andThen
-                (\( keyWidth, tag ) ->
-                    let
-                        number =
-                            Bitwise.shiftRightZfBy 3 tag
-                    in
-                    if number == 0 then
-                        D.fail
-
-                    else
-                        case step number (Bitwise.and 7 tag) acc of
-                            Field f ->
-                                f.fast
-                                    |> D.map (\( width, next ) -> Loop ( remaining - keyWidth - width, next ))
-                )
+    Internal.make name (message name first step finish)
 
 
 message : String -> a -> (Int -> Int -> a -> Field a) -> (a -> a) -> Int -> D.Decoder (Result Failure a)
@@ -446,8 +388,8 @@ messageStep name width step finish ( remaining, acc ) =
 
                         else
                             case step number wire acc of
-                                Field f ->
-                                    f.located (remaining - keyWidth)
+                                Field read ->
+                                    read (remaining - keyWidth)
                                         |> D.map
                                             (\result ->
                                                 case result of
@@ -467,10 +409,7 @@ leaving `current` as it is, as protobuf reads it: an unknown field.
 field : Codec v -> (v -> a) -> Int -> a -> Field a
 field (Codec c) set wire current =
     if wire == c.wire then
-        Field
-            { fast = D.map (\( width, v ) -> ( width, set v )) c.fast
-            , located = \bound -> D.map (setWith set) (c.read bound)
-            }
+        Field (\bound -> D.map (setWith set) (c.read bound))
 
     else
         skip wire current
@@ -495,16 +434,10 @@ fieldInto (Codec c) existing set wire current =
     if wire == c.wire then
         case existing of
             Just before ->
-                Field
-                    { fast = D.map (\( width, v ) -> ( width, set v )) (c.fastInto before)
-                    , located = \bound -> D.map (setWith set) (c.readInto before bound)
-                    }
+                Field (\bound -> D.map (setWith set) (c.readInto before bound))
 
             Nothing ->
-                Field
-                    { fast = D.map (\( width, v ) -> ( width, set v )) c.fast
-                    , located = \bound -> D.map (setWith set) (c.read bound)
-                    }
+                Field (\bound -> D.map (setWith set) (c.read bound))
 
     else
         skip wire current
@@ -518,22 +451,10 @@ skipped, leaving `current` as it is.
 repeated : Codec v -> (List v -> a) -> List v -> Int -> a -> Field a
 repeated (Codec c) set existing wire current =
     if wire == c.wire then
-        Field
-            { fast = D.map (\( width, v ) -> ( width, set (v :: existing) )) c.fast
-            , located = \bound -> D.map (setWith (\v -> set (v :: existing))) (c.read bound)
-            }
+        Field (\bound -> D.map (setWith (\v -> set (v :: existing))) (c.read bound))
 
     else if c.packable && wire == 2 then
-        Field
-            { fast =
-                Wire.fastVarint32
-                    |> D.andThen
-                        (\( lengthWidth, length ) ->
-                            D.loop ( length, existing ) (fastPackedStep c.fast)
-                                |> D.map (\vs -> ( lengthWidth + length, set vs ))
-                        )
-            , located = \bound -> packed c.read set existing bound
-            }
+        Field (\bound -> packed c.read set existing bound)
 
     else
         skip wire current
@@ -562,18 +483,6 @@ packed read set existing bound =
                                         Err (Internal.crossed lengthWidth failure)
                             )
             )
-
-
-fastPackedStep : D.Decoder ( Int, v ) -> ( Int, List v ) -> D.Decoder (Step ( Int, List v ) (List v))
-fastPackedStep read ( remaining, acc ) =
-    if remaining == 0 then
-        D.succeed (Done acc)
-
-    else if remaining < 0 then
-        D.fail
-
-    else
-        D.map (\( width, v ) -> Loop ( remaining - width, v :: acc )) read
 
 
 packedStep : (Int -> Read v) -> Int -> ( Int, List v ) -> D.Decoder (Step ( Int, List v ) (Result Failure (List v)))
@@ -605,16 +514,7 @@ mapEntry (Codec k) (Codec v) insert wire current =
         skip wire current
 
     else
-        Field
-            { fast =
-                Wire.fastVarint32
-                    |> D.andThen
-                        (\( lengthWidth, length ) ->
-                            D.loop ( length, ( k.zero, v.zero ) ) (fastEntryStep k.wire k.fast v.wire v.fast)
-                                |> D.map (\( key_, item ) -> ( lengthWidth + length, insert key_ item ))
-                        )
-            , located = \bound -> locatedEntry k.wire k.read k.zero v.wire v.read v.zero insert bound
-            }
+        Field (\bound -> locatedEntry k.wire k.read k.zero v.wire v.read v.zero insert bound)
 
 
 locatedEntry : Int -> (Int -> Read k) -> k -> Int -> (Int -> Read v) -> v -> (k -> v -> a) -> Int -> Read a
@@ -647,39 +547,6 @@ locatedEntry keyWire readKey keyZero valueWire readItem valueZero insert bound =
 insertBool : Bool -> v -> List ( Bool, v ) -> List ( Bool, v )
 insertBool key item entries =
     ( key, item ) :: List.filter (\( k, _ ) -> k /= key) entries
-
-
-fastEntryStep : Int -> D.Decoder ( Int, k ) -> Int -> D.Decoder ( Int, v ) -> ( Int, ( k, v ) ) -> D.Decoder (Step ( Int, ( k, v ) ) ( k, v ))
-fastEntryStep keyWire readKey valueWire readItem ( remaining, ( key_, item ) as current ) =
-    if remaining == 0 then
-        D.succeed (Done current)
-
-    else if remaining < 0 then
-        D.fail
-
-    else
-        Wire.fastVarint32
-            |> D.andThen
-                (\( tagWidth, tag ) ->
-                    let
-                        number =
-                            Bitwise.shiftRightZfBy 3 tag
-
-                        wire =
-                            Bitwise.and 7 tag
-                    in
-                    if number == 1 && wire == keyWire then
-                        D.map (\( width, next ) -> Loop ( remaining - tagWidth - width, ( next, item ) )) readKey
-
-                    else if number == 2 && wire == valueWire then
-                        D.map (\( width, next ) -> Loop ( remaining - tagWidth - width, ( key_, next ) )) readItem
-
-                    else if number == 0 then
-                        D.fail
-
-                    else
-                        D.map (\width -> Loop ( remaining - tagWidth - width, current )) (Wire.fastSkipValue wire)
-                )
 
 
 entryStep : Int -> Int -> (Int -> Read k) -> Int -> (Int -> Read v) -> ( Int, ( k, v ) ) -> D.Decoder (Step ( Int, ( k, v ) ) (Result Failure ( k, v )))
@@ -739,15 +606,12 @@ skipped width unchanged =
 
 
 {-| Skip a field the message does not know, by its wire type, leaving the
-value as it is. A group (wire types 3 and 4) fails the fast reader here and
-the located one at the field's key.
+value as it is. A group (wire types 3 and 4) fails at the field's key,
+which the message reads before it asks for the field.
 -}
 skip : Int -> a -> Field a
 skip wire unchanged =
-    Field
-        { fast = D.map (\width -> ( width, unchanged )) (Wire.fastSkipValue wire)
-        , located = \bound -> D.map (\width -> skipped width unchanged) (Wire.skipValue wire bound)
-        }
+    Field (\bound -> D.map (\width -> skipped width unchanged) (Wire.skipValue wire bound))
 
 
 
@@ -781,21 +645,13 @@ enumRepeated toNumber fromNumber set existing wire current =
 
     else if wire == 2 then
         Field
-            { fast =
-                Wire.fastVarint32
-                    |> D.andThen
-                        (\( lengthWidth, length ) ->
-                            D.loop ( length, existing ) (fastPackedEnumStep toNumber fromNumber)
-                                |> D.map (\vs -> ( lengthWidth + length, set vs ))
-                        )
-            , located =
-                \bound ->
-                    let
-                        (Codec c) =
-                            declared toNumber fromNumber
-                    in
-                    packed c.read (\read -> set (prependDeclared read existing)) [] bound
-            }
+            (\bound ->
+                let
+                    (Codec c) =
+                        declared toNumber fromNumber
+                in
+                packed c.read (\read -> set (prependDeclared read existing)) [] bound
+            )
 
     else
         skip wire current
@@ -846,7 +702,6 @@ declared toNumber fromNumber =
     in
     scalar 0
         10
-        (D.map (\( width, n ) -> ( width, recognise n )) Wire.fastVarint32)
         (Wire.fromVarint32 recognise Nothing)
         (\_ -> nothing)
         (\_ -> False)
@@ -879,33 +734,6 @@ prependDeclared read existing =
         )
         existing
         (List.reverse read)
-
-
-fastPackedEnumStep : (a -> Int) -> (Int -> a) -> ( Int, List a ) -> D.Decoder (Step ( Int, List a ) (List a))
-fastPackedEnumStep toNumber fromNumber ( remaining, acc ) =
-    if remaining == 0 then
-        D.succeed (Done acc)
-
-    else if remaining < 0 then
-        D.fail
-
-    else
-        D.map
-            (\( width, n ) ->
-                let
-                    number =
-                        Wire.signed32 n
-
-                    v =
-                        fromNumber number
-                in
-                if toNumber v == number then
-                    Loop ( remaining - width, v :: acc )
-
-                else
-                    Loop ( remaining - width, acc )
-            )
-            Wire.fastVarint32
 
 
 
@@ -1003,12 +831,12 @@ settleUnknown get set value_ =
 
 unknownVarint : Codec U64
 unknownVarint =
-    scalar 0 10 Wire.fastVarint64 Wire.varint64 Wire.writeVarint64 (\_ -> False) (U64 0 0)
+    scalar 0 10 Wire.varint64 Wire.writeVarint64 (\_ -> False) (U64 0 0)
 
 
 unknownFixed64 : Codec U64
 unknownFixed64 =
-    scalar 1 8 Wire.fastFixed64 Wire.fixed64Read Wire.fixed64Write (\_ -> False) (U64 0 0)
+    scalar 1 8 Wire.fixed64Read Wire.fixed64Write (\_ -> False) (U64 0 0)
 
 
 {-| A message's [unknown fields](Proto-Unknown), written after its known ones
@@ -1133,29 +961,17 @@ entry k v number key_ item =
 -- SCALARS
 
 
-{-| A 64-bit codec from how the bits are read (fast, and given the bytes
-left) and written and how they are held; a value the holding cannot hold
-fails the fast reader and reads as -3.
+{-| A 64-bit codec from how the bits are read, given the bytes left, and
+written and how they are held; a value the holding cannot hold reads as -3.
 -}
-wide : Int -> D.Decoder ( Int, U64 ) -> (Int -> D.Decoder ( Int, U64 )) -> (U64 -> Encoder) -> (U64 -> Maybe a) -> (a -> U64) -> a -> Codec a
-wide wire fast read write hold unhold zero =
+wide : Int -> (Int -> D.Decoder ( Int, U64 )) -> (U64 -> Encoder) -> (U64 -> Maybe a) -> (a -> U64) -> a -> Codec a
+wide wire read write hold unhold zero =
     scalar wire
         (if wire == 0 then
             10
 
          else
             8
-        )
-        (fast
-            |> D.andThen
-                (\( width, u ) ->
-                    case hold u of
-                        Just v ->
-                            D.succeed ( width, v )
-
-                        Nothing ->
-                            D.fail
-                )
         )
         (\bound ->
             read bound
@@ -1183,14 +999,14 @@ as a default, as `0` is.
 -}
 double : Codec Float
 double =
-    scalar 1 8 (D.map (\x -> ( 8, x )) (D.float64 LE)) (Wire.fixed 8 0 (D.map (\x -> ( 8, x )) (D.float64 LE))) (E.float64 LE) isZero 0
+    scalar 1 8 (Wire.fixed 8 0 (D.map (\x -> ( 8, x )) (D.float64 LE))) (E.float64 LE) isZero 0
 
 
 {-| `float`.
 -}
 float : Codec Float
 float =
-    scalar 5 4 (D.map (\x -> ( 4, x )) (D.float32 LE)) (Wire.fixed 4 0 (D.map (\x -> ( 4, x )) (D.float32 LE))) (E.float32 LE) isZero 0
+    scalar 5 4 (Wire.fixed 4 0 (D.map (\x -> ( 4, x )) (D.float32 LE))) (E.float32 LE) isZero 0
 
 
 isZero : Float -> Bool
@@ -1203,7 +1019,7 @@ isZero x =
 -}
 int32 : Codec Int
 int32 =
-    scalar 0 10 (D.map (\( width, n ) -> ( width, Wire.signed32 n )) Wire.fastVarint32) (Wire.fromVarint32 Wire.signed32 0) Wire.writeInt32 ((==) 0) 0
+    scalar 0 10 (Wire.fromVarint32 Wire.signed32 0) Wire.writeInt32 ((==) 0) 0
 
 
 {-| `sint32`, zigzag-encoded.
@@ -1212,7 +1028,6 @@ sint32 : Codec Int
 sint32 =
     scalar 0
         10
-        (D.map (\( width, z ) -> ( width, Bitwise.xor (Bitwise.shiftRightZfBy 1 z) (negate (Bitwise.and 1 z)) )) Wire.fastVarint32)
         (Wire.fromVarint32 (\z -> Bitwise.xor (Bitwise.shiftRightZfBy 1 z) (negate (Bitwise.and 1 z))) 0)
         (\n -> Wire.writeVarint32 (Bitwise.shiftRightZfBy 0 (Bitwise.xor (Bitwise.shiftLeftBy 1 n) (Bitwise.shiftRightBy 31 n))))
         ((==) 0)
@@ -1223,56 +1038,56 @@ sint32 =
 -}
 sfixed32 : Codec Int
 sfixed32 =
-    scalar 5 4 (D.map (\n -> ( 4, n )) (D.signedInt32 LE)) (Wire.fixed 4 0 (D.map (\n -> ( 4, n )) (D.signedInt32 LE))) (E.signedInt32 LE) ((==) 0) 0
+    scalar 5 4 (Wire.fixed 4 0 (D.map (\n -> ( 4, n )) (D.signedInt32 LE))) (E.signedInt32 LE) ((==) 0) 0
 
 
 {-| `uint32`, a varint.
 -}
 uint32 : Codec Int
 uint32 =
-    scalar 0 10 Wire.fastVarint32 Wire.varint32 Wire.writeVarint32 ((==) 0) 0
+    scalar 0 10 Wire.varint32 Wire.writeVarint32 ((==) 0) 0
 
 
 {-| `fixed32`, four bytes.
 -}
 fixed32 : Codec Int
 fixed32 =
-    scalar 5 4 (D.map (\n -> ( 4, n )) (D.unsignedInt32 LE)) (Wire.fixed 4 0 (D.map (\n -> ( 4, n )) (D.unsignedInt32 LE))) (E.unsignedInt32 LE) ((==) 0) 0
+    scalar 5 4 (Wire.fixed 4 0 (D.map (\n -> ( 4, n )) (D.unsignedInt32 LE))) (E.unsignedInt32 LE) ((==) 0) 0
 
 
 {-| `int64` held as decimal text.
 -}
 int64 : Codec String
 int64 =
-    wide 0 Wire.fastVarint64 Wire.varint64 Wire.writeVarint64 (Just << Wire.signedText) Wire.fromText "0"
+    wide 0 Wire.varint64 Wire.writeVarint64 (Just << Wire.signedText) Wire.fromText "0"
 
 
 {-| `sint64` held as decimal text.
 -}
 sint64 : Codec String
 sint64 =
-    wide 0 (D.map (Tuple.mapSecond Wire.unzigzag64) Wire.fastVarint64) (Wire.varint64 >> D.map (Tuple.mapSecond Wire.unzigzag64)) (Wire.writeVarint64 << Wire.zigzag64) (Just << Wire.signedText) Wire.fromText "0"
+    wide 0 (Wire.varint64 >> D.map (Tuple.mapSecond Wire.unzigzag64)) (Wire.writeVarint64 << Wire.zigzag64) (Just << Wire.signedText) Wire.fromText "0"
 
 
 {-| `sfixed64` held as decimal text.
 -}
 sfixed64 : Codec String
 sfixed64 =
-    wide 1 Wire.fastFixed64 Wire.fixed64Read Wire.fixed64Write (Just << Wire.signedText) Wire.fromText "0"
+    wide 1 Wire.fixed64Read Wire.fixed64Write (Just << Wire.signedText) Wire.fromText "0"
 
 
 {-| `uint64` held as decimal text.
 -}
 uint64 : Codec String
 uint64 =
-    wide 0 Wire.fastVarint64 Wire.varint64 Wire.writeVarint64 (Just << Wire.unsignedText) Wire.fromText "0"
+    wide 0 Wire.varint64 Wire.writeVarint64 (Just << Wire.unsignedText) Wire.fromText "0"
 
 
 {-| `fixed64` held as decimal text.
 -}
 fixed64 : Codec String
 fixed64 =
-    wide 1 Wire.fastFixed64 Wire.fixed64Read Wire.fixed64Write (Just << Wire.unsignedText) Wire.fromText "0"
+    wide 1 Wire.fixed64Read Wire.fixed64Write (Just << Wire.unsignedText) Wire.fromText "0"
 
 
 {-| `int64` as two `Int`s, exact for every value: `( 0, n )` for an `n`
@@ -1282,7 +1097,6 @@ the upper never 0 there.
 int64Split : Codec ( Int, Int )
 int64Split =
     wide 0
-        Wire.fastVarint64
         Wire.varint64
         Wire.writeVarint64
         (\((U64 high low) as u) ->
@@ -1307,35 +1121,35 @@ int64Split =
 -}
 int64AsInt : Codec Int
 int64AsInt =
-    wide 0 Wire.fastVarint64 Wire.varint64 Wire.writeVarint64 Wire.toInt64 Wire.fromInt64 0
+    wide 0 Wire.varint64 Wire.writeVarint64 Wire.toInt64 Wire.fromInt64 0
 
 
 {-| `sint64` held as an `Int`.
 -}
 sint64AsInt : Codec Int
 sint64AsInt =
-    wide 0 (D.map (Tuple.mapSecond Wire.unzigzag64) Wire.fastVarint64) (Wire.varint64 >> D.map (Tuple.mapSecond Wire.unzigzag64)) (Wire.writeVarint64 << Wire.zigzag64) Wire.toInt64 Wire.fromInt64 0
+    wide 0 (Wire.varint64 >> D.map (Tuple.mapSecond Wire.unzigzag64)) (Wire.writeVarint64 << Wire.zigzag64) Wire.toInt64 Wire.fromInt64 0
 
 
 {-| `sfixed64` held as an `Int`.
 -}
 sfixed64AsInt : Codec Int
 sfixed64AsInt =
-    wide 1 Wire.fastFixed64 Wire.fixed64Read Wire.fixed64Write Wire.toInt64 Wire.fromInt64 0
+    wide 1 Wire.fixed64Read Wire.fixed64Write Wire.toInt64 Wire.fromInt64 0
 
 
 {-| `uint64` held as an `Int`, within 0 to 2^53 − 1.
 -}
 uint64AsInt : Codec Int
 uint64AsInt =
-    wide 0 Wire.fastVarint64 Wire.varint64 Wire.writeVarint64 Wire.toUInt64 Wire.fromInt64 0
+    wide 0 Wire.varint64 Wire.writeVarint64 Wire.toUInt64 Wire.fromInt64 0
 
 
 {-| `fixed64` held as an `Int`.
 -}
 fixed64AsInt : Codec Int
 fixed64AsInt =
-    wide 1 Wire.fastFixed64 Wire.fixed64Read Wire.fixed64Write Wire.toUInt64 Wire.fromInt64 0
+    wide 1 Wire.fixed64Read Wire.fixed64Write Wire.toUInt64 Wire.fromInt64 0
 
 
 {-| `bool`, any non-zero varint reading as `True`.
@@ -1344,7 +1158,6 @@ bool : Codec Bool
 bool =
     scalar 0
         10
-        (D.map (\( width, n ) -> ( width, n /= 0 )) (D.map (\( width, U64 high low ) -> ( width, high + low )) Wire.fastVarint64))
         (\bound -> D.map (\( width, U64 high low ) -> ( width, width >= 0 && high + low /= 0 )) (Wire.varint64 bound))
         (\b ->
             if b then
@@ -1362,8 +1175,7 @@ as proto3 requires.
 -}
 string : Codec String
 string =
-    delimitedScalar Wire.fastString
-        Wire.utf8String
+    delimitedScalar Wire.utf8String
         (\s -> E.sequence [ Wire.writeVarint32 (E.getStringWidth s), E.string s ])
         String.isEmpty
         ""
@@ -1375,7 +1187,6 @@ read as standard base64 with padding, written from either alphabet.
 bytes : Codec String
 bytes =
     delimitedScalar
-        (D.map (Tuple.mapSecond Proto.Bytes.toBase64) Wire.fastRawBytes)
         (Wire.rawBytes >> D.map (Tuple.mapSecond Proto.Bytes.toBase64))
         (\text -> Wire.writeBytes (Maybe.withDefault Proto.Bytes.empty (Proto.Bytes.fromBase64 text)))
         String.isEmpty
@@ -1386,7 +1197,7 @@ bytes =
 -}
 bytesAsBytes : Codec Bytes
 bytesAsBytes =
-    delimitedScalar Wire.fastRawBytes Wire.rawBytes Wire.writeBytes (\b -> Bytes.width b == 0) Proto.Bytes.empty
+    delimitedScalar Wire.rawBytes Wire.writeBytes (\b -> Bytes.width b == 0) Proto.Bytes.empty
 
 
 {-| An enum, from its generated number conversions: a number it does not
@@ -1401,7 +1212,6 @@ enum : (a -> Int) -> (Int -> a) -> Codec a
 enum toNumber fromNumber =
     scalar 0
         10
-        (D.map (\( width, n ) -> ( width, fromNumber (Wire.signed32 n) )) Wire.fastVarint32)
         (Wire.fromVarint32 (\n -> fromNumber (Wire.signed32 n)) (fromNumber 0))
         (Wire.writeInt32 << toNumber)
         (\v -> toNumber v == 0)
@@ -1442,9 +1252,6 @@ embedded write into zero =
                                 (run (into existing) length)
                     )
 
-        fastInto existing =
-            Wire.fastVarint32 |> D.andThen (\( width, length ) -> D.map (\v -> ( width + length, v )) (fastRun (into existing) length))
-
         name () =
             case into zero of
                 Internal.Decoder d ->
@@ -1452,9 +1259,6 @@ embedded write into zero =
     in
     Codec
         { wire = 2
-        , fast = fastInto zero
-        , fastBody = \length -> fastRun (into zero) length
-        , fastInto = fastInto
         , read = readInto zero
         , write = \v -> Wire.delimited (write v)
         , isDefault = \_ -> False
@@ -1524,9 +1328,6 @@ tooDeep write zero =
     in
     Codec
         { wire = 2
-        , fast = D.fail
-        , fastBody = \_ -> D.fail
-        , fastInto = \_ -> D.fail
         , read = \_ -> deep
         , write = \v -> Wire.delimited (write v)
         , isDefault = \_ -> False
@@ -1552,7 +1353,7 @@ method answers.
 -}
 messageDecoder : Codec a -> Decoder a
 messageDecoder (Codec c) =
-    Internal.Decoder { name = c.name (), fast = c.fastBody, located = c.readBody }
+    Internal.make (c.name ()) c.readBody
 
 
 
@@ -1602,11 +1403,7 @@ from, its step and how its fields become its value.
 -}
 wellKnown : String -> b -> (Int -> Int -> b -> Field b) -> (b -> a) -> Decoder a
 wellKnown name start step finish =
-    Internal.Decoder
-        { name = name
-        , fast = fastMessage start step identity >> D.map finish
-        , located = message name start step identity >> D.map (Result.map finish)
-        }
+    Internal.make name (message name start step identity >> D.map (Result.map finish))
 
 
 writeTimestamp : Timestamp -> Encoder

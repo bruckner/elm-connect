@@ -1,4 +1,4 @@
-module Proto.Internal.Binary exposing (Decoder(..), Failure, crossed, run, runBase64)
+module Proto.Internal.Binary exposing (Decoder(..), Failure, crossed, make, run, runBase64)
 
 {-| The binary decoder type and what runs one, below every module that needs
 them: `Proto.Binary` builds decoders and aliases the type,
@@ -6,17 +6,13 @@ them: `Proto.Binary` builds decoders and aliases the type,
 and `Proto.Registry` run it (`run`, `runBase64`). Each imports this module, so
 the modules that hold a message's codecs and the wire format's module do not
 import one another. It also keeps what the package needs of a decoder and
-`Proto.Binary` does not expose: the constructor, `Failure`, `crossed` and
-`runBase64`.
+`Proto.Binary` does not expose: the constructor, `make`, `Failure`,
+`crossed` and `runBase64`.
 
-A decoder reads twice, only when it must. Its fast reader is what every
-message pays for: it reads as protobuf does and says only whether the bytes
-are the message. When they are not, its locating reader reads the same
-bytes again, bounded at every step by the region it is in (the input, a
-message, a packed run, a map entry), and says why and where. Keeping the
-locating work off the fast reader keeps a successful decode at the cost of
-one that cannot explain itself (docs/decisions.md, "The binary decoder
-reads twice").
+A decoder has one reader, which reads once. It is bounded at every step by
+the region it is in (the input, a message, a packed run, a map entry), so it
+never reads past it, and when the bytes are not the message it says why and
+where, building the report as the failure unwinds.
 
 -}
 
@@ -26,8 +22,10 @@ import Proto.Bytes
 import Proto.Error exposing (Reason(..))
 
 
-{-| A message decoder: the message's full name and its two readers, each
-given the number of bytes the message occupies.
+{-| A message decoder: the message's full name and its reader, given the
+number of bytes the message occupies. `fast` is the same reader with the
+report dropped, for code that asks only whether bytes decode; build both
+with [`make`](#make).
 -}
 type Decoder a
     = Decoder
@@ -58,6 +56,28 @@ type alias Failure =
     }
 
 
+{-| A message decoder from its full name and its reader.
+-}
+make : String -> (Int -> Bytes.Decode.Decoder (Result Failure a)) -> Decoder a
+make name located =
+    Decoder
+        { name = name
+        , fast =
+            \width ->
+                Bytes.Decode.andThen
+                    (\result ->
+                        case result of
+                            Ok value ->
+                                Bytes.Decode.succeed value
+
+                            Err _ ->
+                                Bytes.Decode.fail
+                    )
+                    (located width)
+        , located = located
+        }
+
+
 {-| A failure leaving a length-delimited region that started `base` bytes
 into the enclosing one: a read past the region's end is a `LengthOverrun`,
 since the enclosing region held all of it.
@@ -75,33 +95,26 @@ crossed base failure =
     }
 
 
-{-| A whole input decoded as one message: the fast reader first, and the
-locating one over the same input only when it fails. The two readers fail
-on the same inputs; were they ever to disagree, the report says
-`Unlocated`.
+{-| A whole input decoded as one message. The reader never reads past the
+input, so elm/bytes never fails it; were it to, the report says
+`Unlocated`, a bug.
 -}
 run : Decoder a -> Bytes -> Result Proto.Error.Binary a
 run (Decoder d) input =
-    let
-        width =
-            Bytes.width input
-    in
-    case Bytes.Decode.decode (d.fast width) input of
-        Just value ->
+    case Bytes.Decode.decode (d.located (Bytes.width input)) input of
+        Just (Ok value) ->
             Ok value
 
-        Nothing ->
-            case Bytes.Decode.decode (d.located width) input of
-                Just (Err failure) ->
-                    Err
-                        { typeName = d.name
-                        , reason = failure.reason
-                        , path = failure.path
-                        , offset = failure.offset
-                        }
+        Just (Err failure) ->
+            Err
+                { typeName = d.name
+                , reason = failure.reason
+                , path = failure.path
+                , offset = failure.offset
+                }
 
-                _ ->
-                    Err { typeName = d.name, reason = Unlocated, path = [], offset = 0 }
+        Nothing ->
+            Err { typeName = d.name, reason = Unlocated, path = [], offset = 0 }
 
 
 {-| A message from its binary as base64 text, as an `Any` holds it. An `Any`

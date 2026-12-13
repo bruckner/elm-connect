@@ -1,12 +1,6 @@
 module Proto.Internal.Binary.Wire exposing
     ( U64(..)
     , delimited
-    , fastFixed64
-    , fastRawBytes
-    , fastSkipValue
-    , fastString
-    , fastVarint32
-    , fastVarint64
     , fieldKey
     , fixed
     , fixed64Read
@@ -40,14 +34,12 @@ its arithmetic and its decimal text. Nothing here knows a codec, a field or
 a message: `Proto.Binary` builds those from these, and is the one module
 that imports this one.
 
-Each read comes twice, as a decoder reads twice (`Proto.Internal.Binary`).
-The fast one (`fastVarint32`, `fastString`) is a bare elm/bytes decoder
-that fails without saying why. The other is given the bytes left in the
-region it reads in, never reads past them, and gives the value's width, or
-a negative width for a failure: -1 for a varint longer than ten bytes, -2
-for a read past the bytes left, -4 for a `string` whose bytes are not
-UTF-8. `Proto.Binary` turns the width into the failure (its `leaf`), and
-gives -3 itself, for a value its holding cannot hold.
+Each read is given the bytes left in the region it reads in, never reads
+past them, and gives the value's width, or a negative width for a failure:
+-1 for a varint longer than ten bytes, -2 for a read past the bytes left,
+-4 for a `string` whose bytes are not UTF-8. `Proto.Binary` turns the width
+into the failure (its `leaf`), and gives -3 itself, for a value its holding
+cannot hold.
 
 -}
 
@@ -206,98 +198,6 @@ varint64Step bound ( index, high, low ) =
                     else
                         D.succeed (Loop ( index + 1, nextHigh, nextLow ))
                 )
-
-
-{-| A varint's width and its low 32 bits, unsigned, for the fast reader;
-up to ten bytes are read, the bits past the 32nd dropped.
--}
-fastVarint32 : D.Decoder ( Int, Int )
-fastVarint32 =
-    D.unsignedInt8
-        |> D.andThen
-            (\b ->
-                if b < 128 then
-                    D.succeed ( 1, b )
-
-                else
-                    D.loop ( 1, b - 128 ) fastVarint32Step
-            )
-
-
-fastVarint32Step : ( Int, Int ) -> D.Decoder (Step ( Int, Int ) ( Int, Int ))
-fastVarint32Step ( index, low ) =
-    D.unsignedInt8
-        |> D.andThen
-            (\b ->
-                let
-                    bits =
-                        Bitwise.and 0x7F b
-
-                    next =
-                        if index < 4 then
-                            low + bits * shift7 index
-
-                        else if index == 4 then
-                            low + Bitwise.and 0x0F bits * 268435456
-
-                        else
-                            low
-                in
-                if b < 128 then
-                    D.succeed (Done ( index + 1, next ))
-
-                else if index >= 9 then
-                    D.fail
-
-                else
-                    D.succeed (Loop ( index + 1, next ))
-            )
-
-
-fastVarint64 : D.Decoder ( Int, U64 )
-fastVarint64 =
-    D.unsignedInt8
-        |> D.andThen
-            (\b ->
-                if b < 128 then
-                    D.succeed ( 1, U64 0 b )
-
-                else
-                    D.loop ( 1, 0, b - 128 ) fastVarint64Step
-            )
-
-
-fastVarint64Step : ( Int, Int, Int ) -> D.Decoder (Step ( Int, Int, Int ) ( Int, U64 ))
-fastVarint64Step ( index, high, low ) =
-    D.unsignedInt8
-        |> D.andThen
-            (\b ->
-                let
-                    bits =
-                        Bitwise.and 0x7F b
-
-                    ( nextHigh, nextLow ) =
-                        if index < 4 then
-                            ( high, low + bits * shift7 index )
-
-                        else if index == 4 then
-                            ( Bitwise.shiftRightZfBy 4 bits, low + Bitwise.and 0x0F bits * 268435456 )
-
-                        else if index < 9 then
-                            ( high + bits * (2 ^ (7 * index - 32)), low )
-
-                        else
-                            ( high + Bitwise.and 1 bits * 2147483648, low )
-                in
-                if b < 128 then
-                    D.succeed (Done ( index + 1, U64 nextHigh nextLow ))
-
-                else if index >= 9 then
-                    D.fail
-
-                else
-                    D.succeed (Loop ( index + 1, nextHigh, nextLow ))
-            )
 
 
 {-| A varint of an unsigned value below 2^32.
@@ -541,11 +441,6 @@ unzigzag64 (U64 high low) =
         (Bitwise.shiftRightZfBy 0 (Bitwise.xor (Bitwise.or (Bitwise.shiftRightZfBy 1 low) (Bitwise.shiftLeftBy 31 high)) mask))
 
 
-fastFixed64 : D.Decoder ( Int, U64 )
-fastFixed64 =
-    D.map2 (\low high -> ( 8, U64 high low )) (D.unsignedInt32 LE) (D.unsignedInt32 LE)
-
-
 fixed64Read : Int -> D.Decoder ( Int, U64 )
 fixed64Read =
     fixed 8 (U64 0 0) (D.map2 (\low high -> ( 8, U64 high low )) (D.unsignedInt32 LE) (D.unsignedInt32 LE))
@@ -617,11 +512,6 @@ delimitedRead zero body bound =
             )
 
 
-fastRawBytes : D.Decoder ( Int, Bytes )
-fastRawBytes =
-    fastVarint32 |> D.andThen (\( width, length ) -> D.map (\b -> ( width + length, b )) (D.bytes length))
-
-
 rawBytes : Int -> D.Decoder ( Int, Bytes )
 rawBytes =
     delimitedRead Proto.Bytes.empty D.bytes
@@ -634,24 +524,6 @@ writeBytes b =
 
 
 -- STRINGS
-
-
-fastString : D.Decoder ( Int, String )
-fastString =
-    fastVarint32
-        |> D.andThen
-            (\( width, length ) ->
-                D.bytes length
-                    |> D.andThen
-                        (\slice ->
-                            case utf8 length slice of
-                                Just s ->
-                                    D.succeed ( width + length, s )
-
-                                Nothing ->
-                                    D.fail
-                        )
-            )
 
 
 {-| A string's raw reader: its length checked against the bytes left, then
@@ -837,25 +709,6 @@ outOfRange range b =
 fieldKey : Int -> Int -> Encoder
 fieldKey number wire =
     writeVarint32 (number * 8 + wire)
-
-
-fastSkipValue : Int -> D.Decoder Int
-fastSkipValue wire =
-    case wire of
-        0 ->
-            D.map Tuple.first fastVarint32
-
-        1 ->
-            D.map (\_ -> 8) (D.bytes 8)
-
-        2 ->
-            fastVarint32 |> D.andThen (\( width, length ) -> D.map (\_ -> width + length) (D.bytes length))
-
-        5 ->
-            D.map (\_ -> 4) (D.bytes 4)
-
-        _ ->
-            D.fail
 
 
 skipValue : Int -> Int -> D.Decoder Int
