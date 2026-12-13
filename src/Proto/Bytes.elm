@@ -84,121 +84,45 @@ fromBase64 text =
         Nothing
 
     else
-        Bytes.Decode.decode (Bytes.Decode.loop ( length, [] ) decodeStep) ascii
+        Bytes.Decode.decode (Bytes.Decode.loop ( length, ( 0, 0 ), [] ) decodeStep) ascii
             |> Maybe.andThen identity
             |> Maybe.map (\done -> Bytes.Encode.encode (Bytes.Encode.sequence (List.reverse done)))
 
 
-{-| One step of `fromBase64`: the next sixteen characters as twelve bytes,
-the next four as three, or the last two or three as one or two, pushed onto
-`done` in reverse; `Nothing` at a character that is not base64.
+{-| One step of `fromBase64`: the next character's six bits joined to the
+bits held, a byte pushed onto `done` (in reverse) once eight are held;
+`Nothing` at a character that is not base64. Bits left over at the end are
+dropped.
 -}
-decodeStep : ( Int, List Bytes.Encode.Encoder ) -> Bytes.Decode.Decoder (Bytes.Decode.Step ( Int, List Bytes.Encode.Encoder ) (Maybe (List Bytes.Encode.Encoder)))
-decodeStep ( remaining, done ) =
-    if remaining >= 16 then
-        Bytes.Decode.map4
-            (\w0 w1 w2 w3 ->
-                let
-                    g0 =
-                        group w0
-
-                    g1 =
-                        group w1
-
-                    g2 =
-                        group w2
-
-                    g3 =
-                        group w3
-                in
-                if Bitwise.or (Bitwise.or g0 g1) (Bitwise.or g2 g3) < 0 then
-                    Bytes.Decode.Done Nothing
-
-                else
-                    Bytes.Decode.Loop
-                        ( remaining - 16
-                        , word (Bitwise.or (Bitwise.shiftLeftBy 24 g2) g3)
-                            :: word (Bitwise.or (Bitwise.shiftLeftBy 16 g1) (Bitwise.shiftRightZfBy 8 g2))
-                            :: word (Bitwise.or (Bitwise.shiftLeftBy 8 g0) (Bitwise.shiftRightZfBy 16 g1))
-                            :: done
-                        )
-            )
-            word32
-            word32
-            word32
-            word32
-
-    else if remaining >= 4 then
-        Bytes.Decode.map
-            (\w ->
-                let
-                    g =
-                        group w
-                in
-                if g < 0 then
-                    Bytes.Decode.Done Nothing
-
-                else
-                    Bytes.Decode.Loop
-                        ( remaining - 4
-                        , Bytes.Encode.unsignedInt8 (Bitwise.and 0xFF g)
-                            :: Bytes.Encode.unsignedInt16 Bytes.BE (Bitwise.shiftRightZfBy 8 g)
-                            :: done
-                        )
-            )
-            word32
-
-    else if remaining == 3 then
-        Bytes.Decode.map2
-            (\w c ->
-                let
-                    g =
-                        group (Bitwise.or (Bitwise.shiftLeftBy 16 w) (Bitwise.or (Bitwise.shiftLeftBy 8 c) 0x41))
-                in
-                if g < 0 then
-                    Bytes.Decode.Done Nothing
-
-                else
-                    Bytes.Decode.Done (Just (Bytes.Encode.unsignedInt16 Bytes.BE (Bitwise.shiftRightZfBy 8 g) :: done))
-            )
-            word16
-            Bytes.Decode.unsignedInt8
-
-    else if remaining == 2 then
-        Bytes.Decode.map
-            (\w ->
-                let
-                    g =
-                        group (Bitwise.or (Bitwise.shiftLeftBy 16 w) 0x4141)
-                in
-                if g < 0 then
-                    Bytes.Decode.Done Nothing
-
-                else
-                    Bytes.Decode.Done (Just (Bytes.Encode.unsignedInt8 (Bitwise.shiftRightZfBy 16 g) :: done))
-            )
-            word16
-
-    else
+decodeStep : ( Int, ( Int, Int ), List Bytes.Encode.Encoder ) -> Bytes.Decode.Decoder (Bytes.Decode.Step ( Int, ( Int, Int ), List Bytes.Encode.Encoder ) (Maybe (List Bytes.Encode.Encoder)))
+decodeStep ( remaining, ( bits, held ), done ) =
+    if remaining <= 0 then
         Bytes.Decode.succeed (Bytes.Decode.Done (Just done))
 
+    else
+        Bytes.Decode.map
+            (\code ->
+                let
+                    value =
+                        sextet code
 
-{-| The 24 bits four base64 characters hold, given their codes as one
-big-endian 32-bit word, or a negative number when one is not a base64
-character: a refused character's -1, shifted left, keeps the sign bit. The
-last two or three characters are read with `A`s, worth 0, after them.
--}
-group : Int -> Int
-group w =
-    Bitwise.or
-        (Bitwise.or
-            (Bitwise.shiftLeftBy 18 (sextet (Bitwise.shiftRightZfBy 24 w)))
-            (Bitwise.shiftLeftBy 12 (sextet (Bitwise.and 0xFF (Bitwise.shiftRightZfBy 16 w))))
-        )
-        (Bitwise.or
-            (Bitwise.shiftLeftBy 6 (sextet (Bitwise.and 0xFF (Bitwise.shiftRightZfBy 8 w))))
-            (sextet (Bitwise.and 0xFF w))
-        )
+                    next =
+                        Bitwise.or (Bitwise.shiftLeftBy 6 (Bitwise.and 0x03FF bits)) value
+                in
+                if value < 0 then
+                    Bytes.Decode.Done Nothing
+
+                else if held + 6 >= 8 then
+                    Bytes.Decode.Loop
+                        ( remaining - 1
+                        , ( next, held - 2 )
+                        , Bytes.Encode.unsignedInt8 (Bitwise.and 0xFF (Bitwise.shiftRightZfBy (held - 2) next)) :: done
+                        )
+
+                else
+                    Bytes.Decode.Loop ( remaining - 1, ( next, held + 6 ), done )
+            )
+            Bytes.Decode.unsignedInt8
 
 
 {-| The value of a base64 character of either alphabet, from its code, or -1.
@@ -239,21 +163,6 @@ sextet code =
         -1
 
 
-word32 : Bytes.Decode.Decoder Int
-word32 =
-    Bytes.Decode.unsignedInt32 Bytes.BE
-
-
-word16 : Bytes.Decode.Decoder Int
-word16 =
-    Bytes.Decode.unsignedInt16 Bytes.BE
-
-
-word : Int -> Bytes.Encode.Encoder
-word =
-    Bytes.Encode.unsignedInt32 Bytes.BE
-
-
 {-| Bytes as base64 text, as proto3 JSON writes them: the standard alphabet,
 padded with `=` to a multiple of four characters.
 
@@ -265,117 +174,97 @@ toBase64 bytes =
     let
         width =
             Bytes.width bytes
-
-        chars =
-            Bytes.Decode.decode (Bytes.Decode.loop ( width, [] ) encodeStep) bytes
-                |> Maybe.withDefault []
-                |> List.reverse
-                |> Bytes.Encode.sequence
-                |> Bytes.Encode.encode
-
-        length =
-            4 * ((width + 2) // 3)
     in
-    -- elm/bytes' string decoder appends one character at a time, and V8 keeps
-    -- the result as a rope of about one node per character, many times the
-    -- size of the flat string, until something flattens it. `String.concat`
-    -- of two or more pieces writes a flat string; it returns a lone piece as
-    -- it is, hence a piece of at most half the length.
-    Bytes.Decode.decode (Bytes.Decode.loop ( length, [] ) (chunkStep (min 512 ((length + 1) // 2)))) chars
+    Bytes.Decode.decode (Bytes.Decode.loop ( width, [] ) encodeStep) bytes
         |> Maybe.withDefault []
         |> List.reverse
-        |> String.concat
+        |> String.fromList
 
 
-{-| One step of `toBase64`: the next twelve bytes as sixteen characters, the
-next three as four, or the last one or two as four with padding, each four
-characters' codes as one big-endian 32-bit word, pushed onto `done` in
-reverse.
+{-| One step of `toBase64`: the next three bytes as four characters, or the
+last one or two as four with padding, pushed onto `done` in reverse.
 -}
-encodeStep : ( Int, List Bytes.Encode.Encoder ) -> Bytes.Decode.Decoder (Bytes.Decode.Step ( Int, List Bytes.Encode.Encoder ) (List Bytes.Encode.Encoder))
+encodeStep : ( Int, List Char ) -> Bytes.Decode.Decoder (Bytes.Decode.Step ( Int, List Char ) (List Char))
 encodeStep ( remaining, done ) =
-    if remaining >= 12 then
+    if remaining >= 3 then
         Bytes.Decode.map3
-            (\w0 w1 w2 ->
+            (\a b c ->
+                let
+                    bits =
+                        Bitwise.or (Bitwise.shiftLeftBy 16 a) (Bitwise.or (Bitwise.shiftLeftBy 8 b) c)
+                in
                 Bytes.Decode.Loop
-                    ( remaining - 12
-                    , word (characters (Bitwise.and 0x00FFFFFF w2))
-                        :: word (characters (Bitwise.or (Bitwise.shiftLeftBy 8 (Bitwise.and 0xFFFF w1)) (Bitwise.shiftRightZfBy 24 w2)))
-                        :: word (characters (Bitwise.or (Bitwise.shiftLeftBy 16 (Bitwise.and 0xFF w0)) (Bitwise.shiftRightZfBy 16 w1)))
-                        :: word (characters (Bitwise.shiftRightZfBy 8 w0))
+                    ( remaining - 3
+                    , character (Bitwise.and 0x3F bits)
+                        :: character (Bitwise.and 0x3F (Bitwise.shiftRightZfBy 6 bits))
+                        :: character (Bitwise.and 0x3F (Bitwise.shiftRightZfBy 12 bits))
+                        :: character (Bitwise.shiftRightZfBy 18 bits)
                         :: done
                     )
             )
-            word32
-            word32
-            word32
-
-    else if remaining >= 3 then
-        Bytes.Decode.map2
-            (\w b -> Bytes.Decode.Loop ( remaining - 3, word (characters (Bitwise.or (Bitwise.shiftLeftBy 8 w) b)) :: done ))
-            word16
+            Bytes.Decode.unsignedInt8
+            Bytes.Decode.unsignedInt8
             Bytes.Decode.unsignedInt8
 
     else if remaining == 2 then
-        Bytes.Decode.map
-            (\w -> Bytes.Decode.Done (word (Bitwise.or (Bitwise.and 0xFFFFFF00 (characters (Bitwise.shiftLeftBy 8 w))) 0x3D) :: done))
-            word16
+        Bytes.Decode.map2
+            (\a b ->
+                let
+                    bits =
+                        Bitwise.or (Bitwise.shiftLeftBy 16 a) (Bitwise.shiftLeftBy 8 b)
+                in
+                Bytes.Decode.Done
+                    ('='
+                        :: character (Bitwise.and 0x3F (Bitwise.shiftRightZfBy 6 bits))
+                        :: character (Bitwise.and 0x3F (Bitwise.shiftRightZfBy 12 bits))
+                        :: character (Bitwise.shiftRightZfBy 18 bits)
+                        :: done
+                    )
+            )
+            Bytes.Decode.unsignedInt8
+            Bytes.Decode.unsignedInt8
 
     else if remaining == 1 then
         Bytes.Decode.map
-            (\b -> Bytes.Decode.Done (word (Bitwise.or (Bitwise.and 0xFFFF0000 (characters (Bitwise.shiftLeftBy 16 b))) 0x3D3D) :: done))
+            (\a ->
+                let
+                    bits =
+                        Bitwise.shiftLeftBy 16 a
+                in
+                Bytes.Decode.Done
+                    ('='
+                        :: '='
+                        :: character (Bitwise.and 0x3F (Bitwise.shiftRightZfBy 12 bits))
+                        :: character (Bitwise.shiftRightZfBy 18 bits)
+                        :: done
+                    )
+            )
             Bytes.Decode.unsignedInt8
 
     else
         Bytes.Decode.succeed (Bytes.Decode.Done done)
 
 
-{-| The codes of the four characters that write 24 bits, as one big-endian
-32-bit word.
+{-| The standard alphabet's character for a value from 0 to 63.
 -}
-characters : Int -> Int
-characters bits =
-    Bitwise.or
-        (Bitwise.or
-            (Bitwise.shiftLeftBy 24 (character (Bitwise.shiftRightZfBy 18 bits)))
-            (Bitwise.shiftLeftBy 16 (character (Bitwise.and 0x3F (Bitwise.shiftRightZfBy 12 bits))))
-        )
-        (Bitwise.or
-            (Bitwise.shiftLeftBy 8 (character (Bitwise.and 0x3F (Bitwise.shiftRightZfBy 6 bits))))
-            (character (Bitwise.and 0x3F bits))
-        )
-
-
-{-| The code of the standard alphabet's character for a value from 0 to 63.
--}
-character : Int -> Int
+character : Int -> Char
 character value =
-    if value < 26 then
-        value + 0x41
+    Char.fromCode
+        (if value < 26 then
+            value + 0x41
 
-    else if value < 52 then
-        value - 26 + 0x61
+         else if value < 52 then
+            value - 26 + 0x61
 
-    else if value < 62 then
-        value - 52 + 0x30
+         else if value < 62 then
+            value - 52 + 0x30
 
-    else if value == 62 then
-        0x2B
+         else if value == 62 then
+            0x2B
 
-    else
-        0x2F
-
-
-{-| One step of reading `toBase64`'s characters back: the next `size` of them,
-or the rest, as a string pushed onto `done` in reverse.
--}
-chunkStep : Int -> ( Int, List String ) -> Bytes.Decode.Decoder (Bytes.Decode.Step ( Int, List String ) (List String))
-chunkStep size ( remaining, done ) =
-    if remaining > size then
-        Bytes.Decode.map (\s -> Bytes.Decode.Loop ( remaining - size, s :: done )) (Bytes.Decode.string size)
-
-    else
-        Bytes.Decode.map (\s -> Bytes.Decode.Done (s :: done)) (Bytes.Decode.string remaining)
+         else
+            0x2F
+        )
 
 
 {-| No bytes: the zero value of a `bytes` field held as `Bytes`.
