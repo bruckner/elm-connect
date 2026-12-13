@@ -620,8 +620,8 @@ fn route_function_names_are_claimed_only_by_a_service_with_routes() {
             .map(|problem| problem.message().to_owned())
             .collect::<Vec<_>>(),
         [
-            "The service `q.v1.Routed` has a method that becomes the Elm value `routeGet0`, which \
-          is another method's route function."
+            "The service `q.v1.Routed` has a method that becomes the Elm value `routeGet0`, the \
+             name of another method's route function."
         ]
     );
     assert!(build_quiet("streaming_methods=skip,codec=q.v1.Routed:binary").is_ok());

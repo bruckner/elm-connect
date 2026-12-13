@@ -712,16 +712,13 @@ message Outer { message Inner {} }
 message OuterInner {}
 "#;
     let diagnostics = problems(&[("test.proto", source)], &["test.proto"]);
-    // The record constructors collide along with the types, and the
-    // type's problem says so: one mistake, one problem.
+    // The record constructors collide along with the types, which is one
+    // mistake and one problem: the type's.
     assert_eq!(codes(&diagnostics), [Code::TypeCollision]);
     let problem = diagnostics.iter().next().unwrap();
-    assert!(
-        problem
-            .message()
-            .contains("two messages that both become the Elm type and record constructor"),
-        "{}",
-        problem.message()
+    assert_eq!(
+        problem.message(),
+        "The package `t` has two messages that both become the Elm type `OuterInner`."
     );
 }
 

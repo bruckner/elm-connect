@@ -25,20 +25,18 @@ naming::value_collision
  14 │   // `Get_Settings` is `getSettings` too.
  15 │   rpc Get_Settings(Settings) returns (Settings);
     ·       ──────┬─────
-    ·             ╰── and so does method `settings.v1.SettingsService.Get_Settings`
+    ·             ╰── method `settings.v1.SettingsService.Get_Settings` becomes `getSettings`
  16 │   // `elmConnectVersion` is fine: the value every generated module
     ╰────
-  help: A service's module defines one value per method, its name with its
-        leading capitals lowercased and underscores dropped, so names that
-        differ only in those ways end up the same, and a module cannot define
-        two values with one name. Rename one of the methods in the proto, or
-        rename one with `rename=settings.v1.SettingsService.Get_Settings:<Elm
-        name>`.
+  help: Rename one of them in the proto, or give one another Elm name with
+        `rename=settings.v1.SettingsService.Get_Settings:<Elm name>`. A
+        method's Elm name is its proto name with underscores dropped and
+        leading capitals lowercased.
 
 naming::value_collision
 
   × The service `settings.v1.SettingsService` has a method that becomes the
-  │ Elm value `descriptorDefaultSettings`, which is another method's
+  │ Elm value `descriptorDefaultSettings`, the name of another method's
   │ descriptor.
     ╭─[settings.proto:12:7]
  11 │   // default lives in the package's module, the method in the service's.
@@ -57,15 +55,10 @@ naming::value_collision
  22 │   // `descriptorDefaultSettings` is the descriptor of `DefaultSettings`.
  23 │   rpc DescriptorDefaultSettings(Settings) returns (Settings);
     ·       ────────────┬────────────
-    ·                   ╰── and so does method `settings.v1.SettingsService.DescriptorDefaultSettings`
+    ·                   ╰── method `settings.v1.SettingsService.DescriptorDefaultSettings` becomes `descriptorDefaultSettings`
  24 │ }
     ╰────
-  help: A service's module defines two values per method: its call, its name
-        with its leading capitals lowercased and underscores dropped, and its
-        descriptor, `descriptor` followed by the call's name with the first
-        letter uppercased. So a method named for another's descriptor
-        (`DescriptorGetNote` beside `GetNote`) takes that descriptor's name,
-        and a module cannot define two values with one name. Rename one of the
-        methods in the proto, or rename one with
+  help: Rename one of them in the proto, or give one another Elm name with
         `rename=settings.v1.SettingsService.DescriptorDefaultSettings:<Elm
-        name>`.
+        name>`. Every method also gets a descriptor value, named `descriptor`
+        followed by its Elm name (`descriptorGetNote` for `GetNote`).

@@ -1,7 +1,7 @@
 naming::module_collision
 
-  × The generated modules `Shop.API` and `Shop.Api` differ only in case, so
-  │ they are written to the same file on macOS and Windows.
+  × The Elm modules `Shop.API` and `Shop.Api` differ only in case, so macOS
+  │ and Windows would write them to the same file.
    ╭─[upper.proto:4:1]
  3 │ // `Shop.Api` and `Shop.API` are one file where case is ignored.
  4 │ package shop.API;
@@ -9,10 +9,8 @@ naming::module_collision
    ·         ╰── package `shop.API` becomes `Shop.API`
  5 │
    ╰────
-  help: Each module is written to a file named for it (`Notes.V1` to `Notes/
-        V1.elm`), and the default file systems of macOS and Windows ignore
-        case, so one of these would overwrite the other. Rename one of them in
-        the proto, or rename one with `rename=shop.api:<Elm name>`.
+  help: Rename one of them in the proto, or give one another Elm name with
+        `rename=shop.api:<Elm name>`.
 
 Advice:
   ☞ and in `lower.proto`:
@@ -20,6 +18,6 @@ Advice:
  2 │
  3 │ package shop.api;
    · ────────┬────────
-   ·         ╰── and package `shop.api` becomes `Shop.Api`
+   ·         ╰── package `shop.api` becomes `Shop.Api`
  4 │
    ╰────

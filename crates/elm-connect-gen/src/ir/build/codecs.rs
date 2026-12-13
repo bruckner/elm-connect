@@ -58,17 +58,13 @@ impl Builder {
                 .map(|value| format!("`{value}`"))
                 .collect::<Vec<_>>()
                 .join(" and ");
-            let (codecs, verb, does) = if values.len() == 1 {
-                ("codec", "becomes", "does")
-            } else {
-                ("codecs", "become", "do")
-            };
+            let codecs = if values.len() == 1 { "codec" } else { "codecs" };
             let first_site = Site {
-                label: format!("the binary {codecs} of {} {verb} {listed}", first.what),
+                label: format!("the binary {codecs} of {}", first.what),
                 ..first.site.clone()
             };
             let second_site = Site {
-                label: format!("and so {does} the JSON {codecs} of {}", second.what),
+                label: format!("the JSON {codecs} of {}", second.what),
                 ..second.site.clone()
             };
             let renamed = [second, first]
@@ -124,14 +120,11 @@ impl Builder {
             let second = &types.claimed[name.as_str()];
             let listed = format!("`{}`", naming::maybe_decoder_name(stem));
             let first_site = Site {
-                label: format!(
-                    "the JSON decoder of {} that gives a `Maybe` becomes {listed}",
-                    first.what
-                ),
+                label: format!("the `Maybe` JSON decoder of {}", first.what),
                 ..first.site.clone()
             };
             let second_site = Site {
-                label: format!("and so does the JSON decoder of {}", second.what),
+                label: format!("the JSON decoder of {}", second.what),
                 ..second.site.clone()
             };
             let renamed = [second, first]
@@ -182,14 +175,11 @@ impl Builder {
             let second = &types.claimed[name.as_str()];
             let listed = format!("`{}`", naming::with_registry(naming::decoder_name(stem)));
             let first_site = Site {
-                label: format!(
-                    "the JSON decoder of {} taking the registry becomes {listed}",
-                    first.what
-                ),
+                label: format!("the JSON decoder of {} that takes the registry", first.what),
                 ..first.site.clone()
             };
             let second_site = Site {
-                label: format!("and so does the JSON decoder of {}", second.what),
+                label: format!("the JSON decoder of {}", second.what),
                 ..second.site.clone()
             };
             let renamed = [second, first]

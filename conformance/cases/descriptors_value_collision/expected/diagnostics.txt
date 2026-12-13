@@ -15,8 +15,8 @@ options::invalid_rename
 
 naming::value_collision
 
-  × The descriptor module of `profile.v1.Profile` would define the Elm value
-  │ `nickname` twice.
+  × The message `profile.v1.Profile` has two fields that both become the Elm
+  │ value `nickname` in its descriptor module.
     ╭─[profile.proto:8:10]
   7 │   // descriptor is called too.
   8 │   string display_name = 1;
@@ -25,13 +25,8 @@ naming::value_collision
   9 │   oneof alias {
  10 │     string nickname = 2;
     ·            ────┬───
-    ·                ╰── and so does oneof field `nickname`
+    ·                ╰── oneof field `nickname` becomes `nickname`
  11 │   }
     ╰────
-  help: A message's descriptor module (`Notes.V1.Note` for `notes.v1.Note`)
-        defines `descriptor`, the message's descriptor, and one value per
-        field, named as its record field is (a oneof member's for the end of
-        its constructor; a field named `descriptor` takes `descriptor_`), so
-        two fields whose values meet cannot both be defined. That name comes
-        from `rename=profile.v1.Profile.display_name:nickname`: give it
-        another there, or rename the other one in the proto.
+  help: The name comes from `rename=profile.v1.Profile.display_name:nickname`.
+        Change it there, or rename the other one in the proto.

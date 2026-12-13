@@ -74,15 +74,13 @@ fn a_collision_a_rename_causes_points_at_the_rename() {
         labels,
         [
             "message `notes.v1.Outer` is renamed to `Note` by `--rename`",
-            "and so does message `notes.v1.Note`"
+            "message `notes.v1.Note` becomes `Note`"
         ]
     );
-    assert!(
-        problem
-            .help_text()
-            .ends_with("That name comes from `--rename notes.v1.Outer:Note`: give it another there, or rename the other one in the proto."),
-        "{}",
-        problem.help_text()
+    assert_eq!(
+        problem.help_text(),
+        "The name comes from `--rename notes.v1.Outer:Note`. Change it there, or rename the \
+         other one in the proto."
     );
 }
 

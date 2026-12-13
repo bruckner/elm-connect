@@ -9,10 +9,9 @@ naming::shadowing_module
    ·       ╰── package `html` becomes `Html`
  8 │
    ╰────
-  help: Generated code does not import elm/html, so this compiles, but an
-        application that depends on elm/html cannot import `Html`: the import
-        is ambiguous. Move the module with `rename=html:<Elm name>` or
-        `module_prefix=<Elm module>`.
+  help: Move it with `rename=html:<Elm name>` or `module_prefix=<Elm module>`.
+        The generated code compiles, but an application that also uses elm/
+        html cannot import `Html`, because two modules have that name.
 
 naming::shadowing_module
 
@@ -25,7 +24,7 @@ naming::shadowing_module
     ·              ╰── message `html.Attributes` becomes `Html.Attributes`
  10 │   string class = 1;
     ╰────
-  help: Generated code does not import elm/html, so this compiles, but an
-        application that depends on elm/html cannot import `Html.Attributes`:
-        the import is ambiguous. Move the module with
-        `rename=html.Attributes:<Elm name>` or `module_prefix=<Elm module>`.
+  help: Move it with `rename=html.Attributes:<Elm name>` or
+        `module_prefix=<Elm module>`. The generated code compiles, but an
+        application that also uses elm/html cannot import `Html.Attributes`,
+        because two modules have that name.

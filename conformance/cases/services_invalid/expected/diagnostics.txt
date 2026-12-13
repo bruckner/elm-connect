@@ -19,7 +19,7 @@ generate::not_generated
 naming::invalid_method
 
   × The method `jobs.v1.Jobs._9Lives` becomes `9Lives` in Elm, which is not a
-  │ valid Elm value name.
+  │ valid value name.
     ╭─[jobs.proto:17:7]
  16 │   // A name with no Elm form.
  17 │   rpc _9Lives(Job) returns (Job);
@@ -27,11 +27,9 @@ naming::invalid_method
     ·          ╰── this name
  18 │
     ╰────
-  help: A method's Elm value is its name with underscores dropped and its
-        leading capitals lowercased, and must start with a letter, so a name
-        that is only underscores, or has a digit before its first letter, has
-        none. Rename the method, or rename it with
-        `rename=jobs.v1.Jobs._9Lives:<Elm name>`.
+  help: Rename it in the proto, or give it an Elm name with
+        `rename=jobs.v1.Jobs._9Lives:<Elm name>`. An Elm value name must start
+        with a lowercase letter.
 
 route::rule
 
@@ -66,8 +64,8 @@ route::rule
 
 naming::invalid_service
 
-  × The service `jobs.v1._2Jobs` cannot become an Elm module name: its name
-  │ does not start with a letter.
+  × The service `jobs.v1._2Jobs` has no Elm module name: its name does not
+  │ start with a letter.
     ╭─[jobs.proto:44:9]
  43 │ // A service name with no Elm module form.
  44 │ service _2Jobs {
@@ -75,7 +73,6 @@ naming::invalid_service
     ·            ╰── this name
  45 │   rpc Ping(Job) returns (Job);
     ╰────
-  help: Each service becomes an Elm module inside its package's, named for the
-        service in PascalCase (`notes.v1.Notes` becomes `Notes.V1.Notes`), and
-        an Elm module segment must start with a letter. Rename the service, or
-        rename it with `rename=jobs.v1._2Jobs:<Elm name>`.
+  help: Rename the service, or give it an Elm name with
+        `rename=jobs.v1._2Jobs:<Elm name>`. A service becomes an Elm module
+        named after it (`notes.v1.Notes` becomes `Notes.V1.Notes`).

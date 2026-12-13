@@ -362,7 +362,8 @@ impl Problem {
         &self.sites
     }
 
-    /// Two fields of `message` become the same Elm record field `elm_name`.
+    /// Two fields of `message`, or a field and a oneof, become the same
+    /// Elm record field `elm_name`.
     pub fn field_collision(
         message: &str,
         elm_name: &str,
@@ -373,16 +374,15 @@ impl Problem {
     ) -> Self {
         Problem::new(
             Code::FieldCollision,
-            format!("The message `{message}` has two fields that both become `{elm_name}` in Elm."),
             format!(
-                "Elm record fields are the proto field names in lowerCamelCase, so names that \
-                 differ only in underscores, the case of their leading capitals or reserved-word \
-                 escaping end up the same (`ID` and `id`), and a record cannot have two fields \
-                 with one name. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of them in the proto, or rename one with {rename}.")
-                )
+                "The message `{message}` has two names that both become the Elm field \
+                 `{elm_name}`."
+            ),
+            rename_escape(
+                renamed,
+                rename,
+                "Elm field names are the proto names in lowerCamelCase, so the two end up the \
+                 same.",
             ),
             vec![first, second],
         )
@@ -400,30 +400,18 @@ impl Problem {
         records: bool,
         renamed: Option<&str>,
     ) -> Self {
-        let (definitions, becomes, constructors) = if records {
-            (
-                "messages",
-                "the Elm type and record constructor",
-                " A message's record constructor takes its type's name, so the two collide as \
-                 constructors too, and one rename parts both.",
-            )
-        } else {
-            ("definitions", "the Elm type", "")
-        };
+        let two = if records { "messages" } else { "names" };
         Problem::new(
             Code::TypeCollision,
             format!(
-                "The package `{package}` has two {definitions} that both become {becomes} \
+                "The package `{package}` has two {two} that both become the Elm type \
                  `{elm_name}`."
             ),
-            format!(
-                "Every message, enum and oneof of a package becomes a type in one Elm module, \
-                 nested names joined (`Outer.Inner` becomes `OuterInner`), and a module cannot \
-                 define two types with one name.{constructors} {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of them in the proto, or rename one with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "A package's messages, enums and oneofs all become types in one Elm module, \
+                 with nested names joined (`Outer.Inner` becomes `OuterInner`).",
             ),
             vec![first, second],
         )
@@ -442,17 +430,14 @@ impl Problem {
         Problem::new(
             Code::ConstructorCollision,
             format!(
-                "The package `{package}` has two definitions that both become the Elm \
-                 constructor `{elm_name}`."
+                "The package `{package}` has two names that both become the Elm constructor \
+                 `{elm_name}`."
             ),
-            format!(
-                "Enum values, oneof cases and the record constructor of every message all share \
-                 one constructor namespace in an Elm module, so these cannot both keep this name. \
-                 {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of them in the proto, or rename one with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "Enum values, oneof cases and message record constructors share one set of \
+                 constructor names in an Elm module.",
             ),
             vec![first, second],
         )
@@ -469,20 +454,18 @@ impl Problem {
         renamed: Option<&str>,
     ) -> Self {
         let escape = match renamed {
-            Some(option) => format!("That name comes from {option}: give it another there."),
-            None => format!("Rename the other one with {rename}, or in the proto."),
+            Some(option) => format!("The name comes from {option}. Change it there."),
+            None => format!("Use {rename}, or rename that element in the proto."),
         };
         Problem::new(
             Code::ConstructorCollision,
             format!(
-                "The package `{package}` has two definitions that both become the Elm \
-                 constructor `{elm_name}`."
+                "The package `{package}` has two names that both become the Elm constructor \
+                 `{elm_name}`."
             ),
             format!(
-                "An enum that `unknown_enums` keeps gains a last constructor, its Elm name \
-                 followed by `Unrecognized`, which holds the number of a value the client does \
-                 not know. It shares one constructor namespace in the Elm module with enum \
-                 values, oneof cases and the record constructor of every message. {escape}"
+                "{escape} The other name is the extra constructor of an enum kept by \
+                 `unknown_enums`: its Elm name followed by `Unrecognized`."
             ),
             vec![first, second],
         )
@@ -493,9 +476,8 @@ impl Problem {
         let file = site.file.clone();
         Problem::new(
             Code::InvalidModule,
-            format!("The file `{file}` has no package declaration."),
-            "elm-connect generates one Elm module per proto package, so every generated file \
-             needs a package, like `package notes.v1;`.",
+            format!("The file `{file}` has no `package` statement."),
+            "Add one, such as `package notes.v1;`. Each package becomes an Elm module.",
             vec![site],
         )
     }
@@ -505,39 +487,39 @@ impl Problem {
         Problem::new(
             Code::InvalidModule,
             format!(
-                "The package `{package}` cannot become an Elm module name: its segment \
-                 `{segment}` does not start with a letter."
+                "The package `{package}` has no Elm module name: its part `{segment}` does not \
+                 start with a letter."
             ),
             format!(
-                "Each package segment becomes a segment of the Elm module name in PascalCase \
-                 (`notes.v1` becomes `Notes.V1`), and an Elm module segment must start with a \
-                 letter. Rename the package, or rename it with \
-                 {rename}."
+                "Rename the package, or give it an Elm name with {rename}. Each part of a \
+                 package name becomes a part of the module name (`notes.v1` becomes \
+                 `Notes.V1`)."
             ),
             vec![site],
         )
     }
 
     /// The type `proto_name` becomes `converted`, which is not an Elm type
-    /// name.
+    /// name; `converted` is empty for a name that is only underscores.
     pub fn invalid_type(proto_name: &str, converted: &str, site: Site, rename: &str) -> Self {
         Problem::new(
             Code::InvalidType,
-            format!(
-                "The type `{proto_name}` becomes `{converted}` in Elm, which is not a valid Elm \
-                 type name."
+            no_elm_name(
+                &format!("The type `{proto_name}`"),
+                converted,
+                "a valid type name",
             ),
             format!(
-                "Elm type names must start with an uppercase letter. Rename the proto type so its \
-                 PascalCase form starts with one, or rename it with \
-                 {rename}."
+                "Rename it in the proto, or give it an Elm name with {rename}. An Elm type \
+                 name must start with an uppercase letter."
             ),
             vec![site],
         )
     }
 
     /// The field (or oneof) `proto_name` of `message` becomes `converted`,
-    /// which is not an Elm record field name.
+    /// which is not an Elm record field name; `converted` is empty for a
+    /// name that is only underscores.
     pub fn invalid_field(
         message: &str,
         proto_name: &str,
@@ -547,15 +529,14 @@ impl Problem {
     ) -> Self {
         Problem::new(
             Code::InvalidField,
-            format!(
-                "The field `{proto_name}` of `{message}` becomes `{converted}` in Elm, which is \
-                 not a valid record field name."
+            no_elm_name(
+                &format!("The name `{proto_name}` in `{message}`"),
+                converted,
+                "a valid record field name",
             ),
             format!(
-                "Elm record fields must start with a letter. elm-connect drops a proto field \
-                 name's underscores and lowercases its leading capitals, so a name that is only \
-                 underscores, or has a digit before its first letter, has no Elm field name. \
-                 Rename it in the proto, or rename it with {rename}."
+                "Rename it in the proto, or give it an Elm name with {rename}. An Elm field \
+                 name must start with a lowercase letter."
             ),
             vec![site],
         )
@@ -563,7 +544,8 @@ impl Problem {
 
     /// The oneof member `proto_name` of `message` has a constructor whose
     /// ending, converted as a field name is, is `converted`, which is not an
-    /// Elm value name.
+    /// Elm value name; `converted` is empty for a name that is only
+    /// underscores.
     pub fn invalid_member_value(
         message: &str,
         proto_name: &str,
@@ -572,16 +554,13 @@ impl Problem {
     ) -> Self {
         Problem::new(
             Code::InvalidField,
-            format!(
-                "The oneof field `{proto_name}` of `{message}` has the descriptor value \
-                 `{converted}` in Elm, which is not a valid value name."
+            no_elm_name(
+                &format!("The oneof field `{proto_name}` of `{message}`"),
+                converted,
+                "a valid value name",
             ),
-            "A oneof member's descriptor, in its message's descriptor module, is named for \
-             the end of its constructor: the member's name in PascalCase, its leading \
-             capitals lowercased (`_legacy` becomes `legacy`, `URL` `url`). That must start \
-             with a letter, so a name that is only underscores, or has a digit before its \
-             first letter, has none. Rename it in the proto; a `rename` of the member renames \
-             its constructor, not this value.",
+            "Rename it in the proto so that its name starts with a letter. A `rename` changes \
+             the field's constructor, not this value in the message's descriptor module.",
             vec![site],
         )
     }
@@ -717,14 +696,11 @@ impl Problem {
                 "The service `{service}` has two methods that both become the Elm value \
                  `{elm_name}`."
             ),
-            format!(
-                "A service's module defines one value per method, its name with its leading \
-                 capitals lowercased and underscores dropped, so names that differ only in those \
-                 ways end up the same, and a module cannot define two values with one name. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of the methods in the proto, or rename one with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "A method's Elm name is its proto name with underscores dropped and leading \
+                 capitals lowercased.",
             ),
             vec![first, second],
         )
@@ -744,19 +720,13 @@ impl Problem {
             Code::ValueCollision,
             format!(
                 "The service `{service}` has a method that becomes the Elm value \
-                 `{elm_name}`, which is another method's descriptor."
+                 `{elm_name}`, the name of another method's descriptor."
             ),
-            format!(
-                "A service's module defines two values per method: its call, its name with its \
-                 leading capitals lowercased and underscores dropped, and its descriptor, \
-                 `descriptor` followed by the call's name with the first letter uppercased. So a \
-                 method named for another's descriptor (`DescriptorGetNote` beside `GetNote`) \
-                 takes that descriptor's name, and a module cannot define two values with one \
-                 name. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of the methods in the proto, or rename one with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "Every method also gets a descriptor value, named `descriptor` followed by its \
+                 Elm name (`descriptorGetNote` for `GetNote`).",
             ),
             vec![first, second],
         )
@@ -776,18 +746,14 @@ impl Problem {
             Code::ValueCollision,
             format!(
                 "The service `{service}` has a method that becomes the Elm value \
-                 `{elm_name}`, which is another method's route function."
+                 `{elm_name}`, the name of another method's route function."
             ),
-            format!(
-                "A service's module defines a route function per HTTP binding of a method: \
-                 `route` followed by the call's name with the first letter uppercased and the \
-                 binding's number. So a method named for another's route function \
-                 (`RouteGetNote0` beside `GetNote`) takes that function's name, and a module \
-                 cannot define two values with one name. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of the methods in the proto, or rename one with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "Every HTTP binding of a method gets a route function, named `route` followed \
+                 by the method's Elm name and the binding's number (`routeGetNote0` for \
+                 `GetNote`).",
             ),
             vec![first, second],
         )
@@ -826,20 +792,14 @@ impl Problem {
         Problem::new(
             Code::CodecCollision,
             format!(
-                "The package `{package}` has two definitions whose codecs both become the Elm \
+                "The package `{package}` has two types whose codecs both become the Elm \
                  {values}."
             ),
-            format!(
-                "A message's protobuf binary codecs are named for its JSON codecs with `Binary` \
-                 at the end (`encodeNoteBinary` beside `encodeNote`), as is a oneof's binary \
-                 encoder, so the JSON codecs of a type named for a message or oneof with \
-                 `Binary` at the end (`NoteBinary` beside `Note`) take the same names, and a \
-                 module cannot define two values with one name. Every message has both codecs, \
-                 whatever the `codec` option says. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of them in the proto, or rename one with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "A binary codec is named with `Binary` at the end (`encodeNoteBinary` for \
+                 `Note`), which is also the name of a JSON codec of a type named `NoteBinary`.",
             ),
             vec![first, second],
         )
@@ -859,19 +819,15 @@ impl Problem {
         Problem::new(
             Code::CodecCollision,
             format!(
-                "The package `{package}` has two definitions whose codecs both become the Elm \
+                "The package `{package}` has two types whose codecs both become the Elm \
                  {values}."
             ),
-            format!(
-                "Every enum has a second JSON decoder, giving `Nothing` for a value it does not \
-                 know, named with `Maybe` before the enum's name (`decodeMaybeStatus` beside \
-                 `decodeStatus`), so the JSON decoder of a type named for an enum with `Maybe` \
-                 in front (`MaybeStatus` beside `Status`) takes the same name, and a module \
-                 cannot define two values with one name. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of them in the proto, or rename one with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "Every enum has a JSON decoder named with `Maybe` in front \
+                 (`decodeMaybeStatus` for `Status`), which is also the name of the JSON \
+                 decoder of a type named `MaybeStatus`.",
             ),
             vec![first, second],
         )
@@ -892,19 +848,15 @@ impl Problem {
         Problem::new(
             Code::CodecCollision,
             format!(
-                "The package `{package}` has two definitions whose codecs both become the Elm \
+                "The package `{package}` has two types whose codecs both become the Elm \
                  {values}."
             ),
-            format!(
-                "The JSON decoder of a message or oneof that holds a \
-                 `google.protobuf.Any`, directly or through its fields, takes the registry and \
-                 is named with `With` at the end (`decodeNoteWith`), so the JSON decoder of a \
-                 type named for it with `With` at the end (`NoteWith` beside `Note`) takes the \
-                 same name, and a module cannot define two values with one name. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of them in the proto, or rename one with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "A type that can contain a `google.protobuf.Any` has a JSON decoder named with \
+                 `With` at the end (`decodeNoteWith` for `Note`), which is also the name of \
+                 the JSON decoder of a type named `NoteWith`.",
             ),
             vec![first, second],
         )
@@ -923,19 +875,14 @@ impl Problem {
         Problem::new(
             Code::ValueCollision,
             format!(
-                "The descriptor module of `{message}` would define the Elm value \
-                 `{elm_name}` twice."
+                "The message `{message}` has two fields that both become the Elm value \
+                 `{elm_name}` in its descriptor module."
             ),
-            format!(
-                "A message's descriptor module (`Notes.V1.Note` for `notes.v1.Note`) defines \
-                 `descriptor`, the message's descriptor, and one value per field, named as its \
-                 record field is (a oneof member's for the end of its constructor; a field \
-                 named `descriptor` takes `descriptor_`), so two fields whose values meet cannot \
-                 both be defined. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename the field in the proto, or rename it with {rename}.")
-                )
+            rename_escape(
+                renamed,
+                rename,
+                "The descriptor module has a value for each field, named as the field is in \
+                 the record, or for a oneof field after the field itself.",
             ),
             vec![first, second],
         )
@@ -953,18 +900,12 @@ impl Problem {
     ) -> Self {
         Problem::new(
             Code::ModuleCollision,
-            format!("Two generated modules both become the Elm module `{elm_module}`."),
-            format!(
-                "Every package becomes an Elm module (`notes.v1` becomes `Notes.V1`), and every \
-                 service, message and enum becomes a module inside its package's \
-                 (`notes.v1.NotesService` becomes `Notes.V1.NotesService`, the descriptors of \
-                 `notes.v1.Note` are in `Notes.V1.Note`), each segment in PascalCase, so one can \
-                 take the name of another or of a package nested in its own, and names that \
-                 differ only in case or underscores end up the same. {}",
-                rename_escape(
-                    renamed,
-                    format!("Rename one of them in the proto, or rename one with {rename}.")
-                )
+            format!("Two proto names both become the Elm module `{elm_module}`."),
+            rename_escape(
+                renamed,
+                rename,
+                "Packages, services, messages and enums each become an Elm module, with every \
+                 part of the name in PascalCase (`notes.v1.Note` becomes `Notes.V1.Note`).",
             ),
             vec![first, second],
         )
@@ -981,14 +922,11 @@ impl Problem {
         Problem::new(
             Code::ModuleCollision,
             format!(
-                "The generated modules `{first}` and `{second}` differ only in case, so they \
-                 are written to the same file on macOS and Windows."
+                "The Elm modules `{first}` and `{second}` differ only in case, so macOS and \
+                 Windows would write them to the same file."
             ),
             format!(
-                "Each module is written to a file named for it (`Notes.V1` to \
-                 `Notes/V1.elm`), and the default file systems of macOS and Windows ignore \
-                 case, so one of these would overwrite the other. Rename one of them in the \
-                 proto, or rename one with {escapes}."
+                "Rename one of them in the proto, or give one another Elm name with {escapes}."
             ),
             vec![sites.0, sites.1],
         )
@@ -1008,9 +946,8 @@ impl Problem {
             Code::ReservedModule,
             format!("The {what} becomes the Elm module `{module}`, which is a module of {owner}."),
             format!(
-                "An application that depends on {owner} cannot define a module of the same \
-                 name: every `import {module}`, in the generated code or the application's, \
-                 becomes ambiguous. Move the module with {escapes}."
+                "Move it with {escapes}. With two modules named `{module}`, every `import \
+                 {module}` is ambiguous."
             ),
             vec![site],
         )
@@ -1033,12 +970,9 @@ impl Problem {
                  file name on Windows."
             ),
             format!(
-                "Each module is written to a file named for it (`Notes.V1.Note` to \
-                 `Notes/V1/Note.elm`), and Windows reserves `CON`, `PRN`, `AUX`, `NUL`, \
-                 `COM1` to `COM9` and `LPT1` to `LPT9` as file names in any case and with any \
-                 extension, so `{segment}.elm` or a directory `{segment}` cannot be created \
-                 there and git refuses to check it out. It is refused on every OS so that \
-                 generated code can be checked out anywhere. Rename it with {rename}."
+                "Give it another Elm name with {rename}. Windows cannot create a file \
+                 `{segment}.elm` or a directory `{segment}`, so the generated code could not \
+                 be checked out there."
             ),
             vec![site],
         )
@@ -1049,24 +983,22 @@ impl Problem {
     /// options that move them, as their reader writes them. A warning.
     pub fn runtime_namespace(modules: &[String], module_prefix: &str, rename: &str) -> Self {
         let names: Vec<String> = modules.iter().map(|module| format!("`{module}`")).collect();
-        let (subject, verb) = match names.as_slice() {
-            [_] => ("module", "is"),
-            _ => ("modules", "are"),
+        let (subject, verb, it, packages) = match names.as_slice() {
+            [_] => ("module", "begins", "it", "its package"),
+            _ => ("modules", "begin", "them", "their packages"),
         };
         Problem::new(
             Code::RuntimeNamespace,
             format!(
-                "The generated {subject} {} {verb} in a namespace of the runtime package \
-                 {}.",
+                "The generated {subject} {} {verb} with `Rpc` or `Proto`, the names the \
+                 runtime package {} uses for its own modules.",
                 join_words(&names),
                 crate::naming::RUNTIME_PACKAGE
             ),
             format!(
-                "The runtime package's modules are named `Rpc` and `Proto` or sit inside them, \
-                 and it may add modules there in any release, a minor or patch one included. \
-                 A generated module there compiles today, but one the runtime adds later of the \
-                 same name makes every import of it ambiguous. Move them with {module_prefix}, \
-                 or rename their packages with {rename}."
+                "Move {it} with {module_prefix}, or rename {packages} with {rename}. A later \
+                 release of the runtime may add a module of the same name, which would make \
+                 its imports ambiguous."
             ),
             Vec::new(),
         )
@@ -1088,9 +1020,9 @@ impl Problem {
             Code::ShadowingModule,
             format!("The {what} becomes the Elm module `{module}`, which is a module of {owner}."),
             format!(
-                "Generated code does not import {owner}, so this compiles, but an application \
-                 that depends on {owner} cannot import `{module}`: the import is ambiguous. \
-                 Move the module with {escapes}."
+                "Move it with {escapes}. The generated code compiles, but an application that \
+                 also uses {owner} cannot import `{module}`, because two modules have that \
+                 name."
             ),
             vec![site],
         )
@@ -1113,15 +1045,10 @@ impl Problem {
         Problem::new(
             Code::ReservedName,
             format!(
-                "The {what} becomes the Elm {kind} `{name}`, but its module also uses \
-                 `{home}.{name}` as `{name}`."
+                "The {what} becomes the Elm {kind} `{name}`, which its module already uses for \
+                 `{home}.{name}`."
             ),
-            format!(
-                "Generated code refers to some types and constructors of elm/core \
-                 unqualified, as Elm code conventionally does, so a {kind} of the same name in \
-                 the same module takes their place and the module does not compile. Rename it \
-                 with {rename}."
-            ),
+            format!("Give it another Elm name with {rename}."),
             site.into_iter().collect(),
         )
     }
@@ -1132,14 +1059,12 @@ impl Problem {
         Problem::new(
             Code::InvalidService,
             format!(
-                "The service `{service}` cannot become an Elm module name: its name does not \
-                 start with a letter."
+                "The service `{service}` has no Elm module name: its name does not start with \
+                 a letter."
             ),
             format!(
-                "Each service becomes an Elm module inside its package's, named for the service \
-                 in PascalCase (`notes.v1.Notes` becomes `Notes.V1.Notes`), and an Elm module \
-                 segment must start with a letter. Rename the service, or rename it with \
-                 {rename}."
+                "Rename the service, or give it an Elm name with {rename}. A service becomes \
+                 an Elm module named after it (`notes.v1.Notes` becomes `Notes.V1.Notes`)."
             ),
             vec![site],
         )
@@ -1365,19 +1290,19 @@ impl Problem {
     }
 
     /// The method `method`'s name becomes `converted`, which is not an Elm
-    /// value name.
+    /// value name; `converted` is empty for a name that is only
+    /// underscores.
     pub fn invalid_method(method: &str, converted: &str, site: Site, rename: &str) -> Self {
         Problem::new(
             Code::InvalidMethod,
-            format!(
-                "The method `{method}` becomes `{converted}` in Elm, which is not a valid Elm \
-                 value name."
+            no_elm_name(
+                &format!("The method `{method}`"),
+                converted,
+                "a valid value name",
             ),
             format!(
-                "A method's Elm value is its name with underscores dropped and its leading \
-                 capitals lowercased, and must start with a letter, so a name that is only \
-                 underscores, or has a digit before its first letter, has none. Rename the \
-                 method, or rename it with {rename}."
+                "Rename it in the proto, or give it an Elm name with {rename}. An Elm value \
+                 name must start with a lowercase letter."
             ),
             vec![site],
         )
@@ -2196,16 +2121,32 @@ impl Problem {
     }
 }
 
-/// The end of a collision's help: `default`, which names the escape, or,
-/// when `renamed` is the option (written with its Elm name) that gave one
-/// claimant the name, a pointer at that option instead.
-fn rename_escape(renamed: Option<&str>, default: String) -> String {
+/// A collision's help: how to part the two, then `why` they met. The two
+/// are parted by a rename in the proto or by `rename`, the option that
+/// renames one of them, as its reader writes it; or, when `renamed` is the
+/// option (written with its Elm name) that gave one of them the name, by
+/// changing that option, with no `why`: the names' derivation is not what
+/// made them meet.
+fn rename_escape(renamed: Option<&str>, rename: &str, why: &str) -> String {
     match renamed {
         Some(option) => format!(
-            "That name comes from {option}: give it another there, or rename the other one in \
-             the proto."
+            "The name comes from {option}. Change it there, or rename the other one in the \
+             proto."
         ),
-        None => default,
+        None => format!(
+            "Rename one of them in the proto, or give one another Elm name with {rename}. {why}"
+        ),
+    }
+}
+
+/// The message of a proto name with no Elm name: `subject` ("The type
+/// `a.B`") becomes `converted`, which is not `kind` ("a valid type name"),
+/// or becomes nothing, when the name is only underscores.
+fn no_elm_name(subject: &str, converted: &str, kind: &str) -> String {
+    if converted.is_empty() {
+        format!("{subject} has no Elm name: it is only underscores.")
+    } else {
+        format!("{subject} becomes `{converted}` in Elm, which is not {kind}.")
     }
 }
 
