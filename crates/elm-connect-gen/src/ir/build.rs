@@ -1794,11 +1794,7 @@ impl Builder {
         }
 
         if !self.generated.contains(&package) {
-            let site = self.site(
-                file,
-                type_path,
-                format!("`{package}` is not being generated"),
-            );
+            let site = self.site(file, type_path, format!("`{package}` is not generated"));
             self.diagnostics.push(Problem::not_generated(
                 referrer,
                 &full_name,

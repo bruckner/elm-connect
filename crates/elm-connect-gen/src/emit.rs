@@ -2033,7 +2033,7 @@ mod tests {
         assert!(
             problem
                 .message()
-                .contains("binding 1 of `t.v1.S.Get`, `GET /v1/{x}`"),
+                .contains("binding 1 of `t.v1.S.Get` (`GET /v1/{x}`)"),
             "{}",
             problem.message()
         );

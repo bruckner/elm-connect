@@ -1,6 +1,6 @@
 input::not_proto3
 
-  × The file `legacy.proto` uses proto2 syntax, but elm-connect generates
+  × The file `legacy.proto` uses proto2 syntax, and elm-connect supports only
   │ proto3.
    ╭─[legacy.proto:2:1]
  1 │ // elm-connect generates proto3; a proto2 file is refused.
@@ -9,6 +9,5 @@ input::not_proto3
    ·          ╰── proto2 here
  3 │
    ╰────
-  help: elm-connect implements the proto3 JSON mapping; proto2 features like
-        `required` and default values have no Elm mapping. Use `syntax =
-        "proto3";`.
+  help: Use `syntax = "proto3";`. proto2 features such as `required` and
+        default values have no Elm form.

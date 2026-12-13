@@ -99,7 +99,7 @@ fn fields_the_descriptor_library_refuses_get_a_code() {
         "{rendered}"
     );
     assert!(
-        rendered.contains("The fields `aB` and `ab` of the message `p.v1.M` have names"),
+        rendered.contains("The fields `aB` and `ab` of the message `p.v1.M` differ only in case"),
         "{rendered}"
     );
     assert!(
@@ -109,7 +109,7 @@ fn fields_the_descriptor_library_refuses_get_a_code() {
     assert!(rendered.contains("╭─[p.proto:2:20]"), "{rendered}");
     assert!(rendered.contains("this field"), "{rendered}");
     assert!(
-        rendered.contains("has the same name as this one once lowercased"),
+        rendered.contains("differs from this one only in case and underscores"),
         "{rendered}"
     );
     assert!(rendered.contains("`--rename` cannot help"), "{rendered}");
@@ -125,7 +125,7 @@ fn fields_the_descriptor_library_refuses_get_a_code() {
         stderr.contains("\n\nerrors:\n\ninput::field_name_conflict\n"),
         "{stderr}"
     );
-    assert!(stderr.contains("Codes and their escapes:"), "{stderr}");
+    assert!(stderr.contains("Each code and its fix:"), "{stderr}");
 }
 
 #[test]
@@ -219,8 +219,8 @@ fn a_missing_import_names_the_include_paths_searched() {
     assert!(rendered.contains("input::file_not_found"), "{rendered}");
     assert!(
         rendered.contains(
-            "The file `library.proto` imports `users/v1/user.proto`, which is under none of \
-             the include paths."
+            "The file `library.proto` imports `users/v1/user.proto`, which was not found \
+             under any include path."
         ),
         "{rendered}"
     );
@@ -230,7 +230,7 @@ fn a_missing_import_names_the_include_paths_searched() {
     let flat = rendered.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
         flat.contains(&format!(
-            "The include paths searched were `{}`, `{}` (`-I`",
+            "The paths searched were `{}`, `{}`, then the `google/protobuf`",
             dir.display(),
             other.display()
         )),
@@ -251,11 +251,14 @@ fn a_missing_import_names_the_include_paths_searched() {
         .collect::<Vec<_>>()
         .join(" ");
     assert!(
-        flat.contains(&format!("`{}` does not exist.", absent.display())),
+        flat.contains(&format!(
+            "The include path `{}` does not exist.",
+            absent.display()
+        )),
         "{flat}"
     );
     assert!(
-        flat.contains("The file `library.proto` is under none of the include paths."),
+        flat.contains("The file `library.proto` was not found under any include path."),
         "{flat}"
     );
 }
@@ -271,13 +274,10 @@ fn a_missing_file_is_a_report_without_a_snippet() {
         "{rendered}"
     );
     assert!(
-        rendered.contains("The file `absent.proto` is under none of the include paths."),
+        rendered.contains("The file `absent.proto` was not found under any include path."),
         "{rendered}"
     );
-    assert!(
-        rendered.contains("The include paths searched were"),
-        "{rendered}"
-    );
+    assert!(rendered.contains("The paths searched were"), "{rendered}");
     assert!(!rendered.contains("╭─["), "no snippet: {rendered}");
 
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_elm-connect"))
@@ -295,5 +295,5 @@ fn a_missing_file_is_a_report_without_a_snippet() {
         stderr.contains("\n\nerrors:\n\ninput::file_not_found\n"),
         "{stderr}"
     );
-    assert!(stderr.contains("Codes and their escapes:"), "{stderr}");
+    assert!(stderr.contains("Each code and its fix:"), "{stderr}");
 }

@@ -1,9 +1,9 @@
 //! The `types::deep_nesting` warning: a chain of messages longer than the
 //! runtime's read limit of 100, counted from the outermost message at 1,
 //! through every kind of message reference and across packages, ended by a
-//! well-known type and passing through a cycle once; its help, by how many
-//! of the chain's messages a read counts; and its rendering, as a corpus
-//! `warnings.txt` would hold it.
+//! well-known type and passing through a cycle once; its help, by whether
+//! a read counts enough of the chain's messages to refuse it; and its
+//! rendering, as a corpus `warnings.txt` would hold it.
 
 use elm_connect_gen::Options;
 use elm_connect_gen::diagnostics::{Code, Problem};
@@ -66,7 +66,7 @@ fn a_chain_of_101_messages_warns_once_from_its_outermost() {
     assert_eq!(found.len(), 1, "{found:#?}");
     assert_eq!(
         found[0].message(),
-        "The message `a.v1.L1` holds messages nested 101 deep: `a.v1.L1`, `a.v1.L2`, \
+        "The message `a.v1.L1` starts a chain of 101 nested messages: `a.v1.L1`, `a.v1.L2`, \
          `a.v1.L3`, …, `a.v1.L99`, `a.v1.L100`, `a.v1.L101`."
     );
     assert!(found[0].is_warning());
@@ -103,7 +103,7 @@ fn messages_of_another_package_count() {
     assert!(
         found[0]
             .message()
-            .starts_with("The message `a.v1.L1` holds messages nested 101 deep"),
+            .starts_with("The message `a.v1.L1` starts a chain of 101 nested messages"),
         "{}",
         found[0].message()
     );
@@ -137,9 +137,9 @@ fn a_cycle_counts_its_members_once_and_is_named() {
     assert_eq!(found.len(), 1, "{found:#?}");
     assert_eq!(
         found[0].message(),
-        "The message `a.v1.L1` holds messages nested 101 deep: `a.v1.L1`, `a.v1.L2`, \
-         `a.v1.L3`, …, `a.v1.L99`, `a.v1.C1`, `a.v1.C2`. It passes through `a.v1.C1`, which \
-         is on a cycle of references, so it can nest deeper still."
+        "The message `a.v1.L1` starts a chain of 101 nested messages: `a.v1.L1`, `a.v1.L2`, \
+         `a.v1.L3`, …, `a.v1.L99`, `a.v1.C1`, `a.v1.C2`. `a.v1.C1` is recursive, so the \
+         nesting can go deeper still."
     );
 }
 
@@ -156,7 +156,7 @@ fn the_longest_of_two_chains_is_named() {
     assert!(
         found[0]
             .message()
-            .starts_with("The message `o.v1.L1` holds messages nested 120 deep"),
+            .starts_with("The message `o.v1.L1` starts a chain of 120 nested messages"),
         "{}",
         found[0].message()
     );
@@ -198,7 +198,7 @@ fn the_warning_renders_with_its_site_and_help() {
 
 const RENDERED: &str = r#"types::deep_nesting
 
-  ⚠ The message `deep.v1.Level1` holds messages nested 101 deep:
+  ⚠ The message `deep.v1.Level1` starts a chain of 101 nested messages:
   │ `deep.v1.Level1`, `deep.v1.Level2`, `deep.v1.Level3`, …,
   │ `deep.v1.Level99`, `deep.v1.Level100`, `deep.v1.Level101`.
    ╭─[deep/v1/chain.proto:5:9]
@@ -208,14 +208,10 @@ const RENDERED: &str = r#"types::deep_nesting
    ·            ╰── the chain starts here
  6 │   Level2 next = 1;
    ╰────
-  help: Most protobuf runtimes refuse to parse a message nested more than 100
-        deep, so a server or client on one of them fails on a message that
-        fills this chain. elm-connect's reads count only the messages that
-        reach something that nests (a message on a cycle of references, a
-        `Value`, `Struct` or `ListValue`, or an `Any`), and none of this
-        chain's messages does, so they read it to its end; a chain deep enough
-        overflows the JavaScript stack. Shorten the chain to 100 messages:
-        merge levels into one message, or hold the deep part as `bytes`.
+  help: Shorten the chain to 100 messages: merge levels into one message, or
+        hold the deep part as `bytes`. Most protobuf runtimes refuse a message
+        nested more than 100 deep, though the generated Elm code does not
+        refuse this chain.
 "#;
 
 #[test]
@@ -228,11 +224,10 @@ fn the_warning_renders_the_cycle_it_passes_through() {
 
 const RENDERED_CYCLE: &str = r#"types::deep_nesting
 
-  ⚠ The message `deep.v1.Level1` holds messages nested 101 deep:
+  ⚠ The message `deep.v1.Level1` starts a chain of 101 nested messages:
   │ `deep.v1.Level1`, `deep.v1.Level2`, `deep.v1.Level3`, …,
-  │ `deep.v1.Level99`, `deep.v1.Loop1`, `deep.v1.Loop2`. It passes through
-  │ `deep.v1.Loop1`, which is on a cycle of references, so it can nest deeper
-  │ still.
+  │ `deep.v1.Level99`, `deep.v1.Loop1`, `deep.v1.Loop2`. `deep.v1.Loop1` is
+  │ recursive, so the nesting can go deeper still.
    ╭─[deep/v1/chain.proto:5:9]
  4 │
  5 │ message Level1 {
@@ -240,13 +235,10 @@ const RENDERED_CYCLE: &str = r#"types::deep_nesting
    ·            ╰── the chain starts here
  6 │   Level2 next = 1;
    ╰────
-  help: Most protobuf runtimes refuse to parse a message nested more than 100
-        deep, and so do elm-connect's reads: they count each message that
-        reaches something that nests (a message on a cycle of references, a
-        `Value`, `Struct` or `ListValue`, or an `Any`), the first 101 of this
-        chain, so a message that fills it fails to read past 100 levels.
-        Shorten the chain to 100 messages: merge levels into one message, or
-        hold the deep part as `bytes`.
+  help: Shorten the chain to 100 messages: merge levels into one message, or
+        hold the deep part as `bytes`. Most protobuf runtimes refuse a message
+        nested more than 100 deep, and the generated Elm code refuses this
+        chain too.
 "#;
 
 #[test]
@@ -255,26 +247,24 @@ fn the_help_says_whether_reads_count_the_chain() {
     let source = chain("a.v1", 1, 101, singular, "google.protobuf.Struct data = 1;");
     let found = warnings(&[("a.proto", &source), ("other.proto", &other(""))]);
     assert_eq!(found.len(), 1, "{found:#?}");
-    assert!(
-        found[0]
-            .help_text()
-            .contains("and so do elm-connect's reads: they count each message that reaches"),
-        "{}",
-        found[0].help_text()
+    assert_eq!(
+        found[0].help_text(),
+        "Shorten the chain to 100 messages: merge levels into one message, or hold the deep \
+         part as `bytes`. Most protobuf runtimes refuse a message nested more than 100 deep, \
+         and the generated Elm code refuses this chain too."
     );
-    assert!(found[0].help_text().contains("the first 101 of this chain"));
-    // Only `L1` and `L2` reach the `Struct` `L2` holds beside the chain.
+    // Only `L1` and `L2` reach the `Struct` `L2` holds beside the chain,
+    // too few for a read to refuse it.
     let source = chain("a.v1", 1, 101, singular, "").replace(
         "message L2 { L3 next = 1; }",
         "message L2 { L3 next = 1; google.protobuf.Struct data = 2; }",
     );
     let found = warnings(&[("a.proto", &source), ("other.proto", &other(""))]);
     assert_eq!(found.len(), 1, "{found:#?}");
-    assert!(
-        found[0].help_text().contains(
-            "only the first 2 of this chain's messages do, so they read the rest to its end"
-        ),
-        "{}",
-        found[0].help_text()
+    assert_eq!(
+        found[0].help_text(),
+        "Shorten the chain to 100 messages: merge levels into one message, or hold the deep \
+         part as `bytes`. Most protobuf runtimes refuse a message nested more than 100 deep, \
+         though the generated Elm code does not refuse this chain."
     );
 }

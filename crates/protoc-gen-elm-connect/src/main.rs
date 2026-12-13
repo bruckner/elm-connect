@@ -869,7 +869,7 @@ service Uploads {
             "{error}"
         );
         assert!(
-            error.contains("p.proto:3:35: has the same name as this one once lowercased"),
+            error.contains("p.proto:3:35: differs from this one only in case and underscores"),
             "{error}"
         );
         assert!(error.contains("`rename` cannot help"), "{error}");

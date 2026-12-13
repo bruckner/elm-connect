@@ -1,9 +1,14 @@
 //! Diagnostics shared by both entry points: what the generator reports
 //! about a user's protos, and how it renders.
 //!
-//! Every [`Problem`] has a short [`Code`], a message saying what was found,
-//! and a help sentence saying what was expected, in the register of Elm's
-//! compiler. A problem points at its proto sources through [`Site`]s:
+//! Every [`Problem`] has a short [`Code`], a message and a help, written
+//! for the person running the generator, who knows protobuf and Elm and
+//! not this crate. The message says what is wrong with which element, in
+//! one sentence, naming the element as its proto does. The help says what
+//! to do, the likeliest fix first and as something to type (an option in
+//! the front end's [`Spelling`], a proto edit), a "Did you mean" alone when
+//! there is one; then at most one sentence on why, when that helps choose
+//! the fix. A problem points at its proto sources through [`Site`]s:
 //! a file name and, when the compiler recorded source info, a line and
 //! column span. Turning those into snippets needs the source text, which
 //! the protoc plugin does not have; [`Diagnostics::attach_sources`] adds it
@@ -347,12 +352,12 @@ impl Problem {
         self.warning
     }
 
-    /// What was found.
+    /// What is wrong, and with which element.
     pub fn message(&self) -> &str {
         &self.message
     }
 
-    /// What was expected, and what to do about it.
+    /// What to do about it.
     pub fn help_text(&self) -> &str {
         &self.help
     }
@@ -570,13 +575,9 @@ impl Problem {
     pub fn unsupported_well_known(referrer: &Referrer, type_name: &str, site: Site) -> Self {
         Problem::new(
             Code::UnsupportedWellKnown,
-            format!(
-                "{referrer} has type `{type_name}`, a well-known type elm-connect has no Elm \
-                 mapping for."
-            ),
-            "The supported well-known types are Timestamp, Duration, FieldMask, Empty, Any, \
-             Struct, Value, ListValue and the wrappers like Int32Value. Use one of those, or a \
-             message of your own.",
+            format!("{referrer} has type `{type_name}`, which elm-connect does not support."),
+            "Use a message of your own, or a supported well-known type: Timestamp, Duration, \
+             FieldMask, Empty, Any, Struct, Value, ListValue or a wrapper such as Int32Value.",
             vec![site],
         )
     }
@@ -593,16 +594,10 @@ impl Problem {
         Problem::new(
             Code::NotGenerated,
             format!(
-                "{referrer} refers to `{type_name}`, but the package `{package}` is not being \
+                "{referrer} refers to `{type_name}`, but the package `{package}` is not \
                  generated."
             ),
-            format!(
-                "Generated Elm modules import the modules of every package they refer to, so \
-                 those packages must be generated too, and only packages with a file to \
-                 generate are. Add `{file}` to the files to generate: with buf, run `buf \
-                 generate --include-imports`; with protoc, name `{file}` on the command line; \
-                 with the elm-connect CLI, pass `--include-imports`."
-            ),
+            generate_package(package, file),
             vec![site],
         )
     }
@@ -752,14 +747,13 @@ impl Problem {
         Problem::new(
             Code::UntypedRoute,
             format!(
-                "elm-connect cannot write the route function of binding {binding} of \
-                 `{method}`, `{verb} {template}`, although the binding resolved."
+                "elm-connect cannot generate the route function of binding {binding} of \
+                 `{method}` (`{verb} {template}`)."
             ),
-            "Every HTTP binding the generator accepts becomes a route function, so this is a \
-             bug in elm-connect, not in your protos. Please report it at \
+            "This is a bug in elm-connect, not in your protos. Please report it at \
              https://github.com/bruckner/elm-connect/issues with the method's request message \
-             and its `google.api.http` rule. Meanwhile, the method can be generated without \
-             this binding.",
+             and its `google.api.http` rule. Until it is fixed, remove this binding from the \
+             rule to generate the rest.",
             Vec::new(),
         )
     }
@@ -1203,8 +1197,6 @@ impl Problem {
         site: Option<Site>,
     ) -> Self {
         const SHOWN: usize = 3;
-        const NESTS: &str = "a message on a cycle of references, a `Value`, `Struct` or \
-                             `ListValue`, or an `Any`";
         let named: Vec<String> = chain.iter().map(|name| format!("`{name}`")).collect();
         let listed = if named.len() > 2 * SHOWN + 1 {
             format!(
@@ -1216,47 +1208,25 @@ impl Problem {
             named.join(", ")
         };
         let through = recursive.map_or_else(String::new, |name| {
-            format!(
-                " It passes through `{name}`, which is on a cycle of references, so it can \
-                 nest deeper still."
-            )
+            format!(" `{name}` is recursive, so the nesting can go deeper still.")
         });
-        let shorten = format!(
-            "Shorten the chain to {limit} messages: merge levels into one message, or hold \
-             the deep part as `bytes`."
-        );
-        let help = if counted > limit {
-            format!(
-                "Most protobuf runtimes refuse to parse a message nested more than {limit} \
-                 deep, and so do elm-connect's reads: they count each message that reaches \
-                 something that nests ({NESTS}), the first {counted} of this chain, so a \
-                 message that fills it fails to read past {limit} levels. {shorten}"
-            )
+        let reads = if counted > limit {
+            "and the generated Elm code refuses this chain too"
         } else {
-            let which = if counted == 0 {
-                "none of this chain's messages does, so they read it to its end".to_owned()
-            } else {
-                format!(
-                    "only the first {counted} of this chain's messages do, so they read the \
-                     rest to its end"
-                )
-            };
-            format!(
-                "Most protobuf runtimes refuse to parse a message nested more than {limit} \
-                 deep, so a server or client on one of them fails on a message that fills this \
-                 chain. elm-connect's reads count only the messages that reach something that \
-                 nests ({NESTS}), and {which}; a chain deep enough overflows the JavaScript \
-                 stack. {shorten}"
-            )
+            "though the generated Elm code does not refuse this chain"
         };
         Problem::new(
             Code::DeepNesting,
             format!(
-                "The message `{}` holds messages nested {} deep: {listed}.{through}",
+                "The message `{}` starts a chain of {} nested messages: {listed}.{through}",
                 chain[0],
                 chain.len()
             ),
-            help,
+            format!(
+                "Shorten the chain to {limit} messages: merge levels into one message, or hold \
+                 the deep part as `bytes`. Most protobuf runtimes refuse a message nested more \
+                 than {limit} deep, {reads}."
+            ),
             site.into_iter().collect(),
         )
         .warning()
@@ -1294,8 +1264,8 @@ impl Problem {
                 "The packages {} refer to each other in a cycle.",
                 join_words(&names)
             ),
-            "Each proto package becomes one Elm module, and Elm modules cannot import each \
-             other in a cycle. Move the types that refer to each other into one package.",
+            "Move the types that refer to each other into one package. Each package becomes \
+             an Elm module, and Elm modules cannot import each other in a cycle.",
             sites,
         )
     }
@@ -1898,9 +1868,8 @@ impl Problem {
     pub fn unknown_file(file: &str) -> Self {
         Problem::new(
             Code::UnknownFile,
-            format!("The file `{file}` is to be generated, but no such file was compiled."),
-            "Every file to generate must be among the compiled files. Check its name against \
-             the include paths.",
+            format!("The file `{file}` was asked for, but is not among the compiled files."),
+            "Check its name against the include paths.",
             Vec::new(),
         )
     }
@@ -1908,31 +1877,30 @@ impl Problem {
     /// `file` uses `syntax`, not proto3; `None` when it declares no
     /// syntax, which makes it proto2.
     pub fn not_proto3(file: &str, syntax: Option<&str>, site: Site) -> Self {
-        let (message, add) = match syntax {
+        let (message, help) = match syntax {
+            Some("proto2") => (
+                format!(
+                    "The file `{file}` uses proto2 syntax, and elm-connect supports only proto3."
+                ),
+                "Use `syntax = \"proto3\";`. proto2 features such as `required` and default \
+                 values have no Elm form.",
+            ),
             Some(syntax) => (
                 format!(
-                    "The file `{file}` uses {syntax} syntax, but elm-connect generates proto3."
+                    "The file `{file}` uses {syntax} syntax, and elm-connect supports only \
+                     proto3."
                 ),
                 "Use `syntax = \"proto3\";`.",
             ),
             None => (
                 format!(
-                    "The file `{file}` has no `syntax` statement, which makes it proto2, but \
-                     elm-connect generates proto3."
+                    "The file `{file}` has no `syntax` statement, which makes it proto2, and \
+                     elm-connect supports only proto3."
                 ),
-                "A file without a `syntax` statement is proto2. Add `syntax = \"proto3\";` as \
-                 its first statement.",
+                "Add `syntax = \"proto3\";` as its first statement.",
             ),
         };
-        Problem::new(
-            Code::NotProto3,
-            message,
-            format!(
-                "elm-connect implements the proto3 JSON mapping; proto2 features like \
-                 `required` and default values have no Elm mapping. {add}"
-            ),
-            vec![site],
-        )
+        Problem::new(Code::NotProto3, message, help, vec![site])
     }
 
     /// `file`, named on the command line, or imported at `imported` (a
@@ -1948,13 +1916,14 @@ impl Problem {
         let (message, site) = match imported {
             Some(site) => (
                 format!(
-                    "The file `{}` imports `{file}`, which is under none of the include paths.",
+                    "The file `{}` imports `{file}`, which was not found under any include \
+                     path.",
                     site.file
                 ),
                 site,
             ),
             None => (
-                format!("The file `{file}` is under none of the include paths."),
+                format!("The file `{file}` was not found under any include path."),
                 Site {
                     file: file.to_owned(),
                     span: None,
@@ -1966,16 +1935,15 @@ impl Problem {
         let searched: Vec<String> = searched.iter().map(|path| format!("`{path}`")).collect();
         let absent: String = absent
             .iter()
-            .map(|(path, why)| format!(" `{path}` {why}."))
+            .map(|(path, why)| format!("The include path `{path}` {why}. "))
             .collect();
         Problem::new(
             Code::FileNotFound,
             message,
             format!(
-                "The include paths searched were {} (`-I`, `.` when none is given), then the \
-                 `google/protobuf` files and the `google/api` annotations elm-connect bundles.\
-                 {absent} Add the directory the file is under with `-I`, and name it relative \
-                 to that directory.",
+                "{absent}Add the directory the file is under with `-I`, and name the file \
+                 relative to that directory. The paths searched were {}, then the \
+                 `google/protobuf` and `google/api` files elm-connect bundles.",
                 searched.join(", ")
             ),
             vec![site],
@@ -1990,11 +1958,8 @@ impl Problem {
         };
         Problem::new(
             Code::Editions,
-            format!("The file `{file}` {declares}, but elm-connect generates proto3 only."),
-            "This release of elm-connect does not support editions: it implements the proto3 \
-             JSON mapping, and an edition's features (closed enums, required fields, \
-             explicit presence by default) have no Elm form here yet. Declare \
-             `syntax = \"proto3\";` instead, if the file uses no feature beyond proto3's.",
+            format!("The file `{file}` {declares}, and elm-connect supports only proto3."),
+            "If the file uses nothing beyond proto3, declare `syntax = \"proto3\";` instead.",
             vec![site],
         )
     }
@@ -2005,12 +1970,11 @@ impl Problem {
         Problem::new(
             Code::FileName,
             format!(
-                "The file name `{}` holds a control character.",
+                "The file name `{}` contains a control character.",
                 file.escape_debug()
             ),
-            "The first line of a generated module is a comment naming the files it was \
-             generated from, which a newline or another control character in a name would \
-             break. Rename the file.",
+            "Rename the file. Its name goes into the first line of the generated module, \
+             which a control character would break.",
             Vec::new(),
         )
     }
@@ -2035,15 +1999,12 @@ impl Problem {
         Problem::new(
             Code::FieldNameConflict,
             format!(
-                "The fields `{first}` and `{second}` of {of} have names that are the same once \
-                 lowercased without underscores, and elm-connect cannot read the file."
+                "The fields `{first}` and `{second}` of {of} differ only in case and \
+                 underscores, which elm-connect does not accept."
             ),
             format!(
-                "Fields of one message whose names differ only in case and underscores are \
-                 refused in any file but a proto2 one, when elm-connect reads the file and \
-                 before any option applies, so {} cannot help: rename one of them in the \
-                 proto. protoc accepts the file, since it compares the fields' exact JSON \
-                 names, which differ.",
+                "Rename one of them in the proto. {} cannot help: the file is refused before \
+                 any option applies.",
                 spelling.rename_key()
             ),
             sites,

@@ -379,8 +379,8 @@ fn guide() -> String {
 /// but the binary.
 fn diagnostics_pointer() -> String {
     format!(
-        "Codes and their escapes: {REPOSITORY_FILES}docs/diagnostics.md; `elm-connect guide` \
-         says how to choose one."
+        "Each code and its fix: {REPOSITORY_FILES}docs/diagnostics.md. `elm-connect guide` \
+         explains how to choose between fixes."
     )
 }
 

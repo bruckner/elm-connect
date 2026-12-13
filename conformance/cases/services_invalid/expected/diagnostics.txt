@@ -1,20 +1,17 @@
 generate::not_generated
 
   × The request of `jobs.v1.Jobs.Adopt` refers to `other.v1.Thing`, but the
-  │ package `other.v1` is not being generated.
+  │ package `other.v1` is not generated.
     ╭─[jobs.proto:14:13]
  13 │   // other.v1 is imported but not generated.
  14 │   rpc Adopt(other.v1.Thing) returns (Job);
     ·             ───────┬──────
-    ·                    ╰── `other.v1` is not being generated
+    ·                    ╰── `other.v1` is not generated
  15 │
     ╰────
-  help: Generated Elm modules import the modules of every package they refer
-        to, so those packages must be generated too, and only packages with a
-        file to generate are. Add `other/v1/thing.proto` to the files to
-        generate: with buf, run `buf generate --include-imports`; with protoc,
-        name `other/v1/thing.proto` on the command line; with the elm-connect
-        CLI, pass `--include-imports`.
+  help: To generate `other.v1`, pass `--include-imports` to `elm-connect gen`
+        or `buf generate`, or name `other/v1/thing.proto` on the protoc
+        command line.
 
 naming::invalid_method
 
