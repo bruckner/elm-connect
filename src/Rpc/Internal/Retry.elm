@@ -1,4 +1,4 @@
-module Rpc.Internal.Retry exposing (Math, Moment, Outcome, Policy, Retry(..), attemptTimeout, budget, delay, jitter, math, retryable, run, startBudget, step, wait)
+module Rpc.Internal.Retry exposing (Math, Moment, Outcome, Policy, Retry(..), attemptTimeout, budget, budgeted, delay, jitter, math, retryable, run, startBudget, step, wait, withBudget)
 
 {-| When to try a call again. Not exposed. Two public modules need the
 constructor: `Rpc.Retry` builds and modifies a policy and aliases the type,
@@ -8,10 +8,11 @@ wait with [`step`](#step), which is the policy's math (`wait`: `delay`,
 pure and here so it can be tested without sending anything. A knob can be
 added without breaking code that builds a policy.
 
-A policy holds its math as top-level functions (`Math`), which `Rpc.Retry.on`
+A policy holds its math as top-level values (`Math`), which `Rpc.Retry.on`
 puts there: the loop reaches them only through a policy, so a program that
-never builds one carries the loop alone. Policies built alike hold the same
-functions, so `==` holds between them.
+never builds one carries the loop alone, without the clock, which brings
+elm/time's kernel, or the bounding of an attempt by a deadline. Policies
+built alike hold the same record of math, so `==` holds between them.
 
 -}
 
@@ -21,6 +22,8 @@ import Process
 import Proto.Method exposing (Idempotency(..))
 import Rpc.Code exposing (Code)
 import Rpc.Error exposing (Error)
+import Rpc.Internal.Http as Internal
+import Rpc.Request exposing (Request)
 import Task exposing (Task)
 import Time
 
@@ -32,11 +35,15 @@ type Retry
 
 
 {-| The math a policy decides with: the wait after a failed attempt
-([`wait`](#wait)) and what is left of its deadline ([`budget`](#budget)).
+([`wait`](#wait)), what is left of its deadline ([`budget`](#budget)), the
+clock the loop reads (`now`), and an attempt's request bounded by what is
+left of the deadline ([`withBudget`](#withBudget)).
 -}
 type alias Math =
     { wait : Retry -> Moment -> Maybe Float
     , budget : Retry -> Float -> Maybe Float
+    , now : Task Never Time.Posix
+    , withBudget : Maybe ( String, Float -> String ) -> Maybe Float -> Request -> Request
     }
 
 
@@ -44,7 +51,7 @@ type alias Math =
 -}
 math : Math
 math =
-    { wait = wait, budget = budget }
+    { wait = wait, budget = budget, now = Time.now, withBudget = withBudget }
 
 
 {-| What a policy holds: `attempts` tries in all, when an attempt fails with
@@ -104,8 +111,8 @@ run retry idempotency retryCode once =
             once Nothing
                 |> Task.map (\( metadata, result ) -> { attempts = 1, metadata = metadata, result = result })
 
-        Just policy ->
-            Time.now
+        Just ((Retry _ m) as policy) ->
+            m.now
                 |> Task.andThen
                     (\start ->
                         let
@@ -116,13 +123,13 @@ run retry idempotency retryCode once =
                                 once (startBudget policy elapsed)
                                     |> Task.andThen
                                         (\( metadata, result ) ->
-                                            Time.now
+                                            m.now
                                                 |> Task.andThen
                                                     (\now ->
                                                         case step retry idempotency retryCode { tried = tried, now = now, elapsed = since now } result of
                                                             Just ms ->
                                                                 Process.sleep ms
-                                                                    |> Task.andThen (\_ -> Time.now)
+                                                                    |> Task.andThen (\_ -> m.now)
                                                                     |> Task.andThen (\woke -> loop (tried + 1) (since woke))
 
                                                             Nothing ->
@@ -239,6 +246,54 @@ budget : Retry -> Float -> Maybe Float
 budget retry elapsed =
     deadline retry
         |> Maybe.map (\limit -> max 1 (limit - elapsed))
+
+
+{-| The request an attempt sends with what is left of the deadline of the
+policy in effect, through the policy's own math, so that a program that
+never builds a policy carries no bounding: `sent` as it is without one.
+-}
+budgeted : Maybe Retry -> Maybe ( String, Float -> String ) -> Maybe Float -> Request -> Request
+budgeted retry timeoutHeader left sent =
+    case retry of
+        Just (Retry _ m) ->
+            m.withBudget timeoutHeader left sent
+
+        Nothing ->
+            sent
+
+
+{-| The request an attempt sends with `left` milliseconds of a retry deadline
+to go: `sent` with its timeout bounded by them, and the protocol's timeout
+header (its name and how it writes a timeout) saying so in place of any it
+had. A request whose timeout is already within the budget, or sent without a
+deadline, is `sent` as it is.
+-}
+withBudget : Maybe ( String, Float -> String ) -> Maybe Float -> Request -> Request
+withBudget timeoutHeader left sent =
+    let
+        timeout =
+            Internal.usableTimeout sent.timeout
+    in
+    case attemptTimeout left timeout of
+        Just ms ->
+            if timeout == Just ms then
+                sent
+
+            else
+                { sent
+                    | timeout = Just ms
+                    , headers =
+                        case timeoutHeader of
+                            Just ( name, format ) ->
+                                List.filter (\( key, _ ) -> String.toLower key /= String.toLower name) sent.headers
+                                    ++ [ ( name, format ms ) ]
+
+                            Nothing ->
+                                sent.headers
+                }
+
+        Nothing ->
+            sent
 
 
 {-| An attempt's timeout under what is left of a deadline: with no budget the
