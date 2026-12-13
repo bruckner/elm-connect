@@ -2979,6 +2979,13 @@ the plan name no wording. A program that sets no limit is 94 to 118 B
 smaller gzipped (Elm 0.19.3, terser, gzip -9); one that sets a limit
 pays about 20 B minified for the new field.
 
+2026-12-13: the policy's math also holds the clock (`Time.now`, whose
+kernel elm/time brings whole) and the bounding of an attempt's request
+by what is left of a deadline, which the loop and the attempt reach only
+through a policy. Policies built alike still hold the same math record,
+so `==` holds as before. A program that builds no policy is 154 to
+180 B smaller gzipped; one that does pays about 80 B minified.
+
 Where: design §5.1.
 
 ### `codec=proto`

@@ -1,3 +1,6 @@
 - A client that sets no size limit (`withReadMaxBytes`,
   `withWriteMaxBytes`) no longer carries the limits' error texts: such
   a program is about 100 B smaller gzipped.
+- A client without a retry policy no longer carries the retry loop's
+  clock (elm/time's kernel) or the bounding of an attempt by a
+  deadline: such a program is about 160 B smaller gzipped.

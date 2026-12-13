@@ -394,28 +394,5 @@ header saying so in place of any it had. A request whose timeout is already
 within the budget, or sent without a deadline, is `sent` as it is.
 -}
 withBudget : Plan res -> Maybe Float -> Request -> Request
-withBudget p left sent =
-    let
-        timeout =
-            Internal.usableTimeout sent.timeout
-    in
-    case Retry.attemptTimeout left timeout of
-        Just ms ->
-            if timeout == Just ms then
-                sent
-
-            else
-                { sent
-                    | timeout = Just ms
-                    , headers =
-                        case p.timeoutHeader of
-                            Just ( name, format ) ->
-                                List.filter (\( key, _ ) -> String.toLower key /= String.toLower name) sent.headers
-                                    ++ [ ( name, format ms ) ]
-
-                            Nothing ->
-                                sent.headers
-                }
-
-        Nothing ->
-            sent
+withBudget p =
+    Retry.withBudget p.timeoutHeader

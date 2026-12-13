@@ -3252,7 +3252,8 @@ and equal data.
 
 **Modifiers install behaviour.** `withConnectGet` installs the GET
 builder, `withReadMaxBytes` and `withWriteMaxBytes` the limit checks
-and the wording of their errors, and `Rpc.Retry.on` puts the policy's math (`wait`, `budget`) on the
+and the wording of their errors, and `Rpc.Retry.on` puts the policy's math (`wait`, `budget`, the clock and the bounding
+of an attempt by the deadline) on the
 policy (`Retry Policy Math`); a protocol or a policy that names none of
 them carries none of their code. Two rules keep this safe
 (decisions.md: Modifiers install behaviour):
@@ -3464,9 +3465,10 @@ appears, each a field of the opaque record and a minor (roadmap).
   header, a `RetryInfo` detail) reaches `next` as it reaches the loop,
   without a new field in its argument. The loop and `next` call the
   same function in `Rpc.Internal.Retry`, so the two cannot drift: `Rpc.Retry.on` puts it
-  on the policy, beside the budget a deadline leaves, and the loop
-  reaches both only through a policy, so a program that never builds
-  one carries the loop alone (decisions.md: Modifiers install
+  on the policy, beside the budget a deadline leaves, the clock and
+  the bounding of an attempt's timeout, and the loop reaches them only
+  through a policy, so a program that never builds one carries the loop
+  alone, without elm/time's kernel (decisions.md: Modifiers install
   behaviour).
 
 ### 5.2 Rpc
