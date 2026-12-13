@@ -1,15 +1,15 @@
-- `Proto.Json.Decode` gains `fieldDirect`, `fieldEitherDirect`,
-  `nullFieldDirect`, `nullFieldEitherDirect`, `memberDirect`,
-  `memberEitherDirect`, `nullMemberDirect` and `nullMemberEitherDirect`,
-  and `Proto.Json.Encode` gains `objectDirect` and `checkedObjectDirect`:
-  the forms generated code calls for a field whose names no JavaScript
-  object inherits (`constructor`, `toString`, `__proto__` and the rest)
-  and for a message none of whose keys is `__proto__`. They read and
-  write as the forms without the suffix do, skipping the test for those
-  names; code written by hand keeps calling the forms without it.
-- Generated decoders read a field none of whose names is inherited with
-  the `Direct` step, and generated encoders write a message without a
-  `__proto__` key with `objectDirect` or `checkedObjectDirect`: a
-  program whose messages have no such name no longer carries the test
-  for them, about 230 to 350 B smaller gzipped; one with such a field
-  pays a few dozen bytes more. Regenerate to take it.
+- Changed: `Proto.Json.Decode.field`, `fieldEither`, `nullField`,
+  `nullFieldEither` and the four `member` steps read a key as given, and
+  `Proto.Json.Encode.object` and `checkedObject` set each key as given.
+  Hand-written code that reads a field named after a property every
+  JavaScript object inherits (`constructor`, `toString`, `__proto__`,
+  the list is in `Proto.Json.Decode`'s docs) calls the new `fieldOwn`,
+  `fieldEitherOwn`, `nullFieldOwn`, `nullFieldEitherOwn`, `memberOwn`,
+  `memberEitherOwn`, `nullMemberOwn` or `nullMemberEitherOwn` instead,
+  which look the key up among the object's own keys; one that writes a
+  `__proto__` key calls `objectWithProto` or `checkedObjectWithProto`.
+  Generated code picks the right one: regenerate.
+- A program whose messages have no field named after an inherited
+  property no longer carries the test for those names: about 180 to
+  340 B smaller gzipped. One with such a field pays a few dozen bytes
+  more.

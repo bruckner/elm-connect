@@ -362,8 +362,8 @@ kernel. Its messages have no field named after a property every JavaScript
 object inherits and no `__proto__` key, so it must also hold neither the
 test for those names (`Proto.Json.Decode.isInherited` and the own-keys
 lookup behind it) nor the `__proto__`-safe object writer
-(`Proto.Json.Encode.objectOf`): its generated code calls the `Direct`
-steps. `Checked` writes a message with a `Timestamp` and a list but no
+(`Proto.Json.Encode.objectOf`): its generated code calls the plain steps,
+which only the `Own` and `WithProto` forms add those to. `Checked` writes a message with a `Timestamp` and a list but no
 `Any` as JSON: it must hold none of the JSON writer's slow path
 (`Proto.Json.Encode.slowChecked` and its kin), which only an `Any`'s
 deferred part reaches (design §5.1).

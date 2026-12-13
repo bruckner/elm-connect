@@ -1186,38 +1186,45 @@ would read a little shorter but double the step functions (each needs
 a two-name form too) and hide the zero value the reader otherwise sees.
 Where: design §3.4.
 
-*2026-12-13:* a step whose names no JavaScript object inherits has a
-`Direct` form, which generated code calls (Steps for names no object
-inherits).
+*2026-12-13:* the steps read a key as given; a field named like an
+inherited property takes the step's `Own` form (Field names every
+object inherits).
 
-### Steps for names no object inherits
+### Field names every object inherits
 
 *2026-12-13.*
 
-Every field step tested its names against the twelve properties every
-JavaScript object inherits, on every read, because `Json.Decode.field`
-finds a key with `in`; every message object was written through a test
-for a `__proto__` key. The generator knows each field's names, so it now
-decides: a field none of whose names is inherited calls the `Direct`
-form of its step (`fieldDirect`, `fieldEitherDirect`, `nullFieldDirect`,
-`nullFieldEitherDirect` and the four `member` forms), and a message none
-of whose keys is `__proto__` is written with `objectDirect` or
-`checkedObjectDirect`. A program whose messages have no such name
-carries none of the test: the minimal generated client is 278 to 291 B
-smaller gzipped, the notes example 232, Eliza 345 (Elm 0.19.3, terser,
-gzip -9). A program with such a field links both forms, about 30 B
-more gzipped than before.
+`Json.Decode.field` finds a key with JavaScript's `in`, which also finds
+the twelve properties every object inherits from `Object.prototype`
+(`constructor`, `toString`, `__proto__`, …). Every field step used to
+test its names against them on every read and look such a name up among
+the object's own keys, and every message object was written through a
+test for a `__proto__` key. The generator knows each field's names, so
+it now decides. The plain steps (`field`, `fieldEither`, `nullField`,
+`nullFieldEither`, the four `member` forms) read a key as given, and
+`object` and `checkedObject` set each key as given; a field either of
+whose names is inherited calls the `Own` form of its step (`fieldOwn`
+and its siblings), which looks the key up among the object's own keys,
+and a message with a `__proto__` key (possible only through
+`json_name`) is written with `objectWithProto` or
+`checkedObjectWithProto`. A program whose messages have no such name
+carries none of the test: the minimal generated client is 269 to 294 B
+smaller gzipped, the notes example 214, Eliza 340 (Elm 0.19.3, terser,
+gzip -9). A program with such a field links both forms, about 30 B more.
 
-The direction: the forms without the suffix keep their behaviour, so a
-hand-written `Proto.Json.Decode.field "constructor"` still reads the
-object's own key, and the new names are the ones generated code calls,
-documented with the caller's guarantee. The other way, the existing
-names becoming direct and one new name for the rare inherited field,
-needs one exposed name instead of ten, but changes what a hand-written
-call reads, silently. A step taking a flag, or a list of names, would
-put an argument on every generated line to serve the rare case
-(Decoder steps). Map and `Struct` keys are data: they keep the safe
-paths. Where: design §3.4.
+The plain names keep the ordinary case, as they do everywhere else in
+the module, and hand-written code that calls them with one of the twelve
+names reads the inherited property: that trap is written at each plain
+step's doc and in the module's section for the `Own` forms, and writing
+codecs by hand is at the author's own risk. The road not taken kept the
+plain names safe and gave the lean forms a `Direct` suffix: no
+behaviour changed for anyone, but every generated field would have
+carried the suffix to serve the rare case, and the ordinary name would
+have been the unusual one. A step taking a flag, or a list of names,
+would put an argument on every generated line (Decoder steps). Map and
+`Struct` keys are data, not field names: they keep the safe paths. The
+runtime's list of names and the generator's are held together by a
+test (`the_inherited_names_are_the_runtimes`). Where: design §3.4.
 
 ### Enum aliases as one constructor
 
