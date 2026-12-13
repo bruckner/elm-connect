@@ -2178,8 +2178,8 @@ case names it):
   service's methods or a package's, and each streaming method gets what
   its own setting says (§6), so one run may skip some and report others
   (`streaming_methods_targets`, `streaming_methods_targets_error`
-  cases). The help names the target for the method first, then the
-  value for everything. A service left with no methods gets no module,
+  cases). The error's help names the target for the method first, then
+  the value for everything. A service left with no methods gets no module,
   as one declared without methods does: Elm rejects a module that
   declares nothing.
 - **HTTP rules a client cannot follow** (`route::*`, `routes_invalid`

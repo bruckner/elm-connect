@@ -454,12 +454,10 @@ fn a_method_target_that_changes_nothing_is_refused() {
             ),
             (
                 Code::Streaming,
-                "The method `s.v1.B.Watch` is server streaming, and streaming methods are not \
-                 supported. elm-connect generates unary calls only: Connect streaming and the \
-                 transcoders' streaming each frame messages differently, and neither has an Elm \
-                 design yet. Pass `streaming_methods=s.v1.B.Watch:skip` to leave this method \
-                 out, or `streaming_methods=skip` to leave every streaming method out, and \
-                 generate the rest."
+                "The method `s.v1.B.Watch` is server streaming, and elm-connect generates unary \
+                 calls only. To generate the rest, leave this method out with \
+                 `streaming_methods=s.v1.B.Watch:skip`, or every streaming method with \
+                 `streaming_methods=skip`."
                     .to_owned()
             ),
         ]

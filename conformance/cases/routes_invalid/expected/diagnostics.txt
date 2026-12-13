@@ -9,10 +9,9 @@ route::path_field
     ·                             ╰── this path
  29 │     };
     ╰────
-  help: A path variable names a non-repeated field of the request, possibly
-        through singular message fields (`{book.name}`), that holds a scalar,
-        an enum, or a Timestamp, Duration, FieldMask or wrapper, whose JSON is
-        one value.
+  help: Name a field of the request that is not repeated and holds a scalar,
+        an enum, or a Timestamp, Duration, FieldMask or wrapper. A field
+        inside a message field is written `{book.name}`.
 
 route::body_field
 
@@ -25,13 +24,13 @@ route::body_field
     ·                ╰── this body
  36 │     };
     ╰────
-  help: `body` is `*` for every field not in the path, or the name of a top-
-        level singular message field of the request, or left out for no body.
+  help: Set `body` to `*` for every field not in the path, or to a non-
+        repeated message field of the request, or leave it out.
 
 route::query_field
 
-  × The HTTP rule of `library.v1.Library.FindBook` sends `labels` as a query
-  │ parameter, but it is a map, which has no query form.
+  × The HTTP rule of `library.v1.Library.FindBook` cannot send `labels` as a
+  │ query parameter: it is a map.
     ╭─[library.proto:40:5]
  39 │       rpc FindBook(Book) returns (Book) {
  40 │ ╭─▶     option (google.api.http) = {
@@ -40,10 +39,9 @@ route::query_field
     · ╰──── in this rule
  43 │       }
     ╰────
-  help: Every request field outside the path and the body is a query
-        parameter, and a parameter holds scalars, enums and well-known types
-        with a string form. Send the field in the body (`body: "*"`, or a body
-        field holding it), or move it out of the request.
+  help: Send the field in the body (`body: "*"`, or a body field that contains
+        it), or move it out of the request. A query parameter carries a
+        scalar, an enum or a well-known type with a string form.
 
 route::template
 
@@ -56,8 +54,8 @@ route::template
     ·                  ╰── this path
  48 │       additional_bindings {
     ╰────
-  help: A client fills each path segment from a request field, and a bare `*`
-        or `**` names none. Bind it to a field, like `{name=*}`.
+  help: Put it in a variable, such as `{name=*}`, so that a request field
+        fills it.
 
 route::response_body
 
@@ -70,8 +68,8 @@ route::response_body
     ·                           ╰── this response body
  51 │       }
     ╰────
-  help: `response_body` names a top-level field of the response, a generated
-        message, or is left out for the whole response.
+  help: Name one of the response's own fields, or leave `response_body` out to
+        read the whole response.
 
 route::path_field
 
@@ -85,10 +83,9 @@ route::path_field
     ·                         ╰── this path
  59 │       body: "*"
     ╰────
-  help: A path variable names a non-repeated field of the request, possibly
-        through singular message fields (`{book.name}`), that holds a scalar,
-        an enum, or a Timestamp, Duration, FieldMask or wrapper, whose JSON is
-        one value.
+  help: Name a field of the request that is not repeated and holds a scalar,
+        an enum, or a Timestamp, Duration, FieldMask or wrapper. A field
+        inside a message field is written `{book.name}`.
 
 route::path_field
 
@@ -102,10 +99,9 @@ route::path_field
     ·                      ╰── this path
  66 │       body: "*"
     ╰────
-  help: A path variable names a non-repeated field of the request, possibly
-        through singular message fields (`{book.name}`), that holds a scalar,
-        an enum, or a Timestamp, Duration, FieldMask or wrapper, whose JSON is
-        one value.
+  help: Name a field of the request that is not repeated and holds a scalar,
+        an enum, or a Timestamp, Duration, FieldMask or wrapper. A field
+        inside a message field is written `{book.name}`.
 
 route::get_body
 
@@ -118,11 +114,8 @@ route::get_body
     ·              ╰── this body
  75 │       additional_bindings {
     ╰────
-  help: `google/api/http.proto` maps `body` for the methods that allow a
-        request body, and a browser drops a GET's or a HEAD's, so the server
-        would read the request without those fields. Leave `body` out, to send
-        the fields outside the path as query parameters, or bind the method
-        with `post`, `put` or `patch`.
+  help: Leave `body` out, which sends the fields outside the path as query
+        parameters, or bind the method with `post`, `put` or `patch`.
 
 route::get_body
 
@@ -135,8 +128,5 @@ route::get_body
     ·                ╰── this body
  78 │       }
     ╰────
-  help: `google/api/http.proto` maps `body` for the methods that allow a
-        request body, and a browser drops a GET's or a HEAD's, so the server
-        would read the request without those fields. Leave `body` out, to send
-        the fields outside the path as query parameters, or bind the method
-        with `post`, `put` or `patch`.
+  help: Leave `body` out, which sends the fields outside the path as query
+        parameters, or bind the method with `post`, `put` or `patch`.

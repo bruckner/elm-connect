@@ -614,14 +614,12 @@ impl Problem {
         Problem::new(
             Code::Streaming,
             format!(
-                "The method `{method}` is {which} streaming, and streaming methods are not \
-                 supported."
+                "The method `{method}` is {which} streaming, and elm-connect generates unary \
+                 calls only."
             ),
             format!(
-                "elm-connect generates unary calls only: Connect streaming and the transcoders' \
-                 streaming each frame messages differently, and neither has an Elm design yet. \
-                 Pass {} to leave this method out, or {} to leave every streaming method out, \
-                 and generate the rest.",
+                "To generate the rest, leave this method out with {}, or every streaming method \
+                 with {}.",
                 spelling.option("streaming_methods", &format!("{method}:skip")),
                 spelling.option("streaming_methods", "skip")
             ),
@@ -631,23 +629,14 @@ impl Problem {
 
     /// The method `method` streams (`which`, as for [`Problem::streaming`])
     /// and `streaming_methods` is `skip` for it, which leaves it out of its
-    /// service's module: a warning. `spelling` writes the settings that
-    /// skip it.
+    /// service's module: a warning. `spelling` writes the option's name.
     pub fn streaming_skipped(method: &str, which: &str, site: Site, spelling: Spelling) -> Self {
         Problem::new(
             Code::Streaming,
+            format!("The method `{method}` is {which} streaming, so no call is generated for it."),
             format!(
-                "The method `{method}` is {which} streaming, so it is left out of the \
-                 generated code."
-            ),
-            format!(
-                "elm-connect generates unary calls only, and {} is `skip` for this method, which \
-                 {} sets for it alone and {} for every streaming method, so it is left out of its \
-                 service's module rather than failing. Calls to this method are not generated; \
-                 drop the setting that skips it to make it an error again.",
-                spelling.key("streaming_methods"),
-                spelling.option("streaming_methods", &format!("{method}:skip")),
-                spelling.option("streaming_methods", "skip")
+                "{} is `skip` for this method. elm-connect generates unary calls only.",
+                spelling.key("streaming_methods")
             ),
             vec![site],
         )
@@ -658,22 +647,19 @@ impl Problem {
     /// `unbound_methods` is `error` for it. `spelling` writes the settings
     /// the help names.
     pub fn unbound_method(method: &str, site: Site, spelling: Spelling) -> Self {
+        let route = match method.rsplit_once('.') {
+            Some((service, name)) => format!("POST /{service}/{name}"),
+            None => format!("POST /{method}"),
+        };
         Problem::new(
             Code::UnboundMethod,
-            format!("The method `{method}` has no `google.api.http` rule."),
             format!(
-                "{} is `error` for this method, which {} sets for it alone and {} for every \
-                 method, so the method needs a rule. Without one, a call over transcoding takes \
-                 the implicit route, \
-                 `POST /<package>.<Service>/<Method>` with the request as its body, which \
-                 grpc-gateway serves with `generate_unbound_methods`, Envoy's transcoder with \
-                 `auto_mapping`, and a Connect handler always (Vanguard v0.5 serves rules alone, \
-                 and leaves the route to a Connect handler mounted beside it). Add a rule to the \
-                 method, or, if the server serves that route, set {} for this method or {} (the \
-                 default) for every method.",
-                spelling.key("unbound_methods"),
-                spelling.option("unbound_methods", &format!("{method}:error")),
-                spelling.option("unbound_methods", "error"),
+                "The method `{method}` has no `google.api.http` rule, and `unbound_methods` is \
+                 `error` for it."
+            ),
+            format!(
+                "Add a rule to the method. If the server serves `{route}` for it, set {} \
+                 instead, or {} for every method.",
                 spelling.option("unbound_methods", &format!("{method}:implicit")),
                 spelling.option("unbound_methods", "implicit")
             ),
@@ -1078,8 +1064,8 @@ impl Problem {
             E::NoPattern => (
                 Code::RouteRule,
                 format!("{binding} has no path."),
-                "A rule sets one of `get`, `put`, `post`, `delete` or `patch` to a path \
-                 template, or `custom` to a kind and a path."
+                "Set one of `get`, `put`, `post`, `delete` or `patch` to a path, or `custom` to \
+                 a kind and a path."
                     .into(),
             ),
             E::CustomKind { kind, reason } => (
@@ -1088,31 +1074,29 @@ impl Problem {
                     "{binding} has the custom kind `{}`, which {reason}.",
                     kind.escape_debug()
                 ),
-                "A `custom` rule's kind is the request's HTTP method: a token of letters, \
-                 digits and ``!#$%&'*+-.^_`|~`` (RFC 9110), and not `CONNECT`, `TRACE` or \
-                 `TRACK`, which browsers refuse."
+                "Use an HTTP method name, such as `HEAD` or `OPTIONS`. Browsers refuse to send \
+                 `CONNECT`, `TRACE` and `TRACK`."
                     .into(),
             ),
             E::NestedBindings => (
                 Code::RouteRule,
                 format!("{binding} has additional bindings of its own."),
-                "`google/api/http.proto` allows additional bindings one level deep only. Move \
-                 the nested bindings up into the rule's own `additional_bindings`."
+                "Move them into the rule's own `additional_bindings`. Bindings nest only one \
+                 level deep."
                     .into(),
             ),
             E::Syntax { template, error } => (
                 Code::RouteTemplate,
-                format!("{binding} has the path `{template}`, which does not parse: {error}."),
-                "A path template is `/` and segments separated by `/`, each a literal, `*`, \
-                 `**` (last only) or a variable like `{name}` or `{name=messages/*}`, \
-                 optionally followed by a custom verb like `:cancel`."
+                format!("{binding} has the path `{template}`, which is not valid: {error}."),
+                "A path is `/` followed by segments separated by `/`. Each segment is a \
+                 literal, `*`, `**` (last only) or a variable such as `{name}` or \
+                 `{name=messages/*}`, and a custom verb such as `:cancel` may end the path."
                     .into(),
             ),
             E::UnboundWildcard { template } => (
                 Code::RouteTemplate,
                 format!("{binding} has the path `{template}`, with a wildcard outside a variable."),
-                "A client fills each path segment from a request field, and a bare `*` or `**` \
-                 names none. Bind it to a field, like `{name=*}`."
+                "Put it in a variable, such as `{name=*}`, so that a request field fills it."
                     .into(),
             ),
             E::PathField {
@@ -1122,18 +1106,17 @@ impl Problem {
             } => (
                 Code::RoutePathField,
                 format!("{binding} binds `{{{field}}}` in its path, but {reason}."),
-                format!(
-                    "{}A path variable names a non-repeated field of the request, possibly \
-                     through singular message fields (`{{book.name}}`), that holds a scalar, \
-                     an enum, or a Timestamp, Duration, FieldMask or wrapper, whose JSON is \
-                     one value.",
-                    did_you_mean(suggestion.as_deref())
-                ),
+                suggest(suggestion.as_deref(), || {
+                    "Name a field of the request that is not repeated and holds a scalar, an \
+                     enum, or a Timestamp, Duration, FieldMask or wrapper. A field inside a \
+                     message field is written `{book.name}`."
+                        .to_owned()
+                }),
             ),
             E::PathFieldTwice { field } => (
                 Code::RoutePathField,
                 format!("{binding} binds `{{{field}}}` in its path twice."),
-                "Each field can fill one path variable. Remove one of them.".into(),
+                "Remove one of them. A field fills only one path variable.".into(),
             ),
             E::BodyField {
                 field,
@@ -1142,11 +1125,11 @@ impl Problem {
             } => (
                 Code::RouteBodyField,
                 format!("{binding} has `body: \"{field}\"`, but {reason}."),
-                format!(
-                    "{}`body` is `*` for every field not in the path, or the name of a \
-                     top-level singular message field of the request, or left out for no body.",
-                    did_you_mean(suggestion.as_deref())
-                ),
+                suggest(suggestion.as_deref(), || {
+                    "Set `body` to `*` for every field not in the path, or to a non-repeated \
+                     message field of the request, or leave it out."
+                        .to_owned()
+                }),
             ),
             E::GetBody { method, body } => (
                 Code::RouteGetBody,
@@ -1157,11 +1140,8 @@ impl Problem {
                     body.escape_debug(),
                     method.escape_debug()
                 ),
-                "`google/api/http.proto` maps `body` for the methods that allow a request \
-                 body, and a browser drops a GET's or a HEAD's, so the server would read the \
-                 request without those fields. Leave `body` out, to send the fields outside \
-                 the path as query parameters, or bind the method with `post`, `put` or \
-                 `patch`."
+                "Leave `body` out, which sends the fields outside the path as query \
+                 parameters, or bind the method with `post`, `put` or `patch`."
                     .into(),
             ),
             E::ResponseBodyField {
@@ -1171,22 +1151,18 @@ impl Problem {
             } => (
                 Code::RouteResponseBody,
                 format!("{binding} has `response_body: \"{field}\"`, but {reason}."),
-                format!(
-                    "{}`response_body` names a top-level field of the response, a generated \
-                     message, or is left out for the whole response.",
-                    did_you_mean(suggestion.as_deref())
-                ),
+                suggest(suggestion.as_deref(), || {
+                    "Name one of the response's own fields, or leave `response_body` out to \
+                     read the whole response."
+                        .to_owned()
+                }),
             ),
             E::QueryField { field, reason } => (
                 Code::RouteQueryField,
-                format!(
-                    "{binding} sends `{field}` as a query parameter, but {reason}, which has no \
-                     query form."
-                ),
-                "Every request field outside the path and the body is a query parameter, and \
-                 a parameter holds scalars, enums and well-known types with a string form. \
-                 Send the field in the body (`body: \"*\"`, or a body field holding it), or \
-                 move it out of the request."
+                format!("{binding} cannot send `{field}` as a query parameter: {reason}."),
+                "Send the field in the body (`body: \"*\"`, or a body field that contains it), \
+                 or move it out of the request. A query parameter carries a scalar, an enum or \
+                 a well-known type with a string form."
                     .into(),
             ),
         };
@@ -1207,11 +1183,8 @@ impl Problem {
                 "{} matches the same requests as {first}: both are `{shape}`.",
                 capitalized(second)
             ),
-            "`google/api/http.proto` does not say which of two such bindings serves a request, \
-             and no router serves both: Envoy's transcoder answers neither (docs/envoy.md), \
-             Vanguard refuses the second, and grpc-gateway lets one of them win. The client \
-             cannot tell which it faces and sends its method's binding regardless. Give one \
-             of them a different path or HTTP method.",
+            "Give one of them a different path or HTTP method. Servers disagree on which of \
+             the two answers such a request, and none serves both.",
             site.into_iter().collect(),
         )
         .warning()
@@ -2639,12 +2612,6 @@ fn among_generated(packages: &[String]) -> String {
         [only] => format!(" in the generated package {only}"),
         _ => format!(" in the generated packages {}", join_words(&quoted)),
     }
-}
-
-/// "Did you mean `x`? ", the start of a help, for a suggestion; empty for
-/// none.
-fn did_you_mean(suggestion: Option<&str>) -> String {
-    suggestion.map_or_else(String::new, |s| format!("Did you mean `{s}`? "))
 }
 
 /// A help that is "Did you mean `x`?" for a suggestion, and `otherwise`

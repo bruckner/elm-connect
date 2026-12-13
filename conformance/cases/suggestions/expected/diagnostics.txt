@@ -36,10 +36,7 @@ route::path_field
     ·                     ╰── this path
  32 │     };
     ╰────
-  help: Did you mean `name`? A path variable names a non-repeated field of the
-        request, possibly through singular message fields (`{book.name}`),
-        that holds a scalar, an enum, or a Timestamp, Duration, FieldMask or
-        wrapper, whose JSON is one value.
+  help: Did you mean `name`?
 
 route::body_field
 
@@ -52,9 +49,7 @@ route::body_field
     ·                ╰── this body
  39 │     };
     ╰────
-  help: Did you mean `book`? `body` is `*` for every field not in the path, or
-        the name of a top-level singular message field of the request, or left
-        out for no body.
+  help: Did you mean `book`?
 
 route::response_body
 
@@ -67,5 +62,4 @@ route::response_body
     ·                         ╰── this response body
  46 │     };
     ╰────
-  help: Did you mean `books`? `response_body` names a top-level field of the
-        response, a generated message, or is left out for the whole response.
+  help: Did you mean `books`?

@@ -1,7 +1,7 @@
 route::template
 
   × The HTTP rule of `admin.v1.Admin.Escape` has the path `/v1/../admin/{name}
-  │ `, which does not parse: the literal `..` is a dot segment, which a URL
+  │ `, which is not valid: the literal `..` is a dot segment, which a URL
   │ resolves away.
     ╭─[admin.proto:16:39]
  15 │   rpc Escape(Item) returns (Item) {
@@ -10,14 +10,15 @@ route::template
     ·                                                 ╰── this path
  17 │   }
     ╰────
-  help: A path template is `/` and segments separated by `/`, each a literal,
-        `*`, `**` (last only) or a variable like `{name}` or `{name=messages/
-        *}`, optionally followed by a custom verb like `:cancel`.
+  help: A path is `/` followed by segments separated by `/`. Each segment is a
+        literal, `*`, `**` (last only) or a variable such as `{name}` or
+        `{name=messages/*}`, and a custom verb such as `:cancel` may end the
+        path.
 
 route::template
 
   × The HTTP rule of `admin.v1.Admin.Fragment` has the path `/v1/items#top/
-  │ {name}`, which does not parse: the literal `items#top` holds `#`, which a
+  │ {name}`, which is not valid: the literal `items#top` holds `#`, which a
   │ URL path cannot hold as it is; write it percent-encoded.
     ╭─[admin.proto:20:39]
  19 │   rpc Fragment(Item) returns (Item) {
@@ -26,15 +27,16 @@ route::template
     ·                                                  ╰── this path
  21 │   }
     ╰────
-  help: A path template is `/` and segments separated by `/`, each a literal,
-        `*`, `**` (last only) or a variable like `{name}` or `{name=messages/
-        *}`, optionally followed by a custom verb like `:cancel`.
+  help: A path is `/` followed by segments separated by `/`. Each segment is a
+        literal, `*`, `**` (last only) or a variable such as `{name}` or
+        `{name=messages/*}`, and a custom verb such as `:cancel` may end the
+        path.
 
 route::template
 
   × The HTTP rule of `admin.v1.Admin.Query` has the path `/v1/{name}:run?
-  │ force`, which does not parse: the custom verb `:run?force` holds `?`,
-  │ which a URL path cannot hold as it is; write it percent-encoded.
+  │ force`, which is not valid: the custom verb `:run?force` holds `?`, which
+  │ a URL path cannot hold as it is; write it percent-encoded.
     ╭─[admin.proto:24:40]
  23 │   rpc Query(Item) returns (Item) {
  24 │     option (google.api.http) = { post: "/v1/{name}:run?force" body: "*" };
@@ -42,9 +44,10 @@ route::template
     ·                                                   ╰── this path
  25 │   }
     ╰────
-  help: A path template is `/` and segments separated by `/`, each a literal,
-        `*`, `**` (last only) or a variable like `{name}` or `{name=messages/
-        *}`, optionally followed by a custom verb like `:cancel`.
+  help: A path is `/` followed by segments separated by `/`. Each segment is a
+        literal, `*`, `**` (last only) or a variable such as `{name}` or
+        `{name=messages/*}`, and a custom verb such as `:cancel` may end the
+        path.
 
 route::rule
 
@@ -57,9 +60,8 @@ route::rule
     ·                                  ╰── this kind
  30 │     };
     ╰────
-  help: A `custom` rule's kind is the request's HTTP method: a token of
-        letters, digits and ``!#$%&'*+-.^_`|~`` (RFC 9110), and not `CONNECT`,
-        `TRACE` or `TRACK`, which browsers refuse.
+  help: Use an HTTP method name, such as `HEAD` or `OPTIONS`. Browsers refuse
+        to send `CONNECT`, `TRACE` and `TRACK`.
 
 route::rule
 
@@ -72,6 +74,5 @@ route::rule
     ·                          ╰── this kind
  36 │     };
     ╰────
-  help: A `custom` rule's kind is the request's HTTP method: a token of
-        letters, digits and ``!#$%&'*+-.^_`|~`` (RFC 9110), and not `CONNECT`,
-        `TRACE` or `TRACK`, which browsers refuse.
+  help: Use an HTTP method name, such as `HEAD` or `OPTIONS`. Browsers refuse
+        to send `CONNECT`, `TRACE` and `TRACK`.

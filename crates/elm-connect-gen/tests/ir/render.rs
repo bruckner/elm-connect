@@ -74,16 +74,16 @@ fn help_names_options_as_each_front_end_writes_them() {
     // The setting for this method first, then the one for everything.
     assert!(
         plugin_help.contains(
-            "Pass `streaming_methods=chat.v1.Chat.Listen:skip` to leave this method out, or \
-             `streaming_methods=skip` to leave every streaming method out"
+            "leave this method out with `streaming_methods=chat.v1.Chat.Listen:skip`, or every \
+             streaming method with `streaming_methods=skip`"
         ),
         "{plugin_help}"
     );
     assert!(!plugin.contains("--streaming-methods"), "{plugin}");
     assert!(
         cli_help.contains(
-            "Pass `--streaming-methods chat.v1.Chat.Listen:skip` to leave this method out, or \
-             `--streaming-methods skip` to leave every streaming method out"
+            "leave this method out with `--streaming-methods chat.v1.Chat.Listen:skip`, or \
+             every streaming method with `--streaming-methods skip`"
         ),
         "{cli_help}"
     );

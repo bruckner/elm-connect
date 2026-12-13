@@ -42,8 +42,8 @@ route::rule
     · ╰──── in this rule
  24 │       }
     ╰────
-  help: A rule sets one of `get`, `put`, `post`, `delete` or `patch` to a path
-        template, or `custom` to a kind and a path.
+  help: Set one of `get`, `put`, `post`, `delete` or `patch` to a path, or
+        `custom` to a kind and a path.
 
 route::rule
 
@@ -58,9 +58,8 @@ route::rule
     · ╰──── nested here
  38 │           }
     ╰────
-  help: `google/api/http.proto` allows additional bindings one level deep
-        only. Move the nested bindings up into the rule's own
-        `additional_bindings`.
+  help: Move them into the rule's own `additional_bindings`. Bindings nest
+        only one level deep.
 
 naming::invalid_service
 
