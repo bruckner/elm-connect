@@ -44,9 +44,10 @@ pub fn pool(files: &[(&str, &str)]) -> DescriptorPool {
     compiler.descriptor_pool()
 }
 
-/// Builds the IR of `generate` among `files`.
+/// Builds the IR of `generate` among `files`; a failed build gives its
+/// errors alone.
 pub fn build(files: &[(&str, &str)], generate: &[&str]) -> Result<Vec<Package>, Diagnostics> {
-    ir::build(&pool(files), generate)
+    ir::build(&pool(files), generate).map_err(|failure| failure.errors)
 }
 
 /// Builds the IR of a single file, which must succeed.

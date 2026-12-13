@@ -28,7 +28,7 @@ use super::{
     ModuleName, Oneof, OneofVariant, Package, ScalarKind, Service, TypeName, TypeRef, WellKnown,
 };
 use super::{Counted, declaration, nesting};
-use crate::diagnostics::{Diagnostics, LineColSpan, Problem, Referrer, Site, Spans, tag};
+use crate::diagnostics::{Diagnostics, Failure, LineColSpan, Problem, Referrer, Site, Spans, tag};
 use crate::naming::{self, NameError};
 use crate::options::{
     Bytes, Codec, Int64, Options, Spelling, StreamingMethods, Targeted, UnboundMethods,
@@ -54,15 +54,16 @@ const WELL_KNOWN_PACKAGE: &str = "google.protobuf";
 /// skipped. Every method must be unary, and its request and response types
 /// are held to the same rule.
 ///
-/// On any error, returns every error found instead.
+/// On any error, returns every error found instead, with the warnings.
 ///
-/// This is [`build_with`] under the default options, without its
-/// warnings.
-pub fn build(pool: &DescriptorPool, generate: &[&str]) -> Result<Vec<Package>, Diagnostics> {
+/// This is [`build_with`] under the default options, without the
+/// warnings of a successful build.
+pub fn build(pool: &DescriptorPool, generate: &[&str]) -> Result<Vec<Package>, Failure> {
     build_with(pool, generate, &Options::default()).map(|built| built.packages)
 }
 
-/// A built IR, and what building it warned about.
+/// A built IR, and what building it warned about. A build that fails
+/// returns its warnings with its errors instead, in a [`Failure`].
 #[derive(Clone, Debug)]
 pub struct Built {
     /// One package per proto package, as [`build`] gives them.
@@ -80,12 +81,12 @@ pub struct Built {
 /// against what it renames (design §3.7), and `module_prefix` puts every
 /// generated module inside it (design §3.1).
 ///
-/// On any error, returns every error found instead.
+/// On any error, returns every error found instead, with the warnings.
 pub fn build_with(
     pool: &DescriptorPool,
     generate: &[&str],
     options: &Options,
-) -> Result<Built, Diagnostics> {
+) -> Result<Built, Failure> {
     build_with_imports(pool, generate, &[], options)
 }
 
@@ -96,13 +97,13 @@ pub fn build_with(
 /// declare what the requested packages refer to, and not for the other
 /// files of their packages (design §6).
 ///
-/// On any error, returns every error found instead.
+/// On any error, returns every error found instead, with the warnings.
 pub fn build_with_imports(
     pool: &DescriptorPool,
     generate: &[&str],
     imports: &[&str],
     options: &Options,
-) -> Result<Built, Diagnostics> {
+) -> Result<Built, Failure> {
     let mut builder = Builder {
         streaming_methods: options.streaming_methods.clone(),
         unbound_methods: options.unbound_methods.clone(),
@@ -247,7 +248,7 @@ pub fn build_with_imports(
     if errors.is_empty() {
         Ok(Built { packages, warnings })
     } else {
-        Err(errors)
+        Err(Failure { errors, warnings })
     }
 }
 
@@ -503,6 +504,14 @@ struct Builder {
     module_cases: HashMap<String, (String, Site)>,
     /// The generated modules reported for a segment Windows reserves.
     device_modules: HashSet<String>,
+    /// The packages and services whose rename was refused, leaving the
+    /// derived module name in its place.
+    refused_renames: HashSet<String>,
+    /// The generated modules an error of this run makes their element
+    /// give up: one reported as reserved, or a derived name a refused
+    /// rename left in place. They, and the modules inside them, get no
+    /// module-name warning ([`Builder::claim_module`]).
+    unwarned_modules: HashSet<String>,
     /// The generated modules in the runtime's namespaces, for the one
     /// warning that lists them.
     runtime_namespace: BTreeSet<String>,

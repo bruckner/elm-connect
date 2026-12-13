@@ -2115,9 +2115,11 @@ user past it, in its help text. An escape either generates the
 construct some other way or leaves it out; what it leaves out it
 reports as a warning (`services::streaming` for a method
 `streaming_methods` skips),
-which never fails the run: the CLI prints warnings to stderr, the
-protoc plugin likewise (protoc has no other channel for them), and the
-library returns them beside the files. Custom proto options spelling
+which never fails the run, and is reported whether the run succeeds or
+fails: in the run's report, which the CLI prints to stderr and the
+protoc plugin prints there too for a successful run (protoc has no
+other channel for it) and sends as its error for a failed one, and by
+the library beside the files, or beside the errors of a failed run. Custom proto options spelling
 the same escapes in the protos are on the roadmap. The entries
 below each say their escape, or "no escape yet".
 
@@ -4939,18 +4941,36 @@ value as two halves with its decimal text.
   would not compile, and an error at generation names the proto element
   and the escape where the Elm compiler's error would name neither.
   A diagnostic is an error, failing the run, or a warning, reporting
-  what an escape left out (§3.8) beside a successful run: rendered the
-  same way with miette's warning styling (`⚠`), printed to stderr by
-  both binaries (the plugin leaves the response's `error` unset), and
-  returned by the library as `Generated::warnings` beside
-  `Generated::files`.
+  what an escape left out (§3.8) without failing it: rendered the
+  same way with miette's warning styling (`⚠`), and returned by the
+  library as `Generated::warnings` beside `Generated::files`, or, for
+  a failed run, as `Failure::warnings` beside `Failure::errors`.
+  Warnings and errors are independent findings: a run reports every
+  warning it found whether or not it fails. Both binaries print a run's
+  problems as one report (`diagnostics::report`): one lead line for the
+  whole run, `elm-connect has 1 error and 2 warnings for the input
+  protos` (only the kinds present, errors first; the subject is the
+  input protos, the options, or both; an error's `×` when there is an
+  error, a warning's `⚠` otherwise), then the warnings under
+  `warnings:` and the errors under `errors:`, each section only when it
+  has a problem, each problem rendered on its own as the corpus shows
+  it. The errors come last, so that the end of the report is what
+  failed. The CLI prints a successful run's report when it has warnings
+  and a failed run's always, then the pointer to the catalogue; the
+  plugin prints a successful run's to stderr and sends a failed run's
+  whole report as the response's `error`, printing nothing else. A warning an error of
+  the same run causes is left out: a module inside a package module
+  reported as `naming::reserved_module`, or the derived name a refused
+  rename of a package or service leaves in place, gets no module-name
+  warning (`naming::runtime_namespace`, `naming::shadowing_module`).
 
 ## 7. Conformance
 
 The harness is `conformance/cases/` and the
 `conformance` test of `elm-connect-gen`, described in
-`conformance/README.md`. A case that generates pins its warnings, if
-any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
+`conformance/README.md`. A case pins its warnings, if any, in
+`expected/warnings.txt`, rendered as `diagnostics.txt` is, beside its
+modules or its `diagnostics.txt`.
 
 - `conformance/cases/<case>/input/*.proto` and `expected/*.elm`. A test
   regenerates and diffs, the patch of the version on each module's
@@ -4960,10 +4980,11 @@ any, in `expected/warnings.txt`, rendered as `diagnostics.txt` is.
 - The plugin replays the corpus as protoc runs it
   (`crates/protoc-gen-elm-connect/tests/plugin.rs`): the built binary is
   sent each case's `CodeGeneratorRequest` on stdin, and its response must
-  carry the expected modules, or the problems in `error`, with warnings
-  on stderr. protoc sends no sources, so its rendering names the proto
-  elements; it is compared with the generator's own without sources and,
-  by problem code, with `diagnostics.txt` and `warnings.txt`.
+  carry the expected modules, or the errors in `error`, and its stderr
+  the warnings either way. protoc sends no sources, so its rendering
+  names the proto elements; it is compared with the generator's own
+  without sources and, by problem code, with `diagnostics.txt` and
+  `warnings.txt`.
 - Route fixtures: a JSON file of `(template, request) → (path, query,
   body)` expectations, checked against the generator's parser. A
   server-side implementation can consume the same file, so the two

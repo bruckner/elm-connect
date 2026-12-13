@@ -1,0 +1,20 @@
+types::deep_nesting
+
+  ⚠ The message `depth.v1.Level0` holds messages nested 102 deep:
+  │ `depth.v1.Level0`, `depth.v1.Level1`, `depth.v1.Level2`, …,
+  │ `depth.v1.Level99`, `depth.v1.Level100`, `depth.v1.Level101`.
+    ╭─[depth.proto:10:9]
+  9 │ // Level1 holds it 100 down, within it.
+ 10 │ message Level0 {
+    ·         ───┬──
+    ·            ╰── the chain starts here
+ 11 │   string name = 1;
+    ╰────
+  help: Most protobuf runtimes refuse to parse a message nested more than 100
+        deep, so a server or client on one of them fails on a message that
+        fills this chain. elm-connect's reads count only the messages that
+        reach something that nests (a message on a cycle of references, a
+        `Value`, `Struct` or `ListValue`, or an `Any`), and none of this
+        chain's messages does, so they read it to its end; a chain deep enough
+        overflows the JavaScript stack. Shorten the chain to 100 messages:
+        merge levels into one message, or hold the deep part as `bytes`.

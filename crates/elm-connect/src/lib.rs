@@ -435,14 +435,14 @@ fn first_statement(source: &str, keyword: &str) -> Option<(String, LineColSpan)>
 /// [`Compiled::include_imports`]).
 ///
 /// Problems in the protos come back as one `Report` whose snippets point
-/// into the proto sources; the warnings of a successful run carry their
-/// snippets too.
+/// into the proto sources, with the run's warnings beside it in the
+/// [`Failure`]; the warnings of a successful run carry their snippets too.
 pub fn generate(
     files: &[PathBuf],
     includes: &[PathBuf],
     include_imports: bool,
     options: &Options,
-) -> Result<Generated, Report> {
+) -> Result<Generated, Failure> {
     let mut compiled = compile(files, includes)?;
     if include_imports {
         compiled.include_imports();
@@ -457,9 +457,36 @@ pub fn generate(
                 .attach_sources(&compiled.sources, Columns::Bytes);
             Ok(generated)
         }
-        Err(mut diagnostics) => {
-            diagnostics.attach_sources(&compiled.sources, Columns::Bytes);
-            Err(Report::new(diagnostics))
+        Err(elm_connect_gen::Failure {
+            mut errors,
+            mut warnings,
+        }) => {
+            errors.attach_sources(&compiled.sources, Columns::Bytes);
+            warnings.attach_sources(&compiled.sources, Columns::Bytes);
+            Err(Failure {
+                report: Report::new(errors),
+                warnings,
+            })
+        }
+    }
+}
+
+/// Why [`generate`] failed: the report of what failed it, and the warnings
+/// the run found besides, which are none when it failed before generating
+/// (the protos did not compile).
+#[derive(Debug)]
+pub struct Failure {
+    /// What failed the run.
+    pub report: Report,
+    /// The warnings, which did not.
+    pub warnings: Diagnostics,
+}
+
+impl From<Report> for Failure {
+    fn from(report: Report) -> Self {
+        Failure {
+            report,
+            warnings: Diagnostics::new(),
         }
     }
 }

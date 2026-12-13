@@ -8,9 +8,9 @@
 //! requested, though one of a requested package is generated with it) and
 //! `expected/`, holding either the Elm modules generated
 //! from the input, at their module paths, or `diagnostics.txt`, the
-//! narrow rendering of the problems generating reports instead. Beside the
-//! modules, `warnings.txt` is the narrow rendering of the warnings a
-//! successful run reports, present exactly when there are some. An
+//! narrow rendering of the errors generating reports instead. Beside
+//! either, `warnings.txt` is the narrow rendering of the warnings the run
+//! reports, present exactly when there are some. An
 //! optional `options.txt` holds the generator's options as a protoc plugin
 //! parameter.
 //!
@@ -41,22 +41,25 @@ use common::{
 };
 use similar::TextDiff;
 
-/// What a successful run of the generator over a case gives.
+/// What a run of the generator over a case gives.
 struct Run {
-    files: Vec<GeneratedFile>,
+    /// The files, or the narrow rendering of the errors, with the proto
+    /// sources attached.
+    files: Result<Vec<GeneratedFile>, String>,
     /// The narrow rendering of the warnings, with the proto sources
     /// attached; empty for none.
     warnings: String,
 }
 
-/// What generating a case's input gives: the files and warnings, or the
-/// narrow rendering of the problems, with the proto sources attached; the
-/// problems in its `options.txt`, if it has any, instead.
+/// What generating a case's input gives: the files or the errors, and the
+/// warnings, each rendered narrow with the proto sources attached; the
+/// problems in its `options.txt`, if it has any, instead, with no
+/// warnings.
 /// Protos in the case's optional `include/` can be imported but are not
 /// requested; those of a requested package are generated with it. The
 /// case's `options.txt`, if any, sets the generator's
 /// options.
-fn run_generator(case: &Path) -> Result<Run, String> {
+fn run_generator(case: &Path) -> Run {
     let Compiled {
         compiler,
         names,
@@ -64,6 +67,9 @@ fn run_generator(case: &Path) -> Result<Run, String> {
     } = compile_case(case);
     let generate_set: Vec<&str> = names.iter().map(String::as_str).collect();
     let render = |mut diagnostics: Diagnostics| {
+        if diagnostics.is_empty() {
+            return String::new();
+        }
         let mut sources = HashMap::new();
         for dir in &include_paths {
             for name in protos(dir) {
@@ -74,17 +80,24 @@ fn run_generator(case: &Path) -> Result<Run, String> {
         diagnostics.attach_sources(&sources, Columns::Bytes);
         render_narrow(&diagnostics)
     };
-    let options = case_options(case).map_err(render)?;
+    let options = match case_options(case) {
+        Ok(options) => options,
+        Err(problems) => {
+            return Run {
+                files: Err(render(problems)),
+                warnings: String::new(),
+            };
+        }
+    };
     match generate(&compiler.descriptor_pool(), &generate_set, &options) {
-        Ok(generated) => Ok(Run {
-            files: generated.files,
-            warnings: if generated.warnings.is_empty() {
-                String::new()
-            } else {
-                render(generated.warnings)
-            },
-        }),
-        Err(diagnostics) => Err(render(diagnostics)),
+        Ok(generated) => Run {
+            files: Ok(generated.files),
+            warnings: render(generated.warnings),
+        },
+        Err(failure) => Run {
+            files: Err(render(failure.errors)),
+            warnings: render(failure.warnings),
+        },
     }
 }
 
@@ -107,15 +120,15 @@ fn unified_diff(path: &str, expected: &str, actual: &str) -> String {
 /// `warnings.txt`, which is absent when there are none. Blessing rewrites
 /// `expected/` instead.
 fn check_golden(case: &Path, bless: bool) -> Result<(), String> {
-    let run = run_generator(case).map_err(|rendered| {
+    let run = run_generator(case);
+    let files = run.files.map_err(|rendered| {
         format!(
             "generating failed; to expect that, put an empty expected/{DIAGNOSTICS} in the \
              case and bless it:\n{rendered}"
         )
     })?;
     let expected_dir = case.join("expected");
-    let generated: BTreeMap<String, String> = run
-        .files
+    let generated: BTreeMap<String, String> = files
         .into_iter()
         .map(|file| (file.path, placeholder_header(&file.content)))
         .collect();
@@ -127,12 +140,8 @@ fn check_golden(case: &Path, bless: bool) -> Result<(), String> {
             (path, text)
         })
         .collect();
-    let warnings_path = expected_dir.join(WARNINGS);
-    let expected_warnings = match fs::read_to_string(&warnings_path) {
-        Ok(text) => Some(text),
-        Err(e) if e.kind() == ErrorKind::NotFound => None,
-        Err(e) => panic!("read {}: {e}", warnings_path.display()),
-    };
+    let mut problems = Vec::new();
+    check_warnings(&expected_dir, &run.warnings, bless, &mut problems);
     if bless {
         for path in expected.keys().filter(|p| !generated.contains_key(*p)) {
             fs::remove_file(expected_dir.join(path)).expect("remove a stale expected file");
@@ -143,16 +152,8 @@ fn check_golden(case: &Path, bless: bool) -> Result<(), String> {
                 .expect("create an expected directory");
             fs::write(&target, content).expect("write an expected file");
         }
-        if run.warnings.is_empty() {
-            if expected_warnings.is_some() {
-                fs::remove_file(&warnings_path).expect("remove a stale warnings.txt");
-            }
-        } else {
-            fs::write(&warnings_path, &run.warnings).expect("write warnings.txt");
-        }
         return Ok(());
     }
-    let mut problems = Vec::new();
     for path in expected.keys().filter(|p| !generated.contains_key(*p)) {
         problems.push(format!("expected/{path} is not generated"));
     }
@@ -163,20 +164,6 @@ fn check_golden(case: &Path, bless: bool) -> Result<(), String> {
             Some(_) => {}
         }
     }
-    match (expected_warnings, run.warnings.is_empty()) {
-        (None, true) => {}
-        (None, false) => problems.push(format!(
-            "generating warns, but expected/{WARNINGS} is absent:\n{}",
-            run.warnings
-        )),
-        (Some(_), true) => problems.push(format!(
-            "expected/{WARNINGS} is present, but generating does not warn"
-        )),
-        (Some(want), false) if want != run.warnings => {
-            problems.push(unified_diff(WARNINGS, &want, &run.warnings));
-        }
-        (Some(_), false) => {}
-    }
     if problems.is_empty() {
         Ok(())
     } else {
@@ -184,12 +171,49 @@ fn check_golden(case: &Path, bless: bool) -> Result<(), String> {
     }
 }
 
+/// The expected `warnings.txt` in `expected_dir` is `warnings`, a run's
+/// rendered warnings, and is absent when that is empty; a mismatch is
+/// pushed onto `problems`. Blessing writes or removes the file instead.
+fn check_warnings(expected_dir: &Path, warnings: &str, bless: bool, problems: &mut Vec<String>) {
+    let path = expected_dir.join(WARNINGS);
+    let expected = match fs::read_to_string(&path) {
+        Ok(text) => Some(text),
+        Err(e) if e.kind() == ErrorKind::NotFound => None,
+        Err(e) => panic!("read {}: {e}", path.display()),
+    };
+    if bless {
+        if warnings.is_empty() {
+            if expected.is_some() {
+                fs::remove_file(&path).expect("remove a stale warnings.txt");
+            }
+        } else {
+            fs::write(&path, warnings).expect("write warnings.txt");
+        }
+        return;
+    }
+    match (expected, warnings.is_empty()) {
+        (None, true) => {}
+        (None, false) => problems.push(format!(
+            "generating warns, but expected/{WARNINGS} is absent:\n{warnings}"
+        )),
+        (Some(_), true) => problems.push(format!(
+            "expected/{WARNINGS} is present, but generating does not warn"
+        )),
+        (Some(want), false) if want != warnings => {
+            problems.push(unified_diff(WARNINGS, &want, warnings));
+        }
+        (Some(_), false) => {}
+    }
+}
+
 /// Generating `case` fails, rendering exactly its expected
-/// `diagnostics.txt`. Blessing rewrites that file instead.
+/// `diagnostics.txt`, and warns exactly its `warnings.txt`, or not at all
+/// when it has none. Blessing rewrites those files instead.
 fn check_diagnostics(case: &Path, bless: bool) -> Result<(), String> {
-    let rendered = match run_generator(case) {
-        Ok(run) => {
-            let paths: Vec<_> = run.files.into_iter().map(|file| file.path).collect();
+    let run = run_generator(case);
+    let rendered = match run.files {
+        Ok(files) => {
+            let paths: Vec<_> = files.into_iter().map(|file| file.path).collect();
             return Err(format!(
                 "expected problems, but generating succeeded with {}",
                 paths.join(", ")
@@ -197,16 +221,22 @@ fn check_diagnostics(case: &Path, bless: bool) -> Result<(), String> {
         }
         Err(rendered) => rendered,
     };
-    let path = case.join("expected").join(DIAGNOSTICS);
+    let expected_dir = case.join("expected");
+    let mut problems = Vec::new();
+    check_warnings(&expected_dir, &run.warnings, bless, &mut problems);
+    let path = expected_dir.join(DIAGNOSTICS);
     if bless {
         fs::write(&path, &rendered).expect("write diagnostics.txt");
         return Ok(());
     }
     let want = fs::read_to_string(&path).expect("read diagnostics.txt");
-    if want == rendered {
+    if want != rendered {
+        problems.push(unified_diff(DIAGNOSTICS, &want, &rendered));
+    }
+    if problems.is_empty() {
         Ok(())
     } else {
-        Err(unified_diff(DIAGNOSTICS, &want, &rendered))
+        Err(problems.join("\n"))
     }
 }
 
@@ -445,6 +475,48 @@ fn warnings_compare_and_bless() {
     let report = check_golden(&case, false).expect_err("the warning is gone");
     assert!(report.contains("does not warn"), "{report}");
     check_golden(&case, true).expect("blessing passes");
+    assert!(!warnings.exists(), "blessing removes a stale warnings.txt");
+}
+
+/// A failing case's warnings on a throwaway case: blessing writes them
+/// beside `diagnostics.txt`, a case that loses its `warnings.txt` fails,
+/// and blessing removes the file once the run stops warning.
+#[test]
+fn diagnostics_cases_pin_their_warnings() {
+    let case = Path::new(env!("CARGO_TARGET_TMPDIR")).join("conformance-failing-warnings-case");
+    let _ = fs::remove_dir_all(&case);
+    fs::create_dir_all(case.join("input")).expect("create input");
+    fs::create_dir_all(case.join("expected")).expect("create expected");
+    fs::write(
+        case.join(OPTIONS),
+        "streaming_methods=feed.v1.Feed.Watch:skip\n",
+    )
+    .expect("write options.txt");
+    let source = "syntax = \"proto3\";\n\npackage feed.v1;\n\nmessage Item {}\n\n\
+                  service Feed {\n  rpc Watch(Item) returns (stream Item);\n  \
+                  rpc Talk(stream Item) returns (stream Item);\n}\n";
+    fs::write(case.join("input/feed.proto"), source).expect("write input");
+    fs::write(case.join("expected").join(DIAGNOSTICS), "").expect("write diagnostics.txt");
+    let warnings = case.join("expected").join(WARNINGS);
+
+    check_diagnostics(&case, true).expect("blessing passes");
+    let errors = fs::read_to_string(case.join("expected").join(DIAGNOSTICS)).expect("blessed");
+    assert!(errors.contains("`feed.v1.Feed.Talk`"), "{errors}");
+    assert!(!errors.contains("`feed.v1.Feed.Watch`"), "{errors}");
+    let blessed = fs::read_to_string(&warnings).expect("read warnings.txt");
+    assert!(blessed.starts_with("services::streaming\n"), "{blessed}");
+    assert!(blessed.contains("`feed.v1.Feed.Watch`"), "{blessed}");
+    check_diagnostics(&case, false).expect("the blessed output matches");
+
+    fs::remove_file(&warnings).expect("remove warnings.txt");
+    let report = check_diagnostics(&case, false).expect_err("the warning is unexpected");
+    assert!(report.contains("warnings.txt is absent"), "{report}");
+
+    fs::write(case.join(OPTIONS), "").expect("clear options.txt");
+    fs::write(&warnings, &blessed).expect("restore warnings.txt");
+    let report = check_diagnostics(&case, false).expect_err("the warning is gone");
+    assert!(report.contains("does not warn"), "{report}");
+    check_diagnostics(&case, true).expect("blessing passes");
     assert!(!warnings.exists(), "blessing removes a stale warnings.txt");
 }
 

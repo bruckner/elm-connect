@@ -20,7 +20,9 @@ impl Builder {
     /// differs from it only in case, since its file is then the same file
     /// on a file system that ignores case. A module in the runtime's
     /// namespaces is noted for their warning, and one an application's
-    /// elm/* package has is warned of.
+    /// elm/* package has is warned of, unless an error of this run
+    /// already makes the element give that name up: a warning such an
+    /// error causes is left out, as noise beside it.
     pub(super) fn claim_module(&mut self, module: &ModuleName, origin: Origin, proto: &str) {
         let name = module.to_string();
         let escapes = format!(
@@ -50,6 +52,7 @@ impl Builder {
             return;
         }
         if let Some(owner) = naming::reserved_module(&name) {
+            self.unwarned_modules.insert(name.clone());
             let site = Site {
                 label: format!("{} becomes `{name}`", origin.what),
                 ..origin.site
@@ -63,10 +66,22 @@ impl Builder {
             ));
             return;
         }
-        if naming::in_runtime_namespace(&name) {
+        // The name a refused rename left in place is one the rename was
+        // to replace, and a module inside a package module that is
+        // reported as reserved or so left moves with it: what the warnings
+        // below would say of either goes once the error is fixed. Another
+        // package's module is its own, wherever its name sits.
+        let parent = name.rsplit_once('.').map(|(parent, _)| parent);
+        let inside_unwarned = !self.generated.contains(proto)
+            && parent.is_some_and(|parent| self.unwarned_modules.contains(parent));
+        let unwarned = self.refused_renames.contains(proto) || inside_unwarned;
+        if unwarned {
+            self.unwarned_modules.insert(name.clone());
+        }
+        if !unwarned && naming::in_runtime_namespace(&name) {
             self.runtime_namespace.insert(name.clone());
         }
-        if let Some(owner) = naming::shadowed_module(&name) {
+        if !unwarned && let Some(owner) = naming::shadowed_module(&name) {
             let site = Site {
                 label: format!("{} becomes `{name}`", origin.what),
                 ..origin.site.clone()

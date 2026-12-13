@@ -11,12 +11,12 @@
 //! proto elements by their full names.
 //!
 //! Most problems are errors, which fail the run. A few are warnings,
-//! reported beside a successful run: what an option told the generator to
-//! leave out (`streaming_methods=skip`), so the omission is never silent, a
-//! module name that compiles but is a risk to the application (one in the
-//! runtime's namespaces, or one an elm/* package has), two HTTP
-//! bindings that match the same requests, and messages nested deeper than
-//! most protobuf runtimes read.
+//! reported whether the run succeeds or fails: what an option told the
+//! generator to leave out (`streaming_methods=skip`), so the omission is
+//! never silent, a module name that compiles but is a risk to the
+//! application (one in the runtime's namespaces, or one an elm/* package
+//! has), two HTTP bindings that match the same requests, and messages
+//! nested deeper than most protobuf runtimes read.
 
 mod field_names;
 mod spans;
@@ -341,8 +341,8 @@ impl Problem {
         self.code
     }
 
-    /// Whether this is a warning, which a successful run reports beside its
-    /// output, rather than an error, which fails the run.
+    /// Whether this is a warning, which a run reports without failing,
+    /// rather than an error, which fails the run.
     pub fn is_warning(&self) -> bool {
         self.warning
     }
@@ -2439,13 +2439,25 @@ impl Diagnostic for Elsewhere {
     }
 }
 
-/// Every problem a run found, in the order found. A run that returns
-/// `Diagnostics` as its error has at least one, and only errors; the
-/// warnings of a successful run come back as `Diagnostics` of warnings
-/// alone.
+/// Problems a run found, in the order found. A run that fails returns its
+/// errors and its warnings as two of these, in a [`Failure`]; a run that
+/// succeeds returns its warnings as one.
 #[derive(Clone, Debug, Default)]
 pub struct Diagnostics {
     problems: Vec<Problem>,
+}
+
+/// What a failed run gives: the errors that failed it, at least one, and
+/// the warnings it found besides, each in the order found. The two are
+/// independent findings: a warning says the same beside an error as it
+/// would beside a successful run, and only the errors decide that the run
+/// failed. Both binaries print the warnings first and the errors last.
+#[derive(Clone, Debug)]
+pub struct Failure {
+    /// The errors, which failed the run.
+    pub errors: Diagnostics,
+    /// The warnings, which did not.
+    pub warnings: Diagnostics,
 }
 
 impl Diagnostics {
@@ -2486,20 +2498,6 @@ impl Diagnostics {
     /// Whether every problem is a warning (and so does any vacuously).
     fn all_warnings(&self) -> bool {
         self.problems.iter().all(Problem::is_warning)
-    }
-
-    /// What the problems are in, for the header: the protos, the options,
-    /// or both.
-    fn subject(&self) -> &'static str {
-        let options = |problem: &Problem| problem.code.as_str().starts_with("options::");
-        match (
-            self.problems.iter().any(options),
-            self.problems.iter().all(options),
-        ) {
-            (true, true) => "the options",
-            (true, false) => "the protos and the options",
-            (false, _) => "the protos",
-        }
     }
 
     /// Has every problem without source text name its sites'
@@ -2549,13 +2547,7 @@ impl<'a> IntoIterator for &'a Diagnostics {
 
 impl fmt::Display for Diagnostics {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let subject = self.subject();
-        match (self.all_warnings(), self.problems.len()) {
-            (true, 1) => write!(f, "elm-connect has a warning about {subject}"),
-            (true, n) => write!(f, "elm-connect has {n} warnings about {subject}"),
-            (false, 1) => write!(f, "elm-connect found a problem in {subject}"),
-            (false, n) => write!(f, "elm-connect found {n} problems in {subject}"),
-        }
+        f.write_str(&lead(&self.problems))
     }
 }
 
@@ -2576,6 +2568,96 @@ impl Diagnostic for Diagnostics {
                 .iter()
                 .map(|problem| problem as &dyn Diagnostic),
         ))
+    }
+}
+
+/// The line that opens a run's report: `elm-connect has 1 error and 2
+/// warnings for the input protos`. It counts the errors, then the
+/// warnings, naming only the kinds present, and says what the problems
+/// are in: the input protos, the options, or both.
+fn lead<'a>(problems: impl IntoIterator<Item = &'a Problem>) -> String {
+    let (mut errors, mut warnings, mut options, mut protos) = (0, 0, false, false);
+    for problem in problems {
+        if problem.is_warning() {
+            warnings += 1;
+        } else {
+            errors += 1;
+        }
+        if problem.code.as_str().starts_with("options::") {
+            options = true;
+        } else {
+            protos = true;
+        }
+    }
+    let count = |n: usize, one: &str| match n {
+        1 => format!("1 {one}"),
+        n => format!("{n} {one}s"),
+    };
+    let counts = match (errors, warnings) {
+        (0, w) => count(w, "warning"),
+        (e, 0) => count(e, "error"),
+        (e, w) => format!("{} and {}", count(e, "error"), count(w, "warning")),
+    };
+    let subject = match (protos, options) {
+        (true, true) => "the input protos and the options",
+        (false, true) => "the options",
+        _ => "the input protos",
+    };
+    format!("elm-connect has {counts} for {subject}")
+}
+
+/// A run's report: one lead line ([`lead`]) for the whole run, then the
+/// warnings under `warnings:` and the errors under `errors:`, each section
+/// only when it has a problem. The errors come last, so that the end of
+/// the report is what failed the run. `render` renders one diagnostic,
+/// the lead or a problem, as the front end renders them: the CLI with
+/// its terminal's handler, the plugin with [`render_narrow_one`].
+pub fn report(
+    errors: &Diagnostics,
+    warnings: &Diagnostics,
+    render: impl Fn(&dyn Diagnostic) -> String,
+) -> String {
+    let lead = Lead {
+        text: lead(errors.iter().chain(warnings)),
+        failed: !errors.is_empty(),
+    };
+    let mut parts = vec![render(&lead).trim_end().to_owned()];
+    for (head, problems) in [("warnings:", warnings), ("errors:", errors)] {
+        if !problems.is_empty() {
+            parts.push(head.to_owned());
+            parts.extend(
+                problems
+                    .iter()
+                    .map(|problem| render(problem).trim_end().to_owned()),
+            );
+        }
+    }
+    parts.join("\n\n") + "\n"
+}
+
+/// The lead line of a run's report, rendered as an error when the run
+/// failed and as a warning otherwise.
+#[derive(Debug)]
+struct Lead {
+    text: String,
+    failed: bool,
+}
+
+impl fmt::Display for Lead {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.text)
+    }
+}
+
+impl std::error::Error for Lead {}
+
+impl Diagnostic for Lead {
+    fn severity(&self) -> Option<Severity> {
+        Some(if self.failed {
+            Severity::Error
+        } else {
+            Severity::Warning
+        })
     }
 }
 
@@ -2646,27 +2728,121 @@ fn did_you_mean(suggestion: Option<&str>) -> String {
 /// The width [`render_narrow`] wraps at.
 pub const NARROW_WIDTH: usize = 80;
 
-/// Renders every problem with miette's graphical handler, without colour
-/// or links, wrapped at [`NARROW_WIDTH`] columns, without trailing
-/// whitespace, separated by blank lines. The output depends only on the
-/// diagnostics, not on the terminal, so tests can pin it.
+/// Renders every problem with miette's graphical handler, as
+/// [`render_narrow_one`] does, separated by blank lines.
 pub fn render_narrow(diagnostics: &Diagnostics) -> String {
+    let rendered: Vec<String> = diagnostics
+        .iter()
+        .map(|problem| render_narrow_one(problem))
+        .collect();
+    rendered.join("\n")
+}
+
+/// Renders one diagnostic with miette's graphical handler, without colour
+/// or links, wrapped at [`NARROW_WIDTH`] columns, without trailing
+/// whitespace. The output depends only on the diagnostic, not on the
+/// terminal, so tests can pin it.
+pub fn render_narrow_one(diagnostic: &dyn Diagnostic) -> String {
     let handler = GraphicalReportHandler::new_themed(GraphicalTheme::unicode_nocolor())
         .with_width(NARROW_WIDTH)
         .with_links(false)
         .with_urls(false);
-    let rendered: Vec<String> = diagnostics
-        .iter()
-        .map(|problem| {
-            let mut out = String::new();
-            handler
-                .render_report(&mut out, problem)
-                .expect("rendering into a String cannot fail");
-            // miette pads some lines (a related note's `Advice: ` header)
-            // with trailing spaces, which are noise in a pinned file.
-            let lines: Vec<&str> = out.trim_end().lines().map(str::trim_end).collect();
-            lines.join("\n") + "\n"
-        })
-        .collect();
-    rendered.join("\n")
+    let mut out = String::new();
+    handler
+        .render_report(&mut out, diagnostic)
+        .expect("rendering into a String cannot fail");
+    // miette pads some lines (a related note's `Advice: ` header)
+    // with trailing spaces, which are noise in a pinned file.
+    let lines: Vec<&str> = out.trim_end().lines().map(str::trim_end).collect();
+    lines.join("\n") + "\n"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn of(problems: Vec<Problem>) -> Diagnostics {
+        Diagnostics { problems }
+    }
+
+    fn file() -> Problem {
+        Problem::unknown_file("a.proto")
+    }
+
+    fn option() -> Problem {
+        Problem::unknown_option("int_64", &["int64"])
+    }
+
+    fn warning() -> Problem {
+        Problem::runtime_namespace(&["Proto.A".into()], "module_prefix=<Elm module>", "rename")
+    }
+
+    fn narrow(errors: Vec<Problem>, warnings: Vec<Problem>) -> String {
+        report(&of(errors), &of(warnings), render_narrow_one)
+    }
+
+    #[test]
+    fn the_lead_counts_each_kind_and_names_the_subject() {
+        let lead = |errors, warnings| narrow(errors, warnings).lines().next().unwrap().to_owned();
+        assert_eq!(
+            lead(vec![file()], vec![]),
+            "  × elm-connect has 1 error for the input protos"
+        );
+        assert_eq!(
+            lead(vec![file(), file()], vec![]),
+            "  × elm-connect has 2 errors for the input protos"
+        );
+        assert_eq!(
+            lead(vec![], vec![warning()]),
+            "  ⚠ elm-connect has 1 warning for the input protos"
+        );
+        assert_eq!(
+            lead(vec![], vec![warning(), warning()]),
+            "  ⚠ elm-connect has 2 warnings for the input protos"
+        );
+        assert_eq!(
+            lead(vec![file()], vec![warning(), warning()]),
+            "  × elm-connect has 1 error and 2 warnings for the input protos"
+        );
+        assert_eq!(
+            lead(vec![file(), file()], vec![warning()]),
+            "  × elm-connect has 2 errors and 1 warning for the input protos"
+        );
+        assert_eq!(
+            lead(vec![option()], vec![]),
+            "  × elm-connect has 1 error for the options"
+        );
+        assert_eq!(
+            lead(vec![option()], vec![warning()]),
+            "  × elm-connect has 1 error and 1 warning for the input protos and the options"
+        );
+    }
+
+    #[test]
+    fn the_report_puts_its_warnings_and_then_its_errors_under_sub_heads() {
+        let both = narrow(vec![file()], vec![warning()]);
+        let expected = format!(
+            "  × elm-connect has 1 error and 1 warning for the input protos\n\nwarnings:\n\n{}\nerrors:\n\n{}",
+            render_narrow_one(&warning()),
+            render_narrow_one(&file())
+        );
+        assert_eq!(both, expected);
+        assert!(
+            !both.contains("Warning:") && !both.contains("Error:"),
+            "{both}"
+        );
+
+        let errors = narrow(vec![file()], vec![]);
+        assert!(
+            errors.contains("\n\nerrors:\n\ninput::unknown_file\n"),
+            "{errors}"
+        );
+        assert!(!errors.contains("warnings:"), "{errors}");
+        let warnings = narrow(vec![], vec![warning()]);
+        assert!(
+            warnings.contains("\n\nwarnings:\n\nnaming::runtime_namespace\n"),
+            "{warnings}"
+        );
+        assert!(!warnings.contains("errors:"), "{warnings}");
+    }
 }

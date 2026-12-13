@@ -2,13 +2,14 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand};
-use elm_connect_gen::diagnostics::Diagnostics;
+use elm_connect::Failure;
+use elm_connect_gen::diagnostics::{self, Diagnostics};
 use elm_connect_gen::naming::REPOSITORY_FILES;
 use elm_connect_gen::{
     Bytes, Codec, Generated, Int64, ModuleName, Options, Setting, Spelling, StreamingMethods,
     Targetable, Targeted, UnboundMethods, UnknownEnums, UnknownFields, UnknownJsonFields,
 };
-use miette::Report;
+use miette::{Diagnostic, MietteHandler, Report, ReportHandler};
 
 /// What the top-level help says after the commands: where to start.
 fn start_here() -> String {
@@ -293,8 +294,9 @@ impl GenArgs {
         command
     }
 
-    /// Generates as the flags say, printing any warnings to stderr.
-    fn generate(&self) -> miette::Result<Generated> {
+    /// Generates as the flags say, printing the run's report to stderr
+    /// when it succeeds with warnings; a failure's report is `main`'s.
+    fn generate(&self) -> Result<Generated, Failure> {
         let generated = elm_connect::generate(
             &self.files,
             &self.includes,
@@ -302,7 +304,7 @@ impl GenArgs {
             &self.options()?,
         )?;
         if !generated.warnings.is_empty() {
-            eprintln!("{:?}", Report::new(generated.warnings.clone()));
+            eprintln!("{}", shown(&Diagnostics::new(), &generated.warnings));
         }
         Ok(generated)
     }
@@ -382,6 +384,24 @@ fn diagnostics_pointer() -> String {
     )
 }
 
+/// A run's report ([`diagnostics::report`]), its lead and each problem
+/// rendered as miette renders a report on this terminal.
+fn shown(errors: &Diagnostics, warnings: &Diagnostics) -> String {
+    let handler = MietteHandler::new();
+    diagnostics::report(errors, warnings, |diagnostic| {
+        format!("{:?}", Rendered(diagnostic, &handler))
+    })
+}
+
+/// A diagnostic as `handler` renders it.
+struct Rendered<'a>(&'a dyn Diagnostic, &'a MietteHandler);
+
+impl std::fmt::Debug for Rendered<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.1.debug(self.0, f)
+    }
+}
+
 fn main() -> ExitCode {
     let (result, error_status) = match Cli::parse().command {
         Command::Gen(args) => (generate(&args), ExitCode::FAILURE),
@@ -391,12 +411,12 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
     };
-    result.unwrap_or_else(|report| {
-        // Problems render each under its own `Error:`, below a header
-        // counting them, with a pointer to the catalogue of their codes;
+    result.unwrap_or_else(|Failure { report, warnings }| {
+        // Problems are the run's report, its warnings and then its errors
+        // under one lead, with a pointer to the catalogue of their codes;
         // any other failure is one error, named here.
-        if report.downcast_ref::<Diagnostics>().is_some() {
-            eprintln!("{report:?}");
+        if let Some(errors) = report.downcast_ref::<Diagnostics>() {
+            eprintln!("{}", shown(errors, &warnings));
             eprintln!("{}", diagnostics_pointer());
         } else {
             eprintln!("Error: {report:?}");
@@ -407,7 +427,7 @@ fn main() -> ExitCode {
 
 /// `gen`: writes the modules, lists them on stdout, and says on stderr
 /// how many were written and which stale files remain beside them.
-fn generate(args: &GenArgs) -> miette::Result<ExitCode> {
+fn generate(args: &GenArgs) -> Result<ExitCode, Failure> {
     let generated = args.generate()?;
     let written = elm_connect::write(&generated.files, &args.out)?;
     for path in &written {
@@ -430,7 +450,7 @@ fn generate(args: &GenArgs) -> miette::Result<ExitCode> {
 }
 
 /// `check`: prints what drifted, exiting 1 if anything did.
-fn check(args: &GenArgs) -> miette::Result<ExitCode> {
+fn check(args: &GenArgs) -> Result<ExitCode, Failure> {
     let generated = args.generate()?;
     let check = elm_connect::check(&generated.files, &args.out)?;
     print!("{}", check.render(&args.gen_command()));
@@ -731,20 +751,20 @@ mod tests {
     fn a_proto_renamed_twice_is_a_problem_in_the_options() {
         let args = gen_args(&["--rename", "a.B:C", "--rename", "a.B:D"]).expect("parses");
         let report = args.options().expect_err("a.B is renamed twice");
-        let handler =
-            miette::GraphicalReportHandler::new_themed(miette::GraphicalTheme::unicode_nocolor());
-        let mut rendered = String::new();
-        handler
-            .render_report(&mut rendered, report.as_ref())
-            .expect("rendering into a String cannot fail");
+        let errors = report
+            .downcast_ref::<Diagnostics>()
+            .expect("the options' problems");
+        let rendered = shown(errors, &Diagnostics::new());
         assert!(
-            rendered.contains("elm-connect found a problem in the options"),
+            rendered.contains("elm-connect has 1 error for the options\n"),
             "{rendered}"
         );
         assert!(
-            rendered.contains("Error: options::duplicate_option"),
+            rendered.contains("\n\nerrors:\n\noptions::duplicate_option\n"),
             "{rendered}"
         );
+        assert!(!rendered.contains("warnings:"), "{rendered}");
+        assert!(!rendered.contains("Error:"), "{rendered}");
         assert!(
             rendered.contains("rename `a.B` more than once"),
             "{rendered}"

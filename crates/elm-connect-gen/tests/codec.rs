@@ -1261,8 +1261,9 @@ fn the_codec_round_trips_are_written() {
         written.push(path);
     };
     for set in &SETS {
-        let generated = generate(&pool, &PROTOS, &set.options())
-            .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d)));
+        let generated = generate(&pool, &PROTOS, &set.options()).unwrap_or_else(|d| {
+            panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d.errors))
+        });
         for module in &generated.files {
             let path = format!("tests/{}", module.path);
             assert!(
@@ -1278,7 +1279,7 @@ fn the_codec_round_trips_are_written() {
     ))
     .expect("valid options");
     let generated = generate(&older_pool(&pool), &PROTOS, &older)
-        .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d)));
+        .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d.errors)));
     for module in &generated.files {
         emit(format!("tests/{}", module.path), &module.content);
     }

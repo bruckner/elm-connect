@@ -15,7 +15,7 @@ use crate::common::{pool, render};
 fn warnings(files: &[(&str, &str)]) -> Vec<Problem> {
     let names: Vec<&str> = files.iter().map(|(name, _)| *name).collect();
     let built = ir::build_with(&pool(files), &names, &Options::default())
-        .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d)));
+        .unwrap_or_else(|d| panic!("{}", elm_connect_gen::diagnostics::render_narrow(&d.errors)));
     built
         .warnings
         .iter()
@@ -180,7 +180,7 @@ fn rendered_warning(source: &str) -> String {
     let files = [("deep/v1/chain.proto", source)];
     let generated =
         elm_connect_gen::generate(&pool(&files), &["deep/v1/chain.proto"], &Options::default())
-            .unwrap_or_else(|d| panic!("{}", render(&d, &files)));
+            .unwrap_or_else(|failure| panic!("{}", render(&failure.errors, &files)));
     assert_eq!(
         generated.warnings.len(),
         1,

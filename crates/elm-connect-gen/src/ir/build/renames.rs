@@ -45,6 +45,9 @@ impl Builder {
             if target.role.accepts(elm) {
                 self.renames.insert(proto.clone(), elm.clone());
             } else {
+                if matches!(target.role, rename::Role::Package | rename::Role::Service) {
+                    self.refused_renames.insert(proto.clone());
+                }
                 let site = self.site(&target.file, &target.path, format!("{what} here"));
                 self.diagnostics.push(Problem::invalid_rename(
                     proto, elm, what, becomes, rule, site,

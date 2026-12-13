@@ -23,6 +23,7 @@ fn build(source: &str, codec: Codec, renames: &[&str]) -> Result<Vec<Package>, D
     }
     ir::build_with(&pool(&[("t.proto", source)]), &["t.proto"], &options)
         .map(|built| built.packages)
+        .map_err(|failure| failure.errors)
 }
 
 fn collisions(diagnostics: &Diagnostics) -> Vec<String> {

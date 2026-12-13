@@ -4282,6 +4282,38 @@ files the CLI embeds, brought a `Google.Api` module of some thirty
 unused types, `HttpRule` among them, into every API that imported one.
 Where: design §6.
 
+### A failing run reports its warnings too
+
+*2026-12-12.*
+
+A run that fails reports the warnings it found as well as its errors,
+at every stage that can fail: building the IR, the method checks after
+it, and emitting. Before, a failing run returned its errors alone and
+dropped its warnings, which came back only with generated files; the
+cause was the shape of the result, not a limit of the generator, which
+finds both in one pass. Warnings and errors are independent findings: a
+warning says the same beside an error as beside a successful run, and
+only errors fail a run or decide its exit code. The library returns a
+failure's two lists apart (`Failure::errors`, `Failure::warnings`), so a
+caller that counts errors cannot count a warning. A warning an error of
+the same run causes is left out, as noise beside that error: a module
+inside a package module reported as `naming::reserved_module`, or the
+derived name a refused rename of a package or service leaves in place,
+gets no `naming::runtime_namespace` or `naming::shadowing_module`, since
+fixing the error moves it. A warning the same protos and options give on
+a successful run is still reported, beside unrelated errors too. Both
+binaries print the warnings first and the errors last, each in the
+order found, so the last thing on a terminal is what failed; the CLI's
+pointer to the diagnostics catalogue stays the final line. A run's
+problems print as one report: one lead line for the whole run, counting
+both kinds (`elm-connect has 1 error and 2 warnings for the input
+protos`), in the same form whether the run has errors, warnings or
+both, then the `warnings:` and `errors:` sections under those plain
+sub-heads, errors last. Two leads, one opening the warnings and another
+the errors, read as two reports. The plugin sends a failed run's whole
+report as its error, so protoc and buf show one report as the CLI does.
+Where: design §6.
+
 ## Verification
 
 ### Live verification
