@@ -3250,9 +3250,9 @@ closing over them, so two protocols built alike hold the same functions
 and equal data.
 
 **Modifiers install behaviour.** `withConnectGet` installs the GET
-builder, `withReadMaxBytes` and `withWriteMaxBytes` the limit checks,
-and `Rpc.Retry.on` puts the policy's math (`wait`, `budget`) on the
-policy (`Retry Policy Math`); a protocol or a policy that names none of
+builder, `withReadMaxBytes` and `withWriteMaxBytes` the limit checks
+and the wording of their errors, and `Rpc.Retry.on` puts the policy's
+math (`wait`, `budget`) on the policy (`Retry Policy Math`); a protocol or a policy that names none of
 them carries none of their code. Two rules keep this safe
 (decisions.md: Modifiers install behaviour):
 

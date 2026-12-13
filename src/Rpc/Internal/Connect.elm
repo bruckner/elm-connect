@@ -30,7 +30,7 @@ import Rpc.Code as Code
 import Rpc.Error as Error exposing (Error)
 import Rpc.Internal.Envelope as Envelope
 import Rpc.Internal.Limit as Limit
-import Rpc.Internal.Protocol exposing (BytesMessage, GoodBytes, GoodText, Options, Settings, Size)
+import Rpc.Internal.Protocol exposing (BytesMessage, GoodBytes, GoodText, Options, Settings)
 import Rpc.Internal.Status as Status
 import Rpc.Request exposing (Request)
 
@@ -178,14 +178,14 @@ connectTimeout _ =
 
 {-| Connect's message of a JSON answer.
 -}
-connectMessage : (Options -> String -> Maybe Size) -> Options -> Maybe String -> Http.Response String -> Result Error GoodText
+connectMessage : (Options -> String -> Maybe (Http.Metadata -> Error)) -> Options -> Maybe String -> Http.Response String -> Result Error GoodText
 connectMessage overRead options _ answer =
     connectRead answer |> Result.andThen (Limit.withinText overRead options)
 
 
 {-| Connect's message of a protobuf binary answer.
 -}
-connectBinaryMessage : (Options -> Bytes -> Maybe Size) -> Options -> String -> Http.Response Bytes -> ( Maybe Http.Metadata, Result Error BytesMessage )
+connectBinaryMessage : (Options -> Bytes -> Maybe (Http.Metadata -> Error)) -> Options -> String -> Http.Response Bytes -> ( Maybe Http.Metadata, Result Error BytesMessage )
 connectBinaryMessage overRead options _ answer =
     Limit.bytesMessage overRead options (connectBinaryRead answer)
 

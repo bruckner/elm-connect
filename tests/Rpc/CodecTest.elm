@@ -304,12 +304,12 @@ limits =
             \_ ->
                 [ 3, 2 ]
                     |> List.map (\limit -> (Rpc.Internal.Plan.plan (over (Rpc.Protocol.withWriteMaxBytes limit Rpc.Protocol.connectBinary)) (both { name = "x" })).tooLarge ())
-                    |> Expect.equal [ Nothing, Just { limit = 2, size = 3 } ]
+                    |> Expect.equal [ Nothing, Just "message size 3 is larger than configured writeMaxBytes 2" ]
         , test "write: a JSON protocol measures the JSON of the same call" <|
             \_ ->
                 [ 12, 11 ]
                     |> List.map (\limit -> (Rpc.Internal.Plan.plan (over (Rpc.Protocol.withWriteMaxBytes limit Rpc.Protocol.connect)) (both { name = "x" })).tooLarge ())
-                    |> Expect.equal [ Nothing, Just { limit = 11, size = 12 } ]
+                    |> Expect.equal [ Nothing, Just "message size 12 is larger than configured writeMaxBytes 11" ]
         ]
 
 

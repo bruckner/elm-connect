@@ -1,4 +1,4 @@
-module Rpc.Internal.Protocol exposing (BytesFunctions, BytesMessage, Data, Functions(..), GoodBytes, GoodText, Options, Protocol(..), Settings, Size, TextFunctions)
+module Rpc.Internal.Protocol exposing (BytesFunctions, BytesMessage, Data, Functions(..), GoodBytes, GoodText, Options, Protocol(..), Settings, TextFunctions)
 
 {-| The protocol calls are sent over. Not exposed: `Rpc.Protocol` builds one
 and aliases the type, and `Rpc` sends a call through what it holds.
@@ -67,12 +67,6 @@ type alias Data =
     }
 
 
-{-| A message's size in bytes, over its limit.
--}
-type alias Size =
-    { limit : Int, size : Int }
-
-
 {-| The options, as data: whether Connect sends a method without side effects
 as a GET (`get`, which `withConnectGet` sets beside installing the GET
 builder), the longest GET URL, and the read and write limits.
@@ -119,22 +113,25 @@ type Functions
     answer stands for; given `overRead`, so that the read limit is checked
     by whatever function a modifier installed, and the field of the
     response the route's `response_body` names, when it names one.
-  - `tooLarge`: whether the request's JSON is over the write limit;
-    installed by `withWriteMaxBytes`, else a function that says no. It is
-    given the JSON to encode, so that the message is encoded to be measured
-    only when there is a limit.
-  - `overRead`: whether a successful answer's body is over the read limit;
-    installed by `withReadMaxBytes`.
+  - `tooLarge`: the message of a call whose request's JSON is over the
+    write limit; installed by `withWriteMaxBytes`, else a function that
+    says no. It is given the JSON to encode, so that the message is encoded
+    to be measured only when there is a limit.
+  - `overRead`: the error of a successful answer whose body is over the read
+    limit, given the answer's metadata; installed by `withReadMaxBytes`.
   - `timeoutHeader`: the header the protocol carries a timeout in, given
     whether the call goes over a route, and how it writes one, for a retry
     deadline that shortens it.
 
+The two limit checks word their own errors, so that the wording is linked
+only into a program that sets a limit.
+
 -}
 type alias TextFunctions =
     { build : Options -> Settings -> Maybe Route -> (() -> Value) -> Request
-    , message : (Options -> String -> Maybe Size) -> Options -> Maybe String -> Http.Response String -> Result Error GoodText
-    , tooLarge : Options -> (() -> Value) -> Maybe Size
-    , overRead : Options -> String -> Maybe Size
+    , message : (Options -> String -> Maybe (Http.Metadata -> Error)) -> Options -> Maybe String -> Http.Response String -> Result Error GoodText
+    , tooLarge : Options -> (() -> Value) -> Maybe String
+    , overRead : Options -> String -> Maybe (Http.Metadata -> Error)
     , timeoutHeader : Bool -> Maybe ( String, Float -> String )
     }
 
@@ -169,9 +166,9 @@ elm/bytes, whose kernel comes whole.
 -}
 type alias BytesFunctions =
     { build : (Bytes.Encode.Encoder -> Bytes) -> (Bytes -> String) -> Options -> Settings -> Bytes.Encode.Encoder -> Request
-    , message : (Options -> Bytes -> Maybe Size) -> Options -> String -> Http.Response Bytes -> ( Maybe Http.Metadata, Result Error BytesMessage )
-    , tooLarge : (Bytes.Encode.Encoder -> Int) -> Options -> (() -> Bytes.Encode.Encoder) -> Maybe Size
-    , overRead : (Bytes -> Int) -> Options -> Bytes -> Maybe Size
+    , message : (Options -> Bytes -> Maybe (Http.Metadata -> Error)) -> Options -> String -> Http.Response Bytes -> ( Maybe Http.Metadata, Result Error BytesMessage )
+    , tooLarge : (Bytes.Encode.Encoder -> Int) -> Options -> (() -> Bytes.Encode.Encoder) -> Maybe String
+    , overRead : (Bytes -> Int) -> Options -> Bytes -> Maybe (Http.Metadata -> Error)
     , encode : Bytes.Encode.Encoder -> Bytes
     , encodedWidth : Bytes.Encode.Encoder -> Int
     , width : Bytes -> Int

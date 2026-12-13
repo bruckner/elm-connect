@@ -10,7 +10,6 @@ module Rpc.Internal.Limit exposing
     , utf8Length
     , width
     , withinText
-    , writeTooLargeText
     )
 
 {-| The limits a message is held to: the write limit a request is checked
@@ -26,8 +25,12 @@ ones that measure, and a binary protocol's constructor alone `width` and
 `encodedWidth`, the only two here that run elm/bytes. A protocol's reader
 (`Rpc.Internal.Connect`, `Rpc.Internal.Transcode`, `Rpc.Internal.GrpcWeb`)
 holds its successful answer to the read limit through `withinText` or
-`bytesMessage`, and `Rpc.Internal.Plan` words a refused request with
-`writeTooLargeText`.
+`bytesMessage`, and `Rpc.Internal.Plan` refuses a request with the message
+the write check gives.
+
+The checks that measure word their own errors, and the unlimited functions
+and the readers name no wording, so a program that sets no limit carries
+none of it.
 
 -}
 
@@ -39,29 +42,29 @@ import Rpc.Body
 import Rpc.Code as Code
 import Rpc.Error exposing (Error)
 import Rpc.Internal.Envelope as Envelope
-import Rpc.Internal.Protocol exposing (BytesMessage, GoodBytes, GoodText, Options, Size)
+import Rpc.Internal.Protocol exposing (BytesMessage, GoodBytes, GoodText, Options)
 
 
 
 -- WRITE LIMITS
 
 
-{-| Whether a request's JSON, as UTF-8, is over the write limit. Installed by
-`withWriteMaxBytes`; the JSON is encoded again only then.
+{-| The message of a request whose JSON, as UTF-8, is over the write limit.
+Installed by `withWriteMaxBytes`; the JSON is encoded again only then.
 -}
-jsonTooLarge : Options -> (() -> Value) -> Maybe Size
+jsonTooLarge : Options -> (() -> Value) -> Maybe String
 jsonTooLarge options json =
     options.writeMaxBytes
         |> Maybe.andThen
             (\limit ->
                 overLimit limit (Json.Encode.encode 0 (json ()))
-                    |> Maybe.map (\size -> { limit = limit, size = size })
+                    |> Maybe.map (writeTooLargeText limit)
             )
 
 
-{-| Whether a request's protobuf binary is over the write limit.
+{-| The message of a request whose protobuf binary is over the write limit.
 -}
-bytesTooLarge : (Bytes.Encode.Encoder -> Int) -> Options -> (() -> Bytes.Encode.Encoder) -> Maybe Size
+bytesTooLarge : (Bytes.Encode.Encoder -> Int) -> Options -> (() -> Bytes.Encode.Encoder) -> Maybe String
 bytesTooLarge measure options binary =
     options.writeMaxBytes
         |> Maybe.andThen
@@ -71,7 +74,7 @@ bytesTooLarge measure options binary =
                         measure (binary ())
                 in
                 if size > limit then
-                    Just { limit = limit, size = size }
+                    Just (writeTooLargeText limit size)
 
                 else
                     Nothing
@@ -81,7 +84,7 @@ bytesTooLarge measure options binary =
 {-| No limit: what a protocol's `tooLarge` and `overRead` are until a
 modifier installs a limit.
 -}
-textUnlimited : Options -> a -> Maybe Size
+textUnlimited : Options -> a -> Maybe b
 textUnlimited _ _ =
     Nothing
 
@@ -89,7 +92,7 @@ textUnlimited _ _ =
 {-| No limit, for a binary protocol. Apart from `textUnlimited` only so that
 each protocol's field has its own type.
 -}
-bytesUnlimited : a -> Options -> b -> Maybe Size
+bytesUnlimited : a -> Options -> b -> Maybe c
 bytesUnlimited _ _ _ =
     Nothing
 
@@ -100,11 +103,11 @@ bytesUnlimited _ _ _ =
 
 {-| A successful text answer, unless it is over the read limit.
 -}
-withinText : (Options -> String -> Maybe Size) -> Options -> GoodText -> Result Error GoodText
+withinText : (Options -> String -> Maybe (Http.Metadata -> Error)) -> Options -> GoodText -> Result Error GoodText
 withinText overRead options good =
     case overRead options good.raw of
-        Just size ->
-            Err (responseTooLarge size good.metadata)
+        Just tooLarge ->
+            Err (tooLarge good.metadata)
 
         Nothing ->
             Ok good
@@ -112,15 +115,15 @@ withinText overRead options good =
 
 {-| A successful binary answer's message, unless it is over the read limit.
 -}
-bytesMessage : (Options -> Bytes -> Maybe Size) -> Options -> ( Maybe Http.Metadata, Result Error GoodBytes ) -> ( Maybe Http.Metadata, Result Error BytesMessage )
+bytesMessage : (Options -> Bytes -> Maybe (Http.Metadata -> Error)) -> Options -> ( Maybe Http.Metadata, Result Error GoodBytes ) -> ( Maybe Http.Metadata, Result Error BytesMessage )
 bytesMessage overRead options ( metadata, read ) =
     ( metadata
     , read
         |> Result.andThen
             (\good ->
                 case overRead options good.message of
-                    Just size ->
-                        Err (responseTooLarge size good.metadata)
+                    Just tooLarge ->
+                        Err (tooLarge good.metadata)
 
                     Nothing ->
                         Ok
@@ -131,23 +134,24 @@ bytesMessage overRead options ( metadata, read ) =
     )
 
 
-{-| Whether a successful text answer is over the read limit: its body as
-the browser decoded it, written back as UTF-8. Installed by
+{-| The error of a successful text answer over the read limit, measured as
+its body as the browser decoded it, written back as UTF-8. Installed by
 `withReadMaxBytes`.
 -}
-textOverRead : Options -> String -> Maybe Size
+textOverRead : Options -> String -> Maybe (Http.Metadata -> Error)
 textOverRead options raw =
     options.readMaxBytes
         |> Maybe.andThen
             (\limit ->
                 overLimit limit raw
-                    |> Maybe.map (\size -> { limit = limit, size = size })
+                    |> Maybe.map (responseTooLarge limit)
             )
 
 
-{-| Whether a successful binary answer's message is over the read limit.
+{-| The error of a successful binary answer whose message is over the read
+limit.
 -}
-bytesOverRead : (Bytes -> Int) -> Options -> Bytes -> Maybe Size
+bytesOverRead : (Bytes -> Int) -> Options -> Bytes -> Maybe (Http.Metadata -> Error)
 bytesOverRead width_ options message =
     options.readMaxBytes
         |> Maybe.andThen
@@ -157,7 +161,7 @@ bytesOverRead width_ options message =
                         width_ message
                 in
                 if size > limit then
-                    Just { limit = limit, size = size }
+                    Just (responseTooLarge limit size)
 
                 else
                     Nothing
@@ -246,8 +250,8 @@ encodedWidth encoder =
 {-| A successful answer over the read limit: its status and headers are kept,
 without its body, which was dropped unread.
 -}
-responseTooLarge : Size -> Http.Metadata -> Error
-responseTooLarge { limit, size } metadata =
+responseTooLarge : Int -> Int -> Http.Metadata -> Error
+responseTooLarge limit size metadata =
     Rpc.Error.badResponse Code.ResourceExhausted
         ("message size " ++ String.fromInt size ++ " is larger than configured readMaxBytes " ++ String.fromInt limit)
         { url = metadata.url
@@ -260,6 +264,6 @@ responseTooLarge { limit, size } metadata =
 
 {-| The message of a request over the write limit, as connect-es words it.
 -}
-writeTooLargeText : Size -> String
-writeTooLargeText { limit, size } =
+writeTooLargeText : Int -> Int -> String
+writeTooLargeText limit size =
     "message size " ++ String.fromInt size ++ " is larger than configured writeMaxBytes " ++ String.fromInt limit

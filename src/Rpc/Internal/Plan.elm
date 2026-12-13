@@ -29,8 +29,7 @@ import Rpc.Error as Error exposing (Error)
 import Rpc.Internal.Call exposing (Call(..))
 import Rpc.Internal.Client exposing (Client(..))
 import Rpc.Internal.Http as Internal
-import Rpc.Internal.Limit as Limit
-import Rpc.Internal.Protocol exposing (Functions(..), GoodText, Protocol(..), Size)
+import Rpc.Internal.Protocol exposing (Functions(..), GoodText, Protocol(..))
 import Rpc.Internal.Retry as Retry
 import Rpc.Internal.Status as Status
 import Rpc.Request exposing (Request)
@@ -49,8 +48,8 @@ import Rpc.Request exposing (Request)
     proto3 JSON has no form for, or an `Any` the client's registry cannot
     write. Every call over JSON is checked so, whatever its route holds,
     since a path and a query print values in their JSON forms.
-  - `tooLarge`: whether its message is over the protocol's write limit,
-    measured when asked for.
+  - `tooLarge`: the message of a call whose request is over the protocol's
+    write limit, measured when asked for.
   - `reader`: how its answer is read, as text or as bytes.
   - `binding`: the binding it takes, when the protocol took one of its
     method's routes, for a trace.
@@ -65,7 +64,7 @@ type alias Plan res =
     , unwritten : () -> Request
     , invalid : () -> Maybe PathError
     , unencodable : () -> Maybe Proto.Error.Error
-    , tooLarge : () -> Maybe Size
+    , tooLarge : () -> Maybe String
     , reader : Reader res
     , binding : Maybe Int
     , responseBody : Maybe String
@@ -368,7 +367,7 @@ afterBuilding p sent =
             Just (Error.badCall Code.Internal ("invalid header " ++ Json.Encode.encode 0 (Json.Encode.string name)))
 
         Nothing ->
-            p.tooLarge () |> Maybe.map (Limit.writeTooLargeText >> Error.badCall Code.ResourceExhausted)
+            p.tooLarge () |> Maybe.map (Error.badCall Code.ResourceExhausted)
 
 
 {-| The error of a request with no proto3 JSON: a value it holds has no JSON
