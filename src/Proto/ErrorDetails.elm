@@ -818,9 +818,8 @@ mergeErrorInfoBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { reason = v
-                            , domain = value.domain
-                            , metadata = value.metadata
+                            { value
+                                | reason = v
                             }
                         )
                         wire
@@ -830,9 +829,8 @@ mergeErrorInfoBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { reason = value.reason
-                            , domain = v
-                            , metadata = value.metadata
+                            { value
+                                | domain = v
                             }
                         )
                         wire
@@ -843,9 +841,8 @@ mergeErrorInfoBinary =
                         Proto.Binary.string
                         Proto.Binary.string
                         (\k v ->
-                            { reason = value.reason
-                            , domain = value.domain
-                            , metadata = Dict.insert k v value.metadata
+                            { value
+                                | metadata = Dict.insert k v value.metadata
                             }
                         )
                         wire
@@ -872,7 +869,8 @@ mergeRetryInfoBinary =
                     Proto.Binary.field
                         Proto.Binary.duration
                         (\v ->
-                            { retryDelay = Just v
+                            { value
+                                | retryDelay = Just v
                             }
                         )
                         wire
@@ -899,8 +897,8 @@ mergeDebugInfoBinary =
                     Proto.Binary.repeated
                         Proto.Binary.string
                         (\v ->
-                            { stackEntries = v
-                            , detail = value.detail
+                            { value
+                                | stackEntries = v
                             }
                         )
                         value.stackEntries
@@ -911,8 +909,8 @@ mergeDebugInfoBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { stackEntries = value.stackEntries
-                            , detail = v
+                            { value
+                                | detail = v
                             }
                         )
                         wire
@@ -922,8 +920,8 @@ mergeDebugInfoBinary =
                     Proto.Binary.skip wire value
         )
         (\value ->
-            { stackEntries = List.reverse value.stackEntries
-            , detail = value.detail
+            { value
+                | stackEntries = List.reverse value.stackEntries
             }
         )
 
@@ -943,7 +941,8 @@ mergeQuotaFailureBinary =
                     Proto.Binary.repeated
                         (Proto.Binary.embedded encodeQuotaFailureViolationBinary mergeQuotaFailureViolationBinary defaultQuotaFailureViolation)
                         (\v ->
-                            { violations = v
+                            { value
+                                | violations = v
                             }
                         )
                         value.violations
@@ -954,7 +953,8 @@ mergeQuotaFailureBinary =
                     Proto.Binary.skip wire value
         )
         (\value ->
-            { violations = List.reverse value.violations
+            { value
+                | violations = List.reverse value.violations
             }
         )
 
@@ -974,14 +974,8 @@ mergeQuotaFailureViolationBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { subject = v
-                            , description = value.description
-                            , apiService = value.apiService
-                            , quotaMetric = value.quotaMetric
-                            , quotaId = value.quotaId
-                            , quotaDimensions = value.quotaDimensions
-                            , quotaValue = value.quotaValue
-                            , futureQuotaValue = value.futureQuotaValue
+                            { value
+                                | subject = v
                             }
                         )
                         wire
@@ -991,14 +985,8 @@ mergeQuotaFailureViolationBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { subject = value.subject
-                            , description = v
-                            , apiService = value.apiService
-                            , quotaMetric = value.quotaMetric
-                            , quotaId = value.quotaId
-                            , quotaDimensions = value.quotaDimensions
-                            , quotaValue = value.quotaValue
-                            , futureQuotaValue = value.futureQuotaValue
+                            { value
+                                | description = v
                             }
                         )
                         wire
@@ -1008,14 +996,8 @@ mergeQuotaFailureViolationBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { subject = value.subject
-                            , description = value.description
-                            , apiService = v
-                            , quotaMetric = value.quotaMetric
-                            , quotaId = value.quotaId
-                            , quotaDimensions = value.quotaDimensions
-                            , quotaValue = value.quotaValue
-                            , futureQuotaValue = value.futureQuotaValue
+                            { value
+                                | apiService = v
                             }
                         )
                         wire
@@ -1025,14 +1007,8 @@ mergeQuotaFailureViolationBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { subject = value.subject
-                            , description = value.description
-                            , apiService = value.apiService
-                            , quotaMetric = v
-                            , quotaId = value.quotaId
-                            , quotaDimensions = value.quotaDimensions
-                            , quotaValue = value.quotaValue
-                            , futureQuotaValue = value.futureQuotaValue
+                            { value
+                                | quotaMetric = v
                             }
                         )
                         wire
@@ -1042,14 +1018,8 @@ mergeQuotaFailureViolationBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { subject = value.subject
-                            , description = value.description
-                            , apiService = value.apiService
-                            , quotaMetric = value.quotaMetric
-                            , quotaId = v
-                            , quotaDimensions = value.quotaDimensions
-                            , quotaValue = value.quotaValue
-                            , futureQuotaValue = value.futureQuotaValue
+                            { value
+                                | quotaId = v
                             }
                         )
                         wire
@@ -1060,14 +1030,8 @@ mergeQuotaFailureViolationBinary =
                         Proto.Binary.string
                         Proto.Binary.string
                         (\k v ->
-                            { subject = value.subject
-                            , description = value.description
-                            , apiService = value.apiService
-                            , quotaMetric = value.quotaMetric
-                            , quotaId = value.quotaId
-                            , quotaDimensions = Dict.insert k v value.quotaDimensions
-                            , quotaValue = value.quotaValue
-                            , futureQuotaValue = value.futureQuotaValue
+                            { value
+                                | quotaDimensions = Dict.insert k v value.quotaDimensions
                             }
                         )
                         wire
@@ -1077,14 +1041,8 @@ mergeQuotaFailureViolationBinary =
                     Proto.Binary.field
                         Proto.Binary.int64
                         (\v ->
-                            { subject = value.subject
-                            , description = value.description
-                            , apiService = value.apiService
-                            , quotaMetric = value.quotaMetric
-                            , quotaId = value.quotaId
-                            , quotaDimensions = value.quotaDimensions
-                            , quotaValue = v
-                            , futureQuotaValue = value.futureQuotaValue
+                            { value
+                                | quotaValue = v
                             }
                         )
                         wire
@@ -1094,14 +1052,8 @@ mergeQuotaFailureViolationBinary =
                     Proto.Binary.field
                         Proto.Binary.int64
                         (\v ->
-                            { subject = value.subject
-                            , description = value.description
-                            , apiService = value.apiService
-                            , quotaMetric = value.quotaMetric
-                            , quotaId = value.quotaId
-                            , quotaDimensions = value.quotaDimensions
-                            , quotaValue = value.quotaValue
-                            , futureQuotaValue = Just v
+                            { value
+                                | futureQuotaValue = Just v
                             }
                         )
                         wire
@@ -1128,7 +1080,8 @@ mergePreconditionFailureBinary =
                     Proto.Binary.repeated
                         (Proto.Binary.embedded encodePreconditionFailureViolationBinary mergePreconditionFailureViolationBinary defaultPreconditionFailureViolation)
                         (\v ->
-                            { violations = v
+                            { value
+                                | violations = v
                             }
                         )
                         value.violations
@@ -1139,7 +1092,8 @@ mergePreconditionFailureBinary =
                     Proto.Binary.skip wire value
         )
         (\value ->
-            { violations = List.reverse value.violations
+            { value
+                | violations = List.reverse value.violations
             }
         )
 
@@ -1159,9 +1113,8 @@ mergePreconditionFailureViolationBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { type_ = v
-                            , subject = value.subject
-                            , description = value.description
+                            { value
+                                | type_ = v
                             }
                         )
                         wire
@@ -1171,9 +1124,8 @@ mergePreconditionFailureViolationBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { type_ = value.type_
-                            , subject = v
-                            , description = value.description
+                            { value
+                                | subject = v
                             }
                         )
                         wire
@@ -1183,9 +1135,8 @@ mergePreconditionFailureViolationBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { type_ = value.type_
-                            , subject = value.subject
-                            , description = v
+                            { value
+                                | description = v
                             }
                         )
                         wire
@@ -1212,7 +1163,8 @@ mergeBadRequestBinary =
                     Proto.Binary.repeated
                         (Proto.Binary.embedded encodeBadRequestFieldViolationBinary mergeBadRequestFieldViolationBinary defaultBadRequestFieldViolation)
                         (\v ->
-                            { fieldViolations = v
+                            { value
+                                | fieldViolations = v
                             }
                         )
                         value.fieldViolations
@@ -1223,7 +1175,8 @@ mergeBadRequestBinary =
                     Proto.Binary.skip wire value
         )
         (\value ->
-            { fieldViolations = List.reverse value.fieldViolations
+            { value
+                | fieldViolations = List.reverse value.fieldViolations
             }
         )
 
@@ -1243,10 +1196,8 @@ mergeBadRequestFieldViolationBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { field = v
-                            , description = value.description
-                            , reason = value.reason
-                            , localizedMessage = value.localizedMessage
+                            { value
+                                | field = v
                             }
                         )
                         wire
@@ -1256,10 +1207,8 @@ mergeBadRequestFieldViolationBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { field = value.field
-                            , description = v
-                            , reason = value.reason
-                            , localizedMessage = value.localizedMessage
+                            { value
+                                | description = v
                             }
                         )
                         wire
@@ -1269,10 +1218,8 @@ mergeBadRequestFieldViolationBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { field = value.field
-                            , description = value.description
-                            , reason = v
-                            , localizedMessage = value.localizedMessage
+                            { value
+                                | reason = v
                             }
                         )
                         wire
@@ -1283,10 +1230,8 @@ mergeBadRequestFieldViolationBinary =
                         (Proto.Binary.embedded encodeLocalizedMessageBinary mergeLocalizedMessageBinary defaultLocalizedMessage)
                         value.localizedMessage
                         (\v ->
-                            { field = value.field
-                            , description = value.description
-                            , reason = value.reason
-                            , localizedMessage = Just v
+                            { value
+                                | localizedMessage = Just v
                             }
                         )
                         wire
@@ -1313,8 +1258,8 @@ mergeRequestInfoBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { requestId = v
-                            , servingData = value.servingData
+                            { value
+                                | requestId = v
                             }
                         )
                         wire
@@ -1324,8 +1269,8 @@ mergeRequestInfoBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { requestId = value.requestId
-                            , servingData = v
+                            { value
+                                | servingData = v
                             }
                         )
                         wire
@@ -1352,10 +1297,8 @@ mergeResourceInfoBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { resourceType = v
-                            , resourceName = value.resourceName
-                            , owner = value.owner
-                            , description = value.description
+                            { value
+                                | resourceType = v
                             }
                         )
                         wire
@@ -1365,10 +1308,8 @@ mergeResourceInfoBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { resourceType = value.resourceType
-                            , resourceName = v
-                            , owner = value.owner
-                            , description = value.description
+                            { value
+                                | resourceName = v
                             }
                         )
                         wire
@@ -1378,10 +1319,8 @@ mergeResourceInfoBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { resourceType = value.resourceType
-                            , resourceName = value.resourceName
-                            , owner = v
-                            , description = value.description
+                            { value
+                                | owner = v
                             }
                         )
                         wire
@@ -1391,10 +1330,8 @@ mergeResourceInfoBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { resourceType = value.resourceType
-                            , resourceName = value.resourceName
-                            , owner = value.owner
-                            , description = v
+                            { value
+                                | description = v
                             }
                         )
                         wire
@@ -1421,7 +1358,8 @@ mergeHelpBinary =
                     Proto.Binary.repeated
                         (Proto.Binary.embedded encodeHelpLinkBinary mergeHelpLinkBinary defaultHelpLink)
                         (\v ->
-                            { links = v
+                            { value
+                                | links = v
                             }
                         )
                         value.links
@@ -1432,7 +1370,8 @@ mergeHelpBinary =
                     Proto.Binary.skip wire value
         )
         (\value ->
-            { links = List.reverse value.links
+            { value
+                | links = List.reverse value.links
             }
         )
 
@@ -1452,8 +1391,8 @@ mergeHelpLinkBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { description = v
-                            , url = value.url
+                            { value
+                                | description = v
                             }
                         )
                         wire
@@ -1463,8 +1402,8 @@ mergeHelpLinkBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { description = value.description
-                            , url = v
+                            { value
+                                | url = v
                             }
                         )
                         wire
@@ -1491,8 +1430,8 @@ mergeLocalizedMessageBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { locale = v
-                            , message = value.message
+                            { value
+                                | locale = v
                             }
                         )
                         wire
@@ -1502,8 +1441,8 @@ mergeLocalizedMessageBinary =
                     Proto.Binary.field
                         Proto.Binary.string
                         (\v ->
-                            { locale = value.locale
-                            , message = v
+                            { value
+                                | message = v
                             }
                         )
                         wire
