@@ -85,6 +85,17 @@ impl Spelling {
         }
     }
 
+    /// The `rename` option for the package `package`, with a placeholder
+    /// for its Elm module, quoted: `` `rename=notes.v1:<Elm module>` ``. A
+    /// package's rename gives a whole module name (`Notes.Api`), as
+    /// `module_prefix` does, where any other element's gives one name.
+    pub fn rename_package(self, package: &str) -> String {
+        match self {
+            Spelling::Parameter => format!("`rename={package}:<Elm module>`"),
+            Spelling::Flags => format!("`--rename {package}:<Elm module>`"),
+        }
+    }
+
     /// The `rename` option giving `proto` the Elm name `elm`, quoted:
     /// `` `rename=notes.v1.Note.title:heading` ``.
     pub fn rename_to(self, proto: &str, elm: &str) -> String {

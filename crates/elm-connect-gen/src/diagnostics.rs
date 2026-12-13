@@ -496,8 +496,8 @@ impl Problem {
                  start with a letter."
             ),
             format!(
-                "Rename the package, or give it an Elm name with {rename}. Each part of a \
-                 package name becomes a part of the module name (`notes.v1` becomes \
+                "Rename the package, or give it an Elm module name with {rename}. Each part \
+                 of a package name becomes a part of the module name (`notes.v1` becomes \
                  `Notes.V1`)."
             ),
             vec![site],
@@ -1026,23 +1026,32 @@ impl Problem {
     /// `what` (such as "message `notes.v1.Dict`") becomes the Elm `kind`
     /// ("type" or "constructor") `name`, which the generated module also
     /// uses unqualified for `home.name`. `rename` is the option that
-    /// renames it, as its reader writes it. `site` is the element's name,
-    /// when it is known.
+    /// renames it, as its reader writes it, and `renamed` the option
+    /// (written with its Elm name) that gave it the name, if one did: a
+    /// rename in the proto then changes nothing. `site` is the element's
+    /// name, when it is known.
     pub fn reserved_name(
         what: &str,
         kind: &str,
         name: &str,
         home: &str,
         rename: &str,
+        renamed: Option<&str>,
         site: Option<Site>,
     ) -> Self {
+        let help = match renamed {
+            Some(option) => format!("The name comes from {option}. Change it there."),
+            None => {
+                format!("Rename it in the proto, or give it another Elm name with {rename}.")
+            }
+        };
         Problem::new(
             Code::ReservedName,
             format!(
                 "The {what} becomes the Elm {kind} `{name}`, which its module already uses for \
                  `{home}.{name}`."
             ),
-            format!("Give it another Elm name with {rename}."),
+            help,
             site.into_iter().collect(),
         )
     }
@@ -1110,7 +1119,21 @@ impl Problem {
             E::PathField {
                 field,
                 reason,
+                whole: Some(whole),
+                ..
+            } => (
+                Code::RoutePathField,
+                format!("{binding} binds `{{{field}}}` in its path, but {reason}."),
+                format!(
+                    "Bind `{{{whole}}}` instead. A path holds this type as one value, not field \
+                     by field."
+                ),
+            ),
+            E::PathField {
+                field,
+                reason,
                 suggestion,
+                whole: None,
             } => (
                 Code::RoutePathField,
                 format!("{binding} binds `{{{field}}}` in its path, but {reason}."),

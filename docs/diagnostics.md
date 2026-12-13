@@ -236,16 +236,20 @@ Most of these have the same two fixes. Renaming the element in the proto
 changes it for every client. Giving it an Elm name with
 `rename=<proto full name>:<Elm name>` /
 `--rename <proto full name>:<Elm name>` changes only the generated Elm.
-The help writes the `rename` out for the element at fault.
+A package's Elm name is a whole module name, such as `Notes.Api`, so its
+`rename` is written `rename=<package>:<Elm module>` /
+`--rename <package>:<Elm module>`. The help writes the `rename` out for
+the element at fault.
 
 ### `naming::invalid_module`
 
 A package has no Elm module name.
 
 - **A part of the package name does not start with a letter**
-  (`inventory.v1._2024`). Rename the package, or give it a module name:
-  `rename=inventory.v1._2024:Inventory.V1.Y2024` /
-  `--rename inventory.v1._2024:Inventory.V1.Y2024`.
+  (`inventory.v1._2024`). Rename the package, or give it an Elm module
+  name: `rename=<package>:<Elm module>` /
+  `--rename <package>:<Elm module>`, as in
+  `rename=inventory.v1._2024:Inventory.V1.Y2024`.
 - **A file to generate has no `package` statement.** Add one, such as
   `package notes.v1;`. No `rename` can name such a file.
 
@@ -371,7 +375,8 @@ becomes `Notes.V1.Note`, which a package `notes.v1.note` also is.
 
 - **Fix:** rename one of them in the proto, or give one another Elm name:
   `rename=<proto full name>:<Elm name>` /
-  `--rename <proto full name>:<Elm name>`.
+  `--rename <proto full name>:<Elm name>`; for a package,
+  `rename=<package>:<Elm module>` / `--rename <package>:<Elm module>`.
 
 ### `naming::reserved_name`
 
@@ -380,8 +385,10 @@ for one of elm/core's: `String`, `Maybe`, `Nothing`, or `Dict` in a
 package with a map field. It is reported only where the module uses the
 name, so a message `Dict` in a package without a map field is fine.
 
-- **Fix:** `rename=<proto full name>:<Elm name>` /
-  `--rename <proto full name>:<Elm name>`, or rename it in the proto.
+- **Fix:** rename it in the proto, or give it another Elm name:
+  `rename=<proto full name>:<Elm name>` /
+  `--rename <proto full name>:<Elm name>`.
+- If a `rename` gave it the name, the help points at it: change it there.
 
 ### `naming::reserved_module`
 
@@ -390,8 +397,10 @@ A generated module has a name it cannot have.
 - **The name of a module of the runtime, or of a package the runtime
   depends on** (`Time`, `Json.Decode`, `Proto.Json.Encode`). Give it
   another name with `rename=<proto full name>:<Elm name>` /
-  `--rename <proto full name>:<Elm name>`, or move every generated
-  module with `module_prefix=Api` / `--module-prefix Api`.
+  `--rename <proto full name>:<Elm name>` (for a package,
+  `rename=<package>:<Elm module>` / `--rename <package>:<Elm module>`),
+  or move every generated module with `module_prefix=Api` /
+  `--module-prefix Api`.
 - **A part that is a file name Windows reserves** (`CON`, `PRN`, `AUX`,
   `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`, in any case: a message
   `Con`, a package `devices.aux`). It is reported on every system, so
@@ -407,7 +416,7 @@ be ambiguous. One warning per run lists the modules.
 
 - **Fix:** move every generated module with `module_prefix=Api` /
   `--module-prefix Api`, or rename the packages with
-  `rename=<package>:<Elm name>` / `--rename <package>:<Elm name>`.
+  `rename=<package>:<Elm module>` / `--rename <package>:<Elm module>`.
 - **If `module_prefix` itself begins with `Rpc` or `Proto`**, change the
   prefix. Renaming a package does not help: its module goes under the
   prefix too.
@@ -422,8 +431,10 @@ the module. One warning per module.
 
 - **Fix:** give it another name with
   `rename=<proto full name>:<Elm name>` /
-  `--rename <proto full name>:<Elm name>`, or move every generated
-  module with `module_prefix=Api` / `--module-prefix Api`.
+  `--rename <proto full name>:<Elm name>` (for a package,
+  `rename=<package>:<Elm module>` / `--rename <package>:<Elm module>`),
+  or move every generated module with `module_prefix=Api` /
+  `--module-prefix Api`.
 
 ## `types::`
 
@@ -521,8 +532,9 @@ A path variable names something a path cannot hold.
 - **A field that is repeated, a map or a message.** A path variable holds
   one value: a scalar, an enum, or a `Timestamp`, `Duration`, `FieldMask`
   or wrapper.
-- **A field inside a well-known type** (`{at.seconds}`). Name the field
-  that holds the type: `{at}`.
+- **A field inside a well-known type** (`{at.seconds}`). A path holds
+  such a type as one value, not field by field: bind the field that
+  holds it, `{at}`. The help names it.
 - **The same field twice.** Remove one.
 
 - **Fix:** name a field of the request that is not repeated and holds one

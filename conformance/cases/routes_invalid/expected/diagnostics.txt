@@ -83,9 +83,8 @@ route::path_field
     ·                         ╰── this path
  59 │       body: "*"
     ╰────
-  help: Name a field of the request that is not repeated and holds a scalar,
-        an enum, or a Timestamp, Duration, FieldMask or wrapper. A field
-        inside a message field is written `{book.name}`.
+  help: Bind `{at}` instead. A path holds this type as one value, not field by
+        field.
 
 route::path_field
 

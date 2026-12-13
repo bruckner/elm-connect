@@ -10,7 +10,7 @@ naming::module_collision
  5 │
    ╰────
   help: Rename one of them in the proto, or give one another Elm name with
-        `rename=shop.api:<Elm name>`.
+        `rename=shop.api:<Elm module>`.
 
 Advice:
   ☞ and in `lower.proto`:

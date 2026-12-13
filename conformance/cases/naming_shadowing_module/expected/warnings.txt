@@ -9,9 +9,10 @@ naming::shadowing_module
    ·       ╰── package `html` becomes `Html`
  8 │
    ╰────
-  help: Move it with `rename=html:<Elm name>` or `module_prefix=<Elm module>`.
-        The generated code compiles, but an application that also uses elm/
-        html cannot import `Html`, because two modules have that name.
+  help: Move it with `rename=html:<Elm module>` or `module_prefix=<Elm
+        module>`. The generated code compiles, but an application that also
+        uses elm/html cannot import `Html`, because two modules have that
+        name.
 
 naming::shadowing_module
 

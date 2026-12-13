@@ -9,7 +9,8 @@ naming::reserved_name
    ·           ╰── message `reserved.v1.Dict` becomes `Dict`
  9 │   map<string, string> labels = 1;
    ╰────
-  help: Give it another Elm name with `rename=reserved.v1.Dict:<Elm name>`.
+  help: Rename it in the proto, or give it another Elm name with
+        `rename=reserved.v1.Dict:<Elm name>`.
 
 naming::reserved_name
 
@@ -22,7 +23,8 @@ naming::reserved_name
     ·           ╰── message `reserved.v1.Just` becomes `Just`
  13 │   optional int32 count = 1;
     ╰────
-  help: Give it another Elm name with `rename=reserved.v1.Just:<Elm name>`.
+  help: Rename it in the proto, or give it another Elm name with
+        `rename=reserved.v1.Just:<Elm name>`.
 
 naming::reserved_name
 
@@ -35,7 +37,7 @@ naming::reserved_name
     ·           ╰── message `reserved.v1.Note` is renamed to `String` by `rename`
  17 │   string title = 1;
     ╰────
-  help: Give it another Elm name with `rename=reserved.v1.Note:<Elm name>`.
+  help: The name comes from `rename=reserved.v1.Note:String`. Change it there.
 
 naming::reserved_name
 
@@ -48,7 +50,8 @@ naming::reserved_name
     ·        ╰── enum `reserved.v1.Maybe` becomes `Maybe`
  21 │   MAYBE_UNSPECIFIED = 0;
     ╰────
-  help: Give it another Elm name with `rename=reserved.v1.Maybe:<Elm name>`.
+  help: Rename it in the proto, or give it another Elm name with
+        `rename=reserved.v1.Maybe:<Elm name>`.
 
 naming::reserved_name
 
@@ -61,5 +64,5 @@ naming::reserved_name
     ·        ╰── enum value `SHADE_DARK` of `reserved.v1.Shade` is renamed to `Nothing` by `rename`
  27 │ }
     ╰────
-  help: Give it another Elm name with
-        `rename=reserved.v1.Shade.SHADE_DARK:<Elm name>`.
+  help: The name comes from `rename=reserved.v1.Shade.SHADE_DARK:Nothing`.
+        Change it there.
