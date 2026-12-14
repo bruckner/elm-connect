@@ -234,7 +234,7 @@ client's registry cannot write), is not: it fails with a
 
 -}
 task : Client codec -> Call codec req res -> Task Error res
-task ((Client.Client cl _ _ _) as client_) c =
+task ((Client.Client cl _ _ _ _) as client_) c =
     let
         plan =
             Plan.toSend client_ c
@@ -253,7 +253,7 @@ no policy is in effect.
 
 -}
 send : Client codec -> (Result Error res -> msg) -> Call codec req res -> Cmd msg
-send ((Client.Client cl _ policy _) as client_) toMsg ((Rpc.Internal.Call.Call fields) as c) =
+send ((Client.Client cl _ policy _ _) as client_) toMsg ((Rpc.Internal.Call.Call fields) as c) =
     let
         plan =
             Plan.toSend client_ c
@@ -327,7 +327,7 @@ policy in effect applies, and the trace counts every attempt and the
 milliseconds from before the first to after the last, waits included.
 -}
 taskTraced : Client codec -> Call codec req res -> Task Never ( Trace, Result Error res )
-taskTraced ((Client.Client cl over _ _) as client_) c =
+taskTraced ((Client.Client cl over _ _ _) as client_) c =
     let
         plan =
             Plan.toSend client_ c
@@ -416,7 +416,7 @@ client's registry cannot write. Each is a [`BadCall`](Rpc-Error#Cause).
 
 -}
 toRequest : Client codec -> Call codec req res -> Result Error Request
-toRequest ((Client.Client cl _ _ _) as client_) c =
+toRequest ((Client.Client cl _ _ _ _) as client_) c =
     Plan.checked cl.baseUrl (Plan.toSend client_ c)
 
 
@@ -518,7 +518,7 @@ size) are of `sent`.
 
 -}
 taskFromRequest : Client codec -> Call codec req res -> Request -> Task Error res
-taskFromRequest ((Client.Client cl _ _ _) as client_) c sent =
+taskFromRequest ((Client.Client cl _ _ _ _) as client_) c sent =
     let
         plan =
             Plan.toSend client_ c
@@ -554,7 +554,7 @@ fromPlan cl c plan checked =
 stop; a refused one is not sent.
 -}
 attempt : Client codec -> Call codec req res -> Plan res -> Result Error Request -> Task Never (Rpc.Internal.Retry.Outcome Error res)
-attempt (Client.Client _ _ policy _) c plan checked =
+attempt (Client.Client _ _ policy _ _) c plan checked =
     case checked of
         Err error ->
             Task.succeed { attempts = 0, metadata = Nothing, result = Err error }
@@ -584,7 +584,7 @@ attempt (Client.Client _ _ policy _) c plan checked =
 retry policy's deadline when there is one.
 -}
 firstAttempt : Client codec -> Call codec req res -> Plan res -> Request -> Request
-firstAttempt (Client.Client _ _ policy _) c plan sent =
+firstAttempt (Client.Client _ _ policy _ _) c plan sent =
     Plan.withBudget plan
         (Rpc.Internal.Call.retryIn policy c |> Maybe.andThen (\inEffect -> Rpc.Internal.Retry.startBudget inEffect 0))
         sent

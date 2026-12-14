@@ -263,6 +263,16 @@ equality =
                 (base |> Rpc.Client.withRegistry topLevel)
                     == (base |> Rpc.Client.withRegistry topLevel)
                     |> Expect.equal True
+        , test "a client given the empty registry is == to one given none; one given another registry, or a lenient one, is not, without throwing" <|
+            \_ ->
+                ( ( (base |> Rpc.Client.withRegistry Proto.Registry.empty) == base
+                  , base == (base |> Rpc.Client.withRegistry Proto.Registry.empty)
+                  )
+                , ( (base |> Rpc.Client.withRegistry topLevel) == base
+                  , base == (base |> Rpc.Client.withRegistry (Proto.Registry.lenient Proto.Registry.empty))
+                  )
+                )
+                    |> Expect.equal ( ( True, True ), ( False, False ) )
         , test "two clients given a union of top-level registries built inline are ==" <|
             \_ ->
                 unionInline () == unionInline () |> Expect.equal True

@@ -1,4 +1,4 @@
-module Proto.Internal.Registry exposing (Entry, Leniency(..), Registry(..), anyToJson, atLeast, depthOf, isLenient, member, toBytes, unregistered)
+module Proto.Internal.Registry exposing (Entry, Leniency(..), Registry(..), anyToJson, atLeast, depthOf, isEmptyStrict, isLenient, member, toBytes, unregistered)
 
 {-| The `Registry` type, which `Proto.Registry` names by an alias, and the
 conversions through one, which `Proto.Registry` does not expose: `Proto.Any`
@@ -63,6 +63,14 @@ type alias Entry =
     { toJson : Registry -> String -> Result Error Value
     , toBytes : Registry -> Value -> Result Error String
     }
+
+
+{-| Whether a registry is strict and has no entry: it reads every `Any` of
+a type URL as a type it lacks.
+-}
+isEmptyStrict : Registry -> Bool
+isEmptyStrict (Registry leniency _ entries) =
+    leniency == Strict && Dict.isEmpty entries
 
 
 {-| A message's proto3 JSON from its binary as base64, by full name;
@@ -203,7 +211,7 @@ unregistered registry error =
             case Json.Decode.decodeValue (Json.Decode.field "@type" Json.Decode.string) value of
                 Ok url ->
                     -- A "@type" that is not a type URL fails for that.
-                    if not (String.contains "/" url) || String.endsWith "/" url || member (Proto.Internal.Any.nameOf url) registry then
+                    if not (Proto.Internal.Any.isTypeUrl url) || member (Proto.Internal.Any.nameOf url) registry then
                         Nothing
 
                     else

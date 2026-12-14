@@ -1,4 +1,4 @@
-module Rpc.Internal.Status exposing (answerOf, bodyProblem, bytesFailure, canonicalBase64, completeDetails, failure, otherFailure)
+module Rpc.Internal.Status exposing (answerOf, bodyProblem, bytesFailure, canonicalBase64, completeDetails, failure, otherFailure, unregisteredDetails)
 
 {-| A failure's status as an `Rpc.Error`, from a Connect error body, a
 `google.rpc.Status` body, or gRPC status headers and trailers, whatever the
@@ -307,18 +307,37 @@ standardChar char =
             char
 
 
-{-| An error with the details of a `google.rpc.Status` body read, through the
+{-| An error with the details of a `google.rpc.Status` body read through the
 registry: they are proto3 JSON, so [`failure`](#failure), which has no
 registry, leaves them out. Any other error is kept as it is.
+`Rpc.Client.withRegistry` installs it, so that only a program that sets a
+registry carries the conversion of an `Any` from proto3 JSON.
 -}
 completeDetails : Registry -> Error -> Error
-completeDetails registry error =
+completeDetails registry =
+    completeWith (statusDetail registry)
+
+
+{-| An error with the details of a `google.rpc.Status` body read as the empty
+registry reads them, without converting any: each detail of a type URL is
+`UnregisteredType`, and any other is the `BadJson` the conversion would
+give. The client's reader until `Rpc.Client.withRegistry` installs
+[`completeDetails`](#completeDetails); the registry it is given is always the
+empty one.
+-}
+unregisteredDetails : Registry -> Error -> Error
+unregisteredDetails _ =
+    completeWith unregisteredDetail
+
+
+completeWith : (Value -> Result Proto.Error.Error Any) -> Error -> Error
+completeWith readDetail error =
     case ( Error.source error, Error.cause error ) of
         ( Just Error.StatusBody, Error.BadStatus answer ) ->
             Error.fromStatus
                 { code = Error.code error
                 , message = Error.message error
-                , details = bodyDetails registry answer
+                , details = bodyDetails readDetail answer
                 , source = Error.StatusBody
                 }
                 answer
@@ -327,15 +346,35 @@ completeDetails registry error =
             error
 
 
-bodyDetails : Registry -> Response -> List (Result Proto.Error.Error Any)
-bodyDetails registry answer =
+bodyDetails : (Value -> Result Proto.Error.Error Any) -> Response -> List (Result Proto.Error.Error Any)
+bodyDetails readDetail answer =
     Rpc.Body.toText answer.body
         |> Maybe.andThen
             (Json.Decode.decodeString
-                (optional "details" (Json.Decode.list (Json.Decode.map (statusDetail registry) Json.Decode.value)) [])
+                (optional "details" (Json.Decode.list (Json.Decode.map readDetail Json.Decode.value)) [])
                 >> Result.toMaybe
             )
         |> Maybe.withDefault []
+
+
+{-| A `google.rpc.Status` detail as [`statusDetail`](#statusDetail) reads it
+through the empty registry, which has an entry for no type: a detail with no
+string `"@type"` fails where that read fails, one whose `"@type"` is not a
+type URL fails as the `Any` reader fails it, and any other is a type the
+registry lacks.
+-}
+unregisteredDetail : Value -> Result Proto.Error.Error Any
+unregisteredDetail detail =
+    case Json.Decode.decodeValue (Json.Decode.field "@type" Json.Decode.string) detail of
+        Ok url ->
+            if Proto.Internal.Any.isTypeUrl url then
+                Err (Proto.Error.UnregisteredType url)
+
+            else
+                Err (Proto.Error.BadJson (JsonError.scrub (Json.Decode.Failure Proto.Internal.Any.notTypeUrl detail)))
+
+        Err problem ->
+            Err (Proto.Error.BadJson (JsonError.scrub problem))
 
 
 {-| A JSON read's failure as the proto layer's error: `UnregisteredType` when

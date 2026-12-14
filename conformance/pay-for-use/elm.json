@@ -3,6 +3,7 @@
     "source-directories": [
         "../../src",
         "../../examples/notes/elm/generated",
+        "../../examples/eliza/generated",
         "src"
     ],
     "elm-version": "0.19.3",

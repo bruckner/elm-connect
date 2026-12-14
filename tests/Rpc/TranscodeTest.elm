@@ -9,11 +9,13 @@ import Proto.Any
 import Proto.Enum
 import Proto.EnumValue
 import Proto.Error
+import Proto.ErrorDetails
 import Proto.Field exposing (Cardinality(..), Kind(..), Scalar(..))
 import Proto.Http
 import Proto.Internal.Binding
 import Proto.Json.Encode
 import Proto.Method exposing (Method)
+import Proto.Registry
 import Requests exposing (builtOf, refusalOf)
 import Rpc
 import Rpc.Body
@@ -142,6 +144,7 @@ suite =
         , routes
         , responses
         , errors
+        , detailsWithoutRegistry
         ]
 
 
@@ -725,3 +728,52 @@ errors =
                         , stated Unavailable "HTTP 503" GrpcHeaders (answerOf 503 "" [ ( "grpc-status", "14" ) ] "")
                         ]
         ]
+
+
+{-| A client given no registry reads a `google.rpc.Status` body's details
+without converting them, as a strict registry without their types reads
+them: every input gives the error a client given a registry holding one
+other type gives, which converts through the registry.
+-}
+detailsWithoutRegistry : Test
+detailsWithoutRegistry =
+    let
+        read client_ details =
+            Rpc.readStringResponse client_
+                (bound rule "{}")
+                (Http.BadStatus_ (metadata 404 "Not Found" []) ("{\"code\":5,\"message\":\"m\",\"details\":" ++ details ++ "}"))
+
+        withOther =
+            transcoding |> Rpc.Client.withRegistry (Proto.Registry.empty |> Proto.Registry.register Proto.ErrorDetails.retryInfo)
+
+        inputs =
+            [ ( "a type URL", """[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"GONE"}]""" )
+            , ( "a type URL of another host", """[{"@type":"example.com/x.v1.Y"}]""" )
+            , ( "a well-known type with its value", """[{"@type":"type.googleapis.com/google.protobuf.Duration","value":"1s"}]""" )
+            , ( "a well-known type without its value", """[{"@type":"type.googleapis.com/google.protobuf.Duration"}]""" )
+            , ( "a type name that is not a URL", """[{"@type":"google.rpc.ErrorInfo"}]""" )
+            , ( "a URL ending in a slash", """[{"@type":"type.googleapis.com/"}]""" )
+            , ( "a number for @type", """[{"@type":5}]""" )
+            , ( "no @type", """[{"reason":"GONE"}]""" )
+            , ( "an empty object", "[{}]" )
+            , ( "null, a string, a number and a list", """[null,"x",1,[]]""" )
+            , ( "a deep detail", """[{"@type":"a","x":""" ++ String.repeat 40 "[" ++ String.repeat 40 "]" ++ "}]" )
+            , ( "several, in order", """[{"@type":"type.googleapis.com/a.B"},{"x":1},{"@type":"c"}]""" )
+            , ( "details that are not a list", "{}" )
+            , ( "details null", "null" )
+            ]
+    in
+    describe "a google.rpc.Status body's details without a registry"
+        (List.map
+            (\( name, details ) ->
+                test name <|
+                    \_ -> read transcoding details |> Expect.equal (read withOther details)
+            )
+            inputs
+            ++ [ test "a type URL reads as UnregisteredType" <|
+                    \_ ->
+                        read transcoding """[{"@type":"type.googleapis.com/google.rpc.ErrorInfo"}]"""
+                            |> Result.mapError Rpc.Error.details
+                            |> Expect.equal (Err [ Err (Proto.Error.UnregisteredType "type.googleapis.com/google.rpc.ErrorInfo") ])
+               ]
+        )
