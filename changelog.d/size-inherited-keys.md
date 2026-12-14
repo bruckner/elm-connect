@@ -10,6 +10,6 @@
   `__proto__` key calls `objectWithProto` or `checkedObjectWithProto`.
   Generated code picks the right one: regenerate.
 - A program whose messages have no field named after an inherited
-  property no longer carries the test for those names: about 180 to
-  340 B smaller gzipped. One with such a field pays a few dozen bytes
+  property no longer carries the test for those names: about 160 to
+  300 B smaller gzipped. One with such a field pays a few dozen bytes
   more.

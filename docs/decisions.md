@@ -1208,9 +1208,12 @@ and its siblings), which looks the key up among the object's own keys,
 and a message with a `__proto__` key (possible only through
 `json_name`) is written with `objectWithProto` or
 `checkedObjectWithProto`. A program whose messages have no such name
-carries none of the test: the minimal generated client is 269 to 294 B
-smaller gzipped, the notes example 214, Eliza 340 (Elm 0.19.3, terser,
-gzip -9). A program with such a field links both forms, about 30 B more.
+carries none of the test: the minimal generated client is 254 to 279 B
+smaller gzipped, the notes example 200, Eliza 302 (Elm 0.19.3, terser,
+gzip -9). A program with such a field links both forms, about 20 B more.
+The plain object writer keeps main's single tail-recursive pass, only
+without the key test: a `List.filterMap` version was shorter to write
+and made writes of ordinary messages 21 to 44 % slower.
 
 The plain names keep the ordinary case, as they do everywhere else in
 the module, and hand-written code that calls them with one of the twelve
