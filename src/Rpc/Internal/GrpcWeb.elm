@@ -10,8 +10,9 @@ and a four-byte big-endian length before its bytes.
 Not exposed. `Rpc.Protocol.grpcWeb` installs `grpcWeb`, `grpcWebTimeout` and
 `grpcWebMessage`, and nothing else reaches this module, so a program that
 never names it carries none of it. A failure that is not a gRPC-Web answer,
-and a 200 whose content type is not gRPC-Web's, is read as every protocol's
-failure is (`Rpc.Internal.Status`).
+and a 200 whose content type is not gRPC-Web's, is read in the forms the
+protocol holds (`Rpc.Internal.Status`): gRPC-Web's own, the `grpc-status`
+headers, unless `withForeignErrors` installed every form.
 
 -}
 
@@ -31,7 +32,7 @@ import Rpc.Code as Code
 import Rpc.Error as Error exposing (Error)
 import Rpc.Internal.Envelope as Envelope
 import Rpc.Internal.Limit as Limit
-import Rpc.Internal.Protocol exposing (BytesMessage, GoodBytes, Options, Settings)
+import Rpc.Internal.Protocol exposing (BytesMessage, Forms, GoodBytes, Options, Settings)
 import Rpc.Internal.Status as Status
 import Rpc.Request exposing (Request)
 
@@ -73,9 +74,9 @@ grpcWebTimeout =
 
 {-| gRPC-Web's message: its framing and trailers (`read`).
 -}
-grpcWebMessage : (Options -> Bytes -> Maybe (Http.Metadata -> Error)) -> Options -> String -> Http.Response Bytes -> ( Maybe Http.Metadata, Result Error BytesMessage )
-grpcWebMessage overRead options _ answer =
-    Limit.bytesMessage overRead options (read Status.otherFailure answer)
+grpcWebMessage : Forms -> (Options -> Bytes -> Maybe (Http.Metadata -> Error)) -> Options -> String -> Http.Response Bytes -> ( Maybe Http.Metadata, Result Error BytesMessage )
+grpcWebMessage forms overRead options _ answer =
+    Limit.bytesMessage overRead options (read (Status.otherFailure (forms Status.grpcHeaders)) answer)
 
 
 

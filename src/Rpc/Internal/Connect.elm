@@ -13,9 +13,10 @@ effects, as JSON or protobuf binary, and its reading of an answer under either
 codec. Not exposed; `Rpc.Protocol.connect` and `connectBinary` install these
 functions and `withConnectGet` the GET builders (`Rpc.Internal.Protocol`), so a
 program carries only the builders of the options it names: a POST-only program
-no percent-encoding, a JSON program no elm/bytes. A failure is read as every
-protocol's is (`Rpc.Internal.Status`), and so is a 200 whose content type is
-not Connect's (`Envelope.label`).
+no percent-encoding, a JSON program no elm/bytes. A failure, and a 200 whose
+content type is not Connect's (`Envelope.label`), is read in the forms the
+protocol holds (`Rpc.Internal.Status`): Connect's own, its error body, unless
+`withForeignErrors` installed every form.
 -}
 
 import Bytes exposing (Bytes)
@@ -30,7 +31,7 @@ import Rpc.Code as Code
 import Rpc.Error as Error exposing (Error)
 import Rpc.Internal.Envelope as Envelope
 import Rpc.Internal.Limit as Limit
-import Rpc.Internal.Protocol exposing (BytesMessage, GoodBytes, GoodText, Options, Settings)
+import Rpc.Internal.Protocol exposing (BytesMessage, Forms, GoodBytes, GoodText, Options, Settings)
 import Rpc.Internal.Status as Status
 import Rpc.Request exposing (Request)
 
@@ -178,27 +179,27 @@ connectTimeout _ =
 
 {-| Connect's message of a JSON answer.
 -}
-connectMessage : (Options -> String -> Maybe (Http.Metadata -> Error)) -> Options -> Maybe String -> Http.Response String -> Result Error GoodText
-connectMessage overRead options _ answer =
-    connectRead answer |> Result.andThen (Limit.withinText overRead options)
+connectMessage : Forms -> (Options -> String -> Maybe (Http.Metadata -> Error)) -> Options -> Maybe String -> Http.Response String -> Result Error GoodText
+connectMessage forms overRead options _ answer =
+    connectRead forms answer |> Result.andThen (Limit.withinText overRead options)
 
 
 {-| Connect's message of a protobuf binary answer.
 -}
-connectBinaryMessage : (Options -> Bytes -> Maybe (Http.Metadata -> Error)) -> Options -> String -> Http.Response Bytes -> ( Maybe Http.Metadata, Result Error BytesMessage )
-connectBinaryMessage overRead options _ answer =
-    Limit.bytesMessage overRead options (connectBinaryRead answer)
+connectBinaryMessage : Forms -> (Options -> Bytes -> Maybe (Http.Metadata -> Error)) -> Options -> String -> Http.Response Bytes -> ( Maybe Http.Metadata, Result Error BytesMessage )
+connectBinaryMessage forms overRead options _ answer =
+    Limit.bytesMessage overRead options (connectBinaryRead forms answer)
 
 
 {-| Connect's reading of a JSON answer: success is status 200, as
 `application/json` or with no content type (`Envelope.label`).
 -}
-connectRead : Http.Response String -> Result Error GoodText
-connectRead answer =
+connectRead : Forms -> Http.Response String -> Result Error GoodText
+connectRead forms answer =
     case answer of
         Http.GoodStatus_ metadata raw ->
             if metadata.statusCode /= 200 then
-                Err (Status.failure metadata raw)
+                Err (Status.failure (forms Status.connectStated) metadata raw)
 
             else
                 case Envelope.label connectType [ "application/json" ] metadata of
@@ -209,23 +210,23 @@ connectRead answer =
                         Err (Error.badResponse Code.Internal (Envelope.envelopeText problem) (Status.answerOf metadata raw))
 
                     Envelope.Foreign ->
-                        Err (Status.failure metadata raw)
+                        Err (Status.failure (forms Status.connectStated) metadata raw)
 
         _ ->
-            Err (Status.otherFailure answer)
+            Err (Status.otherFailure (forms Status.connectStated) answer)
 
 
 {-| Connect's reading of a protobuf binary answer: a 200 as
 `application/proto` or with no content type (`Envelope.label`) is the response's
 binary; every other answer is JSON, read as under the JSON codec.
 -}
-connectBinaryRead : Http.Response Bytes -> ( Maybe Http.Metadata, Result Error GoodBytes )
-connectBinaryRead answer =
+connectBinaryRead : Forms -> Http.Response Bytes -> ( Maybe Http.Metadata, Result Error GoodBytes )
+connectBinaryRead forms answer =
     ( Envelope.metadataOf answer
     , case answer of
         Http.GoodStatus_ metadata raw ->
             if metadata.statusCode /= 200 then
-                Err (Status.bytesFailure answer)
+                Err (Status.bytesFailure (forms Status.connectStated) answer)
 
             else
                 case Envelope.label connectType [ "application/proto" ] metadata of
@@ -236,10 +237,10 @@ connectBinaryRead answer =
                         Err (Error.badResponse Code.Internal (Envelope.envelopeText problem) (Envelope.bytesAnswer metadata raw))
 
                     Envelope.Foreign ->
-                        Err (Status.bytesFailure answer)
+                        Err (Status.bytesFailure (forms Status.connectStated) answer)
 
         _ ->
-            Err (Status.bytesFailure answer)
+            Err (Status.bytesFailure (forms Status.connectStated) answer)
     )
 
 

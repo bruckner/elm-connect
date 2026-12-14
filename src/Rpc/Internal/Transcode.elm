@@ -3,8 +3,9 @@ module Rpc.Internal.Transcode exposing (transcode, transcodeMessage, transcodeTi
 {-| HTTP transcoding: the request over a call's route, or Connect's POST over the
 implicit route, and its reading of an answer. Not exposed; `Rpc.Protocol.transcode`
 installs these functions (`Rpc.Internal.Protocol`), so a program that never
-names it carries none of its route code. A failure is read as every protocol's
-is (`Rpc.Internal.Status`).
+names it carries none of its route code. A failure is read in the forms the
+protocol holds (`Rpc.Internal.Status`): transcoding's own, a `google.rpc.Status`
+body or `grpc-status` headers, unless `withForeignErrors` installed every form.
 -}
 
 import Http
@@ -16,7 +17,7 @@ import Rpc.Error exposing (Error)
 import Rpc.Internal.Connect as Connect
 import Rpc.Internal.Envelope as Envelope
 import Rpc.Internal.Limit as Limit
-import Rpc.Internal.Protocol exposing (GoodText, Options, Settings)
+import Rpc.Internal.Protocol exposing (Forms, GoodText, Options, Settings)
 import Rpc.Internal.Status as Status
 import Rpc.Request exposing (Request)
 
@@ -86,16 +87,16 @@ transcodeTimeout routed =
 
 {-| Transcoding's message.
 -}
-transcodeMessage : (Options -> String -> Maybe (Http.Metadata -> Error)) -> Options -> Maybe String -> Http.Response String -> Result Error GoodText
-transcodeMessage overRead options responseBody answer =
-    transcodeRead responseBody answer |> Result.andThen (Limit.withinText overRead options)
+transcodeMessage : Forms -> (Options -> String -> Maybe (Http.Metadata -> Error)) -> Options -> Maybe String -> Http.Response String -> Result Error GoodText
+transcodeMessage forms overRead options responseBody answer =
+    transcodeRead forms responseBody answer |> Result.andThen (Limit.withinText overRead options)
 
 
 {-| Transcoding's: success is any 2xx, an empty body reading as `{}`, and the
 response is read from the field the route's `response_body` names.
 -}
-transcodeRead : Maybe String -> Http.Response String -> Result Error GoodText
-transcodeRead responseBody answer =
+transcodeRead : Forms -> Maybe String -> Http.Response String -> Result Error GoodText
+transcodeRead forms responseBody answer =
     case answer of
         Http.GoodStatus_ metadata raw ->
             Ok
@@ -106,7 +107,7 @@ transcodeRead responseBody answer =
                 }
 
         _ ->
-            Err (Status.otherFailure answer)
+            Err (Status.otherFailure (forms Status.transcodeStated) answer)
 
 
 orEmptyObject : String -> String

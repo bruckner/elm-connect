@@ -39,6 +39,13 @@ grpcWeb =
     over Rpc.Protocol.grpcWeb
 
 
+{-| gRPC-Web reading every form of a failure's status.
+-}
+foreign : Rpc.Client Rpc.Binary
+foreign =
+    over (Rpc.Protocol.withForeignErrors Rpc.Protocol.grpcWeb)
+
+
 decodeAll : Bytes -> List Int
 decodeAll b =
     let
@@ -398,11 +405,18 @@ answers =
                         )
         , test "a 200 that is not gRPC-Web's is read as a failure: its grpc-status headers or Connect body are the error" <|
             \_ ->
+                [ answerOver foreign 200 [ ( "content-type", "text/plain" ), ( "grpc-status", "14" ), ( "grpc-message", "down" ) ] []
+                , Rpc.readBytesResponse foreign (getNote { name = "" }) (Http.GoodStatus_ (metadata 200 [ ( "content-type", "image/jpeg" ) ]) (E.encode (E.string "{\"code\":\"unavailable\",\"message\":\"down\"}")))
+                ]
+                    |> List.map statusOf
+                    |> Expect.equal [ Just ( Unavailable, "down", GrpcHeaders ), Just ( Unavailable, "down", ConnectBody ) ]
+        , test "by default, a 200 that is not gRPC-Web's is read in gRPC-Web's own form: its grpc-status headers, and no Connect body" <|
+            \_ ->
                 [ answer 200 [ ( "content-type", "text/plain" ), ( "grpc-status", "14" ), ( "grpc-message", "down" ) ] []
                 , Rpc.readBytesResponse grpcWeb (getNote { name = "" }) (Http.GoodStatus_ (metadata 200 [ ( "content-type", "image/jpeg" ) ]) (E.encode (E.string "{\"code\":\"unavailable\",\"message\":\"down\"}")))
                 ]
                     |> List.map statusOf
-                    |> Expect.equal [ Just ( Unavailable, "down", GrpcHeaders ), Just ( Unavailable, "down", ConnectBody ) ]
+                    |> Expect.equal [ Just ( Unavailable, "down", GrpcHeaders ), Nothing ]
         , test "another HTTP status with grpc-status headers is read from them" <|
             \_ ->
                 Rpc.readBytesResponse grpcWeb (getNote { name = "" }) (Http.BadStatus_ (metadata 503 [ ( "grpc-status", "14" ) ]) (body []))

@@ -3215,6 +3215,7 @@ transcode : Protocol Json                 -- google.api.http REST; the implicit 
 grpcWeb : Protocol Binary                 -- gRPC-Web, unary, protobuf binary (application/grpc-web+proto)
 withConnectGet : Protocol codec -> Protocol codec      -- Connect: NO_SIDE_EFFECTS as GET; others unchanged
 withMaxGetUrl, withReadMaxBytes, withWriteMaxBytes : Int -> Protocol codec -> Protocol codec   -- a limit below 1 is none
+withForeignErrors : Protocol codec -> Protocol codec   -- read a failure's status in every form, not only the protocol's own
 name : Protocol codec -> String           -- "connect" | "transcode" | "grpc-web"
 codec : Protocol codec -> String          -- "json" | "proto"
 toJson : Protocol codec -> Json.Encode.Value
@@ -3537,8 +3538,10 @@ codec, and its readers; `Rpc.Internal.Transcode` the request over a
 route and its reader; `Rpc.Internal.GrpcWeb` gRPC-Web's builder,
 timeout format and reader, with the framing and trailers they share,
 which only the `grpcWeb` value reaches. `Rpc.Internal.Status` reads a
-failure's status into an `Error` whatever the protocol (a Connect error
-body, a `google.rpc.Status` body, gRPC status headers or trailers);
+failure's status into an `Error` in the forms a protocol holds: its own
+(Connect's error body; transcoding's `google.rpc.Status` body or
+`grpc-status` headers; gRPC-Web's headers, read by `Rpc.Internal.GrpcWeb`),
+or every form, which `withForeignErrors` installs;
 `Rpc.Internal.Protocol` holds the types alone. `Rpc.Internal.Retry`
 holds the policy math and the attempt loop, and `Rpc.Internal.Http` is
 the elm/http adapter, with the checks that decide whether a request can
@@ -4229,9 +4232,16 @@ saying `ok` takes the HTTP status's code, as an unknown name does
   knowing which one arrived tells a developer which side misbehaved:
   `source` keeps that without making every caller handle two types, and
   a server behind a transcoder can answer in either form.
-- A failed answer is read by one reader whatever the protocol, in
-  order, and states a status when one of three readers finds one: a
-  Connect error body (`code` a string the protocol names; `message`
+- A failed answer is read in the forms its protocol's servers send:
+  Connect a Connect error body, transcoding a `google.rpc.Status` body or
+  the `grpc-status` headers (transcoders send both), gRPC-Web the
+  `grpc-status` headers and trailers. The Connect protocol tells a client
+  to infer the code from the HTTP status when the body is not a Connect
+  error, and connect-go and connect-es read neither of the other forms
+  on a Connect answer (decisions.md: Each protocol reads its own error
+  forms). `Rpc.Protocol.withForeignErrors` installs the reading of every
+  form, in order, which states a status when one of three readers finds
+  one: a Connect error body (`code` a string the protocol names; `message`
   `""` and `details` `[]` when absent); a `google.rpc.Status` body as
   grpc-gateway and Envoy send it (`code` an integer; one outside 1 to
   16, `0` included, is `Unknown`, the number as sent left in the body);
@@ -4254,7 +4264,15 @@ saying `ok` takes the HTTP status's code, as an unknown name does
   `message` is the status text (`HTTP <status>` when empty), and it has
   no details. gRPC-Web's 200 carries its status in a trailers frame or
   its headers, which gRPC-Web's own reader reads first (§5.3), a
-  `BadStatus` on a 200; any other status of it comes to this reader.
+  `BadStatus` on a 200; any other status of it is read from its
+  `grpc-status` headers, as Envoy's gRPC-Web filter states its own errors
+  so, and with `withForeignErrors` the bodies are tried before them. A protocol
+  holds `forms`, a function given its own reading (`Status.ownForms`, or
+  `Status.everyForm`, which the modifier installs and records in the
+  options as `foreignErrors`), so a program that never names the
+  modifier carries no reader of another protocol's form: a Connect
+  program none of the `google.rpc.Status` body reader, the `grpc-status`
+  headers or the percent decoder.
 - **A `BadResponse` is always a 2xx; a `BadStatus` is a failure status,
   or a success whose answer states a failing status.** A 200 over
   Connect or gRPC-Web whose content type is not the protocol's (§5.3)

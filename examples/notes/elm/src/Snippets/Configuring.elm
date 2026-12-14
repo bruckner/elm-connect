@@ -1,4 +1,4 @@
-module Snippets.Configuring exposing (NoteMsg(..), NoteState(..), Retrying, attemptNote, getClient, perCall, retrying, updateNote, withdraw)
+module Snippets.Configuring exposing (NoteMsg(..), NoteState(..), Retrying, attemptNote, behindGateway, getClient, perCall, retrying, updateNote, withdraw)
 
 {-| docs/calling.md's clients: a protocol with its options, a retry policy,
 a retry loop the application drives, checking a client, and the adjustments
@@ -36,6 +36,18 @@ getClient =
 
 
 -- endregion protocols
+-- region foreign-errors
+
+
+behindGateway : Rpc.Client Rpc.Json
+behindGateway =
+    -- A gateway in front of the server answers some calls with a
+    -- google.rpc.Status body ({"code": 8, …}).
+    Rpc.client (Rpc.Protocol.withForeignErrors Rpc.Protocol.connect) "https://api.example.com"
+
+
+
+-- endregion foreign-errors
 -- region retry
 
 

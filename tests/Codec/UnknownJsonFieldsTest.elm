@@ -227,7 +227,7 @@ suite =
                 \_ ->
                     let
                         read status body =
-                            Status.failure { url = "", statusCode = status, statusText = "", headers = Dict.empty } body
+                            Status.failure (Status.everyForm (\_ _ -> Nothing)) { url = "", statusCode = status, statusText = "", headers = Dict.empty } body
                                 |> Status.completeDetails registry
                     in
                     ( read 404 """{"code":"not_found","message":"m","zzz":1,"details":[{"type":"codec.v1.Leaf","value":"","debug":{"zzz":1},"zzz":1}]}"""

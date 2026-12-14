@@ -438,8 +438,9 @@ readStringResponse cl c answer =
 
         BytesReader _ ->
             -- Not reached: a protocol speaking JSON holds `Text` functions.
-            -- Read as the failure it would be, so the branch adds no reader.
-            Err (Rpc.Internal.Status.otherFailure answer)
+            -- Read as a failure that states no status, so the branch adds
+            -- no reader.
+            Err (Rpc.Internal.Status.otherFailure (\_ _ -> Nothing) answer)
 
 
 {-| What an answer read as bytes means, for a client speaking protobuf binary.
@@ -459,9 +460,9 @@ readBytesResponse cl c answer =
 
         TextReader _ ->
             -- Not reached: a protocol speaking protobuf binary holds `Bytes`
-            -- functions. Read as the failure it would be, as
+            -- functions. Read as a failure that states no status, as
             -- `readStringResponse` does.
-            Err (Rpc.Internal.Status.bytesFailure answer)
+            Err (Rpc.Internal.Status.bytesFailure (\_ _ -> Nothing) answer)
 
 
 {-| Split an answer's response headers as a Connect unary answer carries its

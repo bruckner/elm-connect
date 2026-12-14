@@ -117,6 +117,7 @@ transcode : Protocol Json
 grpcWeb : Protocol Binary
 withConnectGet : Protocol codec -> Protocol codec
 withMaxGetUrl : Int -> Protocol codec -> Protocol codec
+withForeignErrors : Protocol codec -> Protocol codec
 ```
 
 - `Rpc.Protocol.connect`: the Connect protocol, every call a POST to
@@ -156,6 +157,13 @@ getClient =
         )
         "https://api.example.com"
 ```
+
+`Rpc.Protocol.withForeignErrors` reads a failed answer's status in every
+form, not only the protocol's own
+([Where a status comes from](#where-a-status-comes-from)): for a server
+with something in front of it that answers some calls in another
+protocol's form, such as a gateway answering a Connect client with a
+`google.rpc.Status` body.
 
 Protocols built alike are `==`. `Rpc.Protocol.name` gives
 `"connect"`, `"transcode"` or `"grpc-web"`, and `Rpc.Protocol.codec` `"json"` or
@@ -657,9 +665,9 @@ source : Error -> Maybe Source
 Every error has a code, an `Rpc.Code.Code`, and a message.
 `Rpc.Error.toString` is the two for logs (`not_found: no such note`).
 
-- When the server stated a status, in a Connect error body, a
-  `google.rpc.Status` body or gRPC's status headers or trailers, the
-  code and message are the server's, and so are the details: each an
+- When the server stated a status in a form the protocol reads
+  ([below](#where-a-status-comes-from)), the code and message are the
+  server's, and so are the details: each an
   `Any`, or the problem that kept it from being read, which
   `Proto.Any.unpack` reads by type
   ([descriptors.md](descriptors.md#error-details)). The status itself
@@ -890,8 +898,26 @@ last four apart by the HTTP status, not by the code.
 
 ### Where a status comes from
 
-`Rpc.Error.source` says where the status was read; the runtime tries
-each in this order, whatever the protocol:
+Each protocol reads the forms its own servers send: Connect a Connect
+error body; transcoding a `google.rpc.Status` body or `grpc-status`
+headers, both of which transcoders send; gRPC-Web its `grpc-status`
+trailers or headers. An answer in another form states no status: its
+code comes from the HTTP status, as the [Connect
+protocol](https://connectrpc.com/docs/protocol/#http-to-error-code) tells a
+client to infer it, and a retry policy judges that code. A protocol given
+`Rpc.Protocol.withForeignErrors` reads every form, for a server with
+something in front of it that answers in another form:
+
+```elm examples/notes/elm/src/Snippets/Configuring.elm#foreign-errors
+behindGateway : Rpc.Client Rpc.Json
+behindGateway =
+    -- A gateway in front of the server answers some calls with a
+    -- google.rpc.Status body ({"code": 8, …}).
+    Rpc.client (Rpc.Protocol.withForeignErrors Rpc.Protocol.connect) "https://api.example.com"
+```
+
+`Rpc.Error.source` says where the status was read; the forms a protocol
+reads are tried in this order:
 
 - `ConnectBody`: a Connect error body, `{"code": "not_found", …}`. A
   code the protocol does not name, `"ok"` included, and a missing or
@@ -902,8 +928,10 @@ each in this order, whatever the protocol:
   grpc-gateway and Vanguard send.
 - `GrpcHeaders`: the `grpc-status` and `grpc-message` headers, as Envoy's
   transcoder sends an error by default, when the browser exposes them
-  ([transcoding.md](transcoding.md#errors-in-headers)); and a gRPC-Web
-  answer without a body, with its details in `grpc-status-details-bin`.
+  ([transcoding.md](transcoding.md#errors-in-headers)); and over gRPC-Web,
+  an answer without a body, with its details in
+  `grpc-status-details-bin`, or a failed one whose status is in its
+  headers, as Envoy's gRPC-Web filter sends its own errors.
 - `GrpcTrailers`: the `grpc-status`, `grpc-message` and
   `grpc-status-details-bin` trailers that end a gRPC-Web answer's body.
 

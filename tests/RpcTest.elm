@@ -149,6 +149,14 @@ failed status text body =
     Rpc.readStringResponse base (getNote { name = "x" }) (Http.BadStatus_ (metadata status text) body)
 
 
+{-| A client of the test server over Connect with JSON, reading every form
+of a failure's status.
+-}
+foreign : Rpc.Client Rpc.Json
+foreign =
+    over (Rpc.Protocol.withForeignErrors Rpc.Protocol.connect)
+
+
 blank : Rpc.Response
 blank =
     { url = "", statusCode = 0, statusText = "", headers = Dict.empty, body = Rpc.Body.text "" }
@@ -600,7 +608,7 @@ responses =
                     long =
                         String.repeat 50000 "%C3%A9" ++ String.repeat 50000 "x"
                 in
-                Rpc.readStringResponse base
+                Rpc.readStringResponse foreign
                     (getNote { name = "x" })
                     (Http.BadStatus_ { url = "", statusCode = 503, statusText = "", headers = Dict.fromList [ ( "grpc-status", "14" ), ( "grpc-message", long ) ] } "")
                     |> Result.mapError Rpc.Error.message
@@ -718,9 +726,9 @@ responses =
                     noType =
                         "json : Expecting an OBJECT with a field named `@type`"
                 in
-                ( read (Rpc.Client.withRegistry (Proto.Registry.union noteRegistry Proto.WellKnown.registry) base)
-                , read base
-                , read (Rpc.Client.withRegistry noteRegistry base)
+                ( read (Rpc.Client.withRegistry (Proto.Registry.union noteRegistry Proto.WellKnown.registry) foreign)
+                , read foreign
+                , read (Rpc.Client.withRegistry noteRegistry foreign)
                     |> Result.mapError (\( _, _, found ) -> found)
                 )
                     |> Expect.equal
@@ -742,7 +750,7 @@ responses =
                         """{"code":5,"message":"no note","details":[{"@type":"type.googleapis.com/notes.v1.Note","title":"hi"},{"@type":"type.googleapis.com/google.protobuf.Duration","value":"2s"},{"no":"type"},{"@type":"type.googleapis.com/notes.v1.Note","title":7}]}"""
 
                     read registry =
-                        Rpc.readStringResponse (Rpc.Client.withRegistry registry base) (getNote { name = "x" }) (Http.BadStatus_ (metadata 404 "Not Found") body)
+                        Rpc.readStringResponse (Rpc.Client.withRegistry registry foreign) (getNote { name = "x" }) (Http.BadStatus_ (metadata 404 "Not Found") body)
                             |> Result.mapError
                                 (\error ->
                                     ( ( detailsOf title error
@@ -762,7 +770,7 @@ responses =
                         )
         , test "a Status body's detail of a registered type that is not its message is its BadJson, failing where its message does" <|
             \_ ->
-                Rpc.readStringResponse (Rpc.Client.withRegistry noteRegistry base)
+                Rpc.readStringResponse (Rpc.Client.withRegistry noteRegistry foreign)
                     (getNote { name = "x" })
                     (Http.BadStatus_ (metadata 404 "Not Found") """{"code":5,"details":[{"@type":"type.googleapis.com/notes.v1.Note","title":7}]}""")
                     |> Result.mapError
@@ -977,8 +985,8 @@ responses =
 keptResponses : Test
 keptResponses =
     let
-        answer code headers body =
-            Rpc.readStringResponse base
+        answerOver client code headers body =
+            Rpc.readStringResponse client
                 (getNote { name = "x" })
                 (Http.BadStatus_ { url = "https://api.example.com/notes.v1.Notes/GetNote", statusCode = code, statusText = "", headers = Dict.fromList headers } body)
                 |> Result.mapError
@@ -989,6 +997,9 @@ keptResponses =
                         in
                         heldAnswer error |> Maybe.map (\got -> ( Rpc.Error.source error, kept got ))
                     )
+
+        answer =
+            answerOver foreign
 
         connect =
             """{"code":"not_found","message":"no note"}"""
@@ -1016,6 +1027,17 @@ keptResponses =
             \_ ->
                 answer 404 [ ( "x-request-id", "r4" ) ] legacy
                     |> Expect.equal (Err (Just ( Nothing, ( 404, Just "r4", legacy ) )))
+        , test "by default Connect reads only a Connect body: a google.rpc.Status body and the grpc-status headers state no status, the answer kept" <|
+            \_ ->
+                ( answerOver base 404 [ ( "x-request-id", "r1" ) ] connect
+                , answerOver base 404 [ ( "x-request-id", "r2" ) ] statusBody
+                , answerOver base 503 [ ( "grpc-status", "14" ), ( "x-request-id", "r3" ) ] "upstream reset"
+                )
+                    |> Expect.equal
+                        ( Err (Just ( Just ConnectBody, ( 404, Just "r1", connect ) ))
+                        , Err (Just ( Nothing, ( 404, Just "r2", statusBody ) ))
+                        , Err (Just ( Nothing, ( 503, Just "r3", "upstream reset" ) ))
+                        )
         , test "a 2xx that is not a Connect success keeps its answer too" <|
             \_ ->
                 Rpc.readStringResponse base (getNote { name = "x" }) (Http.GoodStatus_ (metadata 204 "No Content") "")
