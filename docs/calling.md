@@ -929,9 +929,9 @@ reads are tried in this order:
 - `GrpcHeaders`: the `grpc-status` and `grpc-message` headers, as Envoy's
   transcoder sends an error by default, when the browser exposes them
   ([transcoding.md](transcoding.md#errors-in-headers)); and over gRPC-Web,
-  an answer without a body, with its details in
-  `grpc-status-details-bin`, or a failed one whose status is in its
-  headers, as Envoy's gRPC-Web filter sends its own errors.
+  an answer without a body, or a failed one whose status is in its
+  headers, as Envoy's gRPC-Web filter sends its own errors, with its
+  details in `grpc-status-details-bin`.
 - `GrpcTrailers`: the `grpc-status`, `grpc-message` and
   `grpc-status-details-bin` trailers that end a gRPC-Web answer's body.
 

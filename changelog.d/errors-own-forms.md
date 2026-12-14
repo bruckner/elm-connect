@@ -9,3 +9,7 @@
   answers in another protocol's form, give the protocol
   `Rpc.Protocol.withForeignErrors`, which reads every form as before. A
   Connect client that does not is 0.4 to 0.7 KB smaller gzipped.
+- A failed gRPC-Web answer that states its status in `grpc-status`
+  headers, as Envoy's gRPC-Web filter does for its own errors, now has
+  its `grpc-status-details-bin` read too, as a trailers-only answer's
+  is.

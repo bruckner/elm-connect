@@ -2553,7 +2553,7 @@ send: Connect its error body; transcoding a `google.rpc.Status` body or
 the `grpc-status` headers, since grpc-gateway and Vanguard send the one
 and Envoy's transcoder the other by default; gRPC-Web its trailers and
 headers, on a 200 or, as Envoy's gRPC-Web filter states its own errors,
-on any other status. An
+on any other status, `grpc-status-details-bin` read either way. An
 answer in another form states no status: its code is the HTTP status's
 (`Rpc.Code.fromHttpStatus`), its `source` `Nothing`, the answer kept.
 `Rpc.Protocol.withForeignErrors` installs the reading of every form,

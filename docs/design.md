@@ -4265,8 +4265,9 @@ saying `ok` takes the HTTP status's code, as an unknown name does
   no details. gRPC-Web's 200 carries its status in a trailers frame or
   its headers, which gRPC-Web's own reader reads first (§5.3), a
   `BadStatus` on a 200; any other status of it is read from its
-  `grpc-status` headers, as Envoy's gRPC-Web filter states its own errors
-  so, and with `withForeignErrors` the bodies are tried before them. A protocol
+  `grpc-status` headers the same way, `grpc-status-details-bin`
+  included, as Envoy's gRPC-Web filter states its own errors so, and
+  with `withForeignErrors` the bodies are tried before them. A protocol
   holds `forms`, a function given its own reading (`Status.ownForms`, or
   `Status.everyForm`, which the modifier installs and records in the
   options as `foreignErrors`), so a program that never names the

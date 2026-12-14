@@ -417,6 +417,33 @@ answers =
                 ]
                     |> List.map statusOf
                     |> Expect.equal [ Just ( Unavailable, "down", GrpcHeaders ), Nothing ]
+        , test "a failed answer's grpc-status headers give its details from grpc-status-details-bin, and a Status there its code and message" <|
+            \_ ->
+                let
+                    failed headers =
+                        Rpc.readBytesResponse grpcWeb (getNote { name = "" }) (Http.BadStatus_ (metadata 503 headers) (body []))
+                in
+                ( failed [ ( "grpc-status", "5" ), ( "grpc-message", "gone" ), ( "grpc-status-details-bin", Proto.Bytes.toBase64 statusWithDetails ) ]
+                    |> Result.mapError (\error -> ( Rpc.Error.source error, List.map (Result.map Proto.Any.typeUrl) (Rpc.Error.details error) ))
+                , failed [ ( "grpc-status", "5" ), ( "grpc-message", "gone" ), ( "grpc-status-details-bin", Proto.Bytes.toBase64 (bytesOf [ 0x08, 0x07, 0x12, 0x04, 0x6E, 0x6F, 0x70, 0x65 ]) ) ]
+                    |> statusOf
+                , foreign
+                    |> (\client -> Rpc.readBytesResponse client (getNote { name = "" }) (Http.BadStatus_ (metadata 503 [ ( "grpc-status", "5" ), ( "grpc-status-details-bin", Proto.Bytes.toBase64 statusWithDetails ) ]) (body [])))
+                    |> Result.mapError (List.length << Rpc.Error.details)
+                )
+                    |> Expect.equal
+                        ( Err ( Just GrpcHeaders, [ Ok "type.googleapis.com/google.rpc.ErrorInfo", Ok "type.googleapis.com/google.rpc.BadRequest" ] )
+                        , Just ( PermissionDenied, "nope", GrpcHeaders )
+                        , Err 2
+                        )
+        , test "a failed answer's grpc-status headers without grpc-message take the status text; a grpc-status-details-bin that is not base64 leaves a failure that states no status" <|
+            \_ ->
+                ( Rpc.readBytesResponse grpcWeb (getNote { name = "" }) (Http.BadStatus_ { url = "", statusCode = 503, statusText = "Service Unavailable", headers = Dict.fromList [ ( "grpc-status", "14" ) ] } (body []))
+                    |> statusOf
+                , Rpc.readBytesResponse grpcWeb (getNote { name = "" }) (Http.BadStatus_ (metadata 503 [ ( "grpc-status", "5" ), ( "grpc-status-details-bin", "*" ) ]) (body []))
+                    |> Result.mapError (\error -> ( Rpc.Error.source error, Rpc.Error.code error ))
+                )
+                    |> Expect.equal ( Just ( Unavailable, "Service Unavailable", GrpcHeaders ), Err ( Nothing, Unavailable ) )
         , test "another HTTP status with grpc-status headers is read from them" <|
             \_ ->
                 Rpc.readBytesResponse grpcWeb (getNote { name = "" }) (Http.BadStatus_ (metadata 503 [ ( "grpc-status", "14" ) ]) (body []))

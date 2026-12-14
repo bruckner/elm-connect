@@ -1,4 +1,4 @@
-module Rpc.Internal.Status exposing (answerOf, bodyProblem, bytesFailure, canonicalBase64, completeDetails, connectStated, everyForm, failure, grpcHeaders, otherFailure, ownForms, transcodeStated, unregisteredDetails)
+module Rpc.Internal.Status exposing (answerOf, bodyProblem, bytesFailure, canonicalBase64, completeDetails, connectStated, everyForm, failure, otherFailure, ownForms, transcodeStated, unregisteredDetails)
 
 {-| A failure's status as an `Rpc.Error`, from a Connect error body, a
 `google.rpc.Status` body, or gRPC status headers and trailers. Not exposed.
@@ -160,7 +160,6 @@ transcodeStated metadata raw =
 
 {-| The `grpc-status` and `grpc-message` headers: the message
 percent-decoded, or the status text when there is none; no details.
-gRPC-Web's own form on an answer that is not a gRPC-Web success.
 -}
 grpcHeaders : Stated
 grpcHeaders metadata raw =

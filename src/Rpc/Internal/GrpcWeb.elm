@@ -12,7 +12,8 @@ Not exposed. `Rpc.Protocol.grpcWeb` installs `grpcWeb`, `grpcWebTimeout` and
 never names it carries none of it. A failure that is not a gRPC-Web answer,
 and a 200 whose content type is not gRPC-Web's, is read in the forms the
 protocol holds (`Rpc.Internal.Status`): gRPC-Web's own, the `grpc-status`
-headers, unless `withForeignErrors` installed every form.
+headers with their details ([`headersStated`](#headersStated)), unless
+`withForeignErrors` installed every form.
 
 -}
 
@@ -32,9 +33,10 @@ import Rpc.Code as Code
 import Rpc.Error as Error exposing (Error)
 import Rpc.Internal.Envelope as Envelope
 import Rpc.Internal.Limit as Limit
-import Rpc.Internal.Protocol exposing (BytesMessage, Forms, GoodBytes, Options, Settings)
+import Rpc.Internal.Protocol exposing (BytesMessage, Forms, GoodBytes, Options, Settings, Stated)
 import Rpc.Internal.Status as Status
 import Rpc.Request exposing (Request)
+import Rpc.Response exposing (Response)
 
 
 
@@ -76,7 +78,32 @@ grpcWebTimeout =
 -}
 grpcWebMessage : Forms -> (Options -> Bytes -> Maybe (Http.Metadata -> Error)) -> Options -> String -> Http.Response Bytes -> ( Maybe Http.Metadata, Result Error BytesMessage )
 grpcWebMessage forms overRead options _ answer =
-    Limit.bytesMessage overRead options (read (Status.otherFailure (forms Status.grpcHeaders)) answer)
+    Limit.bytesMessage overRead options (read (Status.otherFailure (forms headersStated)) answer)
+
+
+{-| gRPC-Web's own form on an answer that is not a gRPC-Web success: the
+`grpc-status` headers, as Envoy's gRPC-Web filter states the status of any
+answer that is not gRPC's (its own errors included) whatever the HTTP status,
+read as a trailers-only answer's are, `grpc-status-details-bin` included. The
+message is the status text, or `HTTP <status>`, when there is no
+`grpc-message`.
+-}
+headersStated : Stated
+headersStated metadata raw =
+    let
+        headers =
+            lowered metadata.headers
+    in
+    Dict.get "grpc-status" headers
+        |> Maybe.andThen (String.trim >> String.toInt)
+        |> Maybe.map
+            (\number ->
+                let
+                    answer =
+                        Status.answerOf metadata raw
+                in
+                stated Error.GrpcHeaders answer headers number (Error.message (Error.fromResponse answer))
+            )
 
 
 
@@ -204,60 +231,68 @@ settle source metadata raw status messages =
             Err (Error.badResponse Code.Unimplemented (Envelope.envelopeText "a unary gRPC-Web answer with status 0 and more than one message") answer)
 
         ( Just (Just number), _ ) ->
-            case Dict.get "grpc-status-details-bin" status |> Maybe.map (String.trim >> Proto.Bytes.fromBase64) of
-                Just Nothing ->
-                    -- The trailer is part of the answer's envelope, as a frame
-                    -- is: text that is not base64 is a malformed answer, not
-                    -- bad protobuf, and is reported as grpc-go and connect-go
-                    -- report it, with no bytes to blame.
-                    Err (Error.badResponse Code.Internal (Envelope.envelopeText "a grpc-status-details-bin trailer that is not base64") answer)
-
-                encoded ->
-                    let
-                        fromTrailers =
-                            ( number
-                            , Dict.get "grpc-message" status
-                                |> Maybe.map (\text -> Percent.percentDecode text |> Maybe.withDefault text)
-                                |> Maybe.withDefault ""
-                            )
-
-                        -- The Status in the trailer is the richer form of the
-                        -- same status: its message is not percent-encoded and
-                        -- it holds the details. connect-go and connect-es take
-                        -- the code and message from it when it decodes, and so
-                        -- does this; one without a code (0, left out) is
-                        -- incomplete, and the trailers stand for both.
-                        ( ( codeNumber, message ), details ) =
-                            case encoded of
-                                Just (Just binary) ->
-                                    case Proto.Binary.decode statusProto binary of
-                                        Ok proto ->
-                                            ( if proto.code /= 0 then
-                                                ( proto.code, proto.message )
-
-                                              else
-                                                fromTrailers
-                                            , List.map Ok proto.details
-                                            )
-
-                                        Err problem ->
-                                            ( fromTrailers, [ Err (Proto.Error.BadBinary problem) ] )
-
-                                _ ->
-                                    ( fromTrailers, [] )
-                    in
-                    Err
-                        (Error.fromStatus
-                            { code = Code.fromInt codeNumber |> Maybe.withDefault Code.Unknown
-                            , message = message
-                            , details = details
-                            , source = source
-                            }
-                            answer
-                        )
+            Err (stated source answer status number "")
 
         _ ->
             Err (Error.badResponse Code.Internal (Envelope.envelopeText "a gRPC-Web answer without a numeric grpc-status") answer)
+
+
+{-| The error a failing status's `grpc-status` (`number`; 0, on an answer
+that failed, is `Unknown`) and the rest of `status` (names lowercased) state,
+in this answer: its message from `grpc-message`, percent-decoded, or
+`noMessage`; its details from `grpc-status-details-bin`.
+-}
+stated : Error.Source -> Response -> Dict String String -> Int -> String -> Error
+stated source answer status number noMessage =
+    case Dict.get "grpc-status-details-bin" status |> Maybe.map (String.trim >> Proto.Bytes.fromBase64) of
+        Just Nothing ->
+            -- The trailer is part of the answer's envelope, as a frame
+            -- is: text that is not base64 is a malformed answer, not
+            -- bad protobuf, and is reported as grpc-go and connect-go
+            -- report it, with no bytes to blame.
+            Error.badResponse Code.Internal (Envelope.envelopeText "a grpc-status-details-bin trailer that is not base64") answer
+
+        encoded ->
+            let
+                fromTrailers =
+                    ( number
+                    , Dict.get "grpc-message" status
+                        |> Maybe.map (\text -> Percent.percentDecode text |> Maybe.withDefault text)
+                        |> Maybe.withDefault noMessage
+                    )
+
+                -- The Status in the trailer is the richer form of the
+                -- same status: its message is not percent-encoded and
+                -- it holds the details. connect-go and connect-es take
+                -- the code and message from it when it decodes, and so
+                -- does this; one without a code (0, left out) is
+                -- incomplete, and the trailers stand for both.
+                ( ( codeNumber, message ), details ) =
+                    case encoded of
+                        Just (Just binary) ->
+                            case Proto.Binary.decode statusProto binary of
+                                Ok proto ->
+                                    ( if proto.code /= 0 then
+                                        ( proto.code, proto.message )
+
+                                      else
+                                        fromTrailers
+                                    , List.map Ok proto.details
+                                    )
+
+                                Err problem ->
+                                    ( fromTrailers, [ Err (Proto.Error.BadBinary problem) ] )
+
+                        _ ->
+                            ( fromTrailers, [] )
+            in
+            Error.fromStatus
+                { code = Code.fromInt codeNumber |> Maybe.withDefault Code.Unknown
+                , message = message
+                , details = details
+                , source = source
+                }
+                answer
 
 
 {-| A `google.rpc.Status`: its code (field 1), message (2) and details (3,
