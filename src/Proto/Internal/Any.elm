@@ -1,4 +1,4 @@
-module Proto.Internal.Any exposing (Any(..), Payload(..), base64Of, empty, hasJsonForm, nameOf)
+module Proto.Internal.Any exposing (Any(..), Payload(..), base64Of, empty, hasJsonForm, isTypeUrl, nameOf, notTypeUrl)
 
 {-| The `Any` type, defined here so that `Rpc` can build one from an error
 detail, which `Proto.Any` exposes only opaquely.
@@ -53,6 +53,21 @@ nameOf url =
         |> List.reverse
         |> List.head
         |> Maybe.withDefault url
+
+
+{-| A type URL, as proto3 JSON requires `"@type"` to hold one: a `/` with a
+type name after the last one.
+-}
+isTypeUrl : String -> Bool
+isTypeUrl url =
+    String.contains "/" url && not (String.endsWith "/" url)
+
+
+{-| The failure of a proto3 JSON `Any` whose `"@type"` is not a type URL.
+-}
+notTypeUrl : String
+notTypeUrl =
+    "Expecting an Any whose \"@type\" is a type URL, such as \"type.googleapis.com/notes.v1.Note\""
 
 
 {-| The well-known types whose proto3 JSON is not an object of their fields. An

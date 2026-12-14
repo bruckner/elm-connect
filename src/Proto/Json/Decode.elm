@@ -2636,8 +2636,8 @@ anyFromPairs pairs =
                     Json.Decode.fail "Expecting an Any whose \"@type\" is a string"
 
                 Ok url ->
-                    if not (isTypeUrl url) then
-                        Json.Decode.fail "Expecting an Any whose \"@type\" is a type URL, such as \"type.googleapis.com/notes.v1.Note\""
+                    if not (InternalAny.isTypeUrl url) then
+                        Json.Decode.fail InternalAny.notTypeUrl
 
                     else if InternalAny.hasJsonForm url then
                         case pairValue "value" pairs of
@@ -2654,14 +2654,6 @@ anyFromPairs pairs =
                             |> Tuple.pair url
                             |> Just
                             |> Json.Decode.succeed
-
-
-{-| A type URL, as proto3 JSON requires `"@type"` to hold one: a `/` with a
-type name after the last one.
--}
-isTypeUrl : String -> Bool
-isTypeUrl url =
-    String.contains "/" url && not (String.endsWith "/" url)
 
 
 {-| The value under `key` among a JSON object's pairs.

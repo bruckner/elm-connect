@@ -206,7 +206,10 @@ json-only-check:
 # field named after a property every JavaScript object inherits, neither the
 # test for those names nor the `__proto__`-safe object writer; a message with
 # a field a JSON write can refuse and no `Any`, written as JSON, must hold none
-# of the JSON writer's slow path, which only an `Any` reaches. The bare `elm make`
+# of the JSON writer's slow path, which only an `Any` reaches; a generated
+# call whose messages hold no `Any`, from a client given no registry, must
+# hold none of the conversion of an `Any` from proto3 JSON, which only
+# `withRegistry` installs (to read a `google.rpc.Status` body's details). The bare `elm make`
 # resolves dependencies first, as in elm-check.
 pay-for-use-check:
     #!/usr/bin/env bash
@@ -228,7 +231,9 @@ pay-for-use-check:
     found Plain 'Proto\$Json\$Encode\$(objectOf|objectOfKeys)\b' "the __proto__-safe object writer"
     elm make src/Checked.elm --optimize --output=elm-stuff/Checked.js >/dev/null
     found Checked 'Proto\$Json\$Encode\$(slow[A-Za-z]+|repeatedSlow)' "the JSON writer's slow path"
-    [ $status = 0 ] && echo "pay-for-use-check: no limit texts, clock, inherited-name test or JSON slow path where unused"
+    elm make src/NoAny.elm --optimize --output=elm-stuff/NoAny.js >/dev/null
+    found NoAny 'Proto\$Json\$Decode\$any\b|Proto\$Internal\$Registry\$toBytes\b' "the conversion of an Any from proto3 JSON"
+    [ $status = 0 ] && echo "pay-for-use-check: no limit texts, clock, inherited-name test, JSON slow path or Any conversion where unused"
     exit $status
 
 snippets:

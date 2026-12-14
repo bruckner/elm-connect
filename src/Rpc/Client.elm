@@ -39,8 +39,10 @@ message.
 -}
 
 import Json.Encode exposing (Value)
+import Proto.Internal.Registry
 import Proto.Registry exposing (Registry)
 import Rpc.Internal.Client as Internal
+import Rpc.Internal.Status as Status
 import Rpc.Protocol exposing (Protocol)
 import Rpc.Retry exposing (Retry)
 
@@ -67,10 +69,11 @@ does one to a URL the browser refuses.
 client : Protocol codec -> String -> Client codec
 client over url =
     Internal.Client
-        { baseUrl = url, headers = [], timeout = Nothing, withCredentials = False }
+        { baseUrl = url, headers = [], timeout = Nothing, withCredentials = False, registered = False }
         over
         Nothing
         Proto.Registry.empty
+        Status.unregisteredDetails
 
 
 {-| Headers sent with every call, after any given before, such as
@@ -80,8 +83,8 @@ and no character above U+00FF, which a browser refuses. A call with such a
 header is not sent, and fails as a [`BadCall`](Rpc-Error#Cause) naming it.
 -}
 withHeaders : List ( String, String ) -> Client codec -> Client codec
-withHeaders extra (Internal.Client c over policy table) =
-    Internal.Client { c | headers = c.headers ++ extra } over policy table
+withHeaders extra (Internal.Client c over policy table details) =
+    Internal.Client { c | headers = c.headers ++ extra } over policy table details
 
 
 {-| A timeout for every call, in milliseconds; a call's own
@@ -89,15 +92,15 @@ withHeaders extra (Internal.Client c over policy table) =
 gRPC-Web also tell the server. One that is not a positive number means none.
 -}
 withTimeout : Float -> Client codec -> Client codec
-withTimeout ms (Internal.Client c over policy table) =
-    Internal.Client { c | timeout = Just ms } over policy table
+withTimeout ms (Internal.Client c over policy table details) =
+    Internal.Client { c | timeout = Just ms } over policy table details
 
 
 {-| Send cookies and other credentials cross-origin (`Http.riskyRequest`).
 -}
 withCredentials : Client codec -> Client codec
-withCredentials (Internal.Client c over policy table) =
-    Internal.Client { c | withCredentials = True } over policy table
+withCredentials (Internal.Client c over policy table details) =
+    Internal.Client { c | withCredentials = True } over policy table details
 
 
 {-| Try a failed call again as the policy says ([`Rpc.Retry`](Rpc-Retry)). A
@@ -105,8 +108,8 @@ call can take another policy ([`Rpc.Call.withRetry`](Rpc-Call#withRetry)) or
 none ([`Rpc.Call.withoutRetry`](Rpc-Call#withoutRetry)) in its place.
 -}
 withRetry : Retry -> Client codec -> Client codec
-withRetry policy (Internal.Client c over _ table) =
-    Internal.Client c over (Just policy) table
+withRetry policy (Internal.Client c over _ table details) =
+    Internal.Client c over (Just policy) table details
 
 
 {-| The registry the client's calls convert a `google.protobuf.Any` through
@@ -127,58 +130,71 @@ as protobuf's own JSON codecs require: over JSON, a call whose request holds
 an `Any` the registry cannot write is not sent (it fails with
 a [`BadCall`](Rpc-Error#Cause)), and a response
 holding one of a type it lacks fails to decode. Over protobuf binary an `Any`
-needs no registry. Whatever the protocol, a status's details that arrive as
-proto3 JSON (a `google.rpc.Status` body, over transcoding) are read through
-it; one of a type it lacks reads as
-[`UnregisteredType`](Proto-Error#Error), the error kept. A
+needs no registry.
+
+Setting a registry also turns on reading the details of a failure's
+`google.rpc.Status` body (transcoding's error form), which arrive as proto3
+JSON: each is converted through the registry, and one of a type it lacks
+reads as [`UnregisteredType`](Proto-Error#Error), the error kept. A
 [lenient](Proto-Registry#lenient) registry reads such an `Any`, and such a
 detail, as its JSON alone instead, which unpacks with its typed value.
+Without a registry each such detail reads as `UnregisteredType` with its
+type URL (one that is malformed, as its `BadJson`), and the program carries none of the
+conversion. For `google.rpc`'s own details, such as `ErrorInfo` or
+`BadRequest`, set [`Proto.ErrorDetails.registry`](Proto-ErrorDetails#registry).
 
 -}
 withRegistry : Registry -> Client codec -> Client codec
-withRegistry table (Internal.Client c over policy _) =
-    Internal.Client c over policy table
+withRegistry table (Internal.Client c over policy _ _) =
+    if Proto.Internal.Registry.isEmptyStrict table then
+        -- The empty strict table reads a status detail as the client's
+        -- own reader does, so it installs nothing, and the client is `==`
+        -- to one never given a registry.
+        Internal.Client { c | registered = False } over policy table Status.unregisteredDetails
+
+    else
+        Internal.Client { c | registered = True } over policy table Status.completeDetails
 
 
 {-| The client's protocol.
 -}
 protocol : Client codec -> Protocol codec
-protocol (Internal.Client _ over _ _) =
+protocol (Internal.Client _ over _ _ _) =
     over
 
 
 {-| The client's base URL, as given.
 -}
 baseUrl : Client codec -> String
-baseUrl (Internal.Client c _ _ _) =
+baseUrl (Internal.Client c _ _ _ _) =
     c.baseUrl
 
 
 {-| The client's headers, in order.
 -}
 headers : Client codec -> List ( String, String )
-headers (Internal.Client c _ _ _) =
+headers (Internal.Client c _ _ _ _) =
     c.headers
 
 
 {-| The client's timeout, as given.
 -}
 timeout : Client codec -> Maybe Float
-timeout (Internal.Client c _ _ _) =
+timeout (Internal.Client c _ _ _ _) =
     c.timeout
 
 
 {-| Whether credentials go cross-origin.
 -}
 credentials : Client codec -> Bool
-credentials (Internal.Client c _ _ _) =
+credentials (Internal.Client c _ _ _ _) =
     c.withCredentials
 
 
 {-| The client's retry policy.
 -}
 retry : Client codec -> Maybe Retry
-retry (Internal.Client _ _ policy _) =
+retry (Internal.Client _ _ policy _ _) =
     policy
 
 
@@ -186,7 +202,7 @@ retry (Internal.Client _ _ policy _) =
 `Proto.Registry.empty` until [`withRegistry`](#withRegistry) sets one.
 -}
 registry : Client codec -> Registry
-registry (Internal.Client _ _ _ table) =
+registry (Internal.Client _ _ _ table _) =
     table
 
 
@@ -196,7 +212,7 @@ included, as [`Rpc.Trace.toJson`](Rpc-Trace#toJson) gives them), timeout,
 credentials and whether it has a retry policy.
 -}
 toJson : Client codec -> Value
-toJson (Internal.Client c over policy _) =
+toJson (Internal.Client c over policy _ _) =
     Json.Encode.object
         [ ( "protocol", Rpc.Protocol.toJson over )
         , ( "baseUrl", Json.Encode.string c.baseUrl )

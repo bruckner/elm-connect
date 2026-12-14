@@ -3648,7 +3648,8 @@ splitTrailers : Dict String String -> { headers : Dict String String, trailers :
   binary; a client starts with `Proto.Registry.empty`, and a method holds
   none. A method's JSON codecs take the registry at use time (a type
   that reaches no `Any` ignores it), and the client passes its own to
-  every call it sends and to the details of its errors (§5.4). A JSON
+  every call it sends and to the details of its errors (§5.4), whose
+  reader `withRegistry` installs with it. A JSON
   program whose messages hold an `Any` configures one, as protojson and
   connect-es require; over binary no table is needed. A request whose
   `Any` the registry cannot write is refused before anything is sent,
@@ -4371,7 +4372,19 @@ saying `ok` takes the HTTP status's code, as an unknown name does
     `Rpc.Internal.Status` reads `Proto.Internal.Registry`, the fourth
     internal module §3.1's rule 7 allows. The status is read
     without the registry where the protocol reads the answer, and its
-    details again through the client's in the plan (`Status.completeDetails`).
+    details again in the plan, by the reader the client holds:
+    `withRegistry` installs the one that converts through the registry
+    (`Status.completeDetails`), and a client given none holds one that
+    reads each detail's `"@type"` alone and gives what the empty registry
+    gives (`UnregisteredType` for a type URL, else the `BadJson` the
+    conversion fails with), so a program that never sets a registry
+    carries none of the conversion of an `Any` from proto3 JSON (about
+    0.6 KB gzipped in a program whose messages hold no `Any`; `just
+    pay-for-use-check` holds it). `withRegistry` given the empty strict
+    table installs nothing, since that table reads as the client's own
+    reader does. The client's data records whether
+    `withRegistry` was called, so two clients differing in it compare
+    unequal there before `==` meets the two readers.
     `Proto.ErrorDetails.registry` holds `google/rpc/error_details.proto`'s
     messages, which is what `UnregisteredType`'s documentation names as
     the fix for these details.

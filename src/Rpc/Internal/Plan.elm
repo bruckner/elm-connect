@@ -107,7 +107,7 @@ toSend =
 
 
 make : Bool -> Client codec -> Call codec req res -> Plan res
-make forSend (Client cl over _ registry) (Call c) =
+make forSend (Client cl over _ registry readDetails) (Call c) =
     let
         (Protocol p functions) =
             over
@@ -218,7 +218,7 @@ make forSend (Client cl over _ registry) (Call c) =
                 TextReader
                     (\answer ->
                         textFunctions.message textFunctions.overRead p.options responseBody answer
-                            |> Result.mapError (Status.completeDetails registry)
+                            |> Result.mapError (readDetails registry)
                             |> Result.andThen
                                 (\good ->
                                     readText good.field (m.json.decoder registry) good.text
@@ -252,7 +252,7 @@ make forSend (Client cl over _ registry) (Call c) =
                                 bytesFunctions.message (bytesFunctions.overRead bytesFunctions.width) p.options (m.service ++ "/" ++ m.name) answer
                         in
                         ( metadata
-                        , Result.mapError (Status.completeDetails registry) read
+                        , Result.mapError (readDetails registry) read
                             |> Result.andThen
                                 (\message ->
                                     case m.binary.decode message.bytes of

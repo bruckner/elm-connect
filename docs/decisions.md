@@ -3030,6 +3030,32 @@ so `==` holds as before. A program that builds no policy is 155 to
 182 B smaller gzipped; one that does pays 80 to 124 B minified, 34 to
 59 B gzipped, for the two fields and the dispatch.
 
+2026-12-14: `Rpc.Client.withRegistry` installs the reader of a
+`google.rpc.Status` body's details with the registry. Those details are
+proto3 JSON, and converting one to the binary an `Any` holds needs the
+registry's entry for its type, so a client given no registry could only
+ever read each as `UnregisteredType` (or, malformed, its `BadJson`); yet
+every program carried the converter, `Proto.Json.Decode.any` and the
+registry's conversion, for that one use. A client now starts with a
+reader that looks at a detail's `"@type"` alone and gives what the
+empty registry gives, for every input (the test compares the two over
+the malformed kinds too), and `withRegistry` installs the converting one.
+Given the empty strict registry it installs nothing, since that table
+reads as the client's own reader does, so such a client stays `==` to one
+never given a registry; otherwise it sets `registered` in the client's
+data, which `==` meets before the reader, the last part. Measured (Elm
+0.19.3, terser, gzip -9) on the minimal generated clients, Eliza and a
+transcoding client: a program that sets no registry and whose messages
+hold no `Any` is 597 to 618 B smaller gzipped (about 2.1 KB minified); one
+whose messages hold an `Any` keeps the conversion for its own use and
+pays 24 to 28 B for the reader beside it; one that sets a registry pays
+47 to 102 B (the notes example 226 B), 335 to 357 B minified, for both
+readers and the test for the empty table.
+`just pay-for-use-check` fails when a generated Connect client with
+neither links the conversion. Weighed: leaving the details unread
+(`[]`) without a registry, smaller still, but `details` and the docs
+name `UnregisteredType` as the hint to register the type.
+
 Where: design §5.1.
 
 ### `codec=proto`
