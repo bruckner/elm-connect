@@ -5,7 +5,7 @@ use super::Deep;
 use super::recursion::DEPTH;
 use super::{
     Emitter, FAILS, JSON_DECODE, MessageShape, PROTO_JSON_DECODE, PROTO_JSON_ENCODE,
-    PROTO_REGISTRY, PROTO_UNKNOWN, RecordField, call, docs,
+    PROTO_REGISTRY, PROTO_UNKNOWN, RecordField, call, docs, json_step, object_writer,
 };
 use crate::elm::ast::{BinOp, Decl, Expr, Pattern, Type};
 use crate::elm::build::{
@@ -151,7 +151,7 @@ impl Emitter {
             .rev()
             .reduce(|right, left| binop(BinOp::Append, left, right))
             .expect("at least the fields' list");
-        let object = self.reference((PROTO_JSON_ENCODE, "object"));
+        let object = self.reference((PROTO_JSON_ENCODE, object_writer(false, message_keys(shape))));
         let encoder_type = self.json_encoder_type(false);
         vec![Decl::Value {
             doc: Some(format!(
@@ -232,7 +232,7 @@ impl Emitter {
             };
             parts.push(apply(self.reference((PROTO_JSON_ENCODE, run)), [members]));
         }
-        let object = self.reference((PROTO_JSON_ENCODE, "checkedObject"));
+        let object = self.reference((PROTO_JSON_ENCODE, object_writer(true, message_keys(shape))));
         let encoder_type = self.json_encoder_type(true);
         let body = apply(object, [list(parts)]);
         vec![Decl::Value {
@@ -271,11 +271,13 @@ impl Emitter {
         args: impl IntoIterator<Item = Expr>,
     ) -> Expr {
         let (one, either) = helpers;
+        let field = self.reference((
+            PROTO_JSON_DECODE,
+            &json_step(one, either, json_name, proto_name),
+        ));
         let step = if json_name == proto_name {
-            let field = self.reference((PROTO_JSON_DECODE, one));
             apply(field, [string(json_name)])
         } else {
-            let field = self.reference((PROTO_JSON_DECODE, either));
             apply(field, [string(json_name), string(proto_name)])
         };
         call(step, args)
@@ -525,4 +527,19 @@ impl Emitter {
             decoder
         }
     }
+}
+
+/// The keys a message's JSON object may hold: its fields' and its oneof
+/// members' JSON names.
+fn message_keys<'s>(shape: &'s MessageShape) -> impl Iterator<Item = &'s str> + 's {
+    shape
+        .fields
+        .iter()
+        .map(|(field, _)| field.json_name.as_str())
+        .chain(shape.oneofs.iter().flat_map(|oneof| {
+            oneof
+                .variants
+                .iter()
+                .map(|(variant, _)| variant.json_name.as_str())
+        }))
 }

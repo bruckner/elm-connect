@@ -1,6 +1,7 @@
 module Proto.Json.Encode exposing
     ( Encoder, encode, encodeWith, encodeTotal, succeed
     , Field, Fields, object, checkedObject, fields, checkedFields
+    , objectWithProto, checkedObjectWithProto
     , repeated, checkedRepeated, dict, checkedDict, boolMap, checkedBoolMap
     , implicit, implicitDouble, implicitBytes, optional, member, deeper
     , totalOptional, totalRepeated
@@ -94,6 +95,18 @@ in declaration order, in runs: those that cannot refuse in a
             ]
 
 @docs Field, Fields, object, checkedObject, fields, checkedFields
+
+
+## A `__proto__` key
+
+[`object`](#object) and [`checkedObject`](#checkedObject) set each key on a
+JavaScript object, and setting `__proto__` changes the object's prototype
+instead of adding a key, so that key would be missing from the JSON. A
+message with a field whose JSON name is `__proto__` is written with the form
+below of the same shape, which keeps it. Generated code does this for you;
+code written by hand must choose.
+
+@docs objectWithProto, checkedObjectWithProto
 
 
 ## Repeated and map fields
@@ -202,7 +215,7 @@ is known. A map's pairs keep theirs where they are, so that a program
 holding an `Any` but no map that can be refused carries none of it.
 -}
 type alias Resume x =
-    { runs : Registry -> List ( String, Field x ) -> List (Fields x) -> List ( String, Json.Encode.Value ) -> Bool -> Result ( List String, List String -> x ) Json.Encode.Value
+    { runs : Registry -> (List ( String, Json.Encode.Value ) -> Json.Encode.Value) -> List ( String, Field x ) -> List (Fields x) -> List ( String, Json.Encode.Value ) -> Result ( List String, List String -> x ) Json.Encode.Value
     , items : Registry -> Encoder x -> List (Encoder x) -> Int -> List Json.Encode.Value -> Result ( List String, List String -> x ) Json.Encode.Value
     }
 
@@ -294,10 +307,23 @@ succeed =
 {-| A message's JSON object, from its runs of fields in declaration order,
 for a message holding a field that can be refused. One whose fields cannot
 is written with [`object`](#object).
+
+The keys are set as given: a message with a `__proto__` key needs
+[`checkedObjectWithProto`](#checkedObjectWithProto); generated code calls the
+right one.
+
 -}
 checkedObject : List (Fields x) -> Encoder x
 checkedObject runs =
-    fastRuns runs [] False
+    fastRuns objectReversed runs []
+
+
+{-| [`checkedObject`](#checkedObject) for a message with a `__proto__` key,
+which it keeps ([A `__proto__` key](#a-__proto__-key)).
+-}
+checkedObjectWithProto : List (Fields x) -> Encoder x
+checkedObjectWithProto runs =
+    fastRuns objectOfKeys runs []
 
 
 {-| A run of a message's fields, plain or ones that can be refused.
@@ -465,94 +491,94 @@ under key ( path, problem ) =
     ( key :: path, problem )
 
 
-fastRuns : List (Fields x) -> List ( String, Json.Encode.Value ) -> Bool -> Encoder x
-fastRuns runs done proto =
+fastRuns : (List ( String, Json.Encode.Value ) -> Json.Encode.Value) -> List (Fields x) -> List ( String, Json.Encode.Value ) -> Encoder x
+fastRuns finish runs done =
     case runs of
         [] ->
-            Ready (objectOfReversed proto done)
+            Ready (finish done)
 
         (PlainFields run) :: rest ->
-            fastPlain run rest done proto
+            fastPlain finish run rest done
 
         (CheckedFields run) :: rest ->
-            fastChecked run rest done proto
+            fastChecked finish run rest done
 
 
-fastPlain : List ( String, Maybe Json.Encode.Value ) -> List (Fields x) -> List ( String, Json.Encode.Value ) -> Bool -> Encoder x
-fastPlain run rest done proto =
+fastPlain : (List ( String, Json.Encode.Value ) -> Json.Encode.Value) -> List ( String, Maybe Json.Encode.Value ) -> List (Fields x) -> List ( String, Json.Encode.Value ) -> Encoder x
+fastPlain finish run rest done =
     case run of
         [] ->
-            fastRuns rest done proto
+            fastRuns finish rest done
 
         ( key, Just json ) :: more ->
-            fastPlain more rest (( key, json ) :: done) (proto || key == "__proto__")
+            fastPlain finish more rest (( key, json ) :: done)
 
         ( _, Nothing ) :: more ->
-            fastPlain more rest done proto
+            fastPlain finish more rest done
 
 
-fastChecked : List ( String, Field x ) -> List (Fields x) -> List ( String, Json.Encode.Value ) -> Bool -> Encoder x
-fastChecked run rest done proto =
+fastChecked : (List ( String, Json.Encode.Value ) -> Json.Encode.Value) -> List ( String, Field x ) -> List (Fields x) -> List ( String, Json.Encode.Value ) -> Encoder x
+fastChecked finish run rest done =
     case run of
         [] ->
-            fastRuns rest done proto
+            fastRuns finish rest done
 
         ( key, field ) :: more ->
             case field of
                 Absent ->
-                    fastChecked more rest done proto
+                    fastChecked finish more rest done
 
                 Present (Ready json) ->
-                    fastChecked more rest (( key, json ) :: done) (proto || key == "__proto__")
+                    fastChecked finish more rest (( key, json ) :: done)
 
                 Present (Refused path problem) ->
                     Refused (key :: path) problem
 
                 Present (Deferred _ slow) ->
-                    Deferred (\registry -> slow.runs (InternalRegistry.atLeast 1 registry) run rest done proto) slow
+                    Deferred (\registry -> slow.runs (InternalRegistry.atLeast 1 registry) finish run rest done) slow
 
 
-slowRuns : Registry -> List (Fields x) -> List ( String, Json.Encode.Value ) -> Bool -> Result ( List String, List String -> x ) Json.Encode.Value
-slowRuns registry runs done proto =
+slowRuns : Registry -> (List ( String, Json.Encode.Value ) -> Json.Encode.Value) -> List (Fields x) -> List ( String, Json.Encode.Value ) -> Result ( List String, List String -> x ) Json.Encode.Value
+slowRuns registry finish runs done =
     case runs of
         [] ->
-            Ok (objectOfReversed proto done)
+            Ok (finish done)
 
         (PlainFields run) :: rest ->
-            slowPlain registry run rest done proto
+            slowPlain registry finish run rest done
 
         (CheckedFields run) :: rest ->
-            slowChecked registry run rest done proto
+            slowChecked registry finish run rest done
 
 
-slowPlain : Registry -> List ( String, Maybe Json.Encode.Value ) -> List (Fields x) -> List ( String, Json.Encode.Value ) -> Bool -> Result ( List String, List String -> x ) Json.Encode.Value
-slowPlain registry run rest done proto =
+slowPlain : Registry -> (List ( String, Json.Encode.Value ) -> Json.Encode.Value) -> List ( String, Maybe Json.Encode.Value ) -> List (Fields x) -> List ( String, Json.Encode.Value ) -> Result ( List String, List String -> x ) Json.Encode.Value
+slowPlain registry finish run rest done =
     case run of
         [] ->
-            slowRuns registry rest done proto
+            slowRuns registry finish rest done
 
         ( key, Just json ) :: more ->
-            slowPlain registry more rest (( key, json ) :: done) (proto || key == "__proto__")
+            slowPlain registry finish more rest (( key, json ) :: done)
 
         ( _, Nothing ) :: more ->
-            slowPlain registry more rest done proto
+            slowPlain registry finish more rest done
 
 
-slowChecked : Registry -> List ( String, Field x ) -> List (Fields x) -> List ( String, Json.Encode.Value ) -> Bool -> Result ( List String, List String -> x ) Json.Encode.Value
-slowChecked registry run rest done proto =
+slowChecked : Registry -> (List ( String, Json.Encode.Value ) -> Json.Encode.Value) -> List ( String, Field x ) -> List (Fields x) -> List ( String, Json.Encode.Value ) -> Result ( List String, List String -> x ) Json.Encode.Value
+slowChecked registry finish run rest done =
     case run of
         [] ->
-            slowRuns registry rest done proto
+            slowRuns registry finish rest done
 
         ( key, field ) :: more ->
             case field of
                 Absent ->
-                    slowChecked registry more rest done proto
+                    slowChecked registry finish more rest done
 
                 Present encoder ->
                     case runPart registry encoder of
                         Ok json ->
-                            slowChecked registry more rest (( key, json ) :: done) (proto || key == "__proto__")
+                            slowChecked registry finish more rest (( key, json ) :: done)
 
                         Err problem ->
                             Err (under key problem)
@@ -788,9 +814,20 @@ with [`checkedObject`](#checkedObject).
         )
     -- {"title":"Hi"}
 
+The keys are set as given: a message with a `__proto__` key needs
+[`objectWithProto`](#objectWithProto); generated code calls the right one.
+
 -}
 object : List ( String, Maybe Json.Encode.Value ) -> Encoder x
 object pairs =
+    Ready (presentPairsAsGiven pairs [])
+
+
+{-| [`object`](#object) for a message with a `__proto__` key, which it keeps
+([A `__proto__` key](#a-__proto__-key)).
+-}
+objectWithProto : List ( String, Maybe Json.Encode.Value ) -> Encoder x
+objectWithProto pairs =
     Ready (presentPairs pairs [] False)
 
 
@@ -808,6 +845,42 @@ presentPairs pairs done proto =
 
         ( _, Nothing ) :: rest ->
             presentPairs rest done proto
+
+
+{-| [`presentPairs`](#presentPairs) for keys none of which is `__proto__`:
+the pairs of the fields that have a value, gathered in reverse in one pass and
+made an object, as `presentPairs` does but with no test of each key.
+-}
+presentPairsAsGiven : List ( String, Maybe Json.Encode.Value ) -> List ( String, Json.Encode.Value ) -> Json.Encode.Value
+presentPairsAsGiven pairs done =
+    case pairs of
+        [] ->
+            objectReversed done
+
+        ( key, Just json ) :: rest ->
+            presentPairsAsGiven rest (( key, json ) :: done)
+
+        ( _, Nothing ) :: rest ->
+            presentPairsAsGiven rest done
+
+
+{-| An object of pairs given in reverse, for keys none of which is
+`__proto__`: `Json.Encode.object` keeps every one of them. It names no
+[`objectOf`](#objectOf), so a program whose messages are all written through
+it carries none of that.
+-}
+objectReversed : List ( String, Json.Encode.Value ) -> Json.Encode.Value
+objectReversed reversed =
+    Json.Encode.object (List.reverse reversed)
+
+
+{-| An object of a message's pairs given in reverse, whatever its keys: they
+are looked over for `__proto__` once, as the object is made, rather than as
+each is gathered.
+-}
+objectOfKeys : List ( String, Json.Encode.Value ) -> Json.Encode.Value
+objectOfKeys reversed =
+    objectOfReversed (List.any (\( key, _ ) -> key == "__proto__") reversed) reversed
 
 
 {-| [`objectOf`](#objectOf) of pairs given in reverse, told whether a key is

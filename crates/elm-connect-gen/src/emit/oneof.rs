@@ -6,7 +6,7 @@ use super::field::{Present, ValueShape, Zeroed};
 use super::recursion::DEPTH;
 use super::{
     Emitter, FAILS, JSON_DECODE, JSON_ENCODE, OneofShape, PROTO_ERROR, PROTO_JSON_DECODE,
-    PROTO_JSON_ENCODE, docs,
+    PROTO_JSON_ENCODE, docs, json_step,
 };
 use crate::elm::ast::{BinOp, Decl, Expr, Pattern, Type, Variant};
 use crate::elm::build::{
@@ -253,11 +253,12 @@ impl Emitter {
                         string(variant.proto_name.clone()),
                     ]
                 };
-                let helper = if names.len() == 1 {
-                    helper.to_owned()
-                } else {
-                    format!("{helper}Either")
-                };
+                let helper = json_step(
+                    helper,
+                    &format!("{helper}Either"),
+                    &variant.json_name,
+                    &variant.proto_name,
+                );
                 let step = self.reference((PROTO_JSON_DECODE, &helper));
                 apply(step, names.into_iter().chain([arg]))
             })

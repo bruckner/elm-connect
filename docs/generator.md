@@ -67,7 +67,12 @@ The Elm names follow from the proto's, by a fixed rule:
 
 - Fields, oneofs and methods become lowerCamelCase from their proto
   names (`create_time` → `createTime`, `GetNote` → `getNote`), not from
-  `json_name`, which only changes the wire.
+  `json_name`, which only changes the wire. A field whose JSON or proto
+  name is a property every JavaScript object inherits (`constructor`,
+  `toString`, `__proto__`, …) is read with the `Own` form of its step
+  (`Proto.Json.Decode.fieldOwn`), and a message with a `__proto__` JSON
+  key is written with `Proto.Json.Encode.objectWithProto`, so these
+  read and write like any other field.
 - A leading run of capitals is lowercased as one word: `ID` → `id`,
   `URLPath` → `urlPath`, `HTTPGet` → `httpGet`, and a plural acronym
   with its `s`, `IDs` → `ids`. Leading underscores are dropped

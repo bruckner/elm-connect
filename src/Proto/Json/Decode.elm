@@ -1,5 +1,7 @@
 module Proto.Json.Decode exposing
     ( message, field, fieldEither, nullField, nullFieldEither, emptyMessage
+    , fieldOwn, fieldEitherOwn, nullFieldOwn, nullFieldEitherOwn
+    , memberOwn, memberEitherOwn, nullMemberOwn, nullMemberEitherOwn
     , messageRejecting, emptyRejecting, anyRejecting
     , memo, deeper, deeperLazy
     , oneof, members, Member, member, memberEither, nullMember, nullMemberEither
@@ -40,6 +42,23 @@ A generated decoder checks once, with [`message`](#message), that the JSON is
 an object, and then reads each field with a step that does not check it again.
 
 @docs message, field, fieldEither, nullField, nullFieldEither, emptyMessage
+
+
+# Fields named like inherited properties
+
+Every JavaScript object has twelve properties it inherits from
+`Object.prototype`: `__proto__`, `__defineGetter__`, `__defineSetter__`,
+`__lookupGetter__`, `__lookupSetter__`, `constructor`, `hasOwnProperty`,
+`isPrototypeOf`, `propertyIsEnumerable`, `toLocaleString`, `toString` and
+`valueOf`. The steps above find a key the way `Json.Decode.field` does, so
+for one of these names they find the inherited property in every object,
+whether the JSON holds the key or not. A field with one of these names, as
+its JSON name or as its proto name, is read with the step below of the same
+shape, which looks the key up among the object's own keys. Generated code
+does this for you; code written by hand must choose.
+
+@docs fieldOwn, fieldEitherOwn, nullFieldOwn, nullFieldEitherOwn
+@docs memberOwn, memberEitherOwn, nullMemberOwn, nullMemberEitherOwn
 
 
 # Rejecting unknown keys
@@ -378,10 +397,28 @@ and decodes with `Json.Decode.list`.
     |> field "author" Nothing (Json.Decode.map Just decodeAuthor)
     |> field "tags" [] (Json.Decode.list string)
 
+The key is read as given. A field named after a property every JavaScript
+object has, such as `constructor`, `toString` or `__proto__`, needs
+[`fieldOwn`](#fieldOwn) instead ([Fields named like inherited
+properties](#fields-named-like-inherited-properties) lists them); generated
+code calls the right one.
+
 -}
 field : String -> a -> Json.Decode.Decoder a -> Json.Decode.Decoder (a -> b) -> Json.Decode.Decoder b
 field name default decoder =
-    Json.Decode.map2 (|>) (valueIn [ name ] default decoder)
+    Json.Decode.map2 (|>) (valueIn spelledAsGiven [ name ] default decoder)
+
+
+{-| [`field`](#field) for a field named like an inherited property
+(`constructor`, `toString`, …): the key is looked up among the object's own
+keys.
+
+    |> fieldOwn "constructor" "" string
+
+-}
+fieldOwn : String -> a -> Json.Decode.Decoder a -> Json.Decode.Decoder (a -> b) -> Json.Decode.Decoder b
+fieldOwn name default decoder =
+    Json.Decode.map2 (|>) (valueIn spelledInObject [ name ] default decoder)
 
 
 {-| [`field`](#field) for a field whose JSON name differs from
@@ -391,10 +428,22 @@ of them is `null`, as protobuf's own parsers reject a duplicate field.
 
     |> fieldEither "displayName" "display_name" "" string
 
+The keys are read as given: when either name is one every object inherits,
+use [`fieldEitherOwn`](#fieldEitherOwn) instead.
+
 -}
 fieldEither : String -> String -> a -> Json.Decode.Decoder a -> Json.Decode.Decoder (a -> b) -> Json.Decode.Decoder b
 fieldEither jsonName protoName default decoder =
-    Json.Decode.map2 (|>) (valueIn (spellings jsonName protoName) default decoder)
+    Json.Decode.map2 (|>) (valueIn spelledAsGiven (spellings jsonName protoName) default decoder)
+
+
+{-| [`fieldEither`](#fieldEither) for a field either of whose names is one
+every object inherits (`toString` and `to_string`, …): the keys are looked
+up among the object's own keys.
+-}
+fieldEitherOwn : String -> String -> a -> Json.Decode.Decoder a -> Json.Decode.Decoder (a -> b) -> Json.Decode.Decoder b
+fieldEitherOwn jsonName protoName default decoder =
+    Json.Decode.map2 (|>) (valueIn spelledInObject (spellings jsonName protoName) default decoder)
 
 
 {-| Decode a field inside [`message`](#message) for which `null` is a value,
@@ -421,6 +470,9 @@ To encode one, `Nothing` leaves the field out and `Just` writes its JSON:
 
     Proto.Json.Encode.checkedObject [ Proto.Json.Encode.checkedFields [ ( "value", Proto.Json.Encode.optional Proto.Json.Encode.value setting.value ) ] ]
 
+The key is read as given: for a name every object inherits, use
+[`nullFieldOwn`](#nullFieldOwn).
+
 -}
 nullField : String -> Json.Decode.Decoder a -> Json.Decode.Decoder (Maybe a -> b) -> Json.Decode.Decoder b
 nullField name =
@@ -429,14 +481,37 @@ nullField name =
 
 {-| [`nullField`](#nullField) for a field whose JSON name differs
 from its proto name: the JSON name first, then the proto name, as in
-[`fieldEither`](#fieldEither).
+[`fieldEither`](#fieldEither). The keys are read as given: when either is a
+name every object inherits, use [`nullFieldEitherOwn`](#nullFieldEitherOwn).
 -}
 nullFieldEither : String -> String -> Json.Decode.Decoder a -> Json.Decode.Decoder (Maybe a -> b) -> Json.Decode.Decoder b
 nullFieldEither jsonName protoName decoder =
-    let
-        names =
-            spellings jsonName protoName
+    nullValueIn spelledAsGiven (spellings jsonName protoName) decoder
 
+
+{-| [`nullField`](#nullField) for a field named like an inherited property:
+the key is looked up among the object's own keys.
+-}
+nullFieldOwn : String -> Json.Decode.Decoder a -> Json.Decode.Decoder (Maybe a -> b) -> Json.Decode.Decoder b
+nullFieldOwn name =
+    nullFieldEitherOwn name name
+
+
+{-| [`nullFieldEither`](#nullFieldEither) for a field either of whose names
+is one every object inherits: the keys are looked up among the object's own
+keys.
+-}
+nullFieldEitherOwn : String -> String -> Json.Decode.Decoder a -> Json.Decode.Decoder (Maybe a -> b) -> Json.Decode.Decoder b
+nullFieldEitherOwn jsonName protoName decoder =
+    nullValueIn spelledInObject (spellings jsonName protoName) decoder
+
+
+{-| The step of a field for which `null` is a value, finding which of `names`
+the object holds with `spelled`.
+-}
+nullValueIn : (List String -> Json.Encode.Value -> Result String (Maybe ( String, Json.Encode.Value ))) -> List String -> Json.Decode.Decoder a -> Json.Decode.Decoder (Maybe a -> b) -> Json.Decode.Decoder b
+nullValueIn spelled names decoder =
+    let
         present =
             Json.Decode.map Just decoder
     in
@@ -444,7 +519,7 @@ nullFieldEither jsonName protoName decoder =
         (Json.Decode.value
             |> Json.Decode.andThen
                 (\object_ ->
-                    case spelledInObject names object_ of
+                    case spelled names object_ of
                         Err problem ->
                             Json.Decode.fail problem
 
@@ -458,15 +533,16 @@ nullFieldEither jsonName protoName decoder =
 
 
 {-| The value under whichever of `names`, the spellings of one field, the
-object holds, decoded; `default` when it holds none of them or holds `null`.
-The JSON is already known to be an object, not an array.
+object holds, as `spelled` finds it, decoded; `default` when it holds none of
+them or holds `null`. The JSON is already known to be an object, not an
+array.
 -}
-valueIn : List String -> a -> Json.Decode.Decoder a -> Json.Decode.Decoder a
-valueIn names default decoder =
+valueIn : (List String -> Json.Encode.Value -> Result String (Maybe ( String, Json.Encode.Value ))) -> List String -> a -> Json.Decode.Decoder a -> Json.Decode.Decoder a
+valueIn spelled names default decoder =
     Json.Decode.value
         |> Json.Decode.andThen
             (\object_ ->
-                case spelledInObject names object_ of
+                case spelled names object_ of
                     Err problem ->
                         Json.Decode.fail problem
 
@@ -541,6 +617,9 @@ probe name json =
 
 
 {-| Whether `name` is a property every object inherits from `Object.prototype`.
+The generator keeps the same list (`INHERITED` in its `emit.rs`), to choose
+the `…Own` steps; its test `the_inherited_names_are_the_runtimes` fails when
+the two differ.
 -}
 isInherited : String -> Bool
 isInherited name =
@@ -735,7 +814,7 @@ presentIn json candidates found =
             Ok (List.reverse found)
 
         (Member candidate) :: rest ->
-            case spelledInObject candidate.names json of
+            case candidate.spelled candidate.names json of
                 Ok (Just ( name, raw )) ->
                     if isNull raw && not candidate.nullIsSet then
                         presentIn json rest found
@@ -765,20 +844,25 @@ not to be an array.
 -}
 spelledInObject : List String -> Json.Encode.Value -> Result String (Maybe ( String, Json.Encode.Value ))
 spelledInObject names json =
+    if List.any isInherited names then
+        spelledAmongOwnKeys names json
+
+    else
+        spelledAsGiven names json
+
+
+{-| Which of `names` an object holds, each found with `in` alone, as given.
+It names no inherited property, so a program whose fields all read through it
+carries none of the test [`spelledInObject`](#spelledInObject) makes.
+-}
+spelledAsGiven : List String -> Json.Encode.Value -> Result String (Maybe ( String, Json.Encode.Value ))
+spelledAsGiven names json =
     case names of
         [ name ] ->
-            if isInherited name then
-                spelledAmongOwnKeys names json
-
-            else
-                Ok (probe name json)
+            Ok (probe name json)
 
         _ ->
-            if List.any isInherited names then
-                spelledAmongOwnKeys names json
-
-            else
-                oneSpelling names (List.filterMap (\name -> probe name json) names)
+            oneSpelling names (List.filterMap (\name -> probe name json) names)
 
 
 spelledAmongOwnKeys : List String -> Json.Encode.Value -> Result String (Maybe ( String, Json.Encode.Value ))
@@ -809,6 +893,7 @@ written under and the decoder of its value.
 type Member a
     = Member
         { names : List String
+        , spelled : List String -> Json.Encode.Value -> Result String (Maybe ( String, Json.Encode.Value ))
         , nullIsSet : Bool
         , decoder : Json.Decode.Decoder a
         }
@@ -825,6 +910,9 @@ maps [`empty`](#empty) onto it: it is present when its key holds an object
 
     member "clear" (Json.Decode.map (\() -> ActionKindClear) empty)
 
+The key is read as given: a member named like an inherited property
+(`constructor`, `toString`, …) needs [`memberOwn`](#memberOwn).
+
 -}
 member : String -> Json.Decode.Decoder a -> Member a
 member name =
@@ -833,11 +921,29 @@ member name =
 
 {-| [`member`](#member) for a member whose JSON name differs from its proto
 name: the JSON name first, then the proto name, as in
-[`fieldEither`](#fieldEither).
+[`fieldEither`](#fieldEither). The keys are read as given: when either is a
+name every object inherits, use [`memberEitherOwn`](#memberEitherOwn).
 -}
 memberEither : String -> String -> Json.Decode.Decoder a -> Member a
 memberEither jsonName protoName decoder =
-    Member { names = spellings jsonName protoName, nullIsSet = False, decoder = decoder }
+    Member { names = spellings jsonName protoName, spelled = spelledAsGiven, nullIsSet = False, decoder = decoder }
+
+
+{-| [`member`](#member) for a member named like an inherited property: the
+key is looked up among the object's own keys.
+-}
+memberOwn : String -> Json.Decode.Decoder a -> Member a
+memberOwn name =
+    memberEitherOwn name name
+
+
+{-| [`memberEither`](#memberEither) for a member either of whose names is
+one every object inherits: the keys are looked up among the object's own
+keys.
+-}
+memberEitherOwn : String -> String -> Json.Decode.Decoder a -> Member a
+memberEitherOwn jsonName protoName decoder =
+    Member { names = spellings jsonName protoName, spelled = spelledInObject, nullIsSet = False, decoder = decoder }
 
 
 {-| A member of a oneof for which `null` is a value, not absence: present when
@@ -863,6 +969,9 @@ A member of type `google.protobuf.Value` is read so, with
             , nullMember "nothing" (Json.Decode.map (\() -> ActionKindNothing) nullValue)
             ]
 
+The key is read as given: for a name every object inherits, use
+[`nullMemberOwn`](#nullMemberOwn).
+
 -}
 nullMember : String -> Json.Decode.Decoder a -> Member a
 nullMember name =
@@ -871,11 +980,29 @@ nullMember name =
 
 {-| [`nullMember`](#nullMember) for a member whose JSON name differs from its
 proto name: the JSON name first, then the proto name, as in
-[`fieldEither`](#fieldEither).
+[`fieldEither`](#fieldEither). The keys are read as given: when either is a
+name every object inherits, use [`nullMemberEitherOwn`](#nullMemberEitherOwn).
 -}
 nullMemberEither : String -> String -> Json.Decode.Decoder a -> Member a
 nullMemberEither jsonName protoName decoder =
-    Member { names = spellings jsonName protoName, nullIsSet = True, decoder = decoder }
+    Member { names = spellings jsonName protoName, spelled = spelledAsGiven, nullIsSet = True, decoder = decoder }
+
+
+{-| [`nullMember`](#nullMember) for a member named like an inherited
+property: the key is looked up among the object's own keys.
+-}
+nullMemberOwn : String -> Json.Decode.Decoder a -> Member a
+nullMemberOwn name =
+    nullMemberEitherOwn name name
+
+
+{-| [`nullMemberEither`](#nullMemberEither) for a member either of whose
+names is one every object inherits: the keys are looked up among the object's
+own keys.
+-}
+nullMemberEitherOwn : String -> String -> Json.Decode.Decoder a -> Member a
+nullMemberEitherOwn jsonName protoName decoder =
+    Member { names = spellings jsonName protoName, spelled = spelledInObject, nullIsSet = True, decoder = decoder }
 
 
 {-| Decode an enum, given its proto name, its conversion from a number and a

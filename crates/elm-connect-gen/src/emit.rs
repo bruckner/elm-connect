@@ -112,7 +112,12 @@
 //!   that the JSON is an object, and the steps trust it. A missing or `null`
 //!   field reads as its proto3 zero value. A field whose JSON name differs
 //!   from its proto name uses `Proto.Json.Decode.fieldEither`, which accepts
-//!   both keys (design §3.4).
+//!   both keys (design §3.4). These steps read a key as given; a field
+//!   either of whose names is a property every JavaScript object inherits
+//!   ([`inherited`]) reads through the `Own` form of its step (`fieldOwn`),
+//!   which looks the key up among the object's own keys, and a message
+//!   with a `__proto__` key is written with `objectWithProto` or
+//!   `checkedObjectWithProto`, which keep it.
 //! - A field with presence (proto3 `optional`, or message-typed) is a
 //!   `Maybe`: `Nothing` is left out, and an absent or `null` field
 //!   decodes as `Nothing`. A repeated field is a `List`, encoded as an
@@ -1034,6 +1039,56 @@ impl Emitter {
     }
 }
 
+/// Whether `name` is a property every JavaScript object inherits from
+/// `Object.prototype`, which `Json.Decode.field` would find with `in` in
+/// any object: a field read under such a name takes the `Own` form of its
+/// runtime step, which looks it up among the object's own keys. The list
+/// is `Proto.Json.Decode.isInherited`'s, and the test
+/// `the_inherited_names_are_the_runtimes` fails when the two differ.
+const INHERITED: [&str; 12] = [
+    "__proto__",
+    "__defineGetter__",
+    "__defineSetter__",
+    "__lookupGetter__",
+    "__lookupSetter__",
+    "constructor",
+    "hasOwnProperty",
+    "isPrototypeOf",
+    "propertyIsEnumerable",
+    "toLocaleString",
+    "toString",
+    "valueOf",
+];
+
+/// Whether `name` is one of [`INHERITED`].
+fn inherited(name: &str) -> bool {
+    INHERITED.contains(&name)
+}
+
+/// The runtime step for a field or member read under `json_name` and
+/// `proto_name`: `one` or `either` (when the names differ), with the suffix
+/// `Own` when either name is [`inherited`].
+fn json_step(one: &str, either: &str, json_name: &str, proto_name: &str) -> String {
+    let step = if json_name == proto_name { one } else { either };
+    if inherited(json_name) || inherited(proto_name) {
+        format!("{step}Own")
+    } else {
+        step.to_owned()
+    }
+}
+
+/// The runtime's object writer for a message with these keys: `object`
+/// (or `checkedObject`), or its `WithProto` form when one of them is
+/// `__proto__`, which only that form keeps.
+fn object_writer<'k>(checked: bool, mut keys: impl Iterator<Item = &'k str>) -> &'static str {
+    match (checked, keys.any(|key| key == "__proto__")) {
+        (false, false) => "object",
+        (false, true) => "objectWithProto",
+        (true, false) => "checkedObject",
+        (true, true) => "checkedObjectWithProto",
+    }
+}
+
 /// `f args`, where `f` may already be a partial application: the
 /// arguments join it (`Json.Encode.list Json.Encode.int` applied to `xs`
 /// is `Json.Encode.list Json.Encode.int xs`, not a parenthesized call).
@@ -1053,6 +1108,89 @@ mod tests {
     use crate::diagnostics::Code;
     use crate::ir::{Cardinality, ScalarKind, TypeRef, WellKnown};
     use crate::options::Int64;
+
+    #[test]
+    fn a_field_is_read_among_own_keys_when_a_name_is_inherited() {
+        assert_eq!(json_step("field", "fieldEither", "title", "title"), "field");
+        assert_eq!(
+            json_step("field", "fieldEither", "displayName", "display_name"),
+            "fieldEither"
+        );
+        assert_eq!(
+            json_step("field", "fieldEither", "constructor", "constructor"),
+            "fieldOwn"
+        );
+        // Either name inherited takes the own-keys step.
+        assert_eq!(
+            json_step("field", "fieldEither", "toString", "to_string"),
+            "fieldEitherOwn"
+        );
+        assert_eq!(
+            json_step("member", "memberEither", "__proto__", "key"),
+            "memberEitherOwn"
+        );
+        assert_eq!(
+            json_step("nullMember", "nullMemberEither", "note", "note"),
+            "nullMember"
+        );
+        // Only the exact property names are inherited.
+        assert!(!inherited("Constructor") && !inherited("proto") && !inherited("to_string"));
+    }
+
+    /// The names `Proto.Json.Decode.isInherited` matches: each `"name" ->`
+    /// branch of its `case` that gives `True`.
+    fn runtime_inherited_names() -> Vec<String> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../src/Proto/Json/Decode.elm");
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+        let start = text
+            .find("\nisInherited name =")
+            .expect("Proto.Json.Decode defines isInherited");
+        let body = &text[start..];
+        let end = body.find("\n\n\n").unwrap_or(body.len());
+        body[..end]
+            .lines()
+            .filter_map(|line| {
+                line.trim()
+                    .strip_prefix('"')?
+                    .strip_suffix("\" ->")
+                    .map(str::to_owned)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_inherited_names_are_the_runtimes() {
+        let mut runtime = runtime_inherited_names();
+        let mut generator: Vec<String> = INHERITED.iter().map(|name| (*name).to_owned()).collect();
+        runtime.sort();
+        generator.sort();
+        assert_eq!(
+            generator, runtime,
+            "the generator's INHERITED and Proto.Json.Decode.isInherited list different names"
+        );
+    }
+
+    #[test]
+    fn a_message_with_a_proto_key_is_written_keeping_it() {
+        assert_eq!(
+            object_writer(false, ["a", "constructor"].into_iter()),
+            "object"
+        );
+        assert_eq!(
+            object_writer(true, ["toString"].into_iter()),
+            "checkedObject"
+        );
+        assert_eq!(
+            object_writer(false, ["a", "__proto__"].into_iter()),
+            "objectWithProto"
+        );
+        assert_eq!(
+            object_writer(true, ["__proto__"].into_iter()),
+            "checkedObjectWithProto"
+        );
+    }
 
     fn package(messages: Vec<Message>) -> Package {
         Package {

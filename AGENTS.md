@@ -57,8 +57,10 @@ and macOS. In order:
 - `pay-for-use-check`: two probes in `conformance/pay-for-use/`
   compiled with `--optimize`: a generated call with no size limit and
   no retry policy must hold neither the limits' error texts nor the
-  clock (`_Time_now`), and a JSON write of a message with a refusable
-  field but no `Any` must hold none of the JSON writer's slow path
+  clock (`_Time_now`), nor, its fields having no inherited name, the
+  test for such names or the `__proto__`-safe writer; and a JSON write
+  of a message with a refusable field but no `Any` must hold none of
+  the JSON writer's slow path
   (conformance/README.md, "Code a program does not use").
 - `error-details-check`: the hand-written `Proto.ErrorDetails` compiled
   and tested beside the generator's `google/rpc/error_details.proto`

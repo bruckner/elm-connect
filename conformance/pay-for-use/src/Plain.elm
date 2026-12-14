@@ -2,7 +2,9 @@ port module Plain exposing (main)
 
 {-| A generated call sent over a protocol given no size limit, by a client
 given no retry policy. It must hold none of the limits' error texts and none
-of the clock the retry loop reads (`just pay-for-use-check`).
+of the clock the retry loop reads; and, no field of its messages being named
+after a property every JavaScript object inherits, none of the test for those
+names or the `__proto__`-safe object writer (`just pay-for-use-check`).
 -}
 
 import Notes.V1

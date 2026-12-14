@@ -406,7 +406,10 @@ rpc shared call =
   `checkedFields`); a name in one form alone has no prefix (`optional`,
   `timestamp`, `any`); and a field encoder that unwraps a message
   encoder that cannot refuse begins with `total` (`totalOptional`)
-  (§3.4). Names may match elm/json's
+  (§3.4). A step that looks its key up among the object's own keys, for
+  a field named like a property every JavaScript object inherits, ends
+  in `Own` (`fieldOwn`, `memberEitherOwn`), and a message encoder that
+  keeps a `__proto__` key in `WithProto` (`objectWithProto`). Names may match elm/json's
   (`Proto.Json.Encode.object`, `Proto.Json.Decode.float`), since every
   reference, in generated code and in the runtime, is qualified. Every
   well-known type's codecs are there, `Any`'s included. (7) The imports point one way: no `Proto`
@@ -1096,7 +1099,8 @@ refuse on a JSON write"):
 - A message that holds nothing a write can refuse, at any depth
   (`AnyReach::refusable`), is written by plain code wrapped once:
   `encodeNote : Note -> Proto.Json.Encode.Encoder x`,
-  `Proto.Json.Encode.object` over `( jsonName, Maybe Json.Encode.Value
+  `Proto.Json.Encode.object` (`objectWithProto` for a message with a
+  `__proto__` key, below) over `( jsonName, Maybe Json.Encode.Value
   )` pairs, one per field, `Nothing` leaving the field out. It works for
   any `x`, so `Proto.Json.Encode.encodeTotal` writes it with no `Result`, and a
   message holding it unwraps it in place (`Proto.Json.Encode.totalOptional
@@ -1107,7 +1111,8 @@ refuse on a JSON write"):
 - A message that holds an `Any`, or a `Timestamp`, `Duration`,
   `FieldMask`, `Struct`, `ListValue` or `Value`, at any depth, is
   `encodeNote : Note -> Proto.Json.Encode.Encoder Proto.Error.Error`: its
-  fields in declaration order, given to `Proto.Json.Encode.checkedObject` as runs,
+  fields in declaration order, given to `Proto.Json.Encode.checkedObject`
+  (`checkedObjectWithProto` likewise) as runs,
   each run of consecutive fields that cannot be refused a
   `Proto.Json.Encode.fields` of the same pairs and each run of those that
   can a `Proto.Json.Encode.checkedFields` of `Proto.Json.Encode.Field`s
@@ -1241,11 +1246,23 @@ just the form encoders write.
 - A step finds its field with `Json.Decode.field` (JavaScript's `in`),
   in constant time, so a message decodes in time linear in its fields
   rather than reading the whole object once per field. `in` also finds
-  inherited properties, so a field named after one of
-  `Object.prototype`'s (`constructor`, `toString`, `__proto__`, …) is
-  looked up among the object's own keys instead, in time linear in
-  them. A message fails on any JSON that is not an object, arrays
-  included, whether or not it has fields; the check is constant-time
+  inherited properties, so the step reads a key as given only for a
+  name that is not one of `Object.prototype`'s (`constructor`,
+  `toString`, `__proto__`, …). The generator knows each field's names:
+  a field either of whose names, JSON or proto, is one of them is read
+  with the `Own` form of its step (`fieldOwn`, `fieldEitherOwn`,
+  `nullFieldOwn`, `memberOwn`, …), which looks the key up among the
+  object's own keys, in time linear in them; every other field with the
+  plain step, which makes no test. Likewise a message with a `__proto__`
+  key (possible only through `json_name`) is written with
+  `objectWithProto` or `checkedObjectWithProto`, which keep it, and
+  every other one with `object` or `checkedObject`. So a program whose
+  messages have no such name carries none of the test. Code written by
+  hand chooses for itself: the plain steps read an inherited name's
+  property in every object, which their docs say. Map and `Struct` keys
+  are data, not field names: they keep the safe paths
+  (`Proto.Json.Encode.dict`, `Proto.Value`). A message fails
+  on any JSON that is not an object, arrays included, whether or not it has fields; the check is constant-time
   too, and never lists the keys, and an empty message
   (`Proto.Json.Decode.emptyMessage`) makes the same check. A generated decoder
   makes it once: `Proto.Json.Decode.message` wraps the field steps
