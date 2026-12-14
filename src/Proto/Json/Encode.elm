@@ -820,7 +820,7 @@ The keys are set as given: a message with a `__proto__` key needs
 -}
 object : List ( String, Maybe Json.Encode.Value ) -> Encoder x
 object pairs =
-    Ready (Json.Encode.object (List.filterMap (\( key, json ) -> Maybe.map (Tuple.pair key) json) pairs))
+    Ready (presentPairsAsGiven pairs [])
 
 
 {-| [`object`](#object) for a message with a `__proto__` key, which it keeps
@@ -845,6 +845,23 @@ presentPairs pairs done proto =
 
         ( _, Nothing ) :: rest ->
             presentPairs rest done proto
+
+
+{-| [`presentPairs`](#presentPairs) for keys none of which is `__proto__`:
+the pairs of the fields that have a value, gathered in reverse in one pass and
+made an object, as `presentPairs` does but with no test of each key.
+-}
+presentPairsAsGiven : List ( String, Maybe Json.Encode.Value ) -> List ( String, Json.Encode.Value ) -> Json.Encode.Value
+presentPairsAsGiven pairs done =
+    case pairs of
+        [] ->
+            objectReversed done
+
+        ( key, Just json ) :: rest ->
+            presentPairsAsGiven rest (( key, json ) :: done)
+
+        ( _, Nothing ) :: rest ->
+            presentPairsAsGiven rest done
 
 
 {-| An object of pairs given in reverse, for keys none of which is
