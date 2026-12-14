@@ -257,13 +257,19 @@ oneOfNames what names =
 config : Protocol -> Decoder Client
 config t =
     Decode.map8
-        (\baseUrl headers timeout withCredentials useGet maxGetUrl ( readMaxBytes, writeMaxBytes, ( codec, registry ) ) retry ->
+        (\baseUrl headers timeout withCredentials useGet maxGetUrl ( ( readMaxBytes, writeMaxBytes ), ( codec, registry ), foreignErrors ) retry ->
             let
                 -- Let-bound, so each is taken at the codec of the client it builds.
                 limited protocol =
                     protocol
                         |> maybeApply Rpc.Protocol.withReadMaxBytes readMaxBytes
                         |> maybeApply Rpc.Protocol.withWriteMaxBytes writeMaxBytes
+                        |> (if foreignErrors then
+                                Rpc.Protocol.withForeignErrors
+
+                            else
+                                identity
+                           )
 
                 connectOver protocol =
                     (if useGet then
@@ -312,11 +318,12 @@ config t =
         (optional "withCredentials" Decode.bool False)
         (optional "useGet" Decode.bool False)
         (optional "maxGetUrl" (Decode.nullable Decode.int) Nothing)
-        (Decode.map4 (\a b c d -> ( a, b, ( c, d ) ))
+        (Decode.map5 (\a b c d e -> ( ( a, b ), ( c, d ), e ))
             (optional "readMaxBytes" (Decode.nullable Decode.int) Nothing)
             (optional "writeMaxBytes" (Decode.nullable Decode.int) Nothing)
             (optional "codec" (oneOfNames "codec" [ ( "json", "json" ), ( "proto", "proto" ) ]) "json")
             (optional "registry" registryName Proto.Registry.empty)
+            (optional "foreignErrors" Decode.bool False)
         )
         (optional "retry" (Decode.nullable retryPolicy) Nothing)
         |> Decode.andThen identity

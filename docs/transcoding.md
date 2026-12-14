@@ -213,7 +213,17 @@ fails with a `BadResponse` cause. Read such an answer through the pure halves
 grpc-gateway and Vanguard, and Envoy with `convert_grpc_status: true`,
 answer an error with a `google.rpc.Status` body, `{"code": 5, "message":
 …, "details": […]}`, and the HTTP status of its code. The runtime reads
-it as a stated status, source `StatusBody` (live, under all three).
+it as a stated status, source `StatusBody` (live, under all three). Its
+details are proto3 JSON, read through the client's registry
+(`Rpc.Client.withRegistry`; `Proto.ErrorDetails.registry` for
+`google.rpc`'s own): without one, each reads as `UnregisteredType` with its
+type URL.
+
+That body and the headers below are transcoding's own error forms. A
+Connect error body, `{"code": "not_found", …}`, is not: over
+`Rpc.Protocol.transcode` it states no status, and the code comes from the
+HTTP status, unless the protocol is given
+`Rpc.Protocol.withForeignErrors`, which reads every form.
 
 ### Errors in headers
 

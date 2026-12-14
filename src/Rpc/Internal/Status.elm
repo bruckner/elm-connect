@@ -1,10 +1,13 @@
-module Rpc.Internal.Status exposing (answerOf, bodyProblem, bytesFailure, canonicalBase64, completeDetails, failure, otherFailure, unregisteredDetails)
+module Rpc.Internal.Status exposing (answerOf, bodyProblem, bytesFailure, canonicalBase64, completeDetails, connectStated, everyForm, failure, otherFailure, ownForms, transcodeStated, unregisteredDetails)
 
 {-| A failure's status as an `Rpc.Error`, from a Connect error body, a
-`google.rpc.Status` body, or gRPC status headers and trailers, whatever the
-protocol. Not exposed. Every protocol module (`Rpc.Internal.Connect`,
-`Rpc.Internal.Transcode`, `Rpc.Internal.GrpcWeb`) reaches it for an answer
-that is not its success, and `Rpc.readStringResponse` and
+`google.rpc.Status` body, or gRPC status headers and trailers. Not exposed.
+Every protocol module (`Rpc.Internal.Connect`, `Rpc.Internal.Transcode`,
+`Rpc.Internal.GrpcWeb`) reaches it for an answer that is not its success,
+reading the forms its protocol holds (`Rpc.Internal.Protocol.Forms`): its own
+([`ownForms`](#ownForms)), or every form ([`everyForm`](#everyForm)), which
+`Rpc.Protocol.withForeignErrors` installs, so that a program that never names
+it carries no reader of another protocol's form. `Rpc.readStringResponse` and
 `Rpc.readBytesResponse` reach `otherFailure` and `bytesFailure` for the arm a
 call's codec rules out.
 -}
@@ -24,20 +27,21 @@ import Rpc.Body
 import Rpc.Code as Code exposing (Code)
 import Rpc.Error as Error exposing (Error)
 import Rpc.Internal.Envelope as Envelope
+import Rpc.Internal.Protocol exposing (Stated)
 import Rpc.Response exposing (Response)
 
 
-{-| The error of a binary answer read as a failure: its body as UTF-8 text,
-which a failure's JSON is.
+{-| The error of a binary answer read as a failure in the forms `stated`
+reads: its body as UTF-8 text, which a failure's JSON is.
 -}
-bytesFailure : Http.Response Bytes -> Error
-bytesFailure answer =
+bytesFailure : Stated -> Http.Response Bytes -> Error
+bytesFailure stated answer =
     case answer of
         Http.GoodStatus_ metadata raw ->
-            failure metadata (Envelope.bytesText raw)
+            failure stated metadata (Envelope.bytesText raw)
 
         Http.BadStatus_ metadata raw ->
-            failure metadata (Envelope.bytesText raw)
+            failure stated metadata (Envelope.bytesText raw)
 
         Http.BadUrl_ _ ->
             unreadableUrl
@@ -49,16 +53,17 @@ bytesFailure answer =
             Error.networkError
 
 
-{-| The error of an answer that is not a protocol's success.
+{-| The error of an answer that is not a protocol's success, read in the
+forms `stated` reads.
 -}
-otherFailure : Http.Response String -> Error
-otherFailure answer =
+otherFailure : Stated -> Http.Response String -> Error
+otherFailure stated answer =
     case answer of
         Http.GoodStatus_ metadata raw ->
-            failure metadata raw
+            failure stated metadata raw
 
         Http.BadStatus_ metadata raw ->
-            failure metadata raw
+            failure stated metadata raw
 
         Http.BadUrl_ _ ->
             unreadableUrl
@@ -90,37 +95,93 @@ answerOf metadata raw =
     }
 
 
-{-| The error a failed answer stands for, whatever the protocol: its Connect
-error body, or its `google.rpc.Status` body, or its `grpc-status` and
-`grpc-message` headers, or failing all of those, an error that states no status. The
-answer is kept whichever it is.
+{-| The error a failed answer stands for: the status `stated` reads from it,
+or failing that an error that states no status, its code inferred from the
+HTTP status as the Connect protocol says. The answer is kept whichever it is.
 -}
-failure : Http.Metadata -> String -> Error
-failure metadata raw =
-    let
-        answer =
-            answerOf metadata raw
-    in
+failure : Stated -> Http.Metadata -> String -> Error
+failure stated metadata raw =
+    case stated metadata raw of
+        Just error ->
+            error
+
+        Nothing ->
+            Error.fromResponse (answerOf metadata raw)
+
+
+{-| A protocol's own forms alone.
+-}
+ownForms : Stated -> Stated
+ownForms own =
+    own
+
+
+{-| Every form, in this order: a Connect error body, a `google.rpc.Status`
+body, the protocol's own reading, and the `grpc-status` and `grpc-message`
+headers. The protocol's own reading comes before the plain headers, so that
+one that reads the headers more fully than they do keeps doing so.
+-}
+everyForm : Stated -> Stated
+everyForm own metadata raw =
     case Json.Decode.decodeString (Json.Decode.oneOf [ connectBody metadata.statusCode, statusBody ]) raw of
         Ok read ->
-            Error.fromStatus read answer
+            Just (Error.fromStatus read (answerOf metadata raw))
 
         Err _ ->
-            case Envelope.header "grpc-status" metadata |> Maybe.andThen (String.trim >> String.toInt) of
-                Just number ->
-                    Error.fromStatus
-                        { code = fromGrpc number
-                        , message =
-                            Envelope.header "grpc-message" metadata
-                                |> Maybe.map (\text -> Percent.percentDecode text |> Maybe.withDefault text)
-                                |> Maybe.withDefault (Error.message (Error.fromResponse answer))
-                        , details = []
-                        , source = Error.GrpcHeaders
-                        }
-                        answer
+            case own metadata raw of
+                Just error ->
+                    Just error
 
                 Nothing ->
-                    Error.fromResponse answer
+                    grpcHeaders metadata raw
+
+
+{-| Connect's own form: a Connect error body.
+-}
+connectStated : Stated
+connectStated metadata raw =
+    Json.Decode.decodeString (connectBody metadata.statusCode) raw
+        |> Result.toMaybe
+        |> Maybe.map (\read -> Error.fromStatus read (answerOf metadata raw))
+
+
+{-| Transcoding's own forms, both of which transcoders send: a
+`google.rpc.Status` body, or the `grpc-status` and `grpc-message` headers.
+-}
+transcodeStated : Stated
+transcodeStated metadata raw =
+    case Json.Decode.decodeString statusBody raw of
+        Ok read ->
+            Just (Error.fromStatus read (answerOf metadata raw))
+
+        Err _ ->
+            grpcHeaders metadata raw
+
+
+{-| The `grpc-status` and `grpc-message` headers: the message
+percent-decoded, or the status text when there is none; no details.
+-}
+grpcHeaders : Stated
+grpcHeaders metadata raw =
+    Envelope.header "grpc-status" metadata
+        |> Maybe.andThen (String.trim >> String.toInt)
+        |> Maybe.map
+            (\number ->
+                let
+                    answer =
+                        answerOf metadata raw
+                in
+                Error.fromStatus
+                    { code = fromGrpc number
+                    , message =
+                        Envelope.header "grpc-message" metadata
+                            |> Maybe.map (\text -> Percent.percentDecode text |> Maybe.withDefault text)
+                            |> Maybe.withDefault (Error.message (Error.fromResponse answer))
+                    , details = []
+                    , source = Error.GrpcHeaders
+                    }
+                    answer
+            )
 
 
 {-| A status as a body or the headers state it.

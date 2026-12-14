@@ -217,7 +217,7 @@ make forSend (Client cl over _ registry readDetails) (Call c) =
             , reader =
                 TextReader
                     (\answer ->
-                        textFunctions.message textFunctions.overRead p.options responseBody answer
+                        textFunctions.message textFunctions.forms textFunctions.overRead p.options responseBody answer
                             |> Result.mapError (readDetails registry)
                             |> Result.andThen
                                 (\good ->
@@ -249,7 +249,7 @@ make forSend (Client cl over _ registry readDetails) (Call c) =
                     (\answer ->
                         let
                             ( metadata, read ) =
-                                bytesFunctions.message (bytesFunctions.overRead bytesFunctions.width) p.options (m.service ++ "/" ++ m.name) answer
+                                bytesFunctions.message bytesFunctions.forms (bytesFunctions.overRead bytesFunctions.width) p.options (m.service ++ "/" ++ m.name) answer
                         in
                         ( metadata
                         , Result.mapError (readDetails registry) read

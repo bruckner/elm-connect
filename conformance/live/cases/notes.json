@@ -790,6 +790,7 @@
       "protocol": "connect",
       "request": {},
       "config": {
+        "foreignErrors": true,
         "baseUrl": "{server}/grpc-status/8"
       }
     },
@@ -805,6 +806,30 @@
       "trace": {
         "httpStatus": 503,
         "code": "resource_exhausted"
+      }
+    }
+  },
+  {
+    "name": "connect grpc-status headers, own form only",
+    "note": "Without Rpc.Protocol.withForeignErrors, Connect reads only a Connect error body: grpc-status headers state no status, and the code is the HTTP status's.",
+    "call": {
+      "service": "notes.v1.NotesService",
+      "method": "Ping",
+      "protocol": "connect",
+      "request": {},
+      "config": {
+        "baseUrl": "{server}/grpc-status/8"
+      }
+    },
+    "expect": {
+      "result": {
+        "badStatus": {
+          "code": "unavailable",
+          "source": null
+        }
+      },
+      "trace": {
+        "httpStatus": 503
       }
     }
   },

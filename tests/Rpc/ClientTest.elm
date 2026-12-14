@@ -54,6 +54,7 @@ modifiers =
         , ( "withMaxGetUrl", Rpc.Protocol.withMaxGetUrl 2048 )
         , ( "withReadMaxBytes", Rpc.Protocol.withReadMaxBytes 1000000 )
         , ( "withWriteMaxBytes", Rpc.Protocol.withWriteMaxBytes 100000 )
+        , ( "withForeignErrors", Rpc.Protocol.withForeignErrors )
         ]
     , client =
         [ ( "withHeaders", Rpc.Client.withHeaders [ ( "Authorization", "Bearer t" ) ] )
@@ -153,6 +154,7 @@ variants =
     , ( "withMaxGetUrl", Rpc.client (Rpc.Protocol.withMaxGetUrl 10 Rpc.Protocol.connect) url )
     , ( "withReadMaxBytes", Rpc.client (Rpc.Protocol.withReadMaxBytes 10 Rpc.Protocol.connect) url )
     , ( "withWriteMaxBytes", Rpc.client (Rpc.Protocol.withWriteMaxBytes 10 Rpc.Protocol.connect) url )
+    , ( "withForeignErrors", Rpc.client (Rpc.Protocol.withForeignErrors Rpc.Protocol.connect) url )
     , ( "withHeaders", base |> Rpc.Client.withHeaders [ ( "X", "1" ) ] )
     , ( "withTimeout", base |> Rpc.Client.withTimeout 10 )
     , ( "withCredentials", base |> Rpc.Client.withCredentials )
@@ -319,6 +321,7 @@ readers =
                                 |> Rpc.Protocol.withMaxGetUrl 2048
                                 |> Rpc.Protocol.withReadMaxBytes 1000000
                                 |> Rpc.Protocol.withWriteMaxBytes 100000
+                                |> Rpc.Protocol.withForeignErrors
                            )
                   , Rpc.Client.baseUrl client
                   )
@@ -362,17 +365,17 @@ json =
         [ test "a client's data reads back, as JSON for logs" <|
             \_ ->
                 Json.Encode.encode 0 (Rpc.Client.toJson (Rpc.client (Rpc.Protocol.withConnectGet Rpc.Protocol.connect) url |> Rpc.Client.withTimeout 5000))
-                    |> Expect.equal """{"protocol":{"name":"connect","codec":"json","get":true,"maxGetUrl":null,"readMaxBytes":null,"writeMaxBytes":null},"baseUrl":"https://api.example.com","headers":[],"timeout":5000,"withCredentials":false,"retry":false}"""
+                    |> Expect.equal """{"protocol":{"name":"connect","codec":"json","get":true,"maxGetUrl":null,"readMaxBytes":null,"writeMaxBytes":null,"foreignErrors":false},"baseUrl":"https://api.example.com","headers":[],"timeout":5000,"withCredentials":false,"retry":false}"""
         , test "a client with every modifier, over Connect proto" <|
             \_ ->
                 Json.Encode.encode 0 (Rpc.Client.toJson (every Rpc.Protocol.connectBinary))
-                    |> Expect.equal """{"protocol":{"name":"connect","codec":"proto","get":true,"maxGetUrl":2048,"readMaxBytes":1000000,"writeMaxBytes":100000},"baseUrl":"https://api.example.com","headers":[["Authorization","Bearer t"]],"timeout":5000,"withCredentials":true,"retry":true}"""
+                    |> Expect.equal """{"protocol":{"name":"connect","codec":"proto","get":true,"maxGetUrl":2048,"readMaxBytes":1000000,"writeMaxBytes":100000,"foreignErrors":true},"baseUrl":"https://api.example.com","headers":[["Authorization","Bearer t"]],"timeout":5000,"withCredentials":true,"retry":true}"""
         , test "the Connect GET options do not reach gRPC-Web" <|
             \_ ->
                 Json.Encode.encode 0 (Rpc.Protocol.toJson (Rpc.Client.protocol (every Rpc.Protocol.grpcWeb)))
-                    |> Expect.equal """{"name":"grpc-web","codec":"proto","get":false,"maxGetUrl":null,"readMaxBytes":1000000,"writeMaxBytes":100000}"""
+                    |> Expect.equal """{"name":"grpc-web","codec":"proto","get":false,"maxGetUrl":null,"readMaxBytes":1000000,"writeMaxBytes":100000,"foreignErrors":true}"""
         , test "the Connect GET options do not reach transcoding" <|
             \_ ->
                 Json.Encode.encode 0 (Rpc.Protocol.toJson (Rpc.Client.protocol (every Rpc.Protocol.transcode)))
-                    |> Expect.equal """{"name":"transcode","codec":"json","get":false,"maxGetUrl":null,"readMaxBytes":1000000,"writeMaxBytes":100000}"""
+                    |> Expect.equal """{"name":"transcode","codec":"json","get":false,"maxGetUrl":null,"readMaxBytes":1000000,"writeMaxBytes":100000,"foreignErrors":true}"""
         ]

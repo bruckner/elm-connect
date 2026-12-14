@@ -209,7 +209,10 @@ json-only-check:
 # of the JSON writer's slow path, which only an `Any` reaches; a generated
 # call whose messages hold no `Any`, from a client given no registry, must
 # hold none of the conversion of an `Any` from proto3 JSON, which only
-# `withRegistry` installs (to read a `google.rpc.Status` body's details). The bare `elm make`
+# `withRegistry` installs (to read a `google.rpc.Status` body's details); and
+# the Connect call, its protocol not given `withForeignErrors`, must hold none
+# of the reading of another protocol's error form (the `google.rpc.Status`
+# body, the `grpc-status` headers and their percent decoder). The bare `elm make`
 # resolves dependencies first, as in elm-check.
 pay-for-use-check:
     #!/usr/bin/env bash
@@ -229,11 +232,12 @@ pay-for-use-check:
     found Plain '_Time_now' "the retry loop's clock"
     found Plain 'Proto\$Json\$Decode\$(isInherited|spelledAmongOwnKeys)\b' "the test for inherited key names"
     found Plain 'Proto\$Json\$Encode\$(objectOf|objectOfKeys)\b' "the __proto__-safe object writer"
+    found Plain 'Proto\$Internal\$Percent\$percentDecode\b|Rpc\$Internal\$Status\$(statusBody|grpcHeaders|everyForm)\b' "another protocol's error forms"
     elm make src/Checked.elm --optimize --output=elm-stuff/Checked.js >/dev/null
     found Checked 'Proto\$Json\$Encode\$(slow[A-Za-z]+|repeatedSlow)' "the JSON writer's slow path"
     elm make src/NoAny.elm --optimize --output=elm-stuff/NoAny.js >/dev/null
     found NoAny 'Proto\$Json\$Decode\$any\b|Proto\$Internal\$Registry\$toBytes\b' "the conversion of an Any from proto3 JSON"
-    [ $status = 0 ] && echo "pay-for-use-check: no limit texts, clock, inherited-name test, JSON slow path or Any conversion where unused"
+    [ $status = 0 ] && echo "pay-for-use-check: no limit texts, clock, inherited-name test, JSON slow path, Any conversion or foreign error forms where unused"
     exit $status
 
 snippets:

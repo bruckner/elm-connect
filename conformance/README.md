@@ -478,6 +478,7 @@ An **envelope**, what the runner sends:
     "writeMaxBytes": null,
     "codec": "json",
     "registry": "empty",
+    "foreignErrors": false,
     "retry": { "attempts": 2, "backoff": 10, "codes": ["unavailable"], "idempotentOnly": false }
   },
   "binding": null,
@@ -502,7 +503,8 @@ default, `send`, `task`, `halves` or `taskFromRequest`), `rewrite`, `tracker` (`
 `maxGetUrl` apply `Rpc.Protocol.withConnectGet` and `withMaxGetUrl` over
 Connect; `readMaxBytes` and `writeMaxBytes` apply
 `Rpc.Protocol.withReadMaxBytes` and `withWriteMaxBytes` to any
-protocol; `registry` sets the client's registry (`Rpc.Client.withRegistry`):
+protocol, and `foreignErrors` (`false` unless set) applies
+`Rpc.Protocol.withForeignErrors`; `registry` sets the client's registry (`Rpc.Client.withRegistry`):
 `empty` (the default, as a client starts), `errorDetails`
 (`Proto.ErrorDetails.registry` alone), `build` (every package of the
 build and the well-known types, `Live.Codec.registry`, which a call over

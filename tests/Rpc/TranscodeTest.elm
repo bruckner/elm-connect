@@ -110,6 +110,13 @@ transcoding =
     Rpc.client Rpc.Protocol.transcode "https://api.example.com"
 
 
+{-| Transcoding reading every form of a failure's status.
+-}
+foreign : Rpc.Client Rpc.Json
+foreign =
+    Rpc.client (Rpc.Protocol.withForeignErrors Rpc.Protocol.transcode) "https://api.example.com"
+
+
 {-| The first path value of a call that its route's template cannot match,
 over a client.
 -}
@@ -707,7 +714,15 @@ errors =
                     ()
         , test "a Connect body comes before a status body and the headers" <|
             \_ ->
-                expectFailed 404 "" [ ( "grpc-status", "14" ) ] """{"code":"not_found","message":"connect"}""" (stated NotFound "connect" ConnectBody)
+                Rpc.readStringResponse foreign (bound rule "{}") (Http.BadStatus_ (metadata 404 "" [ ( "grpc-status", "14" ) ]) """{"code":"not_found","message":"connect"}""")
+                    |> Expect.equal (stated NotFound "connect" ConnectBody (answerOf 404 "" [ ( "grpc-status", "14" ) ] """{"code":"not_found","message":"connect"}"""))
+        , test "by default a Connect body is not transcoding's form: the headers, or else the HTTP status, give the error" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> expectFailed 404 "" [ ( "grpc-status", "14" ) ] """{"code":"not_found","message":"connect"}""" (stated Unavailable "HTTP 404" GrpcHeaders)
+                    , \_ -> expectFailed 404 "Not Found" [] """{"code":"not_found","message":"connect"}""" (Rpc.Error.fromResponse >> Err)
+                    ]
+                    ()
         , test "a status body comes before the headers" <|
             \_ ->
                 expectFailed 404 "" [ ( "grpc-status", "14" ) ] """{"code":5,"message":"status"}""" (stated NotFound "status" StatusBody)
@@ -719,13 +734,26 @@ errors =
                 [ """{"code":5}""", "" ]
                     |> List.map
                         (\answer ->
-                            Rpc.readStringResponse (Rpc.client Rpc.Protocol.connect "https://api.example.com")
+                            Rpc.readStringResponse (Rpc.client (Rpc.Protocol.withForeignErrors Rpc.Protocol.connect) "https://api.example.com")
                                 (Rpc.call (raw []) Json.Encode.null)
                                 (Http.BadStatus_ (metadata 503 "" [ ( "grpc-status", "14" ) ]) answer)
                         )
                     |> Expect.equal
                         [ stated NotFound "" StatusBody (answerOf 503 "" [ ( "grpc-status", "14" ) ] """{"code":5}""")
                         , stated Unavailable "HTTP 503" GrpcHeaders (answerOf 503 "" [ ( "grpc-status", "14" ) ] "")
+                        ]
+        , test "by default Connect reads neither: each states no status" <|
+            \_ ->
+                [ """{"code":5}""", "" ]
+                    |> List.map
+                        (\answer ->
+                            Rpc.readStringResponse (Rpc.client Rpc.Protocol.connect "https://api.example.com")
+                                (Rpc.call (raw []) Json.Encode.null)
+                                (Http.BadStatus_ (metadata 503 "" [ ( "grpc-status", "14" ) ]) answer)
+                        )
+                    |> Expect.equal
+                        [ Err (Rpc.Error.fromResponse (answerOf 503 "" [ ( "grpc-status", "14" ) ] """{"code":5}"""))
+                        , Err (Rpc.Error.fromResponse (answerOf 503 "" [ ( "grpc-status", "14" ) ] ""))
                         ]
         ]
 

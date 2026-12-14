@@ -1,7 +1,7 @@
 module Rpc.Protocol exposing
     ( Protocol
     , connect, connectBinary, transcode, grpcWeb
-    , withConnectGet, withMaxGetUrl, withReadMaxBytes, withWriteMaxBytes
+    , withConnectGet, withMaxGetUrl, withReadMaxBytes, withWriteMaxBytes, withForeignErrors
     , name, codec, toJson
     )
 
@@ -24,7 +24,7 @@ Protocols built alike are `==`.
 
 # Options
 
-@docs withConnectGet, withMaxGetUrl, withReadMaxBytes, withWriteMaxBytes
+@docs withConnectGet, withMaxGetUrl, withReadMaxBytes, withWriteMaxBytes, withForeignErrors
 
 
 # Reading
@@ -40,6 +40,7 @@ import Rpc.Internal.Envelope as Envelope
 import Rpc.Internal.GrpcWeb as GrpcWeb
 import Rpc.Internal.Limit as Limit
 import Rpc.Internal.Protocol as Internal exposing (Functions(..), Options)
+import Rpc.Internal.Status as Status
 import Rpc.Internal.Transcode as Transcode
 
 
@@ -57,7 +58,7 @@ type alias Protocol codec =
 -- the first that differ, and throws on two functions that are not the same one
 -- (how its code works, not a guarantee of the language: `Rpc.Internal.Protocol`
 -- says more). A modifier that installs a function
--- (`withConnectGet`, `withReadMaxBytes`, `withWriteMaxBytes`) also writes a
+-- (`withConnectGet`, `withReadMaxBytes`, `withWriteMaxBytes`, `withForeignErrors`) also writes a
 -- field of the options, so two protocols, or two clients, that differ in a
 -- modifier compare unequal at the data before reaching the function it
 -- installed; built alike, they hold the same top-level functions, which `==`
@@ -80,7 +81,7 @@ type alias Protocol codec =
 
 noOptions : Options
 noOptions =
-    { get = False, maxGetUrl = Nothing, readMaxBytes = Nothing, writeMaxBytes = Nothing }
+    { get = False, maxGetUrl = Nothing, readMaxBytes = Nothing, writeMaxBytes = Nothing, foreignErrors = False }
 
 
 {-| The [Connect protocol](https://connectrpc.com/docs/protocol/) over proto3
@@ -95,6 +96,7 @@ connect =
             , message = Connect.connectMessage
             , tooLarge = Limit.textUnlimited
             , overRead = Limit.textUnlimited
+            , forms = Status.ownForms
             , timeoutHeader = Connect.connectTimeout
             }
         )
@@ -113,6 +115,7 @@ connectBinary =
             , message = Connect.connectBinaryMessage
             , tooLarge = Limit.bytesUnlimited
             , overRead = Limit.bytesUnlimited
+            , forms = Status.ownForms
             , timeoutHeader = Connect.connectTimeout False
             , base64 = Envelope.base64
             , encode = Envelope.encode
@@ -136,6 +139,7 @@ transcode =
             , message = Transcode.transcodeMessage
             , tooLarge = Limit.textUnlimited
             , overRead = Limit.textUnlimited
+            , forms = Status.ownForms
             , timeoutHeader = Transcode.transcodeTimeout
             }
         )
@@ -166,6 +170,7 @@ grpcWeb =
             , message = GrpcWeb.grpcWebMessage
             , tooLarge = Limit.bytesUnlimited
             , overRead = Limit.bytesUnlimited
+            , forms = Status.ownForms
             , timeoutHeader = GrpcWeb.grpcWebTimeout
             , base64 = Envelope.base64
             , encode = Envelope.encode
@@ -333,6 +338,45 @@ withWriteMaxBytes limit (Internal.Protocol p functions) =
         )
 
 
+{-| Read a failed answer's status in every form a status can be stated in,
+not only the protocol's own: for a server with something in front of it (a
+gateway, a proxy, a load balancer) that answers some calls in another
+protocol's form.
+
+Each protocol reads its own form: Connect a Connect error body
+(`{"code": "not_found", …}`); [`transcode`](#transcode) a `google.rpc.Status`
+body (`{"code": 5, …}`) or the `grpc-status` and `grpc-message` headers, both
+of which transcoders send; [`grpcWeb`](#grpcWeb) the `grpc-status` trailers or
+headers. With this, each reads all three, as a Connect error body, a
+`google.rpc.Status` body and `grpc-status` headers. A `google.rpc.Status`
+body's details are still read only through a registry
+([`Rpc.Client.withRegistry`](Rpc-Client#withRegistry)).
+
+Without it, an answer in another form states no status to the client: its
+[`Rpc.Error.code`](Rpc-Error#code) comes from the HTTP status
+([`Rpc.Code.fromHttpStatus`](Rpc-Code#fromHttpStatus)), as the Connect protocol
+says, its [`source`](Rpc-Error#source) is `Nothing` and the answer is kept in
+its [`cause`](Rpc-Error#cause). A retry policy judges that code too, so a 429
+whose body states `resource_exhausted` in a `google.rpc.Status` is retried as
+`Unavailable` unless this is set.
+
+-}
+withForeignErrors : Protocol codec -> Protocol codec
+withForeignErrors (Internal.Protocol p functions) =
+    let
+        options =
+            p.options
+    in
+    Internal.Protocol { p | options = { options | foreignErrors = True } }
+        (case functions of
+            Text text ->
+                Text { text | forms = Status.everyForm }
+
+            Bytes bytes ->
+                Bytes { bytes | forms = Status.everyForm }
+        )
+
+
 {-| The protocol's name, for traces and logs: `"connect"`, `"transcode"` or
 `"grpc-web"`.
 -}
@@ -366,4 +410,5 @@ toJson (Internal.Protocol p _) =
         , ( "maxGetUrl", maybeInt p.options.maxGetUrl )
         , ( "readMaxBytes", maybeInt p.options.readMaxBytes )
         , ( "writeMaxBytes", maybeInt p.options.writeMaxBytes )
+        , ( "foreignErrors", Json.Encode.bool p.options.foreignErrors )
         ]

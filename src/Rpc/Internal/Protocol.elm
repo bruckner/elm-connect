@@ -1,4 +1,4 @@
-module Rpc.Internal.Protocol exposing (BytesFunctions, BytesMessage, Data, Functions(..), GoodBytes, GoodText, Options, Protocol(..), Settings, TextFunctions)
+module Rpc.Internal.Protocol exposing (BytesFunctions, BytesMessage, Data, Forms, Functions(..), GoodBytes, GoodText, Options, Protocol(..), Settings, Stated, TextFunctions)
 
 {-| The protocol calls are sent over. Not exposed: `Rpc.Protocol` builds one
 and aliases the type, and `Rpc` sends a call through what it holds.
@@ -69,14 +69,31 @@ type alias Data =
 
 {-| The options, as data: whether Connect sends a method without side effects
 as a GET (`get`, which `withConnectGet` sets beside installing the GET
-builder), the longest GET URL, and the read and write limits.
+builder), the longest GET URL, the read and write limits, and whether a
+failure is read in every form a status can be stated in (`foreignErrors`,
+which `withForeignErrors` sets beside installing that reading).
 -}
 type alias Options =
     { get : Bool
     , maxGetUrl : Maybe Int
     , readMaxBytes : Maybe Int
     , writeMaxBytes : Maybe Int
+    , foreignErrors : Bool
     }
+
+
+{-| The error a failed answer states, from its metadata and its body as
+text, or `Nothing` when it states none in the form read.
+-}
+type alias Stated =
+    Http.Metadata -> String -> Maybe Error
+
+
+{-| The forms a failure is read in, given the protocol's own reading of
+them: its own alone, or every form (`Rpc.Internal.Status`).
+-}
+type alias Forms =
+    Stated -> Stated
 
 
 {-| What a request is built with, from the client and the call: the base
@@ -110,8 +127,9 @@ type Functions
     encoded only by a builder that sends it whole (over a route, the
     route holds the body).
   - `message`: what a successful answer holds to decode, or the error the
-    answer stands for; given `overRead`, so that the read limit is checked
-    by whatever function a modifier installed, and the field of the
+    answer stands for; given `forms`, so that a failure is read in the
+    forms a modifier installed, `overRead`, so that the read limit is
+    checked by whatever function a modifier installed, and the field of the
     response the route's `response_body` names, when it names one.
   - `tooLarge`: the message of a call whose request's JSON is over the
     write limit; installed by `withWriteMaxBytes`, else a function that
@@ -119,6 +137,8 @@ type Functions
     to be measured only when there is a limit.
   - `overRead`: the error of a successful answer whose body is over the read
     limit, given the answer's metadata; installed by `withReadMaxBytes`.
+  - `forms`: the forms a failure is read in, its protocol's own unless
+    `withForeignErrors` installed every form.
   - `timeoutHeader`: the header the protocol carries a timeout in, given
     whether the call goes over a route, and how it writes one, for a retry
     deadline that shortens it.
@@ -129,9 +149,10 @@ only into a program that sets a limit.
 -}
 type alias TextFunctions =
     { build : Options -> Settings -> Maybe Route -> (() -> Value) -> Request
-    , message : (Options -> String -> Maybe (Http.Metadata -> Error)) -> Options -> Maybe String -> Http.Response String -> Result Error GoodText
+    , message : Forms -> (Options -> String -> Maybe (Http.Metadata -> Error)) -> Options -> Maybe String -> Http.Response String -> Result Error GoodText
     , tooLarge : Options -> (() -> Value) -> Maybe String
     , overRead : Options -> String -> Maybe (Http.Metadata -> Error)
+    , forms : Forms
     , timeoutHeader : Bool -> Maybe ( String, Float -> String )
     }
 
@@ -166,9 +187,10 @@ elm/bytes, whose kernel comes whole.
 -}
 type alias BytesFunctions =
     { build : (Bytes.Encode.Encoder -> Bytes) -> (Bytes -> String) -> Options -> Settings -> Bytes.Encode.Encoder -> Request
-    , message : (Options -> Bytes -> Maybe (Http.Metadata -> Error)) -> Options -> String -> Http.Response Bytes -> ( Maybe Http.Metadata, Result Error BytesMessage )
+    , message : Forms -> (Options -> Bytes -> Maybe (Http.Metadata -> Error)) -> Options -> String -> Http.Response Bytes -> ( Maybe Http.Metadata, Result Error BytesMessage )
     , tooLarge : (Bytes.Encode.Encoder -> Int) -> Options -> (() -> Bytes.Encode.Encoder) -> Maybe String
     , overRead : (Bytes -> Int) -> Options -> Bytes -> Maybe (Http.Metadata -> Error)
+    , forms : Forms
     , encode : Bytes.Encode.Encoder -> Bytes
     , encodedWidth : Bytes.Encode.Encoder -> Int
     , width : Bytes -> Int

@@ -2541,6 +2541,69 @@ from `HttpStatus` to `RpcStatus`, which now means the server answered in
 the protocol's error shape, its code stated or inferred. Where: design
 §5.4, §7.
 
+### Each protocol reads its own error forms
+
+*2026-12-14.*
+
+A failed answer can state its status in three forms: a Connect error
+body (`"code"` a name, details as binary), a `google.rpc.Status` body
+(`"code"` a number, details as proto3 JSON) and gRPC's `grpc-status`
+headers or trailers. Each protocol now reads the forms its own servers
+send: Connect its error body; transcoding a `google.rpc.Status` body or
+the `grpc-status` headers, since grpc-gateway and Vanguard send the one
+and Envoy's transcoder the other by default; gRPC-Web its trailers and
+headers, on a 200 or, as Envoy's gRPC-Web filter states its own errors,
+on any other status, `grpc-status-details-bin` read either way. An
+answer in another form states no status: its code is the HTTP status's
+(`Rpc.Code.fromHttpStatus`), its `source` `Nothing`, the answer kept.
+`Rpc.Protocol.withForeignErrors` installs the reading of every form,
+the behaviour before this, for a server with something in front of it
+that answers in another form; a `google.rpc.Status` body's details are
+still read only through a registry (Modifiers install behaviour,
+2026-12-14).
+
+The Connect protocol's rule: a non-200 answer's body is either omitted
+or a JSON `Error`, and "client implementations MUST use the
+HTTP-to-Connect mapping to infer a Connect error code if `Bare-Message`
+is missing or malformed" (connectrpc.com `protocol.md` at 1b0584d2); it
+says nothing of the other two forms. The reference clients read
+neither on a Connect answer: connect-go v2.2.0 decodes a non-200 JSON
+body into its wire error, whose `code` is a string, so a numeric code
+fails the decode and the error is the HTTP status's
+(`connecthttp/protocol_connect.go`), and it never reads `grpc-status`
+there; connect-es 2.3.0 keeps the HTTP status's code unless `code` is a
+name it knows, and drops the body altogether when a detail lacks `type`
+and `value`, as every `google.rpc.Status` detail does
+(`protocol-connect/error-json.js`). Over gRPC-Web neither reads
+`grpc-status` on a non-200 (connect-go's `grpcValidateResponse`;
+connect-es reads only `grpc-message`), nor does grpc-web 2.1.1. The
+runtime goes beyond them only where a gRPC-Web proxy states a status on
+a non-200, which Envoy does for every answer of its own
+(`grpc_web_filter.cc` at v1.40.2).
+
+Why the default changed: the code reading another protocol's form cost
+every program that never meets one. On a Connect client the
+`google.rpc.Status` body reader and the `grpc-status` headers with
+their percent decoder are 366 to 716 B gzipped (1.0 to 1.9 KB minified;
+Elm 0.19.3, terser, gzip -9, on the minimal generated clients and
+Eliza); gRPC-Web drops the Connect body reader and the status body's,
+566 B; transcoding the Connect body reader, 498 B. A program that names
+the modifier pays 171 to 189 B more than before, for the modifier, the
+protocol's own reading beside every form, and the dispatch. And a
+stated status read from an
+intermediary's body was attributed to the server. The cost, said in
+the modifier's documentation: behind such an intermediary the code is
+the HTTP status's, and so is what a retry policy judges, a 429 stating
+`resource_exhausted` becoming a retried `Unavailable`. Weighed: one
+modifier per form (a user wanting the `google.rpc.Status` body without
+the headers saves a few hundred bytes, for three names and a matrix in
+the docs; one can be added later); reading functions on the error that
+the application calls afterwards, which cost nothing until called but
+come after the retry policy has judged the error; keeping every form,
+whose cost the registry change halved but did not remove; and a marker
+for a status left unread, whose detection costs nearly what reading the
+status does. Where: design §5.4, §5.1.
+
 ### Rpc.Error read through views
 
 *2026-11-18.*

@@ -287,22 +287,20 @@ status, its code `Rpc.Code.Unimplemented`. Envoy's HTTP/1.1 codec also writes it
 phrase, `Unknown` for a status it has no name for, so a 418 from the
 service arrives with the message `Unknown` (`cases/envoy.json`).
 
-### Envoy's own errors as Connect errors
+### Envoy's own errors as status bodies
 
 A deployment can give Envoy's own answers (404 for a path no method
 matches, 400 for an unknown query parameter, 503 when the service is
-unreachable) the Connect error shape, `{"code": "not_found", "message":
-"…"}`, with a Lua filter. The runtime reads either shape, a Connect
-error body or a `google.rpc.Status` one, over every protocol
-(`src/Rpc/Internal/Status.elm`), so such an answer arrives as a stated status
-with source `ConnectBody` and the text as its message. The cost:
-the filter replaces every error body that is neither gRPC's nor JSON,
-so a plain-text answer a deployment wants kept has to be excluded in the
-script. It is not in the example config; it was run against Envoy
-1.40.0 on both listeners, where a path no method matches came back as
-404 `{"code":"unimplemented","message":"Could not resolve /nowhere/v1/notes/welcome to a method."}`
-and read as `Rpc.Code.Unimplemented` from a `ConnectBody`; the
-service's own errors and its successes passed unchanged.
+unreachable) the shape of the service's errors, a `google.rpc.Status`
+body, `{"code": 12, "message": "…"}`, with a Lua filter. That body is one
+of transcoding's own error forms (`src/Rpc/Internal/Status.elm`), so such
+an answer arrives as a stated status with source `StatusBody` and the text
+as its message, with no option on the client. (A filter writing a Connect
+error body instead would need `Rpc.Protocol.withForeignErrors` on the
+client, since a Connect body is not transcoding's form.) The cost: the
+filter replaces every error body that is neither gRPC's nor JSON, so a
+plain-text answer a deployment wants kept has to be excluded in the
+script. It is not in the example config.
 
 ```yaml
 # Before the transcoder in http_filters, so that its own answers pass
@@ -312,13 +310,11 @@ service's own errors and its successes passed unchanged.
     "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua
     default_source_code:
       inline_string: |
-        -- Connect's code for an HTTP status, as Rpc.Code.fromHttpStatus
-        -- reads one.
+        -- gRPC's code number for an HTTP status, by the table
+        -- Rpc.Code.fromHttpStatus reads one with.
         local codes = {
-          [400] = "internal", [401] = "unauthenticated",
-          [403] = "permission_denied", [404] = "unimplemented",
-          [429] = "unavailable", [502] = "unavailable",
-          [503] = "unavailable", [504] = "unavailable",
+          [400] = 13, [401] = 16, [403] = 7, [404] = 12,
+          [429] = 14, [502] = 14, [503] = 14, [504] = 14,
         }
 
         local function json_string(text)
@@ -329,7 +325,7 @@ service's own errors and its successes passed unchanged.
         end
 
         -- An error that is neither gRPC's (grpc-status) nor JSON
-        -- becomes a Connect error body, its text the message.
+        -- becomes a google.rpc.Status body, its text the message.
         function envoy_on_response(response)
           local headers = response:headers()
           local status = tonumber(headers:get(":status"))
@@ -339,8 +335,8 @@ service's own errors and its successes passed unchanged.
             return
           end
           local body = response:body(true)
-          local json = '{"code":"' .. (codes[status] or "unknown")
-            .. '","message":'
+          local json = '{"code":' .. (codes[status] or 2)
+            .. ',"message":'
             .. json_string(body:getBytes(0, body:length())) .. '}'
           body:setBytes(json)
           -- Fetched again: body() waits for the whole body, after which
